@@ -48,6 +48,7 @@ fn providers(s: &UsageSnapshot) -> impl Iterator<Item = &ProviderLimits> {
     std::iter::once(&s.claude)
         .chain(s.others.iter().map(|a| &a.limits))
         .chain(s.codex.as_ref())
+        .chain(s.antigravity.as_ref())
 }
 
 fn entries(s: &UsageSnapshot) -> Vec<Entry<'_>> {
@@ -127,6 +128,7 @@ fn provider_icon(p: Provider) -> &'static str {
     let name = match p {
         Provider::Claude => "claude-ai-symbolic",
         Provider::Codex => "openai-codex-symbolic",
+        Provider::Antigravity => "google-antigravity-symbolic",
     };
     let has = gtk::gdk::Display::default()
         .map(|d| gtk::IconTheme::for_display(&d).has_icon(name))
@@ -332,6 +334,9 @@ pub(crate) fn rebuild_usage(
     }
     if let Some(codex) = &s.codex {
         provider_card(container, codex, None, s);
+    }
+    if let Some(agy) = &s.antigravity {
+        provider_card(container, agy, None, s);
     }
     today_card(container, s);
     if let Some(h) = h {
@@ -800,18 +805,26 @@ mod tests {
                     window(WindowKind::Other, "Credits", 100.0, 0, 0),
                 ],
             )),
+            antigravity: Some(limits(
+                Provider::Antigravity,
+                "Google Antigravity",
+                vec![
+                    window(WindowKind::Weekly, "Gemini · Weekly", 4.0, 100 * H, 168 * H),
+                    window(WindowKind::Session, "Claude & GPT · 5-hour", 0.0, 0, 5 * H),
+                ],
+            )),
             local: Default::default(),
             session_rate: None,
             now_ms: 1_000 * H,
         };
         let o = overview(&s);
-        assert_eq!(o.avg_percent, 52.0, "the Other window is not a plan window");
+        assert_eq!(o.avg_percent, 32.0, "the Other window is not a plan window");
         let (provider, plan, label, percent, _) = o.peak.clone().unwrap();
         assert_eq!(
             (provider, plan.as_str(), label.as_str(), percent),
             (Provider::Codex, "Codex Plus", "5-hour", 96.0)
         );
-        assert_eq!((o.active, o.at_risk), (2, 1));
+        assert_eq!((o.active, o.at_risk), (3, 1));
         assert_eq!(o.next_reset_ms, Some(3 * H));
         assert!(!o.stale);
         s.codex.as_mut().unwrap().error = Some(limits::LimitsError::Http(500));

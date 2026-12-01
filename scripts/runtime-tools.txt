@@ -137,6 +137,7 @@ askpass                     -                          the user's SUDO_ASKPASS h
 helium-browser              -                          the user's browser, probed for yt-dlp cookies
 claude                      -                          the user's AI agent CLI, probed
 codex                       -                          the user's AI agent CLI (crash diagnosis), probed
+agy                         -                          the user's AI agent CLI (Antigravity quota in the Agents menu), probed
 alacritty                   -                          the user's terminal, probed
 kitty                       -                          the user's terminal, probed
 bat                         -                          the user's pager, probed

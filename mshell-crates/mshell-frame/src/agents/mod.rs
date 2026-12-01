@@ -1,4 +1,4 @@
-//! AI coding agents: plan limits (Claude, Codex), today's local Claude Code
+//! AI coding agents: plan limits (Claude, Codex, Antigravity), today's local Claude Code
 //! stats, and the live Claude Code sessions ([`sessions`], [`SESSIONS_POLL`]).
 //!
 //! Replaces the `model-usage` WASM plugin, which only counted messages from
@@ -8,6 +8,7 @@
 //! endpoints at most every [`LIMITS_EVERY_MS`], backing off on HTTP 429.
 
 pub(crate) mod accounts;
+pub(crate) mod antigravity;
 pub(crate) mod details;
 pub(crate) mod history;
 pub(crate) mod jsonl;
@@ -71,6 +72,8 @@ pub(crate) struct UsageSnapshot {
     pub(crate) others: Vec<AccountLimits>,
     /// `None` when the Codex CLI isn't signed in on this machine.
     pub(crate) codex: Option<ProviderLimits>,
+    /// `None` when the `agy` CLI isn't installed.
+    pub(crate) antigravity: Option<ProviderLimits>,
     pub(crate) local: LocalStats,
     /// Recent burn rate of Claude's 5-hour window (percent/hour).
     pub(crate) session_rate: Option<f64>,
@@ -84,6 +87,7 @@ impl UsageSnapshot {
         std::iter::once(&self.claude)
             .chain(self.others.iter().map(|a| &a.limits))
             .chain(self.codex.as_ref())
+            .chain(self.antigravity.as_ref())
             .filter_map(|p| p.usage.as_ref().map(|u| (p, u)))
             .flat_map(|(p, u)| u.windows.iter().map(move |w| (p, w)))
             .filter(|(_, w)| w.kind != WindowKind::Other)
@@ -117,6 +121,7 @@ struct PollState {
     /// The other accounts, by config dir.
     others: HashMap<PathBuf, FetchState>,
     codex: FetchState,
+    antigravity: FetchState,
     rate: RateTracker,
     session_rate: Option<f64>,
     stats: StatsCache,
@@ -146,6 +151,7 @@ fn empty_snapshot(now: i64) -> UsageSnapshot {
         claude_label: None,
         others: Vec::new(),
         codex: None,
+        antigravity: None,
         local: LocalStats::default(),
         session_rate: None,
         now_ms: now,
@@ -201,6 +207,20 @@ fn probe_blocking(force: bool) -> UsageSnapshot {
         None
     };
 
+    let antigravity = antigravity::agy_binary().map(|agy| {
+        refresh_provider(
+            &mut st.antigravity,
+            Provider::Antigravity,
+            now,
+            force,
+            || antigravity::fetch(&agy, now),
+        );
+        st.antigravity
+            .limits
+            .clone()
+            .unwrap_or_else(|| empty_limits(Provider::Antigravity))
+    });
+
     // Sample only a reading fetched on this tick; re-sampling a cached one
     // would flatten the rate. Between fetches the last rate stands.
     if let Some(l) = st.claude.limits.as_ref()
@@ -227,6 +247,7 @@ fn probe_blocking(force: bool) -> UsageSnapshot {
         claude_label,
         others,
         codex,
+        antigravity,
         local,
         session_rate,
         now_ms: now,

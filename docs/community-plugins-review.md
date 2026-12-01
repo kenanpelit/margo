@@ -181,7 +181,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 ## HAVE
 
 - **agent-glow** — ours: bars/bar_widgets/agents.rs (working/needs-you/idle lamps) + agents/sessions.rs — Agents pill already lights per working Claude Code session; the wallpaper glow is decorative and mshell has no desktop-widget layer. Its opencode collector is irrelevant to the owner.
-- **ai-usagebar** — ours: Agents pill/menu (mshell-frame/src/agents/{limits,sessions,local_stats}.rs + menus/menu_widgets/agents/ + bars/bar_widgets/agents.rs) — Since 4.9.0 the native Agents menu reads real Claude plan limits and Codex limits with reset times and burn forecast; the extra vendors (Copilot, Cursor, DeepSeek) are not in the owner's stack.
+- **ai-usagebar** — ours: Agents pill/menu (mshell-frame/src/agents/{limits,sessions,local_stats}.rs + menus/menu_widgets/agents/ + bars/bar_widgets/agents.rs) — Since 4.9.0 the native Agents menu reads real Claude plan limits and Codex limits with reset times and burn forecast; Antigravity (agents/antigravity.rs, `agy -p /quota --output-format json`, the command ai-usagebar's CLI runs) added 2026-12-01 with per-group 5-hour/weekly windows; the extra vendors (Copilot, Cursor, DeepSeek) are not in the owner's stack.
 - **ambient-sounds** — ours: ambient-sound WASM plugin (installed in ~/.local/share/mshell/plugins, shown in docs/index.md showcase; not in the repo) — Same looping mpv mixer already exists as the owner's ambient-sound mshell plugin; only extra is a per-sound amplify boost. Folding it into the repo as native was planned in the earlier review but has not happened.
 - **arch-audit** — ours: mshell-frame/src/system_update + system_update menu Security tab; bars.rs arch-audit settings — Implemented in 4.9.0: arch-audit advisories with a pill badge and a Security tab in System Updates.
 - **arch-updater** — ours: mshell-frame/src/system_update + menus/menu_widgets/system_update; mshell-config bars.rs (check_aur/check_flatpak) — 4.9.0 added Arch news, download size, background pkexec upgrade with a live log, history with per-package rollback, .pacnew/.pacsave 3-way review, hidden packages/IgnorePkg, AUR + Flatpak counts.
@@ -205,7 +205,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **git_companion** — ours: mshell-frame/src/github.rs + Github menu — GitHub inbox + my PRs cover the owner's GitHub use; GitLab/Gitea backends and per-repo issue counts aren't needed.
 - **github-notifications** — ours: mshell-frame/src/github.rs + menus/menu_widgets/github — Inbox with reason labels, open-and-mark-read, mark-all-read already native; only group-by-repo/density options are missing (trivial).
 - **gslapper** — ours: mshell-wallpaper + mshellctl/src/mpv/paper (per-output video wallpaper) — Image + mpv video wallpapers per output already exist; gSlapper/GStreamer backend is just an alternative engine.
-- **headroom** — ours: mshell-frame/src/agents/limits.rs (Agents widget/menu) — Claude + Codex plan limits via the same OAuth usage endpoints with pace forecast are native; multi-account and Antigravity aren't relevant.
+- **headroom** — ours: mshell-frame/src/agents/limits.rs (Agents widget/menu) — Claude + Codex plan limits via the same OAuth usage endpoints with pace forecast are native; Antigravity limits are native too (via `agy /quota`).
 - **hotspot** — ours: mshell-utils/src/hotspot.rs + CC Hotspot tile + network menu — nmcli hotspot start/stop with iw/ip-neigh client list is native (ported from this plugin).
 - **hypr-layout-switcher** — ours: MargoLayoutSwitcher bar widget / MargoLayout menu — Per-tag layout display and cycling is native.
 - **hypr-screen-mirror** — ours: margo mirror_output/toggle_mirror actions (mctl mirror) + CC Mirror tile — Output mirroring is a compositor feature with a CC tile.
@@ -287,7 +287,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **9router-monitor** — 9Router proxy monitor; no 9Router in the owner's stack.
 - **agentik** — 5.8k-line multi-harness ACP chat surface tied to niri/hyprctl; overlaps the Agents menu + mshell-ai assistant and is far too heavy.
 - **agy** — 57-line launcher button for the Antigravity CLI the owner does not use; a custom pill does this.
-- **ai-triage** — Wraps the third-party ai-usagebar CLI with routing heuristics; Agents menu covers Claude + Codex, the only providers the owner uses.
+- **ai-triage** — Wraps the third-party ai-usagebar CLI with routing heuristics; Agents menu covers Claude, Codex and Antigravity, the providers the owner uses.
 - **airpods** — AirPods/librepods hardware the owner does not have.
 - **als-brightness** — Needs an iio ambient-light sensor (written for ASUS Zenbook AMD SFH); the ThinkPad has none.
 - **anilist** — Anime/manga tracking service; niche, not the owner's use.

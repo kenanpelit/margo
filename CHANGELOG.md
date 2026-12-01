@@ -7,6 +7,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- **AI Agents: Antigravity plan limits** (idea from community-plugins
+  ai-usagebar): when Google's `agy` CLI is installed (PATH or
+  `~/.local/bin`), the Agents pill, menu and mdash read its quota with
+  `agy -p /quota --output-format json` — the CLI's own `/quota` command,
+  no model turn, no tokens — every five minutes like the other providers.
+  Each model group that shares a limit (Gemini, Claude & GPT) gets its
+  5-hour and weekly windows with reset times and the usual pace forecast;
+  a group never used shows no reset. Its card carries the Antigravity mark
+  (Lobe Icons, MIT); a sign-out or a failed run is shown on the card,
+  keeping the last reading dimmed. mshell never touches agy's sign-in.
+
 ### Changed
 
 - **AI Agents menu, Usage page redesigned** (visual ideas from

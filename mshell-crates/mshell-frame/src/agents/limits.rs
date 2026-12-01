@@ -1,4 +1,4 @@
-//! Plan limits of the AI coding agents (Claude Code, Codex).
+//! Plan limits of the AI coding agents (Claude Code, Codex, Antigravity).
 //!
 //! Claude: `GET https://api.anthropic.com/api/oauth/usage` — the endpoint
 //! Claude Code's own `/usage` screen reads — with the OAuth session Claude
@@ -10,6 +10,8 @@
 //!
 //! Codex: `GET https://chatgpt.com/backend-api/wham/usage` with the ChatGPT
 //! sign-in the Codex CLI keeps in `~/.codex/auth.json`, same rules.
+//!
+//! Antigravity: the `agy` CLI's own `/quota` command, see [`super::antigravity`].
 //!
 //! Neither endpoint is a documented public API, so every parser here is
 //! defensive: unknown or missing fields are skipped, never fatal, and the
@@ -32,6 +34,7 @@ const WEEK_MS: i64 = 7 * DAY_MS;
 pub(crate) enum Provider {
     Claude,
     Codex,
+    Antigravity,
 }
 
 impl Provider {
@@ -39,6 +42,7 @@ impl Provider {
         match self {
             Provider::Claude => "Claude",
             Provider::Codex => "Codex",
+            Provider::Antigravity => "Antigravity",
         }
     }
 
@@ -47,6 +51,8 @@ impl Provider {
         match self {
             Provider::Claude => "https://claude.ai/settings/usage",
             Provider::Codex => "https://chatgpt.com/codex/settings/usage",
+            // Antigravity has no web usage page; its quota lives in the app.
+            Provider::Antigravity => "https://antigravity.google/",
         }
     }
 }
@@ -105,6 +111,8 @@ pub(crate) enum LimitsError {
     Http(u16),
     Network(String),
     Parse(String),
+    /// A local CLI (`agy`) failed; its own words, never a secret.
+    Command(String),
 }
 
 impl LimitsError {
@@ -112,6 +120,7 @@ impl LimitsError {
         let cli = match provider {
             Provider::Claude => "claude",
             Provider::Codex => "codex",
+            Provider::Antigravity => "agy",
         };
         match self {
             LimitsError::NotSignedIn => format!("Not signed in — run `{cli}` and log in"),
@@ -120,6 +129,7 @@ impl LimitsError {
             LimitsError::Http(code) => format!("Usage request failed (HTTP {code})"),
             LimitsError::Network(e) => format!("Network error: {e}"),
             LimitsError::Parse(e) => format!("Unexpected response: {e}"),
+            LimitsError::Command(e) => format!("`{cli}` failed: {e}"),
         }
     }
 }

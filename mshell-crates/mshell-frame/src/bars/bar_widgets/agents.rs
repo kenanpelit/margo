@@ -421,7 +421,8 @@ fn tooltip(s: Option<&UsageSnapshot>, sessions: Option<&SessionsSnapshot>) -> St
         Some(s) => {
             let accounts = std::iter::once((&s.claude, s.claude_label.as_deref()))
                 .chain(s.others.iter().map(|a| (&a.limits, Some(a.label.as_str()))))
-                .chain(s.codex.as_ref().map(|c| (c, None)));
+                .chain(s.codex.as_ref().map(|c| (c, None)))
+                .chain(s.antigravity.as_ref().map(|c| (c, None)));
             for (p, account) in accounts {
                 let primary = std::ptr::eq(p, &s.claude);
                 match &p.usage {
@@ -494,6 +495,7 @@ mod tests {
             claude_label: None,
             others: Vec::new(),
             codex: None,
+            antigravity: None,
             local: LocalStats::default(),
             session_rate: None,
             now_ms: 0,

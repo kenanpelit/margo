@@ -458,11 +458,15 @@ fn idle_offers() -> Idle {
     }
 }
 
-/// The Claude / Codex windows worth a glance: session + weekly of each
-/// provider that has a reading.
+/// The Claude / Codex / Antigravity windows worth a glance: session +
+/// weekly of each provider that has a reading. Antigravity's limits are
+/// per model group ("Gemini · 5-hour"); a group never used (no running
+/// window, nothing used) is left out.
 fn ai_rows(snap: &crate::agents::UsageSnapshot) -> Vec<AiRow> {
-    use crate::agents::limits::WindowKind;
-    let providers = std::iter::once(&snap.claude).chain(snap.codex.as_ref());
+    use crate::agents::limits::{Provider, WindowKind};
+    let providers = std::iter::once(&snap.claude)
+        .chain(snap.codex.as_ref())
+        .chain(snap.antigravity.as_ref());
     let mut rows = Vec::new();
     for p in providers {
         let Some(usage) = &p.usage else { continue };
@@ -472,8 +476,16 @@ fn ai_rows(snap: &crate::agents::UsageSnapshot) -> Vec<AiRow> {
                 WindowKind::Weekly => "weekly",
                 _ => continue,
             };
+            let label = if p.provider == Provider::Antigravity {
+                if w.resets_at.is_none() && w.percent <= 0.0 {
+                    continue;
+                }
+                format!("{} {}", p.provider.name(), w.label)
+            } else {
+                format!("{} · {span}", p.provider.name())
+            };
             rows.push(AiRow {
-                label: format!("{} · {span}", p.provider.name()),
+                label,
                 percent: w.percent,
             });
         }
@@ -1088,5 +1100,75 @@ impl DashboardModel {
 
     pub(crate) fn stack(&self) -> &gtk::Stack {
         &self.stack
+    }
+}
+
+#[cfg(test)]
+mod ai_rows_tests {
+    use super::ai_rows;
+    use crate::agents::limits::{LimitWindow, PlanUsage, Provider, Severity, WindowKind};
+    use crate::agents::{ProviderLimits, UsageSnapshot};
+
+    fn w(kind: WindowKind, label: &str, percent: f64, resets_at: Option<i64>) -> LimitWindow {
+        LimitWindow {
+            kind,
+            label: label.into(),
+            percent,
+            resets_at,
+            period_ms: 0,
+            severity: Severity::Normal,
+        }
+    }
+
+    fn limits(provider: Provider, windows: Vec<LimitWindow>) -> ProviderLimits {
+        ProviderLimits {
+            provider,
+            usage: Some(PlanUsage {
+                provider,
+                plan: String::new(),
+                windows,
+            }),
+            error: None,
+            fetched_at: Some(0),
+        }
+    }
+
+    #[test]
+    fn antigravity_rows_name_their_group_and_skip_unused_ones() {
+        let snap = UsageSnapshot {
+            claude: limits(
+                Provider::Claude,
+                vec![
+                    w(WindowKind::Session, "5-hour", 30.0, Some(1)),
+                    w(WindowKind::Model, "Weekly · Fable", 50.0, Some(1)),
+                ],
+            ),
+            claude_label: None,
+            others: Vec::new(),
+            codex: None,
+            antigravity: Some(limits(
+                Provider::Antigravity,
+                vec![
+                    w(WindowKind::Weekly, "Gemini · Weekly", 4.4, Some(1)),
+                    w(WindowKind::Session, "Gemini · 5-hour", 0.0, Some(1)),
+                    w(WindowKind::Weekly, "Claude & GPT · Weekly", 0.0, None),
+                ],
+            )),
+            local: Default::default(),
+            session_rate: None,
+            now_ms: 0,
+        };
+        let got: Vec<_> = ai_rows(&snap)
+            .into_iter()
+            .map(|r| (r.label, r.percent))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("Claude · 5-hour".to_string(), 30.0),
+                ("Antigravity Gemini · Weekly".to_string(), 4.4),
+                ("Antigravity Gemini · 5-hour".to_string(), 0.0),
+            ]
+        );
     }
 }
