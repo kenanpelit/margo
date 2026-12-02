@@ -24,5 +24,8 @@ pub(super) fn dispatch(cmd: LocalCommand) {
         LocalCommand::EyeCare(cmd, reply) => {
             let _ = reply.send(mshell_frame::eyecare::run(cmd).status_line());
         }
+        LocalCommand::SleepTimer(cmd, reply) => {
+            let _ = reply.send(mshell_frame::sleep_timer::run(cmd));
+        }
     }
 }

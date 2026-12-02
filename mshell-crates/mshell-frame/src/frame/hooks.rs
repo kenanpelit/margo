@@ -37,6 +37,10 @@ pub(super) fn push_background_hooks(effects: &mut EffectScope) {
     // or reboot (adopting a filter that survived; once per process).
     relm4::spawn(mshell_utils::denoise::restore_at_startup());
 
+    // A sleep timer that was running when mshell restarted keeps counting
+    // (deadline saved in $XDG_STATE_HOME; once per process).
+    crate::sleep_timer::restore_at_startup();
+
     // Crash notifications (systemd-coredump watcher): started and stopped
     // with the toggle, so it costs nothing while off.
     effects.push(move |_| {

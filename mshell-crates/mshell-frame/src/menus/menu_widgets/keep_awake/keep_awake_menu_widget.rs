@@ -3,8 +3,10 @@
 //! a status line, a duration grid (15m / 30m / 1h / 2h / 4h / 8h /
 //! 24h / ∞), and
 //! quick-extend + turn-off once a session is running. The timed
-//! inhibit lives in [`crate::keep_awake::KeepAwakeSession`].
+//! inhibit lives in [`crate::keep_awake::KeepAwakeSession`]. Below it, the
+//! sleep timer section ([`super::sleep_section`]).
 
+use super::sleep_section::{self, SleepEvent, SleepSection};
 use crate::keep_awake::{KeepAwakeSession, format_remaining, lid_row_subtitle};
 use crate::menus::reveal_poll::RevealGate;
 use mshell_config::config_manager::config_manager;
@@ -46,6 +48,8 @@ pub(crate) struct KeepAwakeMenuWidgetModel {
     /// Center detail page) and paused while hidden.
     tick_started: bool,
     revealed: RevealGate,
+    /// Sleep timer section (presets, countdown, end action).
+    sleep: SleepSection,
 }
 
 #[derive(Debug)]
@@ -59,6 +63,8 @@ pub(crate) enum KeepAwakeMenuWidgetInput {
     Off,
     /// The lid-switch switch was flipped.
     LidSwitch(bool),
+    /// A sleep timer button / the end-action choice.
+    Sleep(SleepEvent),
 }
 
 #[derive(Debug)]
@@ -212,6 +218,10 @@ impl Component for KeepAwakeMenuWidgetModel {
             lid_subtitle: lid_subtitle_widget.clone(),
             tick_started: false,
             revealed: RevealGate::new(false),
+            sleep: SleepSection::new({
+                let sender = sender.clone();
+                move |ev| sender.input(KeepAwakeMenuWidgetInput::Sleep(ev))
+            }),
         };
         let widgets = view_output!();
 
@@ -222,6 +232,7 @@ impl Component for KeepAwakeMenuWidgetModel {
                 .insert(&duration_tile(label, Some(*mins), &sender), -1);
         }
         widgets.grid.insert(&duration_tile("∞", None, &sender), -1);
+        root.append(&model.sleep.root);
 
         sync(&model);
 
@@ -258,6 +269,10 @@ impl Component for KeepAwakeMenuWidgetModel {
                     config.idle.inhibit_lid_switch = on;
                 });
                 sync(self);
+            }
+            KeepAwakeMenuWidgetInput::Sleep(ev) => {
+                sleep_section::handle(ev);
+                self.sleep.sync();
             }
         }
     }
@@ -338,6 +353,7 @@ fn sync(model: &KeepAwakeMenuWidgetModel) {
         active,
         &LidGuard::global().status(),
     ));
+    model.sleep.sync();
 }
 
 /// One duration tile button wired to `Activate`.

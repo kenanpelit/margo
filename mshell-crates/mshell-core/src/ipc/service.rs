@@ -194,6 +194,16 @@ impl IPCService {
             mshell_frame::timers::Command::parse(&action, &arg).map_err(fdo::Error::InvalidArgs)?;
         mshell_frame::timers::run(cmd).map_err(fdo::Error::InvalidArgs)
     }
+    /// `mshellctl sleep-timer start <minutes> | add <±minutes> | stop |
+    /// status | action <nothing|suspend|poweroff>` — the sleep timer of the
+    /// Keep Awake menu; returns the status line after the action.
+    async fn sleep_timer(&self, action: String, arg: String) -> fdo::Result<String> {
+        let cmd = mshell_frame::sleep_timer::plan::Command::parse(&action, &arg)
+            .map_err(fdo::Error::InvalidArgs)?;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(IPCCommand::Local(LocalCommand::SleepTimer(cmd, tx)))?;
+        rx.await.map_err(|_| no_reply())
+    }
     /// `mshellctl eyecare break|skip|reset|on|off|toggle|status` — drive the
     /// 20-20-20 reminder; returns the status line after the action.
     async fn eyecare(&self, action: String) -> fdo::Result<String> {

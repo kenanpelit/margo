@@ -29,6 +29,7 @@ mod osd;
 mod rss;
 mod screen_time;
 mod session;
+mod sleep_timer;
 mod social;
 mod system;
 mod theme;
@@ -47,6 +48,7 @@ pub use osd::*;
 pub use rss::*;
 pub use screen_time::*;
 pub use session::*;
+pub use sleep_timer::*;
 pub use social::*;
 pub use system::*;
 pub use theme::*;
@@ -104,6 +106,8 @@ pub struct Config {
     pub downloads: DownloadsConfig,
     /// Flatpak apps running without a window (pill + menu).
     pub flatpak_bg: FlatpakBgConfig,
+    /// Sleep timer (Keep Awake menu): end action + fade.
+    pub sleep_timer: SleepTimerConfig,
 }
 
 /// Transient state-change toasts — a small opaque corner card that auto-

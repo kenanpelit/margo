@@ -179,4 +179,10 @@ pub(super) enum LocalCommand {
         mshell_frame::eyecare::Command,
         tokio::sync::oneshot::Sender<String>,
     ),
+    /// `mshellctl sleep-timer <verb>` — drive the sleep timer; reply with
+    /// the resulting status line.
+    SleepTimer(
+        mshell_frame::sleep_timer::plan::Command,
+        tokio::sync::oneshot::Sender<String>,
+    ),
 }

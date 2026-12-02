@@ -28,6 +28,7 @@ pub mod rss;
 pub mod screen_corners;
 mod screen_time;
 mod shelf;
+pub mod sleep_timer;
 mod ssh;
 
 /// `mshellctl qr …`: the request the QR menu shows when it next opens, and

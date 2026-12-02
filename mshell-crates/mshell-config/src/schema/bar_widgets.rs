@@ -90,6 +90,9 @@ pub enum BarWidget {
     /// `mctl twilight status`.
     Twilight,
     KeepAwake,
+    /// Sleep timer — hidden while no timer runs; shows the minutes left
+    /// until the players are paused. Click opens the Keep Awake menu.
+    SleepTimer,
     /// Keybind cheatsheet pill — a keyboard glyph; click opens a
     /// searchable cheatsheet of every shortcut parsed live from
     /// margo's `config.conf` (`bind = …` lines, including `source`
@@ -229,6 +232,7 @@ impl BarWidget {
             BarWidget::DarkMode => "Dark Mode Toggle",
             BarWidget::Twilight => "Twilight (blue-light filter)",
             BarWidget::KeepAwake => "Keep Awake",
+            BarWidget::SleepTimer => "Sleep Timer",
             BarWidget::Keybinds => "Keyboard Shortcuts",
             BarWidget::SshSessions => "SSH Sessions",
             BarWidget::Usb => "USB Drives",
@@ -308,6 +312,7 @@ impl BarWidget {
             BarWidget::DarkMode,
             BarWidget::Twilight,
             BarWidget::KeepAwake,
+            BarWidget::SleepTimer,
             BarWidget::Keybinds,
             BarWidget::SshSessions,
             BarWidget::Usb,

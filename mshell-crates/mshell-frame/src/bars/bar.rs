@@ -1182,6 +1182,16 @@ impl BarModel {
                         }
                     }),
             ),
+            // The sleep timer is set in the Keep Awake menu.
+            BarWidget::SleepTimer => Box::new(
+                crate::bars::bar_widgets::sleep_timer::SleepTimerModel::builder()
+                    .launch(crate::bars::bar_widgets::sleep_timer::SleepTimerInit { orientation })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        crate::bars::bar_widgets::sleep_timer::SleepTimerOutput::Clicked => {
+                            BarOutput::KeepAwakeClicked
+                        }
+                    }),
+            ),
             BarWidget::KeyboardLayout => Box::new(
                 KeyboardLayoutModel::builder()
                     .launch(KeyboardLayoutInit { orientation })

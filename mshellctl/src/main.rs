@@ -79,6 +79,9 @@ async fn main() -> anyhow::Result<()> {
             println!("{status}");
         }
         Commands::Timer { command } => mshellctl::subcommands::timer::execute(command).await?,
+        Commands::SleepTimer { command } => {
+            mshellctl::subcommands::sleep_timer::execute(command).await?
+        }
         Commands::Eyecare { action } => {
             let status: String = shell().await?.eyecare(action.verb()).await?;
             println!("{status}");

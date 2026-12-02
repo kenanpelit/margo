@@ -28,6 +28,7 @@ pub trait Shell {
     fn game_mode_status(&self) -> zbus::Result<String>;
     fn pomodoro(&self, action: &str) -> zbus::Result<String>;
     fn timer(&self, action: &str, arg: &str) -> zbus::Result<String>;
+    fn sleep_timer(&self, action: &str, arg: &str) -> zbus::Result<String>;
     fn eyecare(&self, action: &str) -> zbus::Result<String>;
     fn dock_toggle(&self) -> zbus::Result<()>;
     fn dock_show(&self) -> zbus::Result<()>;

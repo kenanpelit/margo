@@ -247,6 +247,8 @@ pub(super) const SEARCH_ALIASES: &[(&str, &str)] = &[
     ("snooze", "widgets/alarmclock"),
     ("eye care", "widgets/eyecare"),
     ("screen time", "widgets/screen_time"),
+    ("sleep timer", "widgets/keep_awake"),
+    ("fall asleep", "widgets/keep_awake"),
     ("downloads", "widgets/downloads"),
     ("yt-dlp", "widgets/downloads"),
     ("media downloader", "widgets/downloads"),

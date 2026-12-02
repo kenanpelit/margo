@@ -59,6 +59,7 @@ pub(crate) mod scroller_ribbon;
 pub(crate) mod setup;
 pub(crate) mod shelf;
 pub(crate) mod shutdown;
+pub(crate) mod sleep_timer;
 pub(crate) mod ssh_sessions;
 pub(crate) mod sysstat;
 pub(crate) mod system_tray;

@@ -152,6 +152,14 @@ fn eyecare_parts() -> Vec<PagePart> {
     ]
 }
 
+/// Keep Awake: the sleep timer's options above the menu geometry.
+fn keep_awake_parts() -> Vec<PagePart> {
+    vec![
+        page_part!(crate::sleep_timer_settings::SleepTimerSettingsModel => crate::sleep_timer_settings::SleepTimerSettingsInit {}),
+        page_part!(WidgetMenuSettingsModel => WidgetMenuSettingsInit { kind: MenuKind::KeepAwake }),
+    ]
+}
+
 /// Screen Time: recording rules above the menu geometry.
 fn screen_time_parts() -> Vec<PagePart> {
     vec![
@@ -374,11 +382,12 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
         // the single home for weather config — there's no separate
         // top-level Weather entry.
         WidgetEntry::Weather,
-        WidgetEntry::Menu {
-            kind: MenuKind::KeepAwake,
+        // Keep Awake = the sleep timer above the menu geometry.
+        WidgetEntry::Composite {
             stack_name: "keep_awake",
             label: "Keep Awake",
             icon: "eye-symbolic",
+            parts: keep_awake_parts,
         },
         WidgetEntry::Menu {
             kind: MenuKind::Twilight,

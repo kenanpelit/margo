@@ -9,6 +9,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- **Sleep timer** (idea from community-plugins sleep_timer): a *Sleep
+  timer* section in the Keep Awake menu — presets 15 / 30 / 45 / 60 / 90
+  min, a live countdown with −5 / +5 min and Cancel, and what happens at the
+  end (`sleep_timer.end_action`: only pause, suspend — the default — or
+  power off). At the end every playing MPRIS / MPD player is paused; with
+  `sleep_timer.fade` (default on) their volume is lowered over the last
+  30 s and restored after the pause. A notification a minute before the end
+  offers *+10 min*. A running timer survives an mshell restart (deadline in
+  `$XDG_STATE_HOME/margo/sleep-timer.json`). New optional `SleepTimer` bar
+  pill (hidden while no timer runs), `mshellctl sleep-timer start 30 | add
+  ±N | stop | status | action <a>`, and Settings → Widgets → Keep Awake rows.
 - **AI Agents: Antigravity plan limits** (idea from community-plugins
   ai-usagebar): when Google's `agy` CLI is installed (PATH or
   `~/.local/bin`), the Agents pill, menu and mdash read its quota with

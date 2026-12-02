@@ -182,6 +182,29 @@ prints when it rings,
 prints one tab-separated line per timer (id, due, time left, label;
 the default).
 .TP
+.B sleep\-timer \fR[\fBstart\fR \fIMINUTES\fR | \fBadd\fR \fI\(+-MINUTES\fR | \fBstop\fR | \fBstatus\fR | \fBaction\fR \fIACTION\fR]
+The sleep timer of the Keep Awake menu: after
+.I MINUTES
+.RI ( 30 ,
+.IR 45m ,
+.IR 1h30m )
+every playing media player (MPRIS and MPD) is paused, then the end action
+runs:
+.IR nothing ,
+.I suspend
+(default) or
+.IR poweroff ,
+set with
+.B action
+and saved as \fIsleep_timer.end_action\fR.
+.B add
+moves the end (default +5 minutes); the deadline survives a shell restart
+.RI ( $XDG_STATE_HOME/margo/sleep\-timer.json ).
+Prints one status line, e.g.
+.IR "29:58 left, then pause + suspend"
+(default:
+.IR status ).
+.TP
 .B eyecare \fR[\fIbreak\fR | \fIskip\fR | \fIreset\fR | \fIon\fR | \fIoff\fR | \fItoggle\fR | \fIstatus\fR]
 The 20-20-20 eye-care reminder: every 20 minutes of screen time, look about
 6 m (20 ft) away for 20 seconds. Only time at the keyboard counts; stepping

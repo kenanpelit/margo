@@ -46,3 +46,25 @@
   border-radius: var(--radius-md);
   background-color: var(--surface-container);
 }
+
+// ── Sleep timer (section in the panel + optional pill) ────
+.sleep-timer-section {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container);
+}
+.sleep-timer-icon {
+  color: var(--primary);
+}
+.sleep-timer-status {
+  font-variant-numeric: tabular-nums;
+}
+.sleep-timer-bar-label {
+  font-size: var(--font-bar);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+.sleep-timer-bar-widget image {
+  color: var(--primary);
+}

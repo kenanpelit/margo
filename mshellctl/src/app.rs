@@ -22,6 +22,7 @@ use crate::subcommands::screen_record::ScreenRecordCommands;
 use crate::subcommands::screenshot::ScreenshotCommands;
 use crate::subcommands::session::SessionCommands;
 use crate::subcommands::settings::SettingsCommands;
+use crate::subcommands::sleep_timer::SleepTimerCommands;
 use crate::subcommands::theme::ThemeCommands;
 use crate::subcommands::timer::TimerCommands;
 use crate::subcommands::ufw::UfwCommands;
@@ -78,6 +79,7 @@ SESSION & NOTIFICATIONS
 FOCUS & BREAKS
   pomodoro        Pomodoro timer — toggle / start / pause / skip / reset / status
   timer           One-line timers & reminders — add / list / cancel / clear
+  sleep-timer     Sleep timer — start / add / stop / status / action
   eyecare         20-20-20 eye breaks — break / skip / reset / on / off / status
 
 CAPTURE
@@ -325,6 +327,13 @@ pub enum Commands {
     Timer {
         #[command(subcommand)]
         command: Option<TimerCommands>,
+    },
+    /// Sleep timer: pause every media player after N minutes, then the end
+    /// action (nothing / suspend / power off; `sleep_timer.end_action`).
+    /// Also in the Keep Awake menu. Bare `sleep-timer` prints the status.
+    SleepTimer {
+        #[command(subcommand)]
+        command: Option<SleepTimerCommands>,
     },
     /// 20-20-20 eye-care reminder — every 20 minutes of screen time, look
     /// ~6 m away for 20 seconds. Prints the status line after the action
