@@ -794,7 +794,15 @@ pub(crate) fn spawn_remove_all(drives: Vec<Drive>) {
         for d in drives {
             match safely_remove(&d).await {
                 Ok(()) => report("Safe to remove", Ok(format!("{} can be unplugged", d.name))),
-                Err(e) => report(&format!("Couldn't remove {}", d.name), Err(error_text(&e))),
+                Err(e) => {
+                    let mounts = d
+                        .volumes
+                        .iter()
+                        .flat_map(|v| v.mount_points.iter().cloned())
+                        .collect();
+                    let why = explain_error(&e, mounts).await;
+                    report(&format!("Couldn't remove {}", d.name), Err(why));
+                }
             }
         }
     });
@@ -812,6 +820,94 @@ pub(crate) fn error_text(e: &zbus::Error) -> String {
             .to_string(),
         other => other.to_string(),
     }
+}
+
+/// Most processes named in a "still in use" toast; the rest are counted.
+const MAX_HOLDERS: usize = 3;
+
+/// udisks refused because a filesystem is in use (`DeviceBusy`, or the
+/// kernel's "target is busy").
+fn is_busy(e: &zbus::Error) -> bool {
+    let text = match e {
+        zbus::Error::MethodError(name, msg, _) => {
+            format!("{} {}", name.as_str(), msg.as_deref().unwrap_or(""))
+        }
+        other => other.to_string(),
+    };
+    text.contains("DeviceBusy") || text.to_ascii_lowercase().contains("target is busy")
+}
+
+/// Is `target` (a `/proc/<pid>/…` link target) `mount` or inside it?
+fn on_mount(target: &std::path::Path, mount: &str) -> bool {
+    let mount = mount.trim_end_matches('/');
+    !mount.is_empty() && (target == std::path::Path::new(mount) || target.starts_with(mount))
+}
+
+/// The processes under `proc_root` whose working directory, root,
+/// executable or an open file lies on one of `mounts`, as
+/// `"name (PID n)"`, plus how many more there were past [`MAX_HOLDERS`].
+/// Only the user's own processes are readable, which is where a forgotten
+/// terminal or player lives; others are skipped silently.
+fn holders_in(proc_root: &std::path::Path, mounts: &[String]) -> (Vec<String>, usize) {
+    let Ok(entries) = std::fs::read_dir(proc_root) else {
+        return (Vec::new(), 0);
+    };
+    let mut pids: Vec<u32> = entries
+        .flatten()
+        .filter_map(|e| e.file_name().to_str()?.parse().ok())
+        .collect();
+    pids.sort_unstable();
+    let own = std::process::id();
+    let held = |link: std::path::PathBuf| {
+        std::fs::read_link(link).is_ok_and(|t| mounts.iter().any(|m| on_mount(&t, m)))
+    };
+    let (mut names, mut extra) = (Vec::new(), 0);
+    for pid in pids.into_iter().filter(|p| *p != own) {
+        let dir = proc_root.join(pid.to_string());
+        let holds = ["cwd", "root", "exe"].iter().any(|l| held(dir.join(l)))
+            || std::fs::read_dir(dir.join("fd"))
+                .map(|fds| fds.flatten().any(|fd| held(fd.path())))
+                .unwrap_or(false);
+        if !holds {
+            continue;
+        }
+        let name = std::fs::read_to_string(dir.join("comm")).unwrap_or_default();
+        let name = name.trim();
+        if name.is_empty() {
+            continue;
+        }
+        if names.len() < MAX_HOLDERS {
+            names.push(format!("{name} (PID {pid})"));
+        } else {
+            extra += 1;
+        }
+    }
+    (names, extra)
+}
+
+/// The busy message, naming who holds the drive.
+fn busy_text(holders: &[String], extra: usize) -> Option<String> {
+    if holders.is_empty() {
+        return None;
+    }
+    let mut who = holders.join(", ");
+    if extra > 0 {
+        who.push_str(&format!(" and {extra} more"));
+    }
+    Some(format!("In use by {who} — close them and try again"))
+}
+
+/// [`error_text`], but a busy filesystem names the processes that keep it
+/// in use (looked up only after such a failure, off the main loop).
+pub(crate) async fn explain_error(e: &zbus::Error, mounts: Vec<String>) -> String {
+    if !is_busy(e) || mounts.is_empty() {
+        return error_text(e);
+    }
+    let found =
+        tokio::task::spawn_blocking(move || holders_in(std::path::Path::new("/proc"), &mounts))
+            .await
+            .unwrap_or_default();
+    busy_text(&found.0, found.1).unwrap_or_else(|| error_text(e))
 }
 
 /// Toast the outcome of a user action.
@@ -843,6 +939,131 @@ mod tests {
 
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn busy_errors_are_told_from_other_failures() {
+        let busy = zbus::Error::MethodError(
+            zbus::names::OwnedErrorName::try_from("org.freedesktop.UDisks2.Error.DeviceBusy")
+                .unwrap(),
+            Some("Error unmounting /dev/sdb1: target is busy".into()),
+            zbus::message::Message::method_call("/", "x")
+                .unwrap()
+                .build(&())
+                .unwrap(),
+        );
+        assert!(is_busy(&busy));
+        let refused = zbus::Error::MethodError(
+            zbus::names::OwnedErrorName::try_from("org.freedesktop.UDisks2.Error.NotAuthorized")
+                .unwrap(),
+            Some("Not authorized to perform operation".into()),
+            zbus::message::Message::method_call("/", "x")
+                .unwrap()
+                .build(&())
+                .unwrap(),
+        );
+        assert!(!is_busy(&refused));
+    }
+
+    #[test]
+    fn a_link_is_on_a_mount_only_inside_it() {
+        let m = "/run/media/k/USB";
+        assert!(on_mount(std::path::Path::new("/run/media/k/USB"), m));
+        assert!(on_mount(
+            std::path::Path::new("/run/media/k/USB/a/b.mp3"),
+            m
+        ));
+        assert!(on_mount(
+            std::path::Path::new("/run/media/k/USB/x"),
+            "/run/media/k/USB/"
+        ));
+        // A sibling whose name starts the same is not on it.
+        assert!(!on_mount(std::path::Path::new("/run/media/k/USB2/x"), m));
+        assert!(!on_mount(std::path::Path::new("/home/k"), m));
+        assert!(!on_mount(std::path::Path::new("/x"), ""));
+    }
+
+    /// A fake `/proc`: pid dirs with `comm` and `cwd` / `fd/*` symlinks.
+    fn fake_proc(entries: &[(u32, &str, Option<&str>, &[&str])]) -> tempfile::TempDir {
+        let root = tempfile::tempdir().unwrap();
+        for (pid, comm, cwd, fds) in entries {
+            let d = root.path().join(pid.to_string());
+            std::fs::create_dir_all(d.join("fd")).unwrap();
+            std::fs::write(d.join("comm"), format!("{comm}\n")).unwrap();
+            if let Some(c) = cwd {
+                std::os::unix::fs::symlink(c, d.join("cwd")).unwrap();
+            }
+            for (i, f) in fds.iter().enumerate() {
+                std::os::unix::fs::symlink(f, d.join("fd").join(i.to_string())).unwrap();
+            }
+        }
+        std::fs::create_dir_all(root.path().join("self")).unwrap();
+        root
+    }
+
+    #[test]
+    fn holders_are_the_processes_with_a_cwd_or_file_on_the_drive() {
+        let m = vec!["/run/media/k/USB".to_string()];
+        let proc_ = fake_proc(&[
+            (4242, "zsh", Some("/run/media/k/USB/photos"), &[]),
+            (
+                77,
+                "mpv",
+                Some("/home/k"),
+                &["/dev/null", "/run/media/k/USB/song.flac"],
+            ),
+            (5, "bash", Some("/home/k"), &["/run/media/k/USB2/x"]),
+        ]);
+        let (names, extra) = holders_in(proc_.path(), &m);
+        assert_eq!(names, ["mpv (PID 77)", "zsh (PID 4242)"]);
+        assert_eq!(extra, 0);
+        assert_eq!(
+            busy_text(&names, extra).unwrap(),
+            "In use by mpv (PID 77), zsh (PID 4242) — close them and try again"
+        );
+    }
+
+    #[test]
+    fn a_real_process_sitting_in_a_folder_is_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut child = std::process::Command::new("sleep")
+            .arg("30")
+            .current_dir(dir.path())
+            .spawn()
+            .unwrap();
+        let mount = dir
+            .path()
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let (names, _) = holders_in(std::path::Path::new("/proc"), &[mount]);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert!(
+            names.contains(&format!("sleep (PID {})", child.id())),
+            "{names:?}"
+        );
+    }
+
+    #[test]
+    fn more_than_three_holders_are_counted() {
+        let m = vec!["/mnt/u".to_string()];
+        let proc_ = fake_proc(&[
+            (1, "a", Some("/mnt/u"), &[]),
+            (2, "b", Some("/mnt/u"), &[]),
+            (3, "c", Some("/mnt/u"), &[]),
+            (4, "d", Some("/mnt/u"), &[]),
+            (5, "e", Some("/mnt/u/x"), &[]),
+        ]);
+        let (names, extra) = holders_in(proc_.path(), &m);
+        assert_eq!((names.len(), extra), (3, 2));
+        assert!(busy_text(&names, extra).unwrap().contains("and 2 more"));
+        assert_eq!(busy_text(&[], 0), None);
+        assert_eq!(
+            holders_in(std::path::Path::new("/nonexistent"), &m),
+            (Vec::new(), 0)
+        );
+    }
 
     #[test]
     fn match_rules_skip_smart_updates() {

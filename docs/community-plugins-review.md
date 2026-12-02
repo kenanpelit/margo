@@ -271,7 +271,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **umbriel-displays** — ours: mshell-settings/src/monitors_settings.rs + monitors_arrange.rs — Umbriel-only; our monitors page has drag arrangement map, mode/refresh/rotation/scale with confirm-revert.
 - **umbriel-monitor-control** — ours: mshell-settings/src/monitors_arrange.rs — Umbriel-only; arrangement left/right/above/below + rotation already native.
 - **umbriel-submap** — ours: bar_widgets/keymode.rs + mshell-osd toast_producer (toasts.keymode) — Keymode pill hidden in default mode plus change toast is the margo equivalent.
-- **usb-manager** — ours: bar_widgets/usb.rs + menus/usb + crate::removable_drives — Native port: mount/open, LUKS, safe-remove, auto-hide, right-click eject all; read-only fallback when the kernel refuses read-write (dirty NTFS) ported 2026-11-21.
+- **usb-manager** — ours: bar_widgets/usb.rs + menus/usb + crate::removable_drives — Native port: mount/open, LUKS, safe-remove, auto-hide, right-click eject all; read-only fallback when the kernel refuses read-write (dirty NTFS) ported 2026-11-21; busy-drive toast names the holding processes (/proc walk) ported 2026-12-02.
 - **usbeehive** — ours: menus/power/usb_c_power.rs — USB-C PD role/wattage read natively from sysfs typec; connected-USB-device list is not useful enough to add.
 - **visualizerp** — ours: bar_widgets/audio_visualizer.rs (cava spectrum) — Bar visualizer exists; phase-locked oscilloscope needs a C PipeWire helper — cosmetic alternative, not worth it.
 - **web-launcher** — ours: mshell-launcher/src/providers/websearch.rs (favourite sites `web`) — Favourite-sites mode already in websearch provider.

@@ -158,9 +158,10 @@ impl Component for UsbMenuWidgetModel {
                 relm4::spawn(async move {
                     let Some(fs) = v.fs_path.clone() else { return };
                     if let Err(e) = removable_drives::unmount(&fs).await {
+                        let why = removable_drives::explain_error(&e, v.mount_points.clone()).await;
                         removable_drives::report(
                             &format!("Couldn't unmount {}", v.title()),
-                            Err(removable_drives::error_text(&e)),
+                            Err(why),
                         );
                     }
                 });
@@ -190,10 +191,8 @@ impl Component for UsbMenuWidgetModel {
             UsbMenuWidgetInput::Lock(v) => {
                 relm4::spawn(async move {
                     if let Err(e) = removable_drives::lock(&v).await {
-                        removable_drives::report(
-                            &format!("Couldn't lock {}", v.title()),
-                            Err(removable_drives::error_text(&e)),
-                        );
+                        let why = removable_drives::explain_error(&e, v.mount_points.clone()).await;
+                        removable_drives::report(&format!("Couldn't lock {}", v.title()), Err(why));
                     }
                 });
             }
