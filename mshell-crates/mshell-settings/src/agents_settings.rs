@@ -7,8 +7,8 @@ use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
-    AgentsAskTarget, AgentsConfig, AgentsCurrency, BarWidgetsStoreFields, BarsStoreFields,
-    ConfigStoreFields,
+    AgentsAntigravityGroups, AgentsAskTarget, AgentsConfig, AgentsCurrency, BarWidgetsStoreFields,
+    BarsStoreFields, ConfigStoreFields,
 };
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
@@ -18,6 +18,7 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 pub(crate) struct AgentsSettingsModel {
     cfg: AgentsConfig,
     currencies: gtk::StringList,
+    agy_groups: gtk::StringList,
     models: gtk::StringList,
     targets: gtk::StringList,
     _effects: EffectScope,
@@ -29,6 +30,7 @@ pub(crate) enum AgentsSettingsInput {
     NotifyFinished(bool),
     ConfigDirs(String),
     Currency(u32),
+    AntigravityGroups(u32),
     PillPace(bool),
     AskModel(u32),
     AskWeb(bool),
@@ -58,6 +60,12 @@ const MODELS: [(&str, &str); 4] = [
 const TARGETS: [(AgentsAskTarget, &str); 2] = [
     (AgentsAskTarget::Terminal, "New terminal"),
     (AgentsAskTarget::Tmux, "New tmux window"),
+];
+
+const AGY_GROUPS: [(AgentsAntigravityGroups, &str); 3] = [
+    (AgentsAntigravityGroups::All, "All groups"),
+    (AgentsAntigravityGroups::Gemini, "Gemini"),
+    (AgentsAntigravityGroups::ClaudeGpt, "Claude & GPT"),
 ];
 
 const CURRENCIES: [(AgentsCurrency, &str); 2] = [
@@ -174,6 +182,22 @@ impl Component for AgentsSettingsModel {
                             } @currency_handler,
                         },
                     },
+
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Antigravity models" },
+                        #[template_child] desc { set_label: "Which Antigravity model groups the pill and the Usage page show, when the agy CLI is installed." },
+                        gtk::DropDown {
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&model.agy_groups),
+                            #[watch]
+                            #[block_signal(agy_groups_handler)]
+                            set_selected: AGY_GROUPS.iter().position(|(g, _)| *g == model.cfg.antigravity_groups).unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |d| {
+                                sender.input(AgentsSettingsInput::AntigravityGroups(d.selected()));
+                            } @agy_groups_handler,
+                        },
+                    },
                 },
 
                 gtk::Label {
@@ -267,6 +291,7 @@ impl Component for AgentsSettingsModel {
             sc.input(AgentsSettingsInput::Effect(c));
         });
         let currencies = gtk::StringList::new(&CURRENCIES.map(|(_, l)| l));
+        let agy_groups = gtk::StringList::new(&AGY_GROUPS.map(|(_, l)| l));
         let models = gtk::StringList::new(&MODELS.map(|(_, l)| l));
         let targets = gtk::StringList::new(&TARGETS.map(|(_, l)| l));
         let model = AgentsSettingsModel {
@@ -277,6 +302,7 @@ impl Component for AgentsSettingsModel {
                 .agents()
                 .get_untracked(),
             currencies,
+            agy_groups,
             models,
             targets,
             _effects: effects,
@@ -303,6 +329,11 @@ impl Component for AgentsSettingsModel {
             AgentsSettingsInput::Currency(i) => {
                 if let Some((c, _)) = CURRENCIES.get(i as usize).copied() {
                     set(Box::new(move |a| a.currency = c));
+                }
+            }
+            AgentsSettingsInput::AntigravityGroups(i) => {
+                if let Some((g, _)) = AGY_GROUPS.get(i as usize).copied() {
+                    set(Box::new(move |a| a.antigravity_groups = g));
                 }
             }
             AgentsSettingsInput::PillPace(v) => set(Box::new(move |a| a.pill_pace = v)),

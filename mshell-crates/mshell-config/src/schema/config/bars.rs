@@ -869,6 +869,8 @@ pub struct AgentsConfig {
     pub claude_config_dirs: Vec<String>,
     /// Currency of the cost estimates (EUR converts at the day's ECB rate).
     pub currency: AgentsCurrency,
+    /// Which Antigravity model groups (from `agy /quota`) to show.
+    pub antigravity_groups: AgentsAntigravityGroups,
     /// Show the pace beside the pill's percentage: `↑12` = twelve points
     /// over where the elapsed share of the window would put it, `↓8` under.
     pub pill_pace: bool,
@@ -892,6 +894,7 @@ impl Default for AgentsConfig {
             notify_finished: false,
             claude_config_dirs: Vec::new(),
             currency: AgentsCurrency::default(),
+            antigravity_groups: AgentsAntigravityGroups::default(),
             pill_pace: false,
             ask_model: default_ask_model(),
             ask_web: false,
@@ -945,6 +948,34 @@ pub enum AgentsCurrency {
 }
 
 impl PatchField for AgentsCurrency {
+    fn patch_field(
+        &mut self,
+        new: Self,
+        path: &StorePath,
+        notify: &mut dyn FnMut(&StorePath),
+        _keys: Option<&KeyMap>,
+    ) {
+        if *self != new {
+            *self = new;
+            notify(path);
+        }
+    }
+}
+
+/// Which Antigravity model groups the AI Agents pill and menu show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentsAntigravityGroups {
+    /// Every group agy reports.
+    #[default]
+    All,
+    /// Only the Gemini models.
+    Gemini,
+    /// Only the third-party models (Claude and GPT).
+    ClaudeGpt,
+}
+
+impl PatchField for AgentsAntigravityGroups {
     fn patch_field(
         &mut self,
         new: Self,
@@ -1281,10 +1312,13 @@ mod agents_config_tests {
         assert_eq!(c.ask_timeout_s, 120);
         assert_eq!(c.ask_target, AgentsAskTarget::Terminal);
         assert_eq!(c.currency, AgentsCurrency::Usd);
+        assert_eq!(c.antigravity_groups, AgentsAntigravityGroups::All);
         let c: AgentsConfig = yaml_serde::from_str(
             "currency: eur\nask_target: tmux\nclaude_config_dirs: [~/.claude-work]",
         )
         .unwrap();
+        let g: AgentsConfig = yaml_serde::from_str("antigravity_groups: claude_gpt").unwrap();
+        assert_eq!(g.antigravity_groups, AgentsAntigravityGroups::ClaudeGpt);
         assert_eq!(
             (c.currency, c.ask_target, c.claude_config_dirs),
             (

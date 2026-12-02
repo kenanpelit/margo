@@ -215,10 +215,15 @@ fn probe_blocking(force: bool) -> UsageSnapshot {
             force,
             || antigravity::fetch(&agy, now),
         );
-        st.antigravity
+        let mut l = st
+            .antigravity
             .limits
             .clone()
-            .unwrap_or_else(|| empty_limits(Provider::Antigravity))
+            .unwrap_or_else(|| empty_limits(Provider::Antigravity));
+        if let Some(u) = l.usage.as_mut() {
+            antigravity::filter_groups(u, settings::current().antigravity_groups);
+        }
+        l
     });
 
     // Sample only a reading fetched on this tick; re-sampling a cached one

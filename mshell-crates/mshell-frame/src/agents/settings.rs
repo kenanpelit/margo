@@ -7,7 +7,8 @@ use super::pricing::Currency;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
-    AgentsConfig, AgentsCurrency, BarWidgetsStoreFields, BarsStoreFields, ConfigStoreFields,
+    AgentsAntigravityGroups, AgentsConfig, AgentsCurrency, BarWidgetsStoreFields, BarsStoreFields,
+    ConfigStoreFields,
 };
 use reactive_graph::prelude::Get;
 use std::sync::{LazyLock, RwLock};
@@ -17,6 +18,7 @@ pub(crate) struct AgentSettings {
     pub(crate) notify_waiting: bool,
     pub(crate) notify_finished: bool,
     pub(crate) currency: Currency,
+    pub(crate) antigravity_groups: AgentsAntigravityGroups,
 }
 
 static SETTINGS: LazyLock<RwLock<AgentSettings>> = LazyLock::new(RwLock::default);
@@ -38,6 +40,7 @@ fn apply(c: &AgentsConfig) {
                 AgentsCurrency::Usd => Currency::Usd,
                 AgentsCurrency::Eur => Currency::Eur,
             },
+            antigravity_groups: c.antigravity_groups,
         };
     }
     super::accounts::set_configured(c.claude_config_dirs.clone());

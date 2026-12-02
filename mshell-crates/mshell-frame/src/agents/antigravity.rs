@@ -13,6 +13,7 @@ use super::limits::{
     DAY_MS, HOUR_MS, LimitWindow, LimitsError, PlanUsage, Provider, Severity, WindowKind,
     parse_iso_ms,
 };
+use mshell_config::schema::config::AgentsAntigravityGroups;
 use serde_json::Value;
 use std::io::Read;
 use std::path::PathBuf;
@@ -226,6 +227,20 @@ fn bucket_window(group: &str, b: &Value) -> Option<LimitWindow> {
     })
 }
 
+/// Keep only the windows of the groups `filter` asks for. A window's
+/// label starts with its group ("Gemini · Weekly", "Claude & GPT · 5-hour").
+pub(crate) fn filter_groups(usage: &mut PlanUsage, filter: AgentsAntigravityGroups) {
+    let third_party = |label: &str| {
+        let group = label.split(" · ").next().unwrap_or(label);
+        group.contains("Claude") || group.contains("GPT")
+    };
+    match filter {
+        AgentsAntigravityGroups::All => {}
+        AgentsAntigravityGroups::Gemini => usage.windows.retain(|w| !third_party(&w.label)),
+        AgentsAntigravityGroups::ClaudeGpt => usage.windows.retain(|w| third_party(&w.label)),
+    }
+}
+
 /// Parse the `--output-format json` reply of `agy -p /quota`.
 pub(crate) fn parse_quota(body: &str, _now_ms: i64) -> Result<PlanUsage, LimitsError> {
     let v: Value = serde_json::from_str(body).map_err(|e| LimitsError::Parse(e.to_string()))?;
@@ -348,6 +363,25 @@ mod tests {
             )
             .unwrap_err(),
             LimitsError::Command("no local server found".into())
+        );
+    }
+
+    #[test]
+    fn the_group_filter_keeps_the_chosen_groups() {
+        let all = parse_quota(SAMPLE, 0).unwrap();
+        let labels = |g| {
+            let mut u = all.clone();
+            filter_groups(&mut u, g);
+            u.windows.into_iter().map(|w| w.label).collect::<Vec<_>>()
+        };
+        assert_eq!(labels(AgentsAntigravityGroups::All).len(), 4);
+        assert_eq!(
+            labels(AgentsAntigravityGroups::Gemini),
+            ["Gemini · Weekly", "Gemini · 5-hour"]
+        );
+        assert_eq!(
+            labels(AgentsAntigravityGroups::ClaudeGpt),
+            ["Claude & GPT · Weekly", "Claude & GPT · 5-hour"]
         );
     }
 

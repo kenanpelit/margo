@@ -19,6 +19,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   a group never used shows no reset. Its card carries the Antigravity mark
   (Lobe Icons, MIT); a sign-out or a failed run is shown on the card,
   keeping the last reading dimmed. mshell never touches agy's sign-in.
+  Settings → Widgets → AI Agents → *Antigravity models* (`antigravity_groups`:
+  `all` / `gemini` / `claude_gpt`, idea from community-plugins headroom)
+  shows only the chosen groups.
 
 ### Changed
 
@@ -36,9 +39,6 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
-- **Lyrics, wrong song from the lrclib search** (community-plugins lyrics
-  1.8.0): when the exact lookup misses, the fuzzy search no longer takes
-  the first synced hit whatever it is — a hit must match the artist (when
 - **USB drives, "Device is busy" now says who** (community-plugins
   usb-manager): when unmount, lock or safe removal fails because the drive
   is in use, the toast names the processes that keep it busy — e.g.
@@ -47,6 +47,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   files in `/proc` (your own processes; others fall back to the old
   message). Looked up only after such a failure.
 
+- **Lyrics, wrong song from the lrclib search** (community-plugins lyrics
+  1.8.0): when the exact lookup misses, the fuzzy search no longer takes
+  the first synced hit whatever it is — a hit must match the artist (when
   both name one) and be within 10 s of the track's length; synced hits go
   first, then the closest length, and a hit whose lyrics don't parse gives
   way to the next. No matching hit = no lyrics instead of another song's.
