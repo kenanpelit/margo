@@ -167,6 +167,7 @@ pub(crate) enum MenuType {
     /// `usb` bar pill's panel — removable drives (udisks2).
     Usb,
     Shelf,
+    Storage,
     FlatpakBackground,
     Downloads,
     ScreenTime,
@@ -690,6 +691,12 @@ impl Component for MenuModel {
                 effect_widgets!(effects, base_config, sender, shelf_menu);
                 effect_min_width!(effects, base_config, sender, shelf_menu);
                 effect_max_height!(effects, base_config, sender, shelf_menu);
+            }
+            MenuType::Storage => {
+                css_class = "quick-settings-menu storage-menu".to_string();
+                effect_widgets!(effects, base_config, sender, storage_menu);
+                effect_min_width!(effects, base_config, sender, storage_menu);
+                effect_max_height!(effects, base_config, sender, storage_menu);
             }
             MenuType::FlatpakBackground => {
                 css_class = "quick-settings-menu flatpak-bg-menu".to_string();

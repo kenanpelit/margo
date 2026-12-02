@@ -88,6 +88,7 @@ impl Frame {
                 BarOutput::SshSessionsClicked => FrameInput::ToggleMenu(MenuId::SshSessions),
                 BarOutput::UsbClicked => FrameInput::ToggleMenu(MenuId::Usb),
                 BarOutput::ShelfClicked => FrameInput::ToggleMenu(MenuId::Shelf),
+                BarOutput::StorageClicked => FrameInput::ToggleMenu(MenuId::Storage),
                 BarOutput::FlatpakBackgroundClicked => {
                     FrameInput::ToggleMenu(MenuId::FlatpakBackground)
                 }

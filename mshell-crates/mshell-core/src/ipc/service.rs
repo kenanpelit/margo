@@ -535,6 +535,12 @@ impl IPCService {
     async fn shelf(&self) -> fdo::Result<()> {
         self.send(IPCCommand::Menu(mshell_frame::frame::MenuId::Shelf, false))
     }
+    async fn storage(&self) -> fdo::Result<()> {
+        self.send(IPCCommand::Menu(
+            mshell_frame::frame::MenuId::Storage,
+            false,
+        ))
+    }
     async fn flatpak_bg(&self) -> fdo::Result<()> {
         self.send(IPCCommand::Menu(
             mshell_frame::frame::MenuId::FlatpakBackground,

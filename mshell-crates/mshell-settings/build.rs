@@ -80,6 +80,7 @@ const PAGES: &[(&str, &[&str])] = &[
     ("widgets/alarmclock", &["pomodoro_settings.rs"]),
     ("widgets/eyecare", &["eyecare_settings.rs"]),
     ("widgets/keep_awake", &["sleep_timer_settings.rs"]),
+    ("widgets/storage", &["storage_settings.rs"]),
     ("widgets/clock", &["world_clock_settings.rs"]),
     ("widgets/cpu_dashboard", &["cpu_dashboard_pill_settings.rs"]),
 ];

@@ -54,6 +54,7 @@ pub(crate) mod session;
 pub(crate) mod shelf;
 pub(crate) mod spacer;
 pub(crate) mod ssh_sessions;
+pub(crate) mod storage;
 pub(crate) mod system_status;
 pub(crate) mod system_update;
 pub(crate) mod theme_picker;

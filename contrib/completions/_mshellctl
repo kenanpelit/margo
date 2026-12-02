@@ -274,6 +274,12 @@ _arguments "${_arguments_options[@]}" : \
 '--help[Print help]' \
 && ret=0
 ;;
+(storage)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
 (flatpak-background)
 _arguments "${_arguments_options[@]}" : \
 '-h[Print help]' \
@@ -649,6 +655,10 @@ _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
 (shelf)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(storage)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -4185,6 +4195,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
+(storage)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
 (flatpak-background)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -6823,6 +6837,7 @@ _mshellctl__subcmd__help__subcmd__menu_commands() {
 'ssh-sessions:Toggle the SSH Sessions menu (searchable ~/.ssh/config host list)' \
 'usb:Toggle the USB Drives menu (removable drives\: mount, unlock, safe removal)' \
 'shelf:Toggle the Shelf menu (files held to drag into other apps)' \
+'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
@@ -7108,6 +7123,11 @@ _mshellctl__subcmd__help__subcmd__menu__subcmd__shelf_commands() {
 _mshellctl__subcmd__help__subcmd__menu__subcmd__ssh-sessions_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl help menu ssh-sessions commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__storage_commands] )) ||
+_mshellctl__subcmd__help__subcmd__menu__subcmd__storage_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl help menu storage commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__system-update_commands] )) ||
 _mshellctl__subcmd__help__subcmd__menu__subcmd__system-update_commands() {
@@ -8335,6 +8355,7 @@ _mshellctl__subcmd__menu_commands() {
 'ssh-sessions:Toggle the SSH Sessions menu (searchable ~/.ssh/config host list)' \
 'usb:Toggle the USB Drives menu (removable drives\: mount, unlock, safe removal)' \
 'shelf:Toggle the Shelf menu (files held to drag into other apps)' \
+'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
@@ -8482,6 +8503,7 @@ _mshellctl__subcmd__menu__subcmd__help_commands() {
 'ssh-sessions:Toggle the SSH Sessions menu (searchable ~/.ssh/config host list)' \
 'usb:Toggle the USB Drives menu (removable drives\: mount, unlock, safe removal)' \
 'shelf:Toggle the Shelf menu (files held to drag into other apps)' \
+'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
@@ -8773,6 +8795,11 @@ _mshellctl__subcmd__menu__subcmd__help__subcmd__shelf_commands() {
 _mshellctl__subcmd__menu__subcmd__help__subcmd__ssh-sessions_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu help ssh-sessions commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__storage_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__help__subcmd__storage_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu help storage commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__system-update_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__help__subcmd__system-update_commands() {
@@ -9069,6 +9096,11 @@ _mshellctl__subcmd__menu__subcmd__shelf_commands() {
 _mshellctl__subcmd__menu__subcmd__ssh-sessions_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu ssh-sessions commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__menu__subcmd__storage_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__storage_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu storage commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__system-update_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__system-update_commands() {

@@ -128,6 +128,9 @@ use crate::menus::menu_widgets::spacer::{SpacerInit, SpacerModel};
 use crate::menus::menu_widgets::ssh_sessions::ssh_sessions_menu_widget::{
     SshSessionsMenuWidgetInit, SshSessionsMenuWidgetModel,
 };
+use crate::menus::menu_widgets::storage::storage_menu_widget::{
+    StorageMenuWidgetInit, StorageMenuWidgetModel,
+};
 use crate::menus::menu_widgets::system_status::{SystemStatusInit, SystemStatusModel};
 use crate::menus::menu_widgets::system_update::system_update_menu_widget::{
     SystemUpdateMenuWidgetInit, SystemUpdateMenuWidgetModel, SystemUpdateMenuWidgetOutput,
@@ -299,6 +302,11 @@ pub fn build_widget(
         MenuWidget::Shelf => Box::new(
             ShelfMenuWidgetModel::builder()
                 .launch(ShelfMenuWidgetInit {})
+                .detach(),
+        ),
+        MenuWidget::Storage => Box::new(
+            StorageMenuWidgetModel::builder()
+                .launch(StorageMenuWidgetInit {})
                 .detach(),
         ),
         MenuWidget::FlatpakBackground => Box::new(

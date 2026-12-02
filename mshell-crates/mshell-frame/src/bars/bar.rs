@@ -59,6 +59,7 @@ use crate::bars::bar_widgets::setup::{SetupInit, SetupModel, SetupOutput};
 use crate::bars::bar_widgets::shelf::{ShelfInit, ShelfModel, ShelfOutput};
 use crate::bars::bar_widgets::shutdown::{ShutdownInit, ShutdownModel};
 use crate::bars::bar_widgets::ssh_sessions::{SshSessionsInit, SshSessionsModel};
+use crate::bars::bar_widgets::storage::{StorageInit, StorageModel, StorageOutput};
 use crate::bars::bar_widgets::system_tray::{SystemTrayInit, SystemTrayModel};
 use crate::bars::bar_widgets::system_update::{SystemUpdateInit, SystemUpdateModel};
 use crate::bars::bar_widgets::translate::{TranslateInit, TranslateModel, TranslateOutput};
@@ -251,6 +252,7 @@ pub(crate) enum BarOutput {
     SshSessionsClicked,
     UsbClicked,
     ShelfClicked,
+    StorageClicked,
     FlatpakBackgroundClicked,
     DownloadsClicked,
     ScreenTimeClicked,
@@ -1295,6 +1297,13 @@ impl BarModel {
                     .launch(ShelfInit { orientation })
                     .forward(sender.output_sender(), |msg| match msg {
                         ShelfOutput::Clicked => BarOutput::ShelfClicked,
+                    }),
+            ),
+            BarWidget::Storage => Box::new(
+                StorageModel::builder()
+                    .launch(StorageInit { orientation })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        StorageOutput::Clicked => BarOutput::StorageClicked,
                     }),
             ),
             BarWidget::FlatpakBackground => Box::new(

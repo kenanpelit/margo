@@ -65,4 +65,9 @@ pub(super) fn push_background_hooks(effects: &mut EffectScope) {
     effects.push(move |_| {
         crate::screen_time::configure(&config_manager().config().screen_time().get());
     });
+
+    // Low-space warning: one statvfs per watched mount every 10 minutes.
+    effects.push(move |_| {
+        crate::storage::configure(&config_manager().config().storage().get());
+    });
 }

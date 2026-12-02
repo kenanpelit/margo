@@ -30,6 +30,7 @@ mod screen_time;
 mod shelf;
 pub mod sleep_timer;
 mod ssh;
+mod storage;
 
 /// `mshellctl qr …`: the request the QR menu shows when it next opens, and
 /// the bus-argument validator. The IPC handler queues it, then opens the

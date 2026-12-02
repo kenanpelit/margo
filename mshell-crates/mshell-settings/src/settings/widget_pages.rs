@@ -160,6 +160,14 @@ fn keep_awake_parts() -> Vec<PagePart> {
     ]
 }
 
+/// Storage: the low-space warning and pill tint above the menu geometry.
+fn storage_parts() -> Vec<PagePart> {
+    vec![
+        page_part!(crate::storage_settings::StorageSettingsModel => crate::storage_settings::StorageSettingsInit {}),
+        page_part!(WidgetMenuSettingsModel => WidgetMenuSettingsInit { kind: MenuKind::Storage }),
+    ]
+}
+
 /// Screen Time: recording rules above the menu geometry.
 fn screen_time_parts() -> Vec<PagePart> {
     vec![
@@ -431,6 +439,12 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
             stack_name: "shelf",
             label: "Shelf",
             icon: "folder-download-symbolic",
+        },
+        WidgetEntry::Composite {
+            stack_name: "storage",
+            label: "Storage",
+            icon: "drive-harddisk-symbolic",
+            parts: storage_parts,
         },
         WidgetEntry::Menu {
             kind: MenuKind::FlatpakBackground,

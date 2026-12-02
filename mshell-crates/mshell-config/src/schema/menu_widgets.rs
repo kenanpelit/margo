@@ -152,6 +152,8 @@ pub enum MenuWidget {
     /// `shelf` bar pill's panel — files dropped in to hold, dragged out
     /// into other apps; open / show in folder / copy path / remove / clear.
     Shelf,
+    /// Storage menu (disk usage and cleanup)
+    Storage,
     /// Flatpak Background menu (Flatpak apps running without a window)
     FlatpakBackground,
     /// Downloads menu (yt-dlp queue: progress, cancel, open folder)
@@ -252,6 +254,7 @@ impl MenuWidget {
             MenuWidget::SshSessions => "SSH Sessions",
             MenuWidget::Usb => "USB Drives",
             MenuWidget::Shelf => "Shelf",
+            MenuWidget::Storage => "Storage",
             MenuWidget::FlatpakBackground => "Flatpak Background",
             MenuWidget::Downloads => "Downloads",
             MenuWidget::ScreenTime => "Screen Time",
@@ -335,6 +338,7 @@ impl MenuWidget {
             MenuWidget::SshSessions,
             MenuWidget::Usb,
             MenuWidget::Shelf,
+            MenuWidget::Storage,
             MenuWidget::FlatpakBackground,
             MenuWidget::Downloads,
             MenuWidget::ScreenTime,

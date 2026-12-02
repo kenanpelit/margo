@@ -9,6 +9,23 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- **Storage menu** (idea from community-plugins storage-manager):
+  `mshellctl menu storage` or the new optional `Storage` bar pill (free
+  space of `storage.bar_mount`, tinted amber / red under the thresholds).
+  *Filesystems* lists every mounted real filesystem with used / free bars;
+  *Free up space* measures the pacman cache and downloads of removed
+  packages (`paccache`), unused dependencies (`pacman -Qdt`, list shown
+  before removal), the systemd journal, crash dumps, the trash, thumbnails,
+  yay / paru build files and the Cargo / npm / pnpm / pip / Go / Gradle
+  caches, each with a Clean that shows what it will do and asks first (root
+  items through `pkexec` with a fixed command line; user caches emptied
+  without following symlinks); *Largest in ~/.cache* lists the ten biggest
+  entries, deletable one by one. Sizes are measured at low priority with a
+  timeout and cached for five minutes. A low-space warning
+  (`storage.low_space_warning`, on by default) checks the watched mounts
+  every ten minutes and notifies once below the threshold
+  (`low_space_percent` 10 % / `low_space_gb`), with an *Open Storage*
+  action, re-armed when space recovers. Settings → Widgets → Storage.
 - **Sleep timer** (idea from community-plugins sleep_timer): a *Sleep
   timer* section in the Keep Awake menu — presets 15 / 30 / 45 / 60 / 90
   min, a live countdown with −5 / +5 min and Cancel, and what happens at the

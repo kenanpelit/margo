@@ -37,6 +37,7 @@ yt-dlp                      yt-dlp                     mshellctl play of streami
 topgrade                    topgrade                   system-update backend (AUR)
 arch-audit                  arch-audit                 security advisories in the update menu
 checkupdates                pacman-contrib             update count without sudo or the db lock
+paccache                    pacman-contrib             Storage menu: size + cleanup of the package cache
 scrcpy                      scrcpy                     Android mirroring from the Valent menu
 adb                         android-tools              device discovery for scrcpy
 gh                          github-cli                 GitHub menu
@@ -106,6 +107,7 @@ lspci                       -                          base (pciutils)
 systemctl                   -                          base (systemd)
 systemd-run                 -                          base (systemd)
 journalctl                  -                          base (systemd)
+find                        -                          base (findutils): Storage menu crash-dump cleanup (via pkexec)
 coredumpctl                 -                          base (systemd)
 busctl                      -                          base (systemd)
 localectl                   -                          base (systemd)

@@ -110,6 +110,8 @@ pub enum BarWidget {
     /// files on it (or in its menu) to hold them; click opens the shelf,
     /// where they can be dragged out into any app, opened or copied.
     Shelf,
+    /// Storage menu (disk usage and cleanup)
+    Storage,
     /// Flatpak Background menu (Flatpak apps running without a window)
     FlatpakBackground,
     /// Downloads menu (yt-dlp queue: progress, cancel, open folder)
@@ -237,6 +239,7 @@ impl BarWidget {
             BarWidget::SshSessions => "SSH Sessions",
             BarWidget::Usb => "USB Drives",
             BarWidget::Shelf => "Shelf",
+            BarWidget::Storage => "Storage",
             BarWidget::FlatpakBackground => "Flatpak Background",
             BarWidget::Downloads => "Downloads",
             BarWidget::ScreenTime => "Screen Time",
@@ -317,6 +320,7 @@ impl BarWidget {
             BarWidget::SshSessions,
             BarWidget::Usb,
             BarWidget::Shelf,
+            BarWidget::Storage,
             BarWidget::FlatpakBackground,
             BarWidget::Downloads,
             BarWidget::ScreenTime,

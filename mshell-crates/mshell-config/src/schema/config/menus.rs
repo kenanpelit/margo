@@ -69,6 +69,8 @@ pub struct Menus {
     pub usb_menu: Menu,
     #[serde(default = "default_shelf_menu")]
     pub shelf_menu: Menu,
+    #[serde(default = "default_storage_menu")]
+    pub storage_menu: Menu,
     #[serde(default = "default_flatpak_bg_menu")]
     pub flatpak_bg_menu: Menu,
     #[serde(default = "default_downloads_menu")]
@@ -483,6 +485,16 @@ pub(super) fn default_shelf_menu() -> Menu {
     }
 }
 
+/// Storage menu (disk usage and cleanup)
+pub(super) fn default_storage_menu() -> Menu {
+    Menu {
+        position: Position::TopRight,
+        widgets: vec![MenuWidget::Storage],
+        minimum_width: 380,
+        maximum_height: 0,
+    }
+}
+
 /// Flatpak Background menu (Flatpak apps running without a window)
 pub(super) fn default_flatpak_bg_menu() -> Menu {
     Menu {
@@ -702,6 +714,7 @@ impl Default for Menus {
             ssh_menu: default_ssh_menu(),
             usb_menu: default_usb_menu(),
             shelf_menu: default_shelf_menu(),
+            storage_menu: default_storage_menu(),
             flatpak_bg_menu: default_flatpak_bg_menu(),
             downloads_menu: default_downloads_menu(),
             screen_time_menu: default_screen_time_menu(),

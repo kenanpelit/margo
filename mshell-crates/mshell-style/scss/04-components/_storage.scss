@@ -1,0 +1,41 @@
+// Storage — free-space pill + the Storage menu (filesystems, cleanup
+// items, largest cache entries). DESIGN.md: boxed rows, tabular numerals,
+// warning / error tints only for low space.
+
+.storage-bar-label {
+  font-size: var(--font-bar);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+.storage-bar-widget.warn image,
+.storage-bar-widget.warn .storage-bar-label {
+  color: var(--warning);
+}
+.storage-bar-widget.danger image,
+.storage-bar-widget.danger .storage-bar-label {
+  color: var(--error);
+}
+
+.storage-row {
+  padding: var(--space-2) var(--space-3);
+}
+.storage-size {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.storage-note {
+  color: var(--warning);
+}
+.storage-confirm {
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background-color: color-mix(in srgb, var(--error) 10%, var(--surface-container));
+}
+progressbar.storage-bar.warn > trough > progress {
+  background-color: var(--warning);
+}
+progressbar.storage-bar.danger > trough > progress {
+  background-color: var(--error);
+}

@@ -102,6 +102,8 @@ pub enum MenuCommands {
     Usb,
     /// Toggle the Shelf menu (files held to drag into other apps)
     Shelf,
+    /// Toggle the Storage menu (disk usage and cleanup)
+    Storage,
     /// Toggle the Flatpak Background menu (Flatpak apps running without a window)
     FlatpakBackground,
     /// Toggle the Downloads menu (yt-dlp queue: progress, cancel, open folder)
@@ -276,6 +278,9 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::Shelf => {
             shell().await?.shelf().await?;
+        }
+        MenuCommands::Storage => {
+            shell().await?.storage().await?;
         }
         MenuCommands::FlatpakBackground => {
             shell().await?.flatpak_bg().await?;
