@@ -5,7 +5,12 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.5.0] – 2026-12-02
+
+**A sleep timer that pauses your players and then suspends, a Storage menu
+that shows what fills your disks and frees space safely, and Antigravity
+quotas next to Claude and Codex in AI Agents. A busy USB drive now names
+the program holding it.**
 
 ### Added
 
