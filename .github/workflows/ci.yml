@@ -339,10 +339,14 @@ jobs:
   # install.sh's Debian path on a current Debian: its apt list must carry
   # every -dev package the build needs (pkg-config probes and the -sys build
   # scripts run during `check`), on the same build groups as install.sh.
+  # testing, not sid: sid carries half-done library transitions (e.g. gdcm
+  # 3.0 -> 3.2 left libopencv-dev, which libgstreamer-plugins-bad1.0-dev
+  # needs, uninstallable), so the job failed for reasons outside margo.
+  # testing only takes a package once its transition is complete.
   debian:
-    name: install.sh deps + check (debian sid)
+    name: install.sh deps + check (debian testing)
     runs-on: ubuntu-latest
-    container: debian:sid
+    container: debian:testing
     timeout-minutes: 60
     env:
       DEBIAN_FRONTEND: noninteractive
