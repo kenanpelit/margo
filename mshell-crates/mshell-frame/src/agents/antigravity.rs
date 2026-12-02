@@ -394,6 +394,22 @@ mod tests {
         assert_eq!(group_label(""), "Models");
     }
 
+    /// `run` on a fake agy written by the test. Another test thread may fork
+    /// while the script's write fd is still open; its child holds that fd
+    /// until it execs, and executing the script meanwhile fails with
+    /// ETXTBSY ("executable file busy", seen on CI). Retry that, briefly.
+    fn run_fake(fake: &std::path::Path) -> Result<String, LimitsError> {
+        for _ in 0..50 {
+            match run(fake) {
+                Err(LimitsError::Command(m)) if m.contains("busy") => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                other => return other,
+            }
+        }
+        run(fake)
+    }
+
     #[test]
     fn a_missing_binary_is_a_command_error() {
         let e = run(std::path::Path::new("/nonexistent/agy")).unwrap_err();
@@ -412,11 +428,11 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert_eq!(
-            run(&fake).unwrap_err(),
+            run_fake(&fake).unwrap_err(),
             LimitsError::Command("boom: no local server found".into())
         );
         std::fs::write(&fake, "#!/bin/sh\necho 'Please log in first' >&2\nexit 1\n").unwrap();
-        assert_eq!(run(&fake).unwrap_err(), LimitsError::NotSignedIn);
+        assert_eq!(run_fake(&fake).unwrap_err(), LimitsError::NotSignedIn);
     }
 
     #[test]
@@ -433,7 +449,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let start = Instant::now();
-        assert_eq!(run(&fake).unwrap_err(), LimitsError::NotSignedIn);
+        assert_eq!(run_fake(&fake).unwrap_err(), LimitsError::NotSignedIn);
         assert!(
             start.elapsed() < Duration::from_secs(5),
             "{:?}",
