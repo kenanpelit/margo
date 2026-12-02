@@ -1,6 +1,6 @@
 # community-plugins (noctalia) vs margo/mshell — review 2026-11-05 (margo 5.0.0)
 
-321 plugins: PORT 20, IMPROVE 36, HAVE 95, SKIP 170 (2026-11 ports added five more to HAVE: screen-time, mathsym, media-downloader, wallpaper-brightness, flatpak-bg. global-menu was ported and removed again: on Wayland only XWayland GTK 3 apps with appmenu-gtk-module and KDE-themed Qt apps export a menu, so it stayed empty for the apps in use; do not port it again).
+351 plugins: PORT 20, IMPROVE 36, HAVE 106, SKIP 189 (2026-12-02: sleep_timer and storage-manager ported; 9 more found already covered, 19 skipped) (2026-11 ports added five more to HAVE: screen-time, mathsym, media-downloader, wallpaper-brightness, flatpak-bg. global-menu was ported and removed again: on Wayland only XWayland GTK 3 apps with appmenu-gtk-module and KDE-themed Qt apps export a menu, so it stayed empty for the apps in use; do not port it again).
 Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT items were implemented in 4.9.0–5.0.0.
 `new` / `changed` mark plugins added or changed upstream since the 2026-11-04 review.
 
@@ -189,6 +189,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **battery-power-management** — ours: bars/bar_widgets/power.rs (energy_rate watts) + power menu + mshell-privileged charge threshold — Power draw, profile switching and charge limit are all native.
 - **battery-threshold** — ours: mshell-privileged (charge_control_*_threshold) + power menu — Charge thresholds (start and end) are already native through the privileged helper.
 - **bookmarks** — ours: mshell-launcher providers/scripts.rs + bar custom widgets (bars/bar_widgets/custom) — A label+glyph+command list is what launcher scripts and custom pills already provide.
+- **caffeinate-plus** — ours: keep_awake.rs + Keep Awake menu — Timed presets, lid-closed inhibit and lock interplay already native.
 - **calculator** — ours: mshell-launcher providers/calculator.rs + calc_expr.rs — Launcher calculator covers it; a keypad panel adds little.
 - **calculator-plus** — ours: mshell-launcher providers/calculator.rs (qalc backend + history) — 4.9.0 added the qalc backend (units, currency, %) and expression history to the launcher calculator.
 - **cat** — ours: bars/bar_widgets/catwalk.rs — The animated CPU-speed cat is already native (Catwalk).
@@ -200,6 +201,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **emoji-picker** — ours: mshell-launcher providers emoji.rs + symbols.rs (launcher history frecency) — Launcher emoji (:) and symbols providers copy to clipboard with frecency ranking; a separate panel adds nothing material.
 - **file-search** — ours: mshell-launcher/src/providers/file_search/ — Native fs provider (fd/plocate index + nucleo, open/reveal) is a port of this plugin, with its search scopes (home / home + folders / whole system), extra folders and USB disks (indexed on command, one index per combination); the ncdu 'Space' tab is not ported.
 - **flatpak-bg** — ours: mshell-frame/src/flatpak_bg.rs + FlatpakBackground pill/menu — Ported 2026-11: `flatpak ps` vs margo windows (app id, last id segment, sandbox pid), stop via `flatpak kill`, ignore list; hidden without flatpak.
+- **flexa** — ours: mtune — Audio/system tuning app covers it.
 - **gamer-mode** — ours: mshell-core/src/game_mode.rs (+ CpuDashboard) — Game mode exists (effects off, DND, idle inhibit); plugin's SIGSTOP of background hogs/containers and power-profile switch aren't needed by this owner.
 - **geoip-monitor** — ours: bars/bar_widgets/ip.rs + menus/menu_widgets/ip (ipinfo.io city/region/country) — Ip widget already shows external IP with geo location.
 - **git_companion** — ours: mshell-frame/src/github.rs + Github menu — GitHub inbox + my PRs cover the owner's GitHub use; GitLab/Gitea backends and per-repo issue counts aren't needed.
@@ -226,6 +228,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **media-island** — ours: mshell-crates/mshell-frame/src/menus/menu_widgets/media_player + mshell-osd toast_producer (now-playing toast) — Art/metadata/transport is the MediaPlayer menu, and the auto-preview on track change is covered by the now-playing state-change toast.
 - **media-downloader** — ours: mshell-frame/src/downloads + Downloads pill/menu + launcher `dl` and YouTube Download actions — Ported 2026-11: yt-dlp queue (one at a time), progress, cancel, open folder, video / audio (mp3, opus, m4a), folders and extra args in config; queue not persisted.
 - **media-player-icon** — ours: mshell-crates/mshell-frame/src/bars/bar_widgets/media_player.rs — Single-glyph play state is a subset of the MediaPlayer pill.
+- **medinhibitor** — ours: mshell-frame/src/audio_inhibit.rs — Idle inhibit while media plays exists.
 - **mic-denoise** (changed) — ours: mshell-crates/mshell-utils/src/denoise.rs + MicDenoise CC tile + audio menu switch — Ours (a port of this plugin) runs a private `pipewire -c` filter-chain, so the 1.4.0 change (auto-restart PipeWire after writing conf.d) does not apply; the missing-package install hint is already shown.
 - **network-toolkit** — ours: mshell-crates/mshell-frame/src/menus/menu_widgets/network, bluetooth, dns (+ hotspot in network menu) — Wi-Fi, Ethernet, Bluetooth, hotspot and DNS switching all have native menus.
 - **niri-animations** — ours: mshell-crates/mshell-settings/src/animations_settings.rs — Settings → Animations has curated presets and master toggles applied via mctl reload.
@@ -236,22 +239,29 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **niri-workspace-stack** — ours: mshell-crates/mshell-frame/src/bars/bar_widgets/margo_tag_windows.rs (margo_tags.window_icons) — Active tag windows as clickable app icons already exist.
 - **nvtop** — ours: mshell-crates/mshell-frame/src/menus/menu_widgets/cpu_dashboard/gpu_section.rs — CPU dashboard already has the iGPU section with process list; nvtop is not installed.
 - **ocr** — ours: mscreenshot/src/ocr.rs (mshellctl screenshot ocr, screenshot-ocr dispatch) — Region or --screen OCR via tesseract to clipboard with eng+tur default, psm and notification preview: covers the plugin fully.
+- **overview** — ours: margo compositor overview — Workspace overview lives in the compositor.
 - **pass** — ours: mshell-launcher/src/providers/pass.rs — Native pass provider with wl-copy --sensitive, 45 s clear, field copy and pass-otp OTP support.
 - **phone-connect** — ours: mshell-frame/src/valent/mod.rs + valent bar widget/menu — Valent integration covers battery, ring, ping, share, clipboard, sftp browse and pairing; owner uses Valent, not kdeconnect.
 - **phone-operate** — ours: mshell-frame/src/valent/scrcpy.rs (Valent menu mirror section) — Already ported: adb device list, scrcpy start/stop per device surviving restarts, wireless pair/connect, screen-off + extra args.
+- **ping-monitor** — ours: HostMonitor pill/menu (host_monitor) — Ping hosts with latency history.
+- **plugin-hub** — ours: mshell plugin settings (Settings → Plugins) — Plugin install/enable/settings are native.
 - **portctl** — ours: mshell-frame/src/menus/menu_widgets/cpu_dashboard/ports_tab.rs + ports.rs — CPU dashboard Ports tab: ss -tulpn rows grouped by exposure, search, confirmed terminate/kill with pkexec fallback.
+- **process-manager** — ours: CPU Dashboard → Processes tab — Process table with sort, search and confirmed kill.
 - **processes** — ours: mshell-frame/src/menus/menu_widgets/cpu_dashboard/processes_tab.rs + procs.rs — Processes tab has CPU/RAM/swap/disk IO per process, sort, search, kill.
 - **procmon** — ours: mshell-frame/src/menus/menu_widgets/cpu_dashboard/processes_tab.rs — Sortable/searchable process table with group-by-window and confirmed terminate/force-kill already implemented.
 - **profile-switcher** — ours: theme_picker menu + dark_mode + wallpaper menus; mshell settings backup — Appearance switching is covered by theme_picker/dark mode/wallpaper.
 - **quickask** — ours: mshell-ai + ai bar widget/menu — Native streaming AI chat with OpenAI-compatible/Anthropic/Gemini/Ollama providers covers a quick-ask panel.
 - **region-recorder** — ours: mshell-screenshot/src/record.rs + screen_record menu + mshellctl screenrecord — Region/window/monitor recording with wf-recorder or gpu-screen-recorder and mixed audio.
+- **resurrect** — ours: mdots — Declarative package/dotfiles restore covers it.
 - **run-path** — ours: mshell-launcher/src/providers/command.rs (+ file_search) — Command provider runs commands with PATH completion/history; file_search opens paths.
+- **screen-control** — ours: Settings → Monitors + twilight — Brightness, night light and monitor layout covered.
 - **screen-mirror** — ours: margo-config/src/actions.rs mirror_output/toggle_mirror + CC Mirror tile — Native compositor output mirroring (mctl mirror) with a control-center tile; no wl-mirror needed.
 - **screen-time** — ours: mshell-frame/src/screen_time + ScreenTime pill/menu — Ported 2026-11: native focused-app time from margo focus events, idle/lock aware, per-day JSON history with retention, Today / 7 days menu.
 - **scroll-indicator** (changed) — ours: mshell-frame/src/bars/bar_widgets/scroller_ribbon.rs (ScrollerRibbon) — Changed upstream but still Hyprland-only; margo's ScrollerRibbon already shows scroller column position.
 - **sharednd** — ours: mshell-frame/src/bars/bar_widgets/privacy/auto_dnd.rs — Already ported: auto DND while a PipeWire screencast is active, with ownership-aware restore.
 - **shell-command** — ours: mshell-launcher/src/providers/command.rs — Launcher command provider runs shell commands (plus terminal via scripts/tools).
 - **shelly** — ours: bar_widgets/system_update.rs + system_update menu — Update info for the shelly package manager; our system_update covers pacman/AUR/flatpak.
+- **sleep_timer** — ours: mshell-frame/src/sleep_timer + Keep Awake menu section + SleepTimer pill — Ported 2026-12-02: presets 15–90 min, ±5 min, pause every MPRIS/MPD player, then nothing/suspend/poweroff, 30 s fade, 1-minute "+10 min" notice, survives an mshell restart, `mshellctl sleep-timer`.
 - **special-workspaces** — ours: mshell-frame/src/bars/bar_widgets/scratchpads.rs + margo scratchpad actions — Hyprland special-workspace indicator; margo's Scratchpads bar widget is the equivalent.
 - **speedtest-meter** — ours: mshell-utils/src/speedtest.rs + network menu — Already ported: Ookla/speedtest-cli with live gauge, ping/jitter/loss in the Network menu.
 - **split-reset** — ours: margo_layout menu reset_split button (resetmfact) — Reset split ratio via resetmfact already in the layout menu.
@@ -259,6 +269,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **spotify-media** — ours: bar_widgets/media_player.rs + media_player menu — Generic MPRIS media widget covers it; Spotify not used.
 - **ssh-launcher** — ours: mshell-launcher/src/providers/ssh.rs + ssh_sessions — Launcher ssh provider parses ~/.ssh/config.
 - **stdout** — ours: bar_widgets/custom.rs (CustomWidgetConfig exec/interval/template/json) — Custom widget runs a command every `interval` s with template, max_chars, art and JSON modes.
+- **storage-manager** — ours: mshell-frame/src/storage + Storage menu/pill — Ported 2026-12-02: filesystems overview, measured cleanup (paccache, orphans, journal, coredumps, trash, thumbnails, AUR/dev caches) with confirm + pkexec, largest ~/.cache entries, low-space notification; usage map, duplicate finder and drives tab not ported (drives = CPU Dashboard → Drives, USB menu).
 - **super-caffeine** — ours: mshell-idle/src/lid_guard.rs + keep_awake widget/menu (idle.inhibit_lid_switch) — Native lid guard holds a logind handle-lid-switch inhibitor fd while Keep Awake is on (explicitly ports this plugin); safer than its transient systemd-run unit.
 - **system-updater** — ours: mshell-frame/src/system_update (pacman/AUR/flatpak, news, pacnew, audit, topgrade backend) — Ours is Arch-native and richer; PackageKit/cargo-install-update adapters irrelevant (cargo-install-update not installed).
 - **systemd** — ours: mshell-launcher/src/providers/systemd.rs (svc prefix) — Native port: user+system units, failed first, start/stop/restart.
@@ -285,11 +296,14 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 
 - **9router-control** — Needs a self-hosted 9Router LLM proxy the owner does not run.
 - **9router-monitor** — 9Router proxy monitor; no 9Router in the owner's stack.
+- **aerox5-wireless** — SteelSeries Aerox 5 mouse; hardware the owner lacks.
 - **agentik** — 5.8k-line multi-harness ACP chat surface tied to niri/hyprctl; overlaps the Agents menu + mshell-ai assistant and is far too heavy.
 - **agy** — 57-line launcher button for the Antigravity CLI the owner does not use; a custom pill does this.
 - **ai-triage** — Wraps the third-party ai-usagebar CLI with routing heuristics; Agents menu covers Claude, Codex and Antigravity, the providers the owner uses.
 - **airpods** — AirPods/librepods hardware the owner does not have.
 - **als-brightness** — Needs an iio ambient-light sensor (written for ASUS Zenbook AMD SFH); the ThinkPad has none.
+- **ampere** — Hardware-specific power readout the owner lacks.
+- **androidconnect** — Not used; Valent covers the phone.
 - **anilist** — Anime/manga tracking service; niche, not the owner's use.
 - **aocctl** (new) — NEW: AOC-only monitor controls (overdrive, Low Blue, presets) via the vendor aocctl i2c tool. Too vendor-specific. Note: mshell has no generic DDC/CI external-monitor brightness either (no ddcutil hits), which would be the useful generic version if the owner docks to an external monitor.
 - **asus-fan** — ASUS asusctl hardware; owner has a ThinkPad (ThinkPad fan control already in CPU dashboard).
@@ -305,29 +319,36 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **battery-widget** — Desktop/lockscreen battery tile; the same data is in the power pill and mshell has no desktop-widget layer.
 - **bazaarsearch** — Bazaar Flatpak store (Fedora Atomic); the archpkgs provider covers package search on Arch.
 - **beeminder** — Niche service.
+- **beszel-desktop** — Beszel monitoring service not used.
 - **better-clock** — 38-line desktop clock; the clock is covered and there is no desktop layer.
 - **binance** — Crypto portfolio service; not the owner's stack.
 - **bitdjinn** — Crypto ticker; niche.
 - **bloom** — Claude Code bar spinner that needs an external python backend + niri; the native Agents pill/menu covers it.
 - **calibre** — Calibre library not in the owner's stack.
 - **cc-usage** — Command Code CLI usage; the owner does not use Command Code.
+- **ccf-deadlines** — Out of scope.
 - **charge-mode** — Cycles the ideapad-laptop charge_types (IdeaPad/Legion); ThinkPads use thresholds, which are native.
 - **cider** — Cider (Apple Music) client; the owner uses mpv/mtune with a native lyrics widget.
 - **claude-cockpit** — Superseded by claude-operator (which merges it); its gaps are listed there.
 - **claude-companion** — Hook-driven pulse/orb for niri/hyprland/sway that rewrites ~/.claude/settings.json; the Agents pill reads session state without hooks.
+- **clearclock** — Desktop decoration.
 - **cmd-runner** — Caches the sudo password in the keyring to run saved commands; security-dubious, custom pills/scripts cover the rest.
 - **codexbar-meter** — Needs the CodexBar CLI; native Agents menu already reads Codex limits.
 - **competitive-programming-contest-tracker** — Niche contest tracker.
 - **config-swap** — Swaps Noctalia settings files; mdots and settings backup cover config management.
+- **cursor-effects** — Umbriel-only.
 - **cutemonitor-ups** — UPS hardware the owner does not have.
 - **deepseek-peak** — DeepSeek/Ollama pricing windows; not the owner's providers.
 - **deepseek_usage** — DeepSeek balance; not the owner's providers.
 - **desktop-launcher** — Desktop icon grid; dock + launcher cover it and mshell has no desktop-widget layer worth adding for this.
+- **desktop-lyrics** — Desktop decoration (lyrics live in the Lyrics menu).
 - **dnf-updater** — Fedora DNF; Arch updates are covered by the SystemUpdate widget/menu.
 - **dropwall** — Drag-and-drop-to-desktop wallpaper is marginal; wallpaper menu/picker covers it.
 - **ds4-color** — DualShock 4 hardware the owner doesn't have.
+- **encobuds** — Earbuds the owner lacks.
 - **f1** — Formula 1 schedule; niche for this owner.
 - **game-launcher** — Steam/Lutris/Heroic browser; owner isn't a gaming setup and .desktop games show in the app launcher.
+- **github-contributions-desktop** — Desktop decoration.
 - **github-kanban** — 3k-line dashboard overlapping our Github inbox + PRs menu.
 - **gocryptfs** — No sign the owner uses gocryptfs.
 - **godot-provider** — Owner doesn't use Godot.
@@ -343,11 +364,13 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **jalali_calendar** — Iranian calendar; owner uses Gregorian.
 - **jetbrains-provider** — No JetBrains IDE in the owner's setup.
 - **k8s-status** — Owner uses podman, not Kubernetes.
+- **kanshi-profile** — margo has its own monitor profiles (mlayout).
 - **keychron-battery** — Keychron mouse hardware.
 - **keymap** — Deprecated; keybinding editing already in keybinds_settings/mkeys.
 - **keysmith** — Password/JWT generator panel is a niche dev toy; pass and terminal cover it.
 - **kineticwe-layouts** — KWin-only.
 - **kwallet-secrets** (changed) — KWallet NM secret agent; owner isn't on Plasma. Change (1.1.4) only makes systemd-cat optional with a file log — irrelevant.
+- **lamzu-mouse-battery** — Lamzu mouse battery; hardware the owner lacks.
 - **layout-fix** — Punto-style wrong-layout fixer, niri-only; TR/EN share Latin script so rarely needed.
 - **librelinkup** — Medical glucose service; not relevant.
 - **llamanager** — mshell AI already talks to Ollama; model management is niche unless local models are used.
@@ -362,11 +385,14 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **mini-docker** — Owner uses podman; the Podman widget/menu/CC tile already manage containers and images.
 - **misr-quran-radio** — Single Egyptian radio stream; niche, not in owner interests.
 - **modernclock** (changed) — Decorative desktop clock (mshell has no desktop-widget layer); changed only in version bump/description.
+- **monkeytype-activity** — Out of scope.
+- **motionpaper** — Desktop decoration (animated wallpaper).
 - **murattal** — Quran recitation streamer via mpv; niche, not in owner interests.
 - **mx-control** — Logitech MX via Solaar; solaar not installed, no MX device evidence.
 - **mxmouse** — Niri-only MX Master gesture presets.
 - **nan-usage** — NaN subscription not used; the Agents widget already does Claude Code/Codex quota with burn-rate tinting.
 - **ncs-visualizer** — Desktop GPU orb needing an external aurora-ncs renderer; eye candy, and the AudioVisualizer pill exists.
+- **nectarlink** — Service not used.
 - **neuralwatt** — Neuralwatt energy/LLM service not used.
 - **nightscout-monitor** — Glucose monitoring; not relevant.
 - **niri-active-workspace** — Niri-only; showing just the focused tag is a MargoTags display-mode tweak (see lunar-workspaces).
@@ -432,9 +458,12 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **todoist** — Todoist cloud not used.
 - **todoist-manager** — Todoist cloud not used.
 - **token-monitor** — Requires a Token Monitor Hub server; agent activity covered by the native Agents widget.
+- **tuxedo-control-center** — TUXEDO laptops only; hardware the owner lacks.
 - **typing-stats** (changed) — Keystroke-counter toy needing evdev ACL; niri-only focus filter. 1.3.0 change only adds a polkit "Grant input access" setup tile — no new relevance.
 - **um5606_fan_state** — ASUS ZenBook-only hardware.
 - **umami** — Umami analytics service not used.
+- **umbriel-scratchpad** — Umbriel-only.
+- **umbriel-settings** — Umbriel-only.
 - **undershell** — Controls a separate desktop-widget app; mshell has no desktop widgets and owner does not use undershell.
 - **upbeat** — Swatch Internet Time toy.
 - **vial_keymap** — Vial split keyboard hardware owner lacks; hyprctl-based.
@@ -453,9 +482,15 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **yt-music** — Full YouTube Music client with cookies; owner music is MPD/mtune.
 - **zakker** — Religious reminder notifications; not relevant.
 - **zed-provider** — Zed not installed.
+- **zellij-provider** — zellij not installed.
 
 ## Review 2026-11-21 (744fe5a1..546e0b72)
 - Ported: lyrics 1.8.0 lrclib candidate check; usb-manager read-only fallback.
 - New, not ported: **retro-hdd-led** (bar LED blinking on disk I/O from /proc/diskstats) — optional, no disk-activity widget in mshell yet; **keyboard** (layouts + fcitx5 + OSK) — layouts and the OSK (mkeys) are native, fcitx5 not installed.
 - HAVE already: battery-power-management 1.1.0 start threshold (fsops::charge_limit), vpn-manager bar toggle (right click), gamer-mode, headroom, hover-widgets.
 - SKIP: cmf-buds (Nothing earbuds), shipyard (Docker/Podman: podman menu exists), lyrics-carousel / synced-lyrics / terminal-widgets / wallpaper-deck (cosmetic).
+
+## Review 2026-12-02 (546e0b72..998851f2)
+- Ported (branch ports/community-2026-12): **sleep_timer** (Keep Awake menu section, SleepTimer pill, `mshellctl sleep-timer`); **storage-manager** (Storage menu + pill, cleanup with confirm/pkexec, low-space warning).
+- HAVE already: caffeinate-plus, medinhibitor, process-manager, overview, plugin-hub, ping-monitor, screen-control, flexa, resurrect.
+- SKIP: aerox5-wireless, ampere, lamzu-mouse-battery, encobuds, tuxedo-control-center (hardware); umbriel-scratchpad, umbriel-settings, cursor-effects (Umbriel-only); kanshi-profile; zellij-provider; beszel-desktop, nectarlink, androidconnect; clearclock, desktop-lyrics, github-contributions-desktop, motionpaper (desktop decorations); monkeytype-activity, ccf-deadlines.
