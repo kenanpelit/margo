@@ -5,7 +5,14 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.6.0] – 2026-12-04
+
+**Ports from mango, niri and Hyprland: held keys repeat their binds
+(`bindn` for once per press), pinch gesture binds, variable refresh rate
+(always or only for the windows that ask), gradient and per-corner borders,
+per-window border colours, 10-bit output, `swallow_focus_click`, an
+on-screen keyboard and IME popups on the lock screen, and a power key that
+no longer suspends again right after waking.**
 
 ### Added
 
