@@ -475,6 +475,7 @@ has noted but not yet filed.
 | **F8** | Cross-monitor window send animation | UX | low |
 | **F9** | Per-output XDG config splitting (different keybinds per ext display) | power user | mid |
 | **F10** | `mctl actions` filter by group/tag | tooling | low |
+| **F11** | Workspace overview drag and drop (mango wsov, `bd20e53d` + 60-odd follow-ups): drag a window in the overview onto another tag's cell or another monitor; mango's scrolling-strip modes and keeping the tags you looked at. margo's grid and scroller overviews have no drag and drop today. | UX, mango parity | high (several days: overview hit-testing, drag grab, cross-monitor move, animations) |
 
 ### 15.4.1 Mango 0.13+ tile-edge drag-resize port (deferred)
 
