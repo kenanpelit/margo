@@ -227,6 +227,7 @@ impl MargoState {
     /// for the internal keyboard while off, its configured mode otherwise.
     fn apply_internal_keyboard(&mut self) {
         let off = self.input_keyboard.internal_keyboard_off;
+        let touchpad_off = self.touchpad_off();
         let internal: Vec<(String, Option<SendEventsMode>)> = self
             .known_keyboards()
             .filter(|info| is_internal(info, &self.config.internal_keyboard))
@@ -237,7 +238,7 @@ impl MargoState {
             .collect();
         for device in &mut self.libinput_devices {
             if let Some((_, mode)) = internal.iter().find(|(s, _)| s == device.sysname()) {
-                super::apply_device(device, &self.config, *mode);
+                super::apply_device(device, &self.config, touchpad_off, *mode);
             }
         }
     }
@@ -279,7 +280,7 @@ impl MargoState {
             &self.config.internal_keyboard,
             self.input_keyboard.internal_keyboard_off,
         );
-        super::apply_device(device, &self.config, mode);
+        super::apply_device(device, &self.config, self.touchpad_off(), mode);
         self.libinput_devices.retain(|known| known != device);
         self.libinput_devices.push(device.clone());
         let infos = &mut self.input_keyboard.keyboard_infos;

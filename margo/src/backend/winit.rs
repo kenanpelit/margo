@@ -150,6 +150,9 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
         focus_history: std::collections::VecDeque::new(), // winit/nested: no DRM gamma plane
         visible_clients: 0,
         visible_tiled: 0,
+        vrr_override: None,
+        vrr_capable: false,
+        vrr_active: false,
     });
     state.apply_tag_rules_to_monitor(state.monitors.len() - 1);
 

@@ -501,6 +501,18 @@ pub struct WindowRule {
     pub force_fake_maximize: Option<bool>,
     pub force_tiled_state: Option<bool>,
     pub force_tearing: Option<bool>,
+    /// `vrr:1` / `vrr:fullscreen` / `vrr:0` — see [`WindowVrr`].
+    pub vrr: Option<WindowVrr>,
+    /// `offscreen_fps:N` (niri 8cace164): frame callbacks a second while
+    /// the window is not shown (another tag, a hidden scratchpad, the
+    /// screens off), for apps that must keep running hidden (a call, a
+    /// stream); default 1, at most 60.
+    pub offscreen_fps: Option<u32>,
+    /// `focuscolor:` / `bordercolor:` (also `active_border:` /
+    /// `inactive_border:`): this window's border colour when focused /
+    /// idle, over the global ones (urgent still wins).
+    pub focus_color: Option<Rgba>,
+    pub border_color: Option<Rgba>,
     pub no_swallow: Option<bool>,
     /// While this window is focused, mapped and visible, force the
     /// cursor to stay inside it — for X11 (Proton/Wine) games whose own
@@ -537,8 +549,28 @@ pub struct MonitorRule {
     pub width: i32,
     pub height: i32,
     pub refresh: f32,
+    /// `vrr:1`: variable refresh rate always on (when the panel can).
     pub vrr: bool,
+    /// `vrr:on-demand` (`vrr:2`, niri's `on-demand=true`): VRR only while
+    /// a window with a `vrr` window rule is shown on this output.
+    #[serde(default)]
+    pub vrr_on_demand: bool,
     pub custom_mode: bool,
+    /// `bitdepth:10`: scan out 10 bits a channel (less banding in dark
+    /// gradients) and raise the connector's `max bpc` to match (Hyprland
+    /// e0e9c8437). 0 = unset: 8 bits, `max bpc` left as the kernel has it.
+    #[serde(default)]
+    pub bitdepth: u8,
+}
+
+/// A window rule's `vrr` (niri `variable-refresh-rate`, 83193223): on an
+/// output with `vrr:on-demand`, turn VRR on while this window is shown —
+/// or only while it is fullscreen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WindowVrr {
+    Off,
+    On,
+    FullscreenOnly,
 }
 
 // ── Tag rule ─────────────────────────────────────────────────────────────────
@@ -1051,6 +1083,18 @@ pub struct Config {
     /// Border of the focused floating window. `None` (unset) keeps the
     /// plain `focuscolor`, so floats only stand out when asked to.
     pub floatingcolor: Option<Rgba>,
+    /// `focuscolor_end` / `bordercolor_end`: a set end colour turns the
+    /// focused / idle border into a gradient from `focuscolor` /
+    /// `bordercolor` to it (Hyprland's `col.active_border = a b 45deg`).
+    pub focuscolor_end: Option<Rgba>,
+    pub bordercolor_end: Option<Rgba>,
+    /// The gradient's direction in degrees: 0 runs left → right, 90 top →
+    /// bottom. Default 45.
+    pub border_gradient_angle: f32,
+    /// `border_gradient_monitor = 1` spans the gradient over the whole
+    /// monitor instead of each window, so neighbouring borders continue
+    /// one another (Hyprland a1c7c0b32).
+    pub border_gradient_monitor: bool,
     pub globalcolor: Rgba,
     pub overlaycolor: Rgba,
     pub shadowscolor: Rgba,
@@ -1064,6 +1108,10 @@ pub struct Config {
     /// only when something behind it changed (`margo/src/render/blur.rs`).
     pub blur_optimized: bool,
     pub border_radius: i32,
+    /// `border_radius_corners = 12 12 0 0`: each corner's radius — top
+    /// left, top right, bottom right, bottom left (CSS order; Hyprland
+    /// 814af9d57). Unset = `border_radius` on all four.
+    pub border_radius_corners: Option<[i32; 4]>,
     pub blur_params: BlurParams,
     pub shadows: bool,
     pub shadow_only_floating: bool,
@@ -1157,6 +1205,10 @@ pub struct Config {
     /// re-centering as window jitter. Enable explicitly if you really
     /// do want sloppy focus to drive the scroller.
     pub sloppyfocus_arrange: bool,
+    /// `swallow_focus_click` (Hyprland c9f4350e8): the click that focuses
+    /// a window only focuses it — the app doesn't get it, so clicking into
+    /// a window can't also press whatever button sat under the cursor.
+    pub swallow_focus_click: bool,
     pub warpcursor: bool,
     pub drag_corner: i32,
     pub drag_warp_cursor: bool,
@@ -1445,6 +1497,10 @@ impl Default for Config {
                 1.0,
             ]),
             floatingcolor: None,
+            focuscolor_end: None,
+            bordercolor_end: None,
+            border_gradient_angle: 45.0,
+            border_gradient_monitor: false,
             globalcolor: Rgba([
                 0xb1_u8 as f32 / 255.0,
                 0x53_u8 as f32 / 255.0,
@@ -1463,6 +1519,7 @@ impl Default for Config {
             blur_layer: false,
             blur_optimized: false,
             border_radius: 0,
+            border_radius_corners: None,
             blur_params: BlurParams::default(),
             shadows: false,
             shadow_only_floating: true,
@@ -1534,6 +1591,7 @@ impl Default for Config {
 
             sloppyfocus: true,
             sloppyfocus_arrange: false,
+            swallow_focus_click: false,
             warpcursor: true,
             drag_corner: 3,
             drag_warp_cursor: true,

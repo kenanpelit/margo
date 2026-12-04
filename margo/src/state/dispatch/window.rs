@@ -138,6 +138,32 @@ impl MargoState {
     /// suppress every layer-shell surface on this output while
     /// `Exclusive` is active — the bar disappears, the focused window
     /// covers the panel pixels too.
+    /// `togglefullscreen [on|off|toggle]` /
+    /// `togglefullscreen_exclusive [on|off|toggle]` (niri 9955d921's
+    /// set / unset actions): `on` puts the focused window in `mode`
+    /// whatever it was, `off` takes it out of fullscreen, `toggle` (the
+    /// default) flips it. Scripts can then ask for a state, not a flip.
+    pub fn fullscreen_request(
+        &mut self,
+        mode: FullscreenMode,
+        req: crate::libinput_config::internal_keyboard::Request,
+    ) {
+        use crate::libinput_config::internal_keyboard::Request;
+        let Some(idx) = self.focused_client_idx() else {
+            return;
+        };
+        let current = self.clients[idx].fullscreen_mode;
+        let target = match req {
+            Request::On => mode,
+            Request::Off => FullscreenMode::Off,
+            Request::Toggle if current == mode => FullscreenMode::Off,
+            Request::Toggle => mode,
+        };
+        if target != current {
+            self.set_client_fullscreen_mode(idx, target);
+        }
+    }
+
     pub fn toggle_fullscreen_exclusive(&mut self) {
         if let Some(idx) = self.focused_client_idx() {
             let target = if self.clients[idx].fullscreen_mode == FullscreenMode::Exclusive {

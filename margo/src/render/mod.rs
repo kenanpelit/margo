@@ -19,3 +19,15 @@ pub mod shader_cache;
 pub mod shadow;
 pub mod text;
 pub mod window_capture;
+
+/// Each corner's share of an element's radius (top left, top right,
+/// bottom right, bottom left) — `MargoState::corner_shape`.
+pub type CornerShape = [f32; 4];
+
+/// Evenly rounded corners.
+pub const ROUND: CornerShape = [1.0; 4];
+
+/// The per-corner radii a shader gets: `radius` scaled by `shape`.
+pub fn corner_radii(radius: f32, shape: CornerShape) -> [f32; 4] {
+    shape.map(|s| radius * s)
+}

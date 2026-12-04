@@ -240,7 +240,33 @@ impl PointerGrab<MargoState> for MoveSurfaceGrab {
         &self.start_data
     }
 
-    fn unset(&mut self, _data: &mut MargoState) {}
+    /// Cancelled rather than released (the session locked, another grab
+    /// took over — niri 2b0cb065): end it like a drop on empty space, so
+    /// the window isn't left flagged mid-drag. Deferred to an idle: smithay
+    /// calls this with the pointer locked, and arranging may touch it.
+    fn unset(&mut self, data: &mut MargoState) {
+        let window = self.window.clone();
+        let restore =
+            (self.was_tiled && data.config.drag_tile_to_tile).then_some(self.original_float_geom);
+        data.loop_handle.insert_idle(move |data| {
+            let Some(idx) = data.client_idx(&window) else {
+                return;
+            };
+            if !data.clients[idx].interactive_grab {
+                return; // released normally
+            }
+            data.clients[idx].interactive_grab = false;
+            data.drag_swap_target = None;
+            if let Some(geom) = restore {
+                let c = &mut data.clients[idx];
+                c.float_geom = geom;
+                if c.auto_float_owner != Some(crate::layout::LayoutId::Mosaic) {
+                    c.is_floating = false;
+                }
+            }
+            finish_grab_arrange(data, &window);
+        });
+    }
 }
 
 // ── Floating snap ────────────────────────────────────────────────────────────
@@ -756,7 +782,19 @@ impl PointerGrab<MargoState> for ResizeSurfaceGrab {
         &self.start_data
     }
 
-    fn unset(&mut self, _data: &mut MargoState) {}
+    /// Cancelled rather than released: see `MoveSurfaceGrab::unset`.
+    fn unset(&mut self, data: &mut MargoState) {
+        let window = self.window.clone();
+        data.loop_handle.insert_idle(move |data| {
+            let Some(idx) = data.client_idx(&window) else {
+                return;
+            };
+            if data.clients[idx].interactive_grab {
+                data.clients[idx].interactive_grab = false;
+                finish_grab_arrange(data, &window);
+            }
+        });
+    }
 }
 
 // ── drag_tile_to_tile drop resolver ──────────────────────────────────────────

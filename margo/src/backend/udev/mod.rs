@@ -10,7 +10,6 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use drm_fourcc::DrmFourcc;
 use smithay::{
     backend::{
         allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
@@ -186,6 +185,8 @@ pub struct OutputDevice {
     /// the VBlank handler so the presentation-feedback flush sees the
     /// post-flip value.
     pub(super) vblank_seq: u64,
+    /// Connector VRR support (`state::vrr`; on-demand needs `Supported`).
+    pub(super) vrr_support: smithay::backend::drm::VrrSupport,
 }
 
 pub(crate) struct BackendData {
@@ -350,8 +351,6 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
         .display()
         .dmabuf_render_formats()
         .clone();
-
-    let color_formats = [DrmFourcc::Xrgb8888, DrmFourcc::Argb8888];
 
     // ── 6. Enumerate connected connectors and create outputs + compositors ───
     let resources = drm_fd.resource_handles().context("DRM resource_handles")?;
@@ -523,6 +522,7 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
         // gtk4-layer-shell clients (mshell, noctalia) visibly flicker
         // while the same clients stayed smooth on Hyprland and niri.
         // niri uses these exact flags in `backend/tty.rs:892`.
+        let color_formats = helpers::scanout_formats(&drm_fd, *conn_handle, rule.as_ref());
         let allocator = GbmAllocator::new(
             gbm.clone(),
             GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
@@ -545,6 +545,7 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
                 continue;
             }
         };
+        let vrr_support = frame::vrr_support(&compositor, *conn_handle, &output_name);
 
         // Register monitor
         // Layout-space rect: the final mode (after any custom-mode fallback)
@@ -578,6 +579,9 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
             focus_history: std::collections::VecDeque::new(),
             visible_clients: 0,
             visible_tiled: 0,
+            vrr_override: None,
+            vrr_capable: vrr_support != smithay::backend::drm::VrrSupport::NotSupported,
+            vrr_active: false,
         });
         state.apply_tag_rules_to_monitor(state.monitors.len() - 1);
         // Hotplug-in (initial-setup path): refresh the shared
@@ -628,6 +632,7 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
                 flip_in_flight: false,
                 pending_presentation: Vec::new(),
                 vblank_seq: 0,
+                vrr_support,
             },
         );
     }

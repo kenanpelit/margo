@@ -280,7 +280,15 @@ impl XdgShellHandler for MargoState {
     }
 
     fn grab(&mut self, surface: PopupSurface, seat: WlSeat, serial: Serial) {
-        if self.session_locked {
+        // While locked, only the lock screen's own popups may grab (a
+        // dropdown on the lock surface, niri 2da4b28a); anything else
+        // would route input to the hidden desktop.
+        if self.session_locked
+            && !smithay::desktop::find_popup_root_surface(&smithay::desktop::PopupKind::Xdg(
+                surface.clone(),
+            ))
+            .is_ok_and(|root| self.is_lock_surface(&root))
+        {
             return;
         }
         tracing::info!("xdg_popup.grab fired serial={:?}", serial);
@@ -323,14 +331,18 @@ impl XdgShellHandler for MargoState {
         // client list for a window whose wl_surface matches; if no
         // match (X11 client, or weird race), abort the grab silently.
         let root_focus = self
-            .clients
+            .lock_surfaces
             .iter()
-            .find_map(|c| {
-                c.window
-                    .wl_surface()
-                    .as_deref()
-                    .filter(|s| **s == root_wl_surface)
-                    .map(|_| FocusTarget::Window(c.window.clone()))
+            .find(|(_, l)| *l.wl_surface() == root_wl_surface)
+            .map(|(_, l)| FocusTarget::SessionLock(l.clone()))
+            .or_else(|| {
+                self.clients.iter().find_map(|c| {
+                    c.window
+                        .wl_surface()
+                        .as_deref()
+                        .filter(|s| **s == root_wl_surface)
+                        .map(|_| FocusTarget::Window(c.window.clone()))
+                })
             })
             .or_else(|| {
                 // The popup's root may be a layer surface (a bar / the dock),
@@ -584,7 +596,15 @@ impl MargoState {
         };
 
         // Parent root geometry in global coordinates.
-        let root_geo: Rectangle<i32, Logical> = if let Some(window) = self
+        let root_geo: Rectangle<i32, Logical> = if let Some(geo) = self
+            .lock_surfaces
+            .iter()
+            .find(|(_, l)| *l.wl_surface() == root)
+            .and_then(|(o, _)| self.space.output_geometry(o))
+        {
+            // A lock surface covers its output.
+            geo
+        } else if let Some(window) = self
             .space
             .elements()
             .find(|w| w.wl_surface().map(|s| *s == root).unwrap_or(false))

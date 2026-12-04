@@ -95,7 +95,8 @@ precision highp float;
 uniform sampler2D tex;
 uniform vec2 uv_scale;
 uniform vec2 region_size;
-uniform float corner_radius;
+// Per corner of the region (lowest x/y first, clockwise).
+uniform vec4 corner_radius;
 uniform float brightness;
 uniform float contrast;
 uniform float saturation;
@@ -134,7 +135,9 @@ void main() {
     // rounded-rect mask in region pixel space
     vec2 p = v_uv * region_size - region_size * 0.5;
     vec2 half_size = region_size * 0.5;
-    float dist = rounded_box_sdf(p, half_size, corner_radius);
+    float radius = p.x < 0.0 ? (p.y < 0.0 ? corner_radius.x : corner_radius.w)
+                             : (p.y < 0.0 ? corner_radius.y : corner_radius.z);
+    float dist = rounded_box_sdf(p, half_size, radius);
     float mask = 1.0 - smoothstep(-1.0, 1.0, dist);
 
     gl_FragColor = vec4(c * mask, mask);

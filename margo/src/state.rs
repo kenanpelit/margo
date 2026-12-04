@@ -28,6 +28,7 @@ pub(crate) use groups::GroupLock;
 mod input_timers;
 mod interactive_grab;
 pub(crate) mod lock_guard;
+mod lock_screen;
 pub mod mru_switcher;
 mod output_pending;
 mod overview;
@@ -41,6 +42,7 @@ mod session_end;
 mod state_file;
 mod theme;
 mod twilight_methods;
+pub(crate) mod vrr;
 mod window_rules;
 mod xwayland;
 
@@ -971,26 +973,6 @@ impl MargoState {
     /// state stay un-cfg-gated.
     #[cfg(not(feature = "dbus"))]
     pub fn refresh_ipc_outputs(&self) {}
-
-    /// Rebuild the wlr-output-management snapshot from the current
-    /// monitor list and publish it to all bound clients (kanshi,
-    /// wlr-randr, way-displays, …). Cheap when nothing's changed:
-    /// `snapshot_changed` early-returns on equal snapshots.
-    pub fn publish_output_topology(&mut self) {
-        let mut snap = std::collections::HashMap::new();
-        for mon in &self.monitors {
-            let pos = (mon.monitor_area.x, mon.monitor_area.y);
-            snap.insert(
-                mon.name.clone(),
-                crate::protocols::output_management::snapshot_from_output(
-                    &mon.output,
-                    mon.enabled,
-                    pos,
-                ),
-            );
-        }
-        self.protocols.output_management.snapshot_changed(snap);
-    }
 
     pub fn remove_output(&mut self, output: &Output) {
         // Every removal path (not only udev hotplug) ends a mirror using it.

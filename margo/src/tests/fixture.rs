@@ -154,6 +154,9 @@ impl Fixture {
             focus_history: std::collections::VecDeque::new(),
             visible_clients: 0,
             visible_tiled: 0,
+            vrr_override: None,
+            vrr_capable: false,
+            vrr_active: false,
         });
         let mon_idx = state.monitors.len() - 1;
         state.apply_tag_rules_to_monitor(mon_idx);

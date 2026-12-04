@@ -1,7 +1,7 @@
 //! Server-side `wlr_output_management_v1` implementation.
 //!
 //! Adapted from niri's [`protocols/output_management.rs`], simplified for
-//! margo: we don't track per-client config persistence and have no VRR.
+//! margo: we don't track per-client config persistence.
 //! What we support:
 //!
 //!   * Topology discovery — clients (kanshi, wlr-randr, swayrr,
@@ -12,9 +12,10 @@
 //!   * Apply requests — a [`ZwlrOutputConfigurationV1`] of per-head
 //!     changes: enable / disable (never the last enabled output),
 //!     `scale`, `transform`, `position`, and `set_mode` with one of the
-//!     head's advertised modes. Custom modes, adaptive sync (margo has
-//!     no VRR), and mode changes on a backend that can't do them (winit,
-//!     headless), fail the configuration.
+//!     head's advertised modes, and `set_adaptive_sync` on a head whose
+//!     connector can do VRR (`state::vrr`). Custom modes, adaptive sync
+//!     on one that can't, and mode changes on a backend that can't do
+//!     them (winit, headless), fail the configuration.
 //!   * Test requests — the same checks as apply
 //!     ([`OutputManagementHandler::test_output_pending`]) without
 //!     changing anything. A head that is (or goes) off is fine as long as
@@ -70,6 +71,9 @@ pub struct OutputSnapshot {
     pub current_mode: Option<usize>,
     pub preferred_mode: Option<usize>,
     pub enabled: bool,
+    /// VRR on / off, `None` when the connector can't do it (no
+    /// `adaptive_sync` event is sent then).
+    pub adaptive_sync: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -107,6 +111,8 @@ pub struct PendingHeadConfig {
     /// `(width, height, refresh_mhz)` of the advertised mode the
     /// client picked with `set_mode`; queued for the backend at apply.
     mode: Option<(i32, i32, i32)>,
+    /// `set_adaptive_sync`: VRR on / off for this head.
+    adaptive_sync: Option<bool>,
     /// A request carried a value margo refuses (see [`valid_scale`],
     /// [`valid_position`]); the whole configuration then fails.
     invalid: bool,
@@ -293,6 +299,15 @@ fn publish_head(
     head.scale(snap.scale);
     head.transform(snap.transform);
     head.enabled(if snap.enabled { 1 } else { 0 });
+    if let Some(on) = snap.adaptive_sync
+        && head.version() >= zwlr_output_head_v1::EVT_ADAPTIVE_SYNC_SINCE
+    {
+        head.adaptive_sync(if on {
+            AdaptiveSyncState::Enabled
+        } else {
+            AdaptiveSyncState::Disabled
+        });
+    }
 
     let mut modes_out = Vec::with_capacity(snap.modes.len());
     for (i, m) in snap.modes.iter().enumerate() {
@@ -655,6 +670,10 @@ where
             None => return,
         };
         let mgr_state = state.output_management_state();
+        let vrr_capable = mgr_state
+            .current
+            .get(name)
+            .is_some_and(|s| s.adaptive_sync.is_some());
         let client_data = match mgr_state.clients.get_mut(&client_id) {
             Some(c) => c,
             None => return,
@@ -713,11 +732,17 @@ where
             zwlr_output_configuration_head_v1::Request::SetAdaptiveSync {
                 state: WEnum::Value(AdaptiveSyncState::Disabled),
             } => {
-                // What every output already does.
+                pending.adaptive_sync = Some(false);
+            }
+            zwlr_output_configuration_head_v1::Request::SetAdaptiveSync {
+                state: WEnum::Value(AdaptiveSyncState::Enabled),
+            } if vrr_capable => {
+                pending.adaptive_sync = Some(true);
             }
             zwlr_output_configuration_head_v1::Request::SetAdaptiveSync { .. } => {
-                // No VRR in margo: answering `succeeded` would claim it is on.
-                tracing::warn!(output = %name, "output_management: rejecting adaptive sync (no VRR)");
+                // This connector can't do VRR: answering `succeeded` would
+                // claim it is on.
+                tracing::warn!(output = %name, "output_management: rejecting adaptive sync (no VRR on this output)");
                 pending.invalid = true;
             }
             zwlr_output_configuration_head_v1::Request::SetCustomMode { .. } => {
@@ -751,6 +776,10 @@ impl PendingHeadConfig {
     /// reads this once at apply time; `requests_mode_change` was
     /// the previous predicate-only accessor before mode changes
     /// were actually wired through.
+    pub fn adaptive_sync(&self) -> Option<bool> {
+        self.adaptive_sync
+    }
+
     pub fn mode(&self) -> Option<(i32, i32, i32)> {
         self.mode
     }
@@ -776,7 +805,12 @@ impl PendingHeadConfig {
 
 // ── Helper: build snapshot from a smithay Output ─────────────────────────────
 
-pub fn snapshot_from_output(output: &Output, enabled: bool, pos: (i32, i32)) -> OutputSnapshot {
+pub fn snapshot_from_output(
+    output: &Output,
+    enabled: bool,
+    pos: (i32, i32),
+    adaptive_sync: Option<bool>,
+) -> OutputSnapshot {
     let phys = output.physical_properties();
     let modes = output.modes();
     let current_mode = output.current_mode();
@@ -813,6 +847,7 @@ pub fn snapshot_from_output(output: &Output, enabled: bool, pos: (i32, i32)) -> 
         current_mode: current_idx,
         preferred_mode: preferred_idx,
         enabled,
+        adaptive_sync,
     }
 }
 

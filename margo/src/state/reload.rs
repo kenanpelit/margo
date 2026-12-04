@@ -267,6 +267,9 @@ impl MargoState {
             self.active_virtual_keymap = None;
             // The bar's layout pill: the new keymap's name for the layout.
             self.refresh_keyboard_layout();
+            // The new keymap's Caps / Num / Scroll lock state on the
+            // keyboards' lights (niri 12de51d6).
+            self.sync_keyboard_leds(keyboard.led_state());
         }
 
         self.config_fingerprint = Some(config_fingerprint(&sources));
@@ -315,8 +318,22 @@ impl MargoState {
         self.input_keyboard.repeat_rate = new_config.repeat_rate;
         self.input_keyboard.repeat_delay = new_config.repeat_delay;
 
+        // A reload hands VRR back to the monitor rules (an output-management
+        // `--adaptive-sync` choice lasts until then).
+        for mon in &mut self.monitors {
+            mon.vrr_override = None;
+        }
+        // Editing `disable_trackpad` takes over from a `toggle_touchpad`
+        // choice; any other reload keeps that choice.
+        if new_config.disable_trackpad != self.config.disable_trackpad {
+            self.input_pointer.touchpad_override = None;
+        }
+        let touchpad_off = self
+            .input_pointer
+            .touchpad_override
+            .unwrap_or(new_config.disable_trackpad);
         for device in &mut self.libinput_devices {
-            crate::libinput_config::apply_to_device(device, &new_config);
+            crate::libinput_config::apply_to_device(device, &new_config, touchpad_off);
         }
 
         for mon in &mut self.monitors {

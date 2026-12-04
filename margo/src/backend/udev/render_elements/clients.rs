@@ -56,6 +56,7 @@ pub(super) fn push_closing_clients(
                 cc.border_radius,
                 clipped_surface_program.clone(),
             )
+            .with_corner_shape(state.corner_shape())
             .with_fade(
                 state.config.animation_fade_out,
                 state.config.fadeout_begin_opacity,
@@ -589,7 +590,8 @@ pub(super) fn push_client_elements(
                                 state.config.shadowscolor.0,
                                 scale,
                                 program.0,
-                            );
+                            )
+                            .with_corner_shape(state.corner_shape());
                             elements.push(MargoRenderElement::Shadow(shadow));
                         }
                     }
@@ -699,6 +701,7 @@ pub(super) fn push_client_elements(
                                     radius,
                                     clipped_surface_program.clone(),
                                 )
+                                .with_corner_shape(state.corner_shape())
                                 .with_fade(
                                     state.config.animation_fade_in,
                                     state.config.fadein_begin_opacity,
@@ -802,7 +805,8 @@ pub(super) fn push_client_elements(
                             resize_commit,
                             radius,
                             resize_program,
-                        ),
+                        )
+                        .with_corner_shape(state.corner_shape()),
                     ));
                     let _ = snapshot.source_size; // for clarity
                     snapshot_active = true;
@@ -852,7 +856,8 @@ pub(super) fn push_client_elements(
                                     clip_geometry,
                                     radius,
                                     program.clone(),
-                                ),
+                                )
+                                .with_corner_shape(state.corner_shape()),
                             ));
                             continue;
                         }
@@ -906,7 +911,8 @@ pub(super) fn push_client_elements(
                                     radius,
                                     state.config.blur_params,
                                     scale,
-                                ),
+                                )
+                                .with_corner_shape(state.corner_shape()),
                             ));
                         }
                     }
@@ -987,7 +993,8 @@ pub(super) fn push_client_elements(
                                     clip_geometry,
                                     radius,
                                     program.clone(),
-                                ),
+                                )
+                                .with_corner_shape(state.corner_shape()),
                             ));
                             continue;
                         }

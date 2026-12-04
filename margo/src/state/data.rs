@@ -229,6 +229,13 @@ pub struct MargoClient {
     /// from new windows and activation requests
     /// ([`MargoState::focus_is_held`]).
     pub stay_focused: bool,
+    /// Window rule `vrr` (`state::vrr`).
+    pub vrr: Option<margo_config::WindowVrr>,
+    /// Window rule `offscreen_fps` (`repaint::send_frame_callbacks_fallback`).
+    pub offscreen_fps: Option<u32>,
+    /// Window rule `focuscolor` / `bordercolor` (`border::color_for`).
+    pub focus_color: Option<margo_config::Rgba>,
+    pub border_color: Option<margo_config::Rgba>,
     /// Window rule `allow_shortcuts_inhibit:0` refuses this client's
     /// keyboard-shortcuts-inhibit requests.
     pub allow_shortcuts_inhibit: bool,
@@ -281,6 +288,11 @@ pub struct MargoClient {
     pub min_height: i32,
     pub max_width: i32,
     pub max_height: i32,
+    /// The window rules' own `min_width` / `min_height` / `max_width` /
+    /// `max_height` (0 = none), without the app's xdg hints: a fullscreen
+    /// window is fit inside these and centred (niri ef54ab54 — letterbox
+    /// a game on an ultrawide).
+    pub rule_size_limits: [i32; 4],
     /// `mosaic_overflow_stack` alternative to the tag-move eviction: this
     /// client currently overflows `Mosaic`'s packing but, instead of
     /// moving tags, stays put shrunk to a small "peek" in the work area's
@@ -381,6 +393,10 @@ impl MargoClient {
             no_focus: false,
             block_activation_focus: false,
             stay_focused: false,
+            vrr: None,
+            offscreen_fps: None,
+            focus_color: None,
+            border_color: None,
             allow_shortcuts_inhibit: true,
             no_fade_in: false,
             no_fade_out: false,
@@ -395,6 +411,7 @@ impl MargoClient {
             min_height: 0,
             max_width: 0,
             max_height: 0,
+            rule_size_limits: [0; 4],
             is_mosaic_stacked: false,
             force_fake_maximize: false,
             force_tiled_state: false,
@@ -686,6 +703,14 @@ pub struct MargoMonitor {
     /// `no_border_when_single` / `no_radius_when_single`.
     pub visible_clients: usize,
     pub visible_tiled: usize,
+    /// VRR set by an output-management client (`wlr-randr
+    /// --adaptive-sync`), over the monitor rule until the next reload
+    /// (`state::vrr`).
+    pub vrr_override: Option<bool>,
+    /// The connector can do VRR (set by the udev backend).
+    pub vrr_capable: bool,
+    /// VRR is on now (the udev backend's last switch).
+    pub vrr_active: bool,
 }
 
 impl MargoMonitor {

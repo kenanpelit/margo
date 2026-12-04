@@ -416,6 +416,18 @@ impl MargoState {
             if let Some(value) = rule.stay_focused {
                 client.stay_focused = value;
             }
+            if let Some(value) = rule.vrr {
+                client.vrr = Some(value);
+            }
+            if let Some(fps) = rule.offscreen_fps {
+                client.offscreen_fps = Some(fps);
+            }
+            if let Some(color) = rule.focus_color {
+                client.focus_color = Some(color);
+            }
+            if let Some(color) = rule.border_color {
+                client.border_color = Some(color);
+            }
             if let Some(allow) = rule.allow_shortcuts_inhibit {
                 client.allow_shortcuts_inhibit = allow;
             }
@@ -551,6 +563,7 @@ impl MargoState {
             rule_max_w,
             rule_max_h,
         );
+        client.rule_size_limits = [rule_min_w, rule_min_h, rule_max_w, rule_max_h];
     }
 
     fn rule_float_geometry(&self, mon_idx: usize, rule: &WindowRule) -> Rect {

@@ -667,10 +667,10 @@ impl MargoState {
                 //     floating geometry.
                 match c.fullscreen_mode {
                     FullscreenMode::Exclusive => {
-                        self.clients[i].geom = monitor_area;
+                        self.clients[i].geom = fit_size_rules(monitor_area, c.rule_size_limits);
                     }
                     FullscreenMode::WorkArea => {
-                        self.clients[i].geom = work_area;
+                        self.clients[i].geom = fit_size_rules(work_area, c.rule_size_limits);
                     }
                     FullscreenMode::Off => {
                         if c.is_floating && c.float_geom.width > 0 {
@@ -987,7 +987,31 @@ impl MargoState {
         if c.no_radius || c.is_fullscreen || lone_tiled || monocle {
             0.0
         } else {
-            self.config.border_radius.max(0) as f32
+            self.config_corner_radii().into_iter().fold(0.0, f32::max)
+        }
+    }
+
+    /// The configured radius of each corner (top left, top right, bottom
+    /// right, bottom left): `border_radius_corners`, else `border_radius`
+    /// on all four.
+    fn config_corner_radii(&self) -> [f32; 4] {
+        self.config
+            .border_radius_corners
+            .unwrap_or([self.config.border_radius; 4])
+            .map(|r| r.max(0) as f32)
+    }
+
+    /// Each corner's share of [`Self::client_radius`] (which is the
+    /// largest): `[1; 4]` for evenly rounded corners, `[1, 1, 0, 0]` for
+    /// `border_radius_corners = 12 12 0 0`. The render elements scale
+    /// their radius by it per corner (`render::corner_radii`).
+    pub(crate) fn corner_shape(&self) -> [f32; 4] {
+        let radii = self.config_corner_radii();
+        let max = radii.into_iter().fold(0.0, f32::max);
+        if max <= 0.0 {
+            [1.0; 4]
+        } else {
+            radii.map(|r| r / max)
         }
     }
 
@@ -1183,8 +1207,8 @@ impl MargoState {
                 continue;
             }
             let rect = match c.fullscreen_mode {
-                FullscreenMode::Exclusive => Some(monitor_area),
-                FullscreenMode::WorkArea => Some(work_area),
+                FullscreenMode::Exclusive => Some(fit_size_rules(monitor_area, c.rule_size_limits)),
+                FullscreenMode::WorkArea => Some(fit_size_rules(work_area, c.rule_size_limits)),
                 FullscreenMode::Off if c.is_floating && c.float_geom.width > 0 => {
                     Some(c.float_geom)
                 }
@@ -1406,4 +1430,23 @@ impl MargoState {
         self.monitors[mon_idx].work_area = new_work_area;
         Some(mon_idx)
     }
+}
+
+/// A fullscreen window inside its window rules' size limits
+/// (`[min_w, min_h, max_w, max_h]`, 0 = none), centred in `area`: with
+/// `max_width 2844` a game fullscreen on a 3840-wide ultrawide is a 16:9
+/// letterbox (niri ef54ab54). No limits → `area` itself.
+pub(crate) fn fit_size_rules(area: Rect, [min_w, min_h, max_w, max_h]: [i32; 4]) -> Rect {
+    let fit = |len: i32, min: i32, max: i32| {
+        let len = if max > 0 { len.min(max) } else { len };
+        if min > 0 { len.max(min) } else { len }
+    };
+    let width = fit(area.width, min_w, max_w);
+    let height = fit(area.height, min_h, max_h);
+    Rect::new(
+        area.x + (area.width - width) / 2,
+        area.y + (area.height - height) / 2,
+        width,
+        height,
+    )
 }

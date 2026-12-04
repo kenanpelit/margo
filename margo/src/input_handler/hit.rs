@@ -108,7 +108,10 @@ fn lock_focus_under(state: &MargoState, pos: Point<f64, Logical>) -> Option<Focu
 
 /// While the session is locked EVERY pointer event goes to the lock
 /// surface of the output under the cursor — anything else would route
-/// input to hidden background apps and defeat the lock.
+/// input to hidden background apps and defeat the lock. The two things
+/// drawn above it take their own input first: the input method's layers
+/// (an on-screen keyboard) and the lock surface's popups
+/// (`state::lock_screen`).
 fn lock_pointer_under(state: &MargoState, pos: Point<f64, Logical>) -> Option<SurfaceHit> {
     let output = state.space.output_under(pos).next()?;
     let (_, lock_surface) = state
@@ -116,6 +119,39 @@ fn lock_pointer_under(state: &MargoState, pos: Point<f64, Logical>) -> Option<Su
         .iter()
         .find(|(o, surface)| o == output && MargoState::lock_surface_ready(surface))?;
     let output_geo = state.space.output_geometry(output)?;
+    let output_pos = pos - output_geo.loc.to_f64();
+
+    let layers = layer_map_for_output(output);
+    for layer in state.lock_screen_layers(output) {
+        let Some(layer_geo) = layers.layer_geometry(&layer) else {
+            continue;
+        };
+        if let Some((surface, surf_loc)) =
+            layer.surface_under(output_pos - layer_geo.loc.to_f64(), WindowSurfaceType::ALL)
+        {
+            return Some((
+                surface,
+                (surf_loc + layer_geo.loc + output_geo.loc).to_f64(),
+            ));
+        }
+    }
+    drop(layers);
+
+    // Popups, topmost (last opened) first; they sit at their offset from
+    // the lock surface, which covers the output from its origin.
+    let popups: Vec<_> =
+        smithay::desktop::PopupManager::popups_for_surface(lock_surface.wl_surface()).collect();
+    for (popup, offset) in popups.into_iter().rev() {
+        let origin = offset - popup.geometry().loc;
+        if let Some((surface, surf_loc)) = smithay::desktop::utils::under_from_surface_tree(
+            popup.wl_surface(),
+            output_pos,
+            origin,
+            WindowSurfaceType::ALL,
+        ) {
+            return Some((surface, (surf_loc + output_geo.loc).to_f64()));
+        }
+    }
     Some((lock_surface.wl_surface().clone(), output_geo.loc.to_f64()))
 }
 

@@ -124,6 +124,12 @@ impl OutputManagementHandler for MargoState {
                 self.monitors[mon_idx].monitor_area.y = y;
                 local_change = true;
             }
+            if let Some(on) = p.adaptive_sync() {
+                // Over the monitor rule until the next reload; the backend
+                // switches before the next frame (`state::vrr`).
+                self.monitors[mon_idx].vrr_override = Some(on);
+                local_change = true;
+            }
             if let Some((w, h, refresh_mhz)) = p.mode() {
                 self.output_pending
                     .mode_changes
@@ -236,3 +242,26 @@ impl MargoState {
 }
 
 delegate_output_management!(MargoState);
+
+impl crate::state::MargoState {
+    /// Rebuild the wlr-output-management snapshot from the current
+    /// monitor list and publish it to all bound clients (kanshi,
+    /// wlr-randr, way-displays, …). Cheap when nothing's changed:
+    /// `snapshot_changed` early-returns on equal snapshots.
+    pub fn publish_output_topology(&mut self) {
+        let mut snap = std::collections::HashMap::new();
+        for mon in &self.monitors {
+            let pos = (mon.monitor_area.x, mon.monitor_area.y);
+            snap.insert(
+                mon.name.clone(),
+                crate::protocols::output_management::snapshot_from_output(
+                    &mon.output,
+                    mon.enabled,
+                    pos,
+                    mon.vrr_capable.then_some(mon.vrr_active),
+                ),
+            );
+        }
+        self.protocols.output_management.snapshot_changed(snap);
+    }
+}

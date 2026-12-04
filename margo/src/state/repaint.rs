@@ -231,11 +231,14 @@ impl MargoState {
         {
             return false;
         }
-        let output_enabled = self
-            .monitors
-            .iter()
-            .any(|monitor| monitor.enabled && monitor.output == *output);
-        if !output_enabled {
+        // A powered-down (DPMS-off) output presents nothing: its windows
+        // fall back to the callback-only timer's slow tick (niri
+        // 1bff2868) instead of getting no frame callback at all while
+        // the screens are off.
+        let output_lit = self.monitors.iter().any(|monitor| {
+            monitor.enabled && monitor.output == *output && !self.dpms_off.contains(&monitor.name)
+        });
+        if !output_lit {
             return false;
         }
         let Some(owner) = self
@@ -612,8 +615,12 @@ impl MargoState {
                     && client.mapped_at.is_some_and(|mapped_at| {
                         now.saturating_duration_since(mapped_at) < warmup_window
                     });
+                // `offscreen_fps` (niri 8cace164): a window that must keep
+                // running hidden (a call, a stream) asks for a faster tick.
                 let throttle = Some(if warming {
                     std::time::Duration::from_millis(32)
+                } else if let Some(fps) = client.offscreen_fps.filter(|f| *f > 1) {
+                    offscreen_interval(fps).saturating_sub(std::time::Duration::from_millis(1))
                 } else {
                     std::time::Duration::from_millis(995)
                 });
@@ -663,7 +670,25 @@ impl MargoState {
                 return std::time::Duration::from_millis(32);
             }
         }
-        std::time::Duration::from_secs(1)
+        // The fastest `offscreen_fps` of a hidden window sets the tick.
+        let fastest = self
+            .clients
+            .iter()
+            .filter(|c| c.offscreen_fps.is_some_and(|f| f > 1))
+            .filter(|c| {
+                !c.is_initial_map_pending
+                    && !c.is_killing
+                    && !self
+                        .monitors
+                        .get(c.monitor)
+                        .is_some_and(|m| self.client_renders_on_output(c, &m.output))
+            })
+            .filter_map(|c| c.offscreen_fps)
+            .max();
+        match fastest {
+            Some(fps) => offscreen_interval(fps),
+            None => std::time::Duration::from_secs(1),
+        }
     }
 
     /// Schedule an estimated-vblank Timer for `output`. Called from the
@@ -763,4 +788,10 @@ impl LayerVisibility {
             Self::All => true,
         }
     }
+}
+
+/// The frame-callback period for a hidden window's `offscreen_fps` (capped
+/// at 60 a second: a hidden window needs a pulse, not a display rate).
+fn offscreen_interval(fps: u32) -> std::time::Duration {
+    std::time::Duration::from_micros(1_000_000 / u64::from(fps.clamp(1, 60)))
 }

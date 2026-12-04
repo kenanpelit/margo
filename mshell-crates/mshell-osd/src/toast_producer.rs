@@ -60,6 +60,7 @@ pub struct ToastProducerModel {
     prev_keymode: Option<String>,
     /// Last seen built-in keyboard off-state (`None` = not yet baselined).
     prev_internal_kb: Option<bool>,
+    prev_touchpad_off: Option<bool>,
     prev_out_dev: Option<String>,
     prev_in_dev: Option<String>,
     prev_caps: Option<bool>,
@@ -113,6 +114,8 @@ pub enum ToastProducerCmd {
     Keymode(Option<String>),
     /// margo's built-in keyboard toggle (`None` on an older margo).
     InternalKeyboard(Option<mshell_margo_client::state_json::RawInternalKeyboard>),
+    /// margo's touchpad toggle (`None` on an older margo).
+    Touchpad(Option<mshell_margo_client::state_json::RawTouchpad>),
     OutputDevice,
     InputDevice,
     Vpn(bool),
@@ -296,6 +299,22 @@ impl Component for ToastProducerModel {
             }
         });
 
+        // Touchpad — margo's `toggle_touchpad`.
+        sender.command(|out, shutdown| async move {
+            let shutdown_fut = shutdown.wait();
+            tokio::pin!(shutdown_fut);
+            let mut stream = margo_service().touchpad.watch();
+            loop {
+                tokio::select! {
+                    () = &mut shutdown_fut => break,
+                    next = stream.next() => match next {
+                        Some(s) => { let _ = out.send(ToastProducerCmd::Touchpad(s)); }
+                        None => break,
+                    },
+                }
+            }
+        });
+
         // VPN — the shared `mvpn` poll (one loop with the VPN pills),
         // counted as a subscriber only while VPN toasts are enabled, so the
         // subprocess never runs for the toast when the toggle is off.
@@ -381,6 +400,7 @@ impl Component for ToastProducerModel {
             prev_layout: None,
             prev_keymode: None,
             prev_internal_kb: None,
+            prev_touchpad_off: None,
             prev_out_dev: None,
             prev_in_dev: None,
             prev_caps: None,
@@ -440,6 +460,7 @@ impl Component for ToastProducerModel {
             ToastProducerCmd::Layout(name) => self.on_layout(name),
             ToastProducerCmd::Keymode(mode) => self.on_keymode(mode),
             ToastProducerCmd::InternalKeyboard(s) => self.on_internal_keyboard(s),
+            ToastProducerCmd::Touchpad(s) => self.on_touchpad(s),
             ToastProducerCmd::OutputDevice => self.on_audio_device(true),
             ToastProducerCmd::InputDevice => self.on_audio_device(false),
             ToastProducerCmd::Vpn(connected) => self.on_vpn(connected),
@@ -662,6 +683,29 @@ impl ToastProducerModel {
                     }
                     .to_string(),
                 ),
+                severity: ToastSeverity::Calm,
+            });
+        }
+    }
+
+    /// Toast the touchpad going off / on (`XF86TouchpadToggle`, a bind):
+    /// the laptop key has no light of its own on most machines. The first
+    /// value only baselines.
+    fn on_touchpad(&mut self, state: Option<mshell_margo_client::state_json::RawTouchpad>) {
+        let changed = mshell_margo_client::indicators::touchpad_change(
+            self.prev_touchpad_off,
+            state.as_ref(),
+        );
+        if let Some(s) = &state {
+            self.prev_touchpad_off = Some(s.disabled);
+        }
+        if let Some(disabled) = changed
+            && toasts_cfg().enabled
+        {
+            push_toast(ToastEvent {
+                icon: "input-touchpad-symbolic".to_string(),
+                title: "Touchpad".to_string(),
+                body: Some(if disabled { "Off" } else { "On" }.to_string()),
                 severity: ToastSeverity::Calm,
             });
         }

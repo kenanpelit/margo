@@ -380,6 +380,16 @@ pub(crate) fn parse_key(s: &str, prefer_sym: bool) -> Result<KeySymCode> {
     if raw == 0u32 && !prefer_sym {
         raw = keysym_raw_from_name(s, true);
     }
+    if raw == 0u32 && !s.to_ascii_lowercase().starts_with("xf86") {
+        // `AudioRaiseVolume` / `MonBrightnessUp`: the XF86 prefix is easy
+        // to forget, and no plain keysym is spelled that way (niri
+        // fb706d63).
+        let prefixed = format!("XF86{s}");
+        raw = keysym_raw_from_name(&prefixed, false);
+        if raw == 0u32 && !prefer_sym {
+            raw = keysym_raw_from_name(&prefixed, true);
+        }
+    }
     if raw == 0u32 {
         // Some valid XF86 keysyms are missing from xkbcommon's name table in
         // certain versions (notably `XF86AudioPlayPause`, which headsets emit
@@ -733,6 +743,18 @@ mod tests {
         assert!(cfg.key_bindings[0].no_repeat);
         assert!(!cfg.key_bindings[1].no_repeat);
         assert!(crate::parser::is_bind_key("bindsn"));
+    }
+
+    #[test]
+    fn a_key_name_without_its_xf86_prefix_resolves() {
+        let plain = parse_key("AudioRaiseVolume", false).unwrap();
+        let full = parse_key("XF86AudioRaiseVolume", false).unwrap();
+        assert_eq!(plain.keysym, full.keysym);
+        assert_eq!(
+            parse_key("monbrightnessup", false).unwrap().keysym,
+            parse_key("XF86MonBrightnessUp", false).unwrap().keysym
+        );
+        assert!(parse_key("NoSuchKeyAtAll", false).is_err());
     }
 
     #[test]

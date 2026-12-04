@@ -389,6 +389,7 @@ pub(super) fn handle_pointer_button<B: InputBackend, E: PointerButtonEvent<B>>(
     let pos = Point::from((state.input_pointer.x, state.input_pointer.y));
 
     if state.session_locked {
+        state.input_pointer.swallowed_buttons.clear();
         let ptr_focus = pointer_focus_under(state, pos);
         if let Some(ptr) = state.seat.get_pointer() {
             ptr.motion(
@@ -481,6 +482,9 @@ pub(super) fn handle_pointer_button<B: InputBackend, E: PointerButtonEvent<B>>(
         .unwrap_or(false);
     let in_grab = pointer_grabbed || keyboard_grabbed;
 
+    // `swallow_focus_click`: a press that moved focus to another window
+    // reaches neither that window nor (on release) anything else.
+    let mut swallow = false;
     if btn_state == ButtonState::Pressed && !in_grab {
         if state.is_overview_open() {
             // Phase 3 spatial-mode press routing. Three outcomes:
@@ -535,7 +539,14 @@ pub(super) fn handle_pointer_button<B: InputBackend, E: PointerButtonEvent<B>>(
                         let _ = crate::utils::spawn(["mshellctl", "menu", "close-all"]);
                     }
                     if takes_keyboard {
+                        let is_window = matches!(target, FocusTarget::Window(_));
+                        let before = state.focused_client_idx();
                         state.focus_surface(Some(target));
+                        let after = state.focused_client_idx();
+                        swallow = state.config.swallow_focus_click
+                            && is_window
+                            && after.is_some()
+                            && after != before;
                     }
                 }
                 _ => {
@@ -572,6 +583,25 @@ pub(super) fn handle_pointer_button<B: InputBackend, E: PointerButtonEvent<B>>(
                 );
             }
         }
+    }
+    let swallowed = &mut state.input_pointer.swallowed_buttons;
+    let held_back = if swallow {
+        swallowed.push(button);
+        true
+    } else if btn_state == ButtonState::Released
+        && let Some(i) = swallowed.iter().position(|b| *b == button)
+    {
+        swallowed.swap_remove(i);
+        true
+    } else {
+        false
+    };
+    if held_back {
+        // Close the frame the refocusing motion above opened.
+        if let Some(ptr) = state.seat.get_pointer() {
+            ptr.frame(state);
+        }
+        return;
     }
     if let Some(ptr) = state.seat.get_pointer() {
         ptr.button(

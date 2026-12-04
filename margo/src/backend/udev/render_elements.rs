@@ -14,7 +14,7 @@ use super::*;
 use crate::state::DecorationKind;
 use clients::{push_client_elements, push_closing_clients};
 use cursor::push_cursor_elements;
-use layers::{push_closing_layers, push_layer_elements};
+use layers::{push_closing_layers, push_layer_elements, push_lock_screen};
 use overview::{build_mru_switcher_elements, build_scroller_overview_elements};
 
 mod capture;
@@ -128,23 +128,7 @@ pub(super) fn build_render_elements_inner(
         // If the locker has not supplied a surface for this output yet, the
         // black frame clear remains the entire scene. Never fall through to
         // desktop windows during that protocol gap.
-        if let Some((_, lock_surface)) = state
-            .lock_surfaces
-            .iter()
-            .find(|(output, _)| output == &od.output)
-        {
-            let lock_elements = render_elements_from_surface_tree(
-                renderer,
-                lock_surface.wl_surface(),
-                Point::<i32, Physical>::from((0, 0)),
-                output_scale,
-                1.0,
-                Kind::Unspecified,
-            );
-            for e in lock_elements {
-                elements.push(MargoRenderElement::WaylandSurface(e));
-            }
-        }
+        push_lock_screen(renderer, state, &od.output, output_scale, &mut elements);
 
         // `allow_lock_transparent` (mango): a translucent lock surface
         // shows the desktop beneath it — only once that output's lock

@@ -46,6 +46,17 @@ impl InputMethodHandler for MargoState {
         // Look up the parent toplevel and report its window-geometry
         // so input-method popups (e.g. fcitx candidate window) can
         // position relative to the cursor inside the focused window.
+        // A lock surface (typing the password with an IME) covers its
+        // output: the candidate window places itself inside that.
+        if let Some(size) = self
+            .lock_surfaces
+            .iter()
+            .find(|(_, l)| l.wl_surface() == parent)
+            .and_then(|(o, _)| self.space.output_geometry(o))
+            .map(|g| g.size)
+        {
+            return Rectangle::from_size(size);
+        }
         self.space
             .elements()
             .find_map(|w| (w.wl_surface().as_deref() == Some(parent)).then(|| w.geometry()))

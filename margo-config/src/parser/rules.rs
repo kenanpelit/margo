@@ -5,7 +5,8 @@ use anyhow::{Result, bail};
 use tracing::warn;
 
 use super::values::{
-    parse_bool_s, parse_f32_s, parse_i32_s, parse_percent_fraction, parse_u32_s, split_csv_colon,
+    parse_bool_s, parse_color, parse_f32_s, parse_i32_s, parse_percent_fraction, parse_u32_s,
+    split_csv_colon,
 };
 use crate::types::*;
 
@@ -88,6 +89,12 @@ pub const WINDOWRULE_KEYS: &[&str] = &[
     "force_fakemaximize",
     "force_tiled_state",
     "force_tearing",
+    "vrr",
+    "offscreen_fps",
+    "focuscolor",
+    "active_border",
+    "bordercolor",
+    "inactive_border",
     "noswallow",
     "confine_pointer",
     "noblur",
@@ -112,8 +119,22 @@ pub const WINDOWRULE_MATCHERS: &[&str] = &[
 
 /// Options `monitorrule` accepts.
 pub const MONITORRULE_KEYS: &[&str] = &[
-    "name", "make", "model", "serial", "rr", "scale", "x", "y", "width", "height", "refresh",
-    "vrr", "custom",
+    "name",
+    "make",
+    "model",
+    "serial",
+    "rr",
+    "scale",
+    "x",
+    "y",
+    "width",
+    "height",
+    "refresh",
+    "vrr",
+    "adaptive_sync",
+    "custom",
+    "bitdepth",
+    "bpc",
 ];
 
 /// Options `tagrule` accepts.
@@ -272,6 +293,19 @@ pub(super) fn parse_windowrule(cfg: &mut Config, val: &str, once: bool) -> Resul
             "force_fakemaximize" => rule.force_fake_maximize = Some(parse_bool_s(&v)),
             "force_tiled_state" => rule.force_tiled_state = Some(parse_bool_s(&v)),
             "force_tearing" => rule.force_tearing = Some(parse_bool_s(&v)),
+            // Hyprland's `active_border` / `inactive_border` (599ff9042)
+            // under margo's colour names too.
+            "focuscolor" | "active_border" | "bordercolor" | "inactive_border" => {
+                match parse_color(&v) {
+                    Ok(color) if matches!(k.as_str(), "focuscolor" | "active_border") => {
+                        rule.focus_color = Some(color)
+                    }
+                    Ok(color) => rule.border_color = Some(color),
+                    Err(e) => warn!(key = %k, value = %v, error = %e, "windowrule: bad colour"),
+                }
+            }
+            "offscreen_fps" => rule.offscreen_fps = Some(parse_i32_s(&v).clamp(0, 60) as u32),
+            "vrr" => rule.vrr = Some(parse_window_vrr(&v)),
             "noswallow" => rule.no_swallow = Some(parse_bool_s(&v)),
             "confine_pointer" => rule.confine_pointer = Some(parse_bool_s(&v)),
             "noblur" => rule.no_blur = Some(parse_bool_s(&v)),
@@ -313,8 +347,18 @@ pub(super) fn parse_monitorrule(cfg: &mut Config, val: &str) -> Result<()> {
             "width" => rule.width = parse_i32_s(&v).max(1),
             "height" => rule.height = parse_i32_s(&v).max(1),
             "refresh" => rule.refresh = parse_f32_s(&v).clamp(0.001, 1000.0),
-            "vrr" => rule.vrr = parse_bool_s(&v),
+            "vrr" | "adaptive_sync" => (rule.vrr, rule.vrr_on_demand) = parse_output_vrr(&v),
             "custom" => rule.custom_mode = parse_bool_s(&v),
+            "bitdepth" | "bpc" => {
+                rule.bitdepth = match parse_i32_s(&v) {
+                    10 => 10,
+                    8 => 8,
+                    other => {
+                        warn!("monitorrule bitdepth {other}: only 8 or 10; using 8");
+                        8
+                    }
+                }
+            }
             other => warn!("unknown monitorrule option: {}", other),
         }
     }
@@ -323,6 +367,25 @@ pub(super) fn parse_monitorrule(cfg: &mut Config, val: &str) -> Result<()> {
     }
     cfg.monitor_rules.push(rule);
     Ok(())
+}
+
+/// A monitor rule's `vrr` value as `(always, on_demand)`: `on-demand` (or
+/// `2`) turns VRR on only for windows that ask (`state::vrr`).
+fn parse_output_vrr(v: &str) -> (bool, bool) {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "2" | "on-demand" | "on_demand" | "ondemand" => (false, true),
+        other => (parse_bool_s(other), false),
+    }
+}
+
+/// A window rule's `vrr` value: `fullscreen` (only while fullscreen), a
+/// true bool (while shown), anything else off.
+fn parse_window_vrr(v: &str) -> WindowVrr {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "fullscreen" | "fullscreen-only" | "fullscreen_only" => WindowVrr::FullscreenOnly,
+        other if parse_bool_s(other) => WindowVrr::On,
+        _ => WindowVrr::Off,
+    }
 }
 
 pub(super) fn parse_tagrule(cfg: &mut Config, val: &str) -> Result<()> {

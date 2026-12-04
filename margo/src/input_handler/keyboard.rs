@@ -218,6 +218,41 @@ fn start_bind_repeat(state: &mut MargoState, keycode: u32, kb: &margo_config::Ke
     });
 }
 
+/// How long power-key binds stay ignored after waking (GNOME and niri
+/// use the same 3 s).
+const POWER_KEY_IGNORE_AFTER_WAKE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// The keys whose press can wake the machine: the power and sleep keys.
+fn is_power_key(keysym: u32) -> bool {
+    use smithay::input::keyboard::keysyms;
+    matches!(
+        keysym,
+        keysyms::KEY_XF86PowerOff | keysyms::KEY_XF86Sleep | keysyms::KEY_XF86Suspend
+    )
+}
+
+impl MargoState {
+    /// logind's `PrepareForSleep`: `true` going to sleep, `false` awake.
+    pub fn prepare_for_sleep(&mut self, start: bool) {
+        stop_bind_repeat(self);
+        self.input_keyboard.power_key_ignored = Some(if start {
+            None
+        } else {
+            Some(std::time::Instant::now() + POWER_KEY_IGNORE_AFTER_WAKE)
+        });
+        tracing::info!(asleep = start, "logind: PrepareForSleep");
+    }
+
+    /// Whether a power-key press is the one that woke the machine.
+    pub(crate) fn power_key_ignored(&self) -> bool {
+        match self.input_keyboard.power_key_ignored {
+            Some(None) => true,
+            Some(Some(until)) => std::time::Instant::now() < until,
+            None => false,
+        }
+    }
+}
+
 /// Swallow a pressed key and remember it, so its release is swallowed
 /// too. (Portal global shortcuts track their own releases.)
 fn swallow_key(state: &mut MargoState, keycode: u32) -> FilterResult<()> {
@@ -442,6 +477,14 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                         })
                     {
                         return FilterResult::Forward;
+                    }
+
+                    // The press that woke the machine: swallowed, so neither
+                    // its bind (suspend again) nor the focused app acts on it.
+                    if matched.is_some() && is_power_key(keysym.raw()) && state.power_key_ignored()
+                    {
+                        info!("power key ignored: it woke the system");
+                        return swallow_key(state, keycode.raw());
                     }
 
                     if let Some(kb) = matched {

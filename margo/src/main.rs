@@ -1103,6 +1103,19 @@ fn start_dbus_services(event_loop: &EventLoop<'static, MargoState>, margo: &mut 
             Ok(_) => crate::dbus::logind_unlock::start(tx),
             Err(e) => warn!("logind Unlock calloop source insert failed: {e}"),
         }
+        // Suspend / resume: the power key that wakes the machine must not
+        // run its bind (see `dbus::logind_sleep`).
+        let (tx, rx) = calloop::channel::channel::<bool>();
+        match event_loop
+            .handle()
+            .insert_source(rx, |event, _, state: &mut MargoState| {
+                if let calloop::channel::Event::Msg(start) = event {
+                    state.prepare_for_sleep(start);
+                }
+            }) {
+            Ok(_) => crate::dbus::logind_sleep::start(tx),
+            Err(e) => warn!("logind PrepareForSleep calloop source insert failed: {e}"),
+        }
     }
 }
 

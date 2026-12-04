@@ -508,6 +508,9 @@ pub struct MargoService {
     /// snapshot or on a margo without it. The Control Center's Internal
     /// Keyboard tile and its toast read this.
     pub internal_keyboard: Reactive<Option<crate::state_json::RawInternalKeyboard>>,
+    /// The touchpad toggle's state (`toggle_touchpad`). `None` until the
+    /// first snapshot or on a margo without it; its toast reads this.
+    pub touchpad: Reactive<Option<crate::state_json::RawTouchpad>>,
     /// The focused output's scroller strip (columns + viewport), `None`
     /// outside the scroller layout or on a margo that predates the field.
     /// The scroller ribbon pill reads this.
@@ -577,6 +580,7 @@ impl MargoService {
             lock_keys: Reactive::new(None),
             keymode: Reactive::new(None),
             internal_keyboard: Reactive::new(None),
+            touchpad: Reactive::new(None),
             scroller: Reactive::new(None),
             scratchpads: Reactive::new(Vec::new()),
             minimized: Reactive::new(Vec::new()),

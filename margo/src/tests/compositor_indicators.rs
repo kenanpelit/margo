@@ -252,3 +252,69 @@ fn resetmfact_with_an_unknown_monitor_changes_nothing() {
     dispatch_action(&mut fx.server.state, "resetmfact", &arg_v("HDMI-A-9"));
     assert!((fx.server.state.monitors[0].current_mfact() - 0.8).abs() < 1e-6);
 }
+
+/// `toggle_touchpad` (niri 4e3661b3) flips the touchpad's off-state over
+/// `disable_trackpad`, publishes it for the shell's toast, and `on` / `off`
+/// set it outright.
+#[test]
+fn the_touchpad_toggle_is_published() {
+    let mut fx = Fixture::with_config(Config::default());
+    fx.add_output("DP-1", (1920, 1080));
+    let state = &mut fx.server.state;
+    let disabled = |state: &crate::state::MargoState| {
+        state.build_state_snapshot()["touchpad"]["disabled"]
+            .as_bool()
+            .expect("touchpad.disabled")
+    };
+    assert!(!disabled(state));
+    state.state_dirty.set(false);
+    dispatch_action(state, "toggle_touchpad", &Arg::default());
+    assert!(disabled(state));
+    assert!(state.state_dirty.get(), "a toggle pushes a frame");
+    dispatch_action(state, "touchpad", &arg_v("off"));
+    assert!(disabled(state), "off stays off");
+    dispatch_action(state, "toggletouchpad", &arg_v("on"));
+    assert!(!disabled(state));
+}
+
+/// The power key press that wakes the machine must not run its bind
+/// (niri 04e36733): ignored while asleep and for 3 s after waking.
+#[test]
+fn power_key_binds_are_ignored_around_a_resume() {
+    let mut fx = Fixture::with_config(Config::default());
+    let state = &mut fx.server.state;
+    assert!(!state.power_key_ignored());
+    state.prepare_for_sleep(true);
+    assert!(state.power_key_ignored(), "asleep");
+    state.prepare_for_sleep(false);
+    assert!(state.power_key_ignored(), "just woke up");
+    state.input_keyboard.power_key_ignored = Some(Some(
+        std::time::Instant::now() - std::time::Duration::from_millis(1),
+    ));
+    assert!(!state.power_key_ignored(), "3 s later the key works again");
+}
+
+/// `togglefullscreen on|off` set the state instead of flipping it (niri
+/// 9955d921); no arg (or an unknown one) still toggles.
+#[test]
+fn fullscreen_on_and_off_set_the_state() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    fx.add_keyboard();
+    map_window(&mut fx, "mpv");
+    let state = &mut fx.server.state;
+    let fs = |state: &crate::state::MargoState| state.clients[0].fullscreen_mode;
+    use crate::state::FullscreenMode::{Exclusive, Off, WorkArea};
+    dispatch_action(state, "togglefullscreen", &arg_v("on"));
+    assert_eq!(fs(state), WorkArea);
+    dispatch_action(state, "togglefullscreen", &arg_v("on"));
+    assert_eq!(fs(state), WorkArea, "on stays on");
+    dispatch_action(state, "togglefullscreen_exclusive", &arg_v("on"));
+    assert_eq!(fs(state), Exclusive, "on switches the kind");
+    dispatch_action(state, "togglefullscreen", &arg_v("off"));
+    assert_eq!(fs(state), Off);
+    dispatch_action(state, "togglefullscreen", &Arg::default());
+    assert_eq!(fs(state), WorkArea, "no arg toggles");
+    dispatch_action(state, "togglefullscreen", &arg_v("1"));
+    assert_eq!(fs(state), Off, "an unknown arg toggles too");
+}

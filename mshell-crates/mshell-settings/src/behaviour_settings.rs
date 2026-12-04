@@ -30,6 +30,7 @@ pub(crate) struct BehaviourModel {
     view_current_to_back: bool,
     tag_gather: bool,
     sloppyfocus: bool,
+    swallow_focus_click: bool,
     warpcursor: bool,
     cursor_hide_timeout: f64,
     drag_tile_to_tile: bool,
@@ -163,6 +164,12 @@ impl Component for BehaviourModel {
                         #[template_child] title { set_label: "Sloppy focus (focus follows cursor)" },
                         gtk::Switch { set_valign: gtk::Align::Center, set_active: model.sloppyfocus,
                             connect_active_notify[sender] => move |s| sender.input(BehaviourInput::SetBool("sloppyfocus", s.is_active())) } },
+                    #[template] Row {
+                        set_widget_name: "setting:conf:swallow_focus_click",
+                        #[template_child] title { set_label: "Swallow the focusing click" },
+                        #[template_child] desc { set_label: "A click that focuses another window doesn't reach the app." },
+                        gtk::Switch { set_valign: gtk::Align::Center, set_active: model.swallow_focus_click,
+                            connect_active_notify[sender] => move |s| sender.input(BehaviourInput::SetBool("swallow_focus_click", s.is_active())) } },
                     #[template] Row {
                         set_widget_name: "setting:conf:warpcursor",
                         #[template_child] title { set_label: "Warp cursor to focused window" },
@@ -435,6 +442,7 @@ impl Component for BehaviourModel {
             view_current_to_back: read_bool("view_current_to_back", true),
             tag_gather: read_bool("tag_gather", false),
             sloppyfocus: read_bool("sloppyfocus", true),
+            swallow_focus_click: read_bool("swallow_focus_click", false),
             warpcursor: read_bool("warpcursor", false),
             cursor_hide_timeout: read_int("cursor_hide_timeout", 3) as f64,
             drag_tile_to_tile: read_bool("drag_tile_to_tile", true),

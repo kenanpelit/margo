@@ -279,7 +279,7 @@ pub(super) unsafe fn composite_onto_output(
     uv_scale: (f32, f32),
     dst: Rectangle<i32, Physical>,
     (region_w, region_h): (i32, i32),
-    corner_px: f32,
+    corner_px: [f32; 4],
     params: &BlurParams,
     clip: &[Rectangle<i32, Physical>],
 ) {
@@ -421,7 +421,7 @@ unsafe fn composite_pass(
     dst: Rectangle<i32, Physical>,
     region_w: i32,
     region_h: i32,
-    corner_px: f32,
+    corner_px: [f32; 4],
     params: &BlurParams,
     viewport: [i32; 4],
     clip: &[Rectangle<i32, Physical>],
@@ -437,7 +437,8 @@ unsafe fn composite_pass(
         set_uniform_1i(gl, prog, c"tex", 0);
         set_uniform_2f(gl, prog, c"uv_scale", uv_scale.0, uv_scale.1);
         set_uniform_2f(gl, prog, c"region_size", region_w as f32, region_h as f32);
-        set_uniform_1f(gl, prog, c"corner_radius", corner_px);
+        let [tl, tr, br, bl] = corner_px;
+        set_uniform_4f(gl, prog, c"corner_radius", tl, tr, br, bl);
         set_uniform_1f(gl, prog, c"brightness", params.brightness);
         set_uniform_1f(gl, prog, c"contrast", params.contrast);
         set_uniform_1f(gl, prog, c"saturation", params.saturation);

@@ -36,6 +36,9 @@ pub struct KeyboardState {
     /// repeat, mango's `keyboard_repeat`), until that key is released or
     /// another key is pressed.
     pub bind_repeat: Option<BindRepeat>,
+    /// Power-key binds are ignored while asleep (`Some(None)`) and until
+    /// this instant after waking (`dbus::logind_sleep`).
+    pub power_key_ignored: Option<Option<std::time::Instant>>,
 }
 
 /// A held key's bind, re-run at `repeat_rate` after `repeat_delay`.
@@ -86,6 +89,12 @@ pub struct PointerState {
     /// even when no client is focused (empty monitor / sloppy
     /// focus into empty space).
     pub last_monitor: Option<usize>,
+    /// `toggle_touchpad`'s choice (`true` = off), over `disable_trackpad`
+    /// until a reload changes that key ([`MargoState::touchpad_off`]).
+    pub touchpad_override: Option<bool>,
+    /// Buttons whose press focused a window under `swallow_focus_click`:
+    /// their release is held back from the app too.
+    pub swallowed_buttons: Vec<u32>,
 }
 
 // ── Touch state ───────────────────────────────────────────────────────────────

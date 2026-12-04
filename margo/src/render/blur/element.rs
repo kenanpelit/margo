@@ -38,7 +38,11 @@ type BackdropCell = RefCell<Option<Backdrop>>;
 /// Commit counter for a blur element's look: equal inputs give equal
 /// counters, so a stable-id blur reports damage (and gets re-captured)
 /// exactly when a reload changed its parameters or its corner radius.
-pub fn blur_commit(params: &BlurParams, corner_radius: f32) -> CommitCounter {
+pub fn blur_commit(
+    params: &BlurParams,
+    corner_radius: f32,
+    corners: crate::render::CornerShape,
+) -> CommitCounter {
     let words = [
         params.num_passes as u32,
         params.radius as u32,
@@ -48,9 +52,48 @@ pub fn blur_commit(params: &BlurParams, corner_radius: f32) -> CommitCounter {
         params.saturation.to_bits(),
         corner_radius.to_bits(),
     ];
-    CommitCounter::from(words.iter().fold(0usize, |acc, w| {
-        acc.wrapping_mul(31).wrapping_add(*w as usize)
-    }))
+    CommitCounter::from(
+        words
+            .into_iter()
+            .chain(corners.map(f32::to_bits))
+            .fold(0usize, |acc, w| {
+                acc.wrapping_mul(31).wrapping_add(w as usize)
+            }),
+    )
+}
+
+/// Per-corner radii (top left, top right, bottom right, bottom left of the
+/// element in output space) re-ordered for the framebuffer region the
+/// composite masks in: there "top left" is the region's lowest x and y,
+/// which on a rotated or flipped output is another corner of the window.
+pub fn framebuffer_corner_radii(
+    radii: [f32; 4],
+    dst: Rectangle<i32, Physical>,
+    transform: Transform,
+    fb_size: Size<i32, Physical>,
+) -> [f32; 4] {
+    let fb_rect = crate::render::blur::framebuffer_rect(dst, transform, fb_size);
+    let (l, t) = (dst.loc.x, dst.loc.y);
+    let (r, b) = (l + dst.size.w - 1, t + dst.size.h - 1);
+    let mut out = [0.0; 4];
+    for (radius, (x, y)) in radii.into_iter().zip([(l, t), (r, t), (r, b), (l, b)]) {
+        let px = crate::render::blur::framebuffer_rect(
+            Rectangle::new((x, y).into(), (1, 1).into()),
+            transform,
+            fb_size,
+        );
+        // Which half of the region the corner pixel fell in.
+        let right = 2 * px.loc.x + 1 > 2 * fb_rect.loc.x + fb_rect.size.w;
+        let lower = 2 * px.loc.y + 1 > 2 * fb_rect.loc.y + fb_rect.size.h;
+        let slot = match (right, lower) {
+            (false, false) => 0,
+            (true, false) => 1,
+            (true, true) => 2,
+            (false, true) => 3,
+        };
+        out[slot] = radius;
+    }
+    out
 }
 
 /// The parts of `fb_rect` that `damage` (element-relative rects in output
@@ -108,6 +151,8 @@ pub struct BlurRenderElement {
     geometry: Rectangle<i32, Logical>,
     /// Rounded-corner radius (logical px).
     corner_radius: f32,
+    /// Each corner's share of it (`border_radius_corners`).
+    corners: crate::render::CornerShape,
     params: BlurParams,
     scale: Scale<f64>,
     commit: CommitCounter,
@@ -125,10 +170,18 @@ impl BlurRenderElement {
             id,
             geometry: rect,
             corner_radius,
+            corners: crate::render::ROUND,
             params,
             scale,
-            commit: blur_commit(&params, corner_radius),
+            commit: blur_commit(&params, corner_radius, crate::render::ROUND),
         }
+    }
+
+    /// Round each corner by its share of the radius (`MargoState::corner_shape`).
+    pub fn with_corner_shape(mut self, shape: crate::render::CornerShape) -> Self {
+        self.corners = shape;
+        self.commit = blur_commit(&self.params, self.corner_radius, shape);
+        self
     }
 
     /// Where `dst` lands in the bound framebuffer, and the region size.
@@ -298,6 +351,12 @@ impl RenderElement<GlesRenderer> for BlurRenderElement {
             self.geometry(self.scale).size,
             dst.size,
         );
+        let corner_px = framebuffer_corner_radii(
+            crate::render::corner_radii(corner_px, self.corners),
+            dst,
+            transform,
+            fb_size,
+        );
         let params = self.params;
         // The backdrop the tracker had us capture. Without one (drawn by a
         // caller that renders everything from scratch, not through a
@@ -373,9 +432,9 @@ mod tests {
             contrast: 0.9,
             saturation: 1.2,
         };
-        let c = blur_commit(&p, 8.0);
+        let c = blur_commit(&p, 8.0, crate::render::ROUND);
         // Same look on the next frame: same counter, no damage.
-        assert_eq!(c, blur_commit(&p, 8.0));
+        assert_eq!(c, blur_commit(&p, 8.0, crate::render::ROUND));
         let changed = [
             BlurParams { num_passes: 3, ..p },
             BlurParams { radius: 6, ..p },
@@ -391,9 +450,14 @@ mod tests {
             },
         ];
         for q in changed {
-            assert_ne!(c, blur_commit(&q, 8.0), "{q:?}");
+            assert_ne!(c, blur_commit(&q, 8.0, crate::render::ROUND), "{q:?}");
         }
-        assert_ne!(c, blur_commit(&p, 0.0));
+        assert_ne!(c, blur_commit(&p, 0.0, crate::render::ROUND));
+        assert_ne!(
+            c,
+            blur_commit(&p, 8.0, [1.0, 1.0, 0.0, 0.0]),
+            "the corner shape"
+        );
     }
 
     #[test]
@@ -425,5 +489,34 @@ mod tests {
         );
         // Nothing to draw when nothing is damaged.
         assert!(damage_in_framebuffer(dst, &[], Transform::Normal, fb, fb_rect).is_empty());
+    }
+
+    #[test]
+    fn corner_radii_follow_the_window_into_the_framebuffer() {
+        use super::framebuffer_corner_radii;
+        let fb: Size<i32, Physical> = (1920, 1080).into();
+        let dst = Rectangle::new((100, 50).into(), (300, 200).into());
+        let radii = [1.0, 2.0, 3.0, 4.0];
+        assert_eq!(
+            framebuffer_corner_radii(radii, dst, Transform::Normal, fb),
+            radii
+        );
+        // Upside down: the window's top left is the region's bottom right.
+        assert_eq!(
+            framebuffer_corner_radii(radii, dst, Transform::_180, fb),
+            [3.0, 4.0, 1.0, 2.0]
+        );
+        for t in [
+            Transform::_90,
+            Transform::_270,
+            Transform::Flipped,
+            Transform::Flipped90,
+            Transform::Flipped180,
+            Transform::Flipped270,
+        ] {
+            let mut got = framebuffer_corner_radii(radii, dst, t, fb);
+            got.sort_by(f32::total_cmp);
+            assert_eq!(got, radii, "{t:?}: every corner lands somewhere");
+        }
     }
 }

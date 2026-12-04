@@ -45,7 +45,8 @@ pub(crate) fn gesture_swipe_begin(state: &mut MargoState, fingers: u32, time_ms:
     use smithay::input::pointer::GestureSwipeBeginEvent;
     state.input_gesture = Default::default();
     state.input_gesture.fingers = fingers;
-    if swipe_is_bound(&state.config, fingers) {
+    // No swipe binds behind the lock (niri eff4211b).
+    if !state.session_locked && swipe_is_bound(&state.config, fingers) {
         state.input_gesture.swipe_active = true;
         return;
     }

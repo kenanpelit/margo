@@ -9,11 +9,17 @@ use smithay::reexports::input::{
 use tracing::{debug, warn};
 
 pub mod internal_keyboard;
+pub mod touchpad;
 
 /// [`apply_to_device`], then a send-events override (the internal
 /// keyboard's `DISABLED`, see [`internal_keyboard::mode_override`]).
-pub fn apply_device(device: &mut Device, config: &Config, mode: Option<SendEventsMode>) {
-    apply_to_device(device, config);
+pub fn apply_device(
+    device: &mut Device,
+    config: &Config,
+    touchpad_off: bool,
+    mode: Option<SendEventsMode>,
+) {
+    apply_to_device(device, config, touchpad_off);
     if let Some(mode) = mode {
         log_config_result(
             &device.name(),
@@ -24,13 +30,21 @@ pub fn apply_device(device: &mut Device, config: &Config, mode: Option<SendEvent
     }
 }
 
-pub fn apply_to_device(device: &mut Device, config: &Config) {
+/// Whether libinput `device` is a touchpad (it has tap-to-click fingers).
+pub fn is_touchpad(device: &Device) -> bool {
+    device.config_tap_finger_count() > 0
+}
+
+/// Configure `device` from `config`. `touchpad_off` is the touchpad's
+/// effective off-state: `disable_trackpad`, or the `toggle_touchpad`
+/// action's choice ([`crate::state::MargoState::touchpad_off`]).
+pub fn apply_to_device(device: &mut Device, config: &Config, touchpad_off: bool) {
     let name = device.name().into_owned();
     let sysname = device.sysname().to_string();
     let is_pointer = device.has_capability(DeviceCapability::Pointer);
-    let is_touchpad = device.config_tap_finger_count() > 0;
+    let is_touchpad = is_touchpad(device);
 
-    if config.disable_trackpad && is_touchpad {
+    if touchpad_off && is_touchpad {
         log_config_result(
             &name,
             &sysname,

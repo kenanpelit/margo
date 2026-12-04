@@ -338,6 +338,41 @@ fn a_stay_focused_window_keeps_focus_from_new_windows() {
     assert_eq!(focused(&fx).as_deref(), Some("foot"));
 }
 
+/// `vrr:fullscreen` (niri 83193223) on an output with `vrr:on-demand`: the
+/// output wants VRR only while that window is fullscreen; `vrr:1` while it
+/// is shown at all; an output without the rule never.
+#[test]
+fn an_on_demand_output_wants_vrr_for_a_fullscreen_game() {
+    let config = margo_config::parse_config_str(
+        "monitorrule = name:DP-1, vrr:on-demand\nwindowrule = vrr:fullscreen, appid:^game$\n",
+        None,
+    )
+    .unwrap();
+    let mut fx = Fixture::with_config(config);
+    fx.add_keyboard();
+    fx.add_output("DP-1", (1920, 1080));
+    let id = fx.add_client();
+    let (toplevel, surface) = fx.client(id).create_toplevel();
+    toplevel.set_app_id("game".into());
+    surface.commit();
+    fx.client(id).flush();
+    fx.roundtrip(id);
+    let state = &mut fx.server.state;
+    assert!(!state.output_wants_vrr("DP-1"), "windowed: no VRR");
+    let idx = state
+        .clients
+        .iter()
+        .position(|c| c.app_id == "game")
+        .unwrap();
+    state.set_client_fullscreen(idx, true);
+    assert!(state.output_wants_vrr("DP-1"), "fullscreen: VRR");
+    assert!(!state.output_wants_vrr("DP-2"), "an unknown output never");
+
+    // An output-management client's choice wins until a reload.
+    state.monitors[0].vrr_override = Some(false);
+    assert!(!state.output_wants_vrr("DP-1"));
+}
+
 // ── T1 expansion: matcher edge-case unit tests ───────────────────────────────
 //
 // Focused on `matches_rule_text` + `window_rule_matches`'s positive /
@@ -714,4 +749,89 @@ mod float_placement {
         fx.server.state.clients[cidx].geom = Rect::new(0, 0, 0, 0);
         assert_eq!(fx.server.state.focus_anchor_for(0, 999), None);
     }
+}
+
+/// A rule's `max_width` holds in fullscreen too: the window is centred
+/// inside it — a 16:9 letterbox on an ultrawide (niri ef54ab54).
+#[test]
+fn a_size_rule_letterboxes_a_fullscreen_window() {
+    let config = Config {
+        window_rules: vec![WindowRule {
+            id: Some("^osu$".into()),
+            max_width: 2844,
+            ..Default::default()
+        }],
+        ..Config::default()
+    };
+    let mut fx = Fixture::with_config(config);
+    fx.add_keyboard();
+    fx.add_output("DP-1", (3840, 1600));
+    let id = fx.add_client();
+    let (toplevel, surface) = fx.client(id).create_toplevel();
+    toplevel.set_app_id("osu".into());
+    surface.commit();
+    fx.client(id).flush();
+    fx.roundtrip(id);
+    let state = &mut fx.server.state;
+    crate::dispatch::dispatch_action(
+        state,
+        "togglefullscreen_exclusive",
+        &margo_config::Arg::default(),
+    );
+    let mon = state.clients[0].monitor;
+    state.arrange_monitor(mon);
+    let g = state.clients[0].geom;
+    assert_eq!((g.width, g.height), (2844, 1600));
+    assert_eq!(g.x, (3840 - 2844) / 2, "centred");
+}
+
+/// `focuscolor:` / `bordercolor:` window rules colour that window's
+/// border over the global colours (Hyprland 599ff9042); `bordercolor_end`
+/// makes the idle border a gradient.
+#[test]
+fn window_rule_border_colours_beat_the_global_ones() {
+    let red = margo_config::Rgba([1.0, 0.0, 0.0, 1.0]);
+    let green = margo_config::Rgba([0.0, 1.0, 0.0, 1.0]);
+    let mut config = Config {
+        window_rules: vec![WindowRule {
+            id: Some("^keepass$".into()),
+            focus_color: Some(red),
+            border_color: Some(green),
+            ..Default::default()
+        }],
+        ..Config::default()
+    };
+    config.bordercolor_end = Some(margo_config::Rgba([0.0, 0.0, 1.0, 1.0]));
+    let mut fx = Fixture::with_config(config);
+    fx.add_keyboard();
+    fx.add_output("DP-1", (1920, 1080));
+    let mut map = |app_id: &str| {
+        let id = fx.add_client();
+        let (toplevel, surface) = fx.client(id).create_toplevel();
+        toplevel.set_app_id(app_id.into());
+        surface.commit();
+        fx.client(id).flush();
+        fx.roundtrip(id);
+        (toplevel, surface)
+    };
+    let _keepass = map("keepass");
+    let _kitty = map("kitty");
+    let state = &fx.server.state;
+    let idx = |app: &str| state.clients.iter().position(|c| c.app_id == app).unwrap();
+    let (k, t) = (idx("keepass"), idx("kitty"));
+    assert_eq!(crate::border::colors_for(state, k, true), (red.0, red.0));
+    assert_eq!(
+        crate::border::colors_for(state, k, false),
+        (green.0, green.0)
+    );
+    assert_eq!(
+        crate::border::colors_for(state, t, false),
+        (state.config.bordercolor.0, [0.0, 0.0, 1.0, 1.0]),
+        "the idle border of a window without a rule is the global gradient"
+    );
+    assert_eq!(
+        crate::border::colors_for(state, t, true),
+        (state.config.focuscolor.0, state.config.focuscolor.0),
+        "no focuscolor_end: solid"
+    );
 }

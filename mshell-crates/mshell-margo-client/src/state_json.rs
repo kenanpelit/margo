@@ -64,6 +64,21 @@ pub struct StateJson {
     /// on margo builds that don't emit the field.
     #[serde(default)]
     pub internal_keyboard: Option<RawInternalKeyboard>,
+    /// The touchpad toggle (`toggle_touchpad` action). `None` on margo
+    /// builds that don't emit the field.
+    #[serde(default)]
+    pub touchpad: Option<RawTouchpad>,
+}
+
+/// margo's `touchpad` object.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+pub struct RawTouchpad {
+    /// Turned off now (`toggle_touchpad` or `disable_trackpad`).
+    #[serde(default)]
+    pub disabled: bool,
+    /// A touchpad is connected.
+    #[serde(default)]
+    pub present: bool,
 }
 
 /// margo's `internal_keyboard` object.

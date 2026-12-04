@@ -463,18 +463,18 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "togglefullscreen",
         aliases: &[],
-        args: "",
+        args: "[on|off|toggle]",
         group: Group::Window,
         summary: "Toggle work-area fullscreen (bar stays visible).",
-        detail: "Window resizes to the monitor's work_area — i.e. everything below the bar / above an overlay. Layer-shell surfaces (noctalia bar, notifications) keep rendering on top. Standard `F11` feel.",
+        detail: "Window resizes to the monitor's work_area — i.e. everything below the bar / above an overlay. Layer-shell surfaces (noctalia bar, notifications) keep rendering on top. Standard `F11` feel. `on` / `off` set the state instead of flipping it.",
     },
     Action {
         name: "togglefullscreen_exclusive",
         aliases: &["togglefullscreen-exclusive", "togglefullscreenexclusive"],
-        args: "",
+        args: "[on|off|toggle]",
         group: Group::Window,
         summary: "Toggle exclusive fullscreen (bar hidden, full panel).",
-        detail: "Window covers the entire output (`monitor_area`) and the render path suppresses every layer-shell surface for that monitor — the bar literally disappears while exclusive fullscreen is active. Right behaviour for mpv / browser fullscreen movie / fullscreen games.",
+        detail: "Window covers the entire output (`monitor_area`) and the render path suppresses every layer-shell surface for that monitor — the bar literally disappears while exclusive fullscreen is active. Right behaviour for mpv / browser fullscreen movie / fullscreen games. `on` / `off` set the state instead of flipping it.",
     },
     Action {
         name: "sticky_window",
@@ -1125,6 +1125,17 @@ pub const ACTIONS: &[Action] = &[
                  keyboard, and unplugging the last other keyboard turns it back \
                  on. `internal_keyboard_auto = 1` turns it off when an external \
                  keyboard is plugged in. TTY consoles are not affected.",
+    },
+    Action {
+        name: "toggle_touchpad",
+        aliases: &["toggletouchpad", "touchpad"],
+        args: "[on|off|toggle]",
+        group: Group::System,
+        summary: "Turn the touchpad off / on (default: toggle).",
+        detail: "Every touchpad, until the next toggle or a reload that changes \
+                 `disable_trackpad` (the configured state). Bind it to \
+                 `XF86TouchpadToggle` with `bindl` so it also works on the lock \
+                 screen (niri `toggle-touchpad`).",
     },
     Action {
         name: "force_unlock",

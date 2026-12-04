@@ -28,7 +28,9 @@ fn reset_clocks(fx: &mut Fixture) {
     fx.server.state.take_repaint_request();
 }
 
-fn map_window(fx: &mut Fixture) -> (ClientId, wayland_client::protocol::wl_surface::WlSurface) {
+pub(super) fn map_window(
+    fx: &mut Fixture,
+) -> (ClientId, wayland_client::protocol::wl_surface::WlSurface) {
     let id = fx.add_client();
     let (_toplevel, surface) = fx.client(id).create_toplevel();
     surface.commit();
@@ -1314,4 +1316,46 @@ fn decoration_ids_are_stable_per_window_and_distinct_per_kind() {
     let surface = window.wl_surface().unwrap();
     state.forget_decoration_ids(&surface);
     assert_ne!(state.window_decoration_id(&window, Shadow), ids[0]);
+}
+
+/// A powered-down output presents nothing, so its windows count as not
+/// rendered and get the fallback's slow tick (niri 1bff2868) instead of no
+/// frame callback at all while the screens are off.
+#[test]
+fn windows_on_a_dpms_off_output_fall_back_to_the_slow_tick() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    let _window = map_window(&mut fx);
+    let state = &mut fx.server.state;
+    let output = state.monitors[0].output.clone();
+    assert!(state.client_renders_on_output(&state.clients[0], &output));
+    state.dpms_off.insert("DP-1".to_string());
+    assert!(!state.client_renders_on_output(&state.clients[0], &output));
+}
+
+/// `offscreen_fps` (niri 8cace164) speeds the callback-only timer up for a
+/// hidden window that must keep running; 1 s otherwise.
+#[test]
+fn offscreen_fps_sets_the_hidden_tick() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    fx.server.state.config.warmup_hidden_ms = 0;
+    let _window = map_window(&mut fx);
+    let state = &mut fx.server.state;
+    assert_eq!(
+        state.frame_callback_fallback_interval(),
+        std::time::Duration::from_secs(1)
+    );
+    state.clients[0].offscreen_fps = Some(10);
+    assert_eq!(
+        state.frame_callback_fallback_interval(),
+        std::time::Duration::from_secs(1),
+        "shown: no faster tick"
+    );
+    state.dpms_off.insert("DP-1".to_string());
+    assert_eq!(
+        state.frame_callback_fallback_interval(),
+        std::time::Duration::from_millis(100),
+        "hidden (screen off): 10 a second"
+    );
 }

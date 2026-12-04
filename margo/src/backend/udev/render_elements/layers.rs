@@ -219,3 +219,70 @@ pub(super) fn push_closing_layers(
         ));
     }
 }
+
+/// `output`'s lock surface, topmost first: the input method's layers (an
+/// on-screen keyboard), the lock surface's popups (its dropdowns, an IME
+/// candidate window — `state::lock_screen`), then the surface itself.
+/// Nothing when the locker has no surface on `output` yet.
+pub(super) fn push_lock_screen(
+    renderer: &mut GlesRenderer,
+    state: &MargoState,
+    output: &smithay::output::Output,
+    output_scale: f64,
+    elements: &mut Vec<MargoRenderElement>,
+) {
+    let Some((_, lock)) = state.lock_surfaces.iter().find(|(o, _)| o == output) else {
+        return;
+    };
+    let lock_surface = lock.wl_surface();
+    let ime_layers = state.lock_screen_layers(output);
+    if !ime_layers.is_empty() {
+        let layer_map = smithay::desktop::layer_map_for_output(output);
+        let refs: Vec<&smithay::desktop::LayerSurface> = ime_layers.iter().collect();
+        push_layer_elements(
+            renderer,
+            &layer_map,
+            &refs,
+            output_scale,
+            1.0,
+            state,
+            elements,
+        );
+    }
+    let scale = Scale::from(output_scale);
+    for (popup, popup_offset) in smithay::desktop::PopupManager::popups_for_surface(lock_surface) {
+        let offset = (popup_offset - popup.geometry().loc)
+            .to_f64()
+            .to_physical(scale)
+            .to_i32_round();
+        let popup_elements = render_elements_from_surface_tree::<
+            GlesRenderer,
+            WaylandSurfaceRenderElement<GlesRenderer>,
+        >(
+            renderer,
+            popup.wl_surface(),
+            offset,
+            scale,
+            1.0,
+            Kind::Unspecified,
+        );
+        elements.extend(
+            popup_elements
+                .into_iter()
+                .map(MargoRenderElement::WaylandSurface),
+        );
+    }
+    let lock_elements = render_elements_from_surface_tree(
+        renderer,
+        lock_surface,
+        Point::<i32, Physical>::from((0, 0)),
+        output_scale,
+        1.0,
+        Kind::Unspecified,
+    );
+    elements.extend(
+        lock_elements
+            .into_iter()
+            .map(MargoRenderElement::WaylandSurface),
+    );
+}

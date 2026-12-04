@@ -30,6 +30,45 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     monocle layout (Settings → Appearance).
   - `scratchpad_width_ratio` / `scratchpad_height_ratio = 0` leave that
     dimension as the window has it.
+- Ports from niri (Nov–Dec 2026):
+  - **Variable refresh rate.** `monitorrule = …, vrr:1` keeps VRR on;
+    `vrr:on-demand` turns it on only while a window with a `vrr` window
+    rule is shown (`windowrule = vrr:fullscreen, appid:^steam_app_` — only
+    while that game is fullscreen). `wlr-randr --adaptive-sync` works.
+  - `toggle_touchpad` action, bound to `XF86TouchpadToggle` by default; the
+    shell shows a toast when it flips. A config reload that changes
+    `disable_trackpad` takes over again.
+  - `togglefullscreen` / `togglefullscreen_exclusive` take `on` / `off`, so
+    a script can ask for a state instead of a flip (no argument still
+    toggles).
+  - `windowrule = offscreen_fps:N`: frame callbacks a second while the
+    window is hidden (another tag, a hidden scratchpad, screens off), for
+    apps that must keep running out of sight; default 1, at most 60.
+  - A window rule's `min_width` / `max_width` / `min_height` / `max_height`
+    hold in fullscreen too: the window is centred inside them, e.g. a 16:9
+    letterbox for a game on an ultrawide.
+  - The lock screen shows the input method's layers (an on-screen
+    keyboard) and the lock surface's own popups (an IME candidate window, a
+    dropdown), and they take input.
+  - Key names in binds may leave out the `XF86` prefix
+    (`bind = NONE, AudioRaiseVolume, …`).
+- Ports from Hyprland (Oct–Dec 2026):
+  - `windowrule = focuscolor:…, bordercolor:…` (also `active_border` /
+    `inactive_border`): one window's border colours over the global ones;
+    urgent still wins.
+  - **Gradient borders**: `focuscolor_end` / `bordercolor_end` turn the
+    focused / idle border into a gradient, along `border_gradient_angle`
+    (degrees, default 45); `border_gradient_monitor = 1` spans it over the
+    whole monitor so neighbouring borders continue one another. The end
+    colour crossfades with focus like the start.
+  - `border_radius_corners = 12 12 0 0`: a radius per corner (top left, top
+    right, bottom right, bottom left) for windows, their borders, shadows,
+    blur and open / close / resize animations.
+  - `monitorrule = …, bitdepth:10`: 10-bit scanout (less banding in dark
+    gradients) and the connector's `max bpc` raised to match; falls back to
+    8 bits when the plane can't.
+  - `swallow_focus_click = 1`: the click that focuses another window only
+    focuses it — the app doesn't get it (Settings → Behaviour).
 
 ### Fixed
 
@@ -44,6 +83,18 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     back to the window.
   - `switch_proportion_preset` on a hand-resized column starts at the
     first preset instead of skipping it.
+- Ports from niri (Nov–Dec 2026):
+  - The power key press that wakes the machine no longer runs its bind (a
+    power menu over the unlock screen, or straight back to sleep): power
+    and sleep key binds are ignored while asleep and for 3 s after waking.
+  - Windows on a powered-down (DPMS-off) output kept getting no frame
+    callbacks at all; they now get the hidden-window tick, so apps don't
+    stall while the screens are off.
+  - A config reload left the keyboard lights (Caps / Num Lock) showing the
+    old keymap's state.
+  - Locking during a window drag left the window flagged mid-drag (tiling
+    skipped it until the next drag); a cancelled move / resize now ends
+    like a drop on empty space. Swipe binds don't run behind the lock.
 
 ## [5.5.0] – 2026-12-02
 

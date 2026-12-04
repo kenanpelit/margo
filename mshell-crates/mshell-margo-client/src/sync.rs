@@ -228,6 +228,9 @@ fn apply(service: &MargoService, state: &StateJson) {
             .internal_keyboard
             .set(state.internal_keyboard.clone());
     }
+    if service.touchpad.get() != state.touchpad {
+        service.touchpad.set(state.touchpad);
+    }
     if service.keymode.get() != state.keymode {
         service.keymode.set(state.keymode.clone());
     }
@@ -1025,6 +1028,7 @@ mod tests {
             keymode: None,
             config_errors: Vec::new(),
             internal_keyboard: None,
+            touchpad: None,
         }
     }
 
@@ -1151,6 +1155,7 @@ mod apply_tests {
             lock_keys: Reactive::new(None),
             keymode: Reactive::new(None),
             internal_keyboard: Reactive::new(None),
+            touchpad: Reactive::new(None),
             scroller: Reactive::new(None),
             scratchpads: Reactive::new(Vec::new()),
             minimized: Reactive::new(Vec::new()),
@@ -1236,6 +1241,7 @@ mod apply_tests {
             keymode: None,
             config_errors: Vec::new(),
             internal_keyboard: None,
+            touchpad: None,
         }
     }
 

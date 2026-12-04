@@ -74,6 +74,8 @@ pub struct ResizeRenderElement {
     /// Reuses the `clipped_surface` GLES texture shader to mask
     /// corners so the crossfade preserves the rounded look.
     radius: f32,
+    /// Each corner's share of `radius` (`border_radius_corners`).
+    corners: crate::render::CornerShape,
     /// Optional corner-clipping texture program.
     program: Option<GlesTexProgram>,
 }
@@ -101,8 +103,15 @@ impl ResizeRenderElement {
             progress: progress.clamp(0.0, 1.0),
             result_alpha,
             radius,
+            corners: crate::render::ROUND,
             program,
         }
+    }
+
+    /// Round each corner by its share of the radius (`MargoState::corner_shape`).
+    pub fn with_corner_shape(mut self, shape: crate::render::CornerShape) -> Self {
+        self.corners = shape;
+        self
     }
 
     fn rounded_clip_uniforms(&self, dst: Rectangle<i32, Physical>) -> Vec<Uniform<'static>> {
@@ -124,7 +133,10 @@ impl ResizeRenderElement {
 
         vec![
             Uniform::new("geo_size", geo_size),
-            Uniform::new("corner_radius", radius_phys),
+            Uniform::new(
+                "corner_radius",
+                crate::render::corner_radii(radius_phys, self.corners),
+            ),
             Uniform {
                 name: "input_to_geo".into(),
                 value: UniformValue::Matrix3x3 {

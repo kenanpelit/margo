@@ -33,7 +33,7 @@ impl ClippedSurfaceShader {
             FRAG_SRC,
             &[
                 UniformName::new("geo_size", UniformType::_2f),
-                UniformName::new("corner_radius", UniformType::_1f),
+                UniformName::new("corner_radius", UniformType::_4f),
                 UniformName::new("input_to_geo", UniformType::Matrix3x3),
             ],
         )?;
@@ -62,6 +62,8 @@ pub struct ClippedSurfaceRenderElement {
     geometry: Rectangle<f64, Logical>,
     scale: f32,
     radius: f32,
+    /// Each corner's share of `radius` (`border_radius_corners`).
+    corners: crate::render::CornerShape,
     program: GlesTexProgram,
 }
 
@@ -81,8 +83,15 @@ impl ClippedSurfaceRenderElement {
             geometry,
             scale: scale.x as f32,
             radius,
+            corners: crate::render::ROUND,
             program,
         }
+    }
+
+    /// Round each corner by its share of the radius (`MargoState::corner_shape`).
+    pub fn with_corner_shape(mut self, shape: crate::render::CornerShape) -> Self {
+        self.corners = shape;
+        self
     }
 
     fn compute_uniforms(&self) -> Vec<Uniform<'static>> {
@@ -145,7 +154,10 @@ impl ClippedSurfaceRenderElement {
 
         vec![
             Uniform::new("geo_size", clip_size),
-            Uniform::new("corner_radius", self.radius * self.scale),
+            Uniform::new(
+                "corner_radius",
+                crate::render::corner_radii(self.radius * self.scale, self.corners),
+            ),
             Uniform {
                 name: "input_to_geo".into(),
                 value: UniformValue::Matrix3x3 {
@@ -354,17 +366,21 @@ uniform float tint;
 #endif
 
 uniform vec2 geo_size;
-uniform float corner_radius;
+// Per corner: top left, top right, bottom right, bottom left.
+uniform vec4 corner_radius;
 uniform mat3 input_to_geo;
 
-float rounded_rect_alpha(vec2 p, vec2 size, float radius) {
+float rounded_rect_alpha(vec2 p, vec2 size, vec4 radii) {
+    vec2 half_size = size * 0.5;
+    vec2 c = p - half_size;
+    float radius = c.x < 0.0 ? (c.y < 0.0 ? radii.x : radii.w)
+                             : (c.y < 0.0 ? radii.y : radii.z);
     float r = min(radius, min(size.x, size.y) * 0.5);
     if (r <= 0.0) {
         return 1.0;
     }
 
-    vec2 half_size = size * 0.5;
-    vec2 q = abs(p - half_size) - (half_size - vec2(r));
+    vec2 q = abs(c) - (half_size - vec2(r));
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     return 1.0 - smoothstep(-1.0, 1.0, dist);
 }

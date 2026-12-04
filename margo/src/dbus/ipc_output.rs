@@ -164,8 +164,8 @@ pub fn snapshot(state: &crate::state::MargoState) -> IpcOutputMap {
                 logical,
                 modes,
                 current_mode: current_mode_idx,
-                vrr_supported: false,
-                vrr_enabled: false,
+                vrr_supported: mon.vrr_capable,
+                vrr_enabled: mon.vrr_active,
             },
         );
     }

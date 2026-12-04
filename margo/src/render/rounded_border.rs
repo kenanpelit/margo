@@ -39,7 +39,11 @@ impl RoundedBorderShader {
             FRAG_SRC,
             &[
                 UniformName::new("u_color", UniformType::_4f),
-                UniformName::new("u_radius", UniformType::_1f),
+                UniformName::new("u_color_end", UniformType::_4f),
+                UniformName::new("u_angle", UniformType::_1f),
+                UniformName::new("u_grad_origin", UniformType::_2f),
+                UniformName::new("u_grad_size", UniformType::_2f),
+                UniformName::new("u_radii", UniformType::_4f),
                 UniformName::new("u_border_width", UniformType::_1f),
             ],
         )?;
@@ -71,8 +75,17 @@ pub struct RoundedBorderElement {
     /// Outer logical rect of the border frame.
     geometry: Rectangle<i32, Logical>,
     color: [f32; 4],
-    /// Outer corner radius in logical pixels.
+    /// Gradient end colour (== `color` for a solid border), its angle in
+    /// radians, and the box it spans relative to this element (logical).
+    color_end: [f32; 4],
+    angle: f32,
+    gradient_frame: Rectangle<i32, Logical>,
+    /// Outer corner radius in logical pixels (the largest corner's; the
+    /// damage band is sized by it).
     radius: f32,
+    /// Each corner's outer radius (top left, top right, bottom right,
+    /// bottom left), logical pixels.
+    radii: [f32; 4],
     /// Border thickness in logical pixels.
     border_width: f32,
     alpha: f32,
@@ -95,12 +108,39 @@ impl RoundedBorderElement {
             id,
             geometry,
             color,
+            color_end: color,
+            angle: 0.0,
+            gradient_frame: Rectangle::from_size(geometry.size),
             radius,
+            radii: [radius; 4],
             border_width,
             alpha,
             commit,
             program,
         }
+    }
+}
+
+impl RoundedBorderElement {
+    /// Round each corner by its own outer radius (top left, top right,
+    /// bottom right, bottom left; none above the element's `radius`).
+    pub fn with_corners(mut self, radii: [f32; 4]) -> Self {
+        self.radii = radii.map(|r| r.min(self.radius));
+        self
+    }
+
+    /// Paint `color` → `end` along `angle` (radians; 0 = left → right)
+    /// across `frame`, relative to this element in logical pixels.
+    pub fn with_gradient(
+        mut self,
+        end: [f32; 4],
+        angle: f32,
+        frame: Rectangle<i32, Logical>,
+    ) -> Self {
+        self.color_end = end;
+        self.angle = angle;
+        self.gradient_frame = frame;
+        self
     }
 }
 
@@ -217,7 +257,23 @@ impl RenderElement<GlesRenderer> for RoundedBorderElement {
             self.alpha,
             &[
                 Uniform::new("u_color", self.color),
-                Uniform::new("u_radius", physical_radius),
+                Uniform::new("u_color_end", self.color_end),
+                Uniform::new("u_angle", self.angle),
+                Uniform::new(
+                    "u_grad_origin",
+                    [
+                        self.gradient_frame.loc.x as f32 * scale,
+                        self.gradient_frame.loc.y as f32 * scale,
+                    ],
+                ),
+                Uniform::new(
+                    "u_grad_size",
+                    [
+                        (self.gradient_frame.size.w.max(1) as f32) * scale,
+                        (self.gradient_frame.size.h.max(1) as f32) * scale,
+                    ],
+                ),
+                Uniform::new("u_radii", self.radii.map(|r| r * scale)),
                 Uniform::new("u_border_width", physical_border),
             ],
         )
@@ -240,10 +296,20 @@ precision mediump float;
 uniform float alpha;
 uniform vec2 size;
 uniform vec4 u_color;
-uniform float u_radius;
+uniform vec4 u_color_end;
+uniform float u_angle;
+uniform vec2 u_grad_origin;
+uniform vec2 u_grad_size;
+uniform vec4 u_radii;
 uniform float u_border_width;
 
 varying vec2 v_coords;
+
+// The radius of the corner nearest `p` (centred, y down); r = (top left,
+// top right, bottom right, bottom left).
+float pick_corner(vec2 p, vec4 r) {
+    return p.x < 0.0 ? (p.y < 0.0 ? r.x : r.w) : (p.y < 0.0 ? r.y : r.z);
+}
 
 float sd_rounded_rect(vec2 p, vec2 b, float r) {
     vec2 q = abs(p) - b + vec2(r);
@@ -255,11 +321,12 @@ void main() {
     vec2 p = v_coords * size - size * 0.5;
     vec2 outer_b = size * 0.5;
 
-    float outer_d = sd_rounded_rect(p, outer_b, u_radius);
+    float radius = pick_corner(p, u_radii);
+    float outer_d = sd_rounded_rect(p, outer_b, radius);
 
     // Inner geometry (the hole).
     vec2 inner_b = outer_b - vec2(u_border_width);
-    float inner_r = max(u_radius - u_border_width, 0.0);
+    float inner_r = max(radius - u_border_width, 0.0);
     float inner_d = sd_rounded_rect(p, inner_b, inner_r);
 
     // Anti-aliased ring mask: inside outer (negative outer_d) AND outside
@@ -269,8 +336,181 @@ void main() {
     float inner_a = 1.0 - smoothstep(-aa, aa, inner_d);
     float ring = outer_a * (1.0 - inner_a);
 
+    // Gradient: project the pixel (in the gradient frame, centred) on the
+    // angle's direction, normalised so the frame's extreme corners map to
+    // 0 and 1. A solid border has u_color_end == u_color.
+    vec2 dir = vec2(cos(u_angle), sin(u_angle));
+    vec2 q = v_coords * size - u_grad_origin - u_grad_size * 0.5;
+    float reach = abs(dir.x) * u_grad_size.x * 0.5 + abs(dir.y) * u_grad_size.y * 0.5;
+    float t = clamp(dot(q, dir) / max(reach, 1.0) * 0.5 + 0.5, 0.0, 1.0);
+    vec4 color = mix(u_color, u_color_end, t);
+
     // Pre-multiplied alpha output.
-    float a = u_color.a * alpha * ring;
-    gl_FragColor = vec4(u_color.rgb * a, a);
+    float a = color.a * alpha * ring;
+    gl_FragColor = vec4(color.rgb * a, a);
 }
 "#;
+
+/// Draws the ring on a real GPU (skipped without a render node): a solid
+/// border is one colour all round; a 0° gradient runs from `color` on the
+/// left edge to `end` on the right.
+#[cfg(test)]
+mod gpu_tests {
+    use super::*;
+    use smithay::backend::allocator::Fourcc;
+    use smithay::backend::renderer::{Bind, ExportMem, Frame, Offscreen, Renderer};
+
+    const SIZE: i32 = 64;
+
+    fn draw(renderer: &mut GlesRenderer, element: &RoundedBorderElement) -> Vec<u8> {
+        let size = Size::<i32, Physical>::from((SIZE, SIZE));
+        let mut tex: smithay::backend::renderer::gles::GlesTexture = renderer
+            .create_buffer(Fourcc::Abgr8888, (SIZE, SIZE).into())
+            .expect("offscreen buffer");
+        let mut fb = renderer.bind(&mut tex).expect("bind");
+        {
+            let mut frame = renderer
+                .render(&mut fb, size, Transform::Normal)
+                .expect("render");
+            frame
+                .clear(
+                    smithay::backend::renderer::Color32F::new(0.0, 0.0, 0.0, 1.0),
+                    &[Rectangle::from_size(size)],
+                )
+                .expect("clear");
+            let dst = Rectangle::from_size(size);
+            element
+                .draw(&mut frame, element.src(), dst, &[dst], &[], None)
+                .expect("draw");
+            let _ = frame.finish().expect("finish");
+        }
+        let mapping = renderer
+            .copy_framebuffer(
+                &fb,
+                Rectangle::from_size((SIZE, SIZE).into()),
+                Fourcc::Abgr8888,
+            )
+            .expect("copy");
+        renderer.map_texture(&mapping).expect("map").to_vec()
+    }
+
+    fn pixel(px: &[u8], x: i32, y: i32) -> [u8; 3] {
+        let i = ((y * SIZE + x) * 4) as usize;
+        [px[i], px[i + 1], px[i + 2]]
+    }
+
+    #[test]
+    fn a_gradient_border_runs_from_its_colour_to_its_end() {
+        let Some(mut renderer) = crate::render::blur::gpu_tests::renderer() else {
+            eprintln!("no render node: skipped");
+            return;
+        };
+        let program = RoundedBorderShader::compile(&mut renderer)
+            .expect("shader")
+            .0;
+        let red = [1.0, 0.0, 0.0, 1.0];
+        let blue = [0.0, 0.0, 1.0, 1.0];
+        let element = |end| {
+            RoundedBorderElement::new(
+                Id::new(),
+                Rectangle::from_size((SIZE, SIZE).into()),
+                red,
+                0.0,
+                8.0,
+                1.0,
+                CommitCounter::default(),
+                program.clone(),
+            )
+            .with_gradient(end, 0.0, Rectangle::from_size((SIZE, SIZE).into()))
+        };
+
+        let solid = draw(&mut renderer, &element(red));
+        assert_eq!(pixel(&solid, 3, 32), [255, 0, 0]);
+        assert_eq!(pixel(&solid, SIZE - 4, 32), [255, 0, 0]);
+        assert_eq!(pixel(&solid, 32, 32), [0, 0, 0], "the inside stays clear");
+
+        let gradient = draw(&mut renderer, &element(blue));
+        let left = pixel(&gradient, 3, 32);
+        let right = pixel(&gradient, SIZE - 4, 32);
+        assert!(left[0] > 200 && left[2] < 55, "left edge is red: {left:?}");
+        assert!(
+            right[2] > 200 && right[0] < 55,
+            "right edge is blue: {right:?}"
+        );
+        let top = pixel(&gradient, 32, 3);
+        assert!(
+            (100..=155).contains(&top[0]) && (100..=155).contains(&top[2]),
+            "the middle of the top edge is half way: {top:?}"
+        );
+    }
+
+    #[test]
+    fn each_corner_takes_its_own_radius() {
+        let Some(mut renderer) = crate::render::blur::gpu_tests::renderer() else {
+            eprintln!("no render node: skipped");
+            return;
+        };
+        let program = RoundedBorderShader::compile(&mut renderer)
+            .expect("shader")
+            .0;
+        let red = [1.0, 0.0, 0.0, 1.0];
+        let element = RoundedBorderElement::new(
+            Id::new(),
+            Rectangle::from_size((SIZE, SIZE).into()),
+            red,
+            24.0,
+            8.0,
+            1.0,
+            CommitCounter::default(),
+            program,
+        )
+        .with_corners([24.0, 0.0, 0.0, 0.0]);
+        let px = draw(&mut renderer, &element);
+        // Read back in GL row order: find which row is the top by the
+        // rounded corner — only one of the four corner pixels is clear.
+        let corners = [
+            pixel(&px, 1, 1),
+            pixel(&px, SIZE - 2, 1),
+            pixel(&px, SIZE - 2, SIZE - 2),
+            pixel(&px, 1, SIZE - 2),
+        ];
+        let clear: Vec<usize> = (0..4).filter(|&i| corners[i] == [0, 0, 0]).collect();
+        assert_eq!(clear.len(), 1, "one rounded corner: {corners:?}");
+        // Which read-back row is the output's top: draw a strip there.
+        let top_first = {
+            let size = Size::<i32, Physical>::from((SIZE, SIZE));
+            let mut tex: smithay::backend::renderer::gles::GlesTexture = renderer
+                .create_buffer(Fourcc::Abgr8888, (SIZE, SIZE).into())
+                .expect("offscreen buffer");
+            let mut fb = renderer.bind(&mut tex).expect("bind");
+            {
+                let mut frame = renderer
+                    .render(&mut fb, size, Transform::Normal)
+                    .expect("render");
+                let black = smithay::backend::renderer::Color32F::new(0.0, 0.0, 0.0, 1.0);
+                frame
+                    .clear(black, &[Rectangle::from_size(size)])
+                    .expect("clear");
+                let strip = Rectangle::from_size((SIZE, 4).into());
+                let white = smithay::backend::renderer::Color32F::new(1.0, 1.0, 1.0, 1.0);
+                frame.draw_solid(strip, &[strip], white).expect("strip");
+                let _ = frame.finish().expect("finish");
+            }
+            let mapping = renderer
+                .copy_framebuffer(
+                    &fb,
+                    Rectangle::from_size((SIZE, SIZE).into()),
+                    Fourcc::Abgr8888,
+                )
+                .expect("copy");
+            let rows = renderer.map_texture(&mapping).expect("map").to_vec();
+            pixel(&rows, 0, 0) == [255, 255, 255]
+        };
+        let top_left = if top_first { 0 } else { 3 };
+        assert_eq!(
+            clear,
+            [top_left],
+            "the top-left corner is the round one: {corners:?}"
+        );
+    }
+}

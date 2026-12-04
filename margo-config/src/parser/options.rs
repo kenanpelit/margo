@@ -6,7 +6,7 @@ use tracing::warn;
 
 use super::values::{
     clamp_keyword, parse_bezier, parse_bool, parse_color, parse_f32, parse_f64, parse_float_list,
-    parse_hms_to_seconds, parse_i32, parse_u32,
+    parse_hms_to_seconds, parse_i32, parse_optional_color, parse_u32,
 };
 use crate::types::*;
 
@@ -316,6 +316,10 @@ pub(super) fn parse_option(cfg: &mut Config, key: &str, val: &str) -> Result<()>
         "urgentcolor" => cfg.urgentcolor = parse_color(val)?,
         "scratchpadcolor" => cfg.scratchpadcolor = parse_color(val)?,
         "floatingcolor" => cfg.floatingcolor = Some(parse_color(val)?),
+        "focuscolor_end" => cfg.focuscolor_end = parse_optional_color(val)?,
+        "bordercolor_end" => cfg.bordercolor_end = parse_optional_color(val)?,
+        "border_gradient_angle" => cfg.border_gradient_angle = parse_f32(val),
+        "border_gradient_monitor" => cfg.border_gradient_monitor = parse_bool(val),
         "globalcolor" => cfg.globalcolor = parse_color(val)?,
         "overlaycolor" => cfg.overlaycolor = parse_color(val)?,
         "shadowscolor" => cfg.shadowscolor = parse_color(val)?,
@@ -325,6 +329,7 @@ pub(super) fn parse_option(cfg: &mut Config, key: &str, val: &str) -> Result<()>
         "blur_layer" => cfg.blur_layer = parse_bool(val),
         "blur_optimized" => cfg.blur_optimized = parse_bool(val),
         "border_radius" => cfg.border_radius = parse_i32(val),
+        "border_radius_corners" => cfg.border_radius_corners = parse_corners(val)?,
         "blur_params_num_passes" => cfg.blur_params.num_passes = parse_i32(val),
         "blur_params_radius" => cfg.blur_params.radius = parse_i32(val),
         "blur_params_noise" => cfg.blur_params.noise = parse_f32(val),
@@ -434,6 +439,7 @@ pub(super) fn parse_option(cfg: &mut Config, key: &str, val: &str) -> Result<()>
         // misc
         "sloppyfocus" => cfg.sloppyfocus = parse_bool(val),
         "sloppyfocus_arrange" => cfg.sloppyfocus_arrange = parse_bool(val),
+        "swallow_focus_click" => cfg.swallow_focus_click = parse_bool(val),
         "warpcursor" => cfg.warpcursor = parse_bool(val),
         "drag_corner" => cfg.drag_corner = parse_i32(val),
         "drag_warp_cursor" => cfg.drag_warp_cursor = parse_bool(val),
@@ -597,6 +603,7 @@ pub const OPTION_KEYS: &[&str] = &[
     "bordercolor",
     "borderpx",
     "border_radius",
+    "border_radius_corners",
     "button_map",
     "capslock",
     "center_master_overspread",
@@ -636,6 +643,10 @@ pub const OPTION_KEYS: &[&str] = &[
     "fadein_begin_opacity",
     "fadeout_begin_opacity",
     "floatingcolor",
+    "focuscolor_end",
+    "bordercolor_end",
+    "border_gradient_angle",
+    "border_gradient_monitor",
     "focuscolor",
     "focus_cross_monitor",
     "focus_cross_tag",
@@ -739,6 +750,7 @@ pub const OPTION_KEYS: &[&str] = &[
     "session_restore_windows",
     "sloppyfocus",
     "sloppyfocus_arrange",
+    "swallow_focus_click",
     "smartgaps",
     "monly",
     "enable_gaps",
@@ -805,8 +817,42 @@ pub const OPTION_KEYS: &[&str] = &[
     "zoom_initial_ratio",
 ];
 
+/// `border_radius_corners`: four radii (top left, top right, bottom right,
+/// bottom left), or one for all; `none` unsets.
+fn parse_corners(val: &str) -> Result<Option<[i32; 4]>> {
+    let val = val.trim();
+    if val.is_empty() || val == "none" {
+        return Ok(None);
+    }
+    let radii: Vec<i32> = val
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<i32>().map(|r| r.max(0)))
+        .collect::<std::result::Result<_, _>>()
+        .map_err(|_| anyhow::anyhow!("border_radius_corners: expected numbers, got `{val}`"))?;
+    match radii[..] {
+        [r] => Ok(Some([r; 4])),
+        [tl, tr, br, bl] => Ok(Some([tl, tr, br, bl])),
+        _ => bail!(
+            "border_radius_corners: give 1 or 4 radii, got {}",
+            radii.len()
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn border_radius_corners_take_one_or_four_radii() {
+        use super::parse_corners;
+        assert_eq!(parse_corners("12 12 0 0").unwrap(), Some([12, 12, 0, 0]));
+        assert_eq!(parse_corners("8").unwrap(), Some([8; 4]));
+        assert_eq!(parse_corners("4,3,2,1").unwrap(), Some([4, 3, 2, 1]));
+        assert_eq!(parse_corners("none").unwrap(), None);
+        assert!(parse_corners("1 2").is_err());
+        assert!(parse_corners("a b c d").is_err());
+    }
+
     use super::*;
     use crate::parser::tests::parse_conf;
     use crate::parser::{parse_config, parse_config_str};

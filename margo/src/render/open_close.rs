@@ -131,6 +131,8 @@ pub struct OpenCloseRenderElement {
     program: Option<GlesTexProgram>,
     /// Corner radius in logical pixels. 0 = no clipping.
     radius: f32,
+    /// Each corner's share of `radius` (`border_radius_corners`).
+    corners: crate::render::CornerShape,
     /// `Some(begin)`: alpha fades between `begin` and the fully-shown
     /// end (`animation_fade_in` / `_out` + `fade{in,out}_begin_opacity`).
     /// `None`: no alpha fade — zoom / slide run at full opacity.
@@ -178,8 +180,15 @@ impl OpenCloseRenderElement {
             commit,
             program,
             radius,
+            corners: crate::render::ROUND,
             fade_begin: Some(if is_close { 1.0 } else { 0.0 }),
         }
+    }
+
+    /// Round each corner by its share of the radius (`MargoState::corner_shape`).
+    pub fn with_corner_shape(mut self, shape: crate::render::CornerShape) -> Self {
+        self.corners = shape;
+        self
     }
 
     /// Apply `animation_fade_in` / `animation_fade_out` (`enabled`) and
@@ -252,7 +261,10 @@ impl OpenCloseRenderElement {
         let radius_phys = self.radius * (self.scale.x as f32);
         vec![
             Uniform::new("geo_size", geo_size),
-            Uniform::new("corner_radius", radius_phys),
+            Uniform::new(
+                "corner_radius",
+                crate::render::corner_radii(radius_phys, self.corners),
+            ),
             Uniform {
                 name: "input_to_geo".into(),
                 value: UniformValue::Matrix3x3 {

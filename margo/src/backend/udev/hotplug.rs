@@ -13,7 +13,6 @@
 
 use std::{cell::RefCell, rc::Rc};
 
-use drm_fourcc::DrmFourcc;
 use smithay::{
     backend::{
         allocator::gbm::{GbmAllocator, GbmBufferFlags, GbmDevice},
@@ -336,7 +335,7 @@ pub(super) fn setup_connector(
         GbmBufferFlags::RENDERING | GbmBufferFlags::SCANOUT,
     );
     let exporter = GbmFramebufferExporter::new(gbm.clone(), primary_node.into());
-    let color_formats = [DrmFourcc::Xrgb8888, DrmFourcc::Argb8888];
+    let color_formats = super::helpers::scanout_formats(&*drm, conn_handle, rule.as_ref());
     // Use device-reported cursor plane size (matches the startup path).
     let cursor_size = {
         let s = drm.cursor_size();
@@ -363,6 +362,7 @@ pub(super) fn setup_connector(
             return None;
         }
     };
+    let vrr_support = super::frame::vrr_support(&compositor, conn_handle, &output_name);
 
     // Layout-space rect: the final mode (after any custom-mode fallback)
     // with the rule's transform and scale applied, as the Space sees it.
@@ -395,6 +395,9 @@ pub(super) fn setup_connector(
         focus_history: std::collections::VecDeque::new(),
         visible_clients: 0,
         visible_tiled: 0,
+        vrr_override: None,
+        vrr_capable: false,
+        vrr_active: false,
     });
     state.apply_tag_rules_to_monitor(state.monitors.len() - 1);
     // Hotplug-in (live-connector path): keep the shared
@@ -414,6 +417,8 @@ pub(super) fn setup_connector(
         .unwrap_or(0);
     let mon_idx = state.monitors.len() - 1;
     state.monitors[mon_idx].gamma_size = gamma_size;
+    state.monitors[mon_idx].vrr_capable =
+        vrr_support != smithay::backend::drm::VrrSupport::NotSupported;
 
     Some((
         crtc_h,
@@ -434,6 +439,7 @@ pub(super) fn setup_connector(
             flip_in_flight: false,
             pending_presentation: Vec::new(),
             vblank_seq: 0,
+            vrr_support,
         },
     ))
 }

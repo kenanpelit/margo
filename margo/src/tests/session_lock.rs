@@ -509,3 +509,28 @@ fn a_failed_respawn_is_retried_even_when_the_loop_is_otherwise_idle() {
     assert_eq!(spawns(), before + 2, "the retry timer wakes the idle loop");
     assert!(fx.server.state.session_locked);
 }
+
+/// Locking cancels a window drag in progress (niri 2b0cb065): the grab
+/// ends and the window isn't left flagged mid-drag, so tiling repacks it.
+#[test]
+fn locking_cancels_a_window_drag() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    fx.add_keyboard();
+    let _window = super::repaint::map_window(&mut fx);
+    fx.server.state.start_interactive_move();
+    assert!(fx.server.state.clients[0].interactive_grab, "dragging");
+    let pointer = fx.server.state.seat.get_pointer().unwrap();
+    assert!(pointer.is_grabbed());
+
+    let id = fx.add_client();
+    let _lock = fx.client(id).create_session_lock();
+    fx.roundtrip(id);
+    fx.dispatch();
+
+    assert!(!pointer.is_grabbed(), "the grab is gone");
+    assert!(
+        !fx.server.state.clients[0].interactive_grab,
+        "and the window isn't left mid-drag"
+    );
+}

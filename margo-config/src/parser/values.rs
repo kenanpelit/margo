@@ -8,6 +8,15 @@ use crate::types::*;
 
 // ── Colour parsing ───────────────────────────────────────────────────────────
 
+/// An optional colour: `none` (or empty) unsets it, so a sourced file can
+/// turn a gradient back off.
+pub(super) fn parse_optional_color(s: &str) -> Result<Option<Rgba>> {
+    match s.trim() {
+        "" | "none" => Ok(None),
+        other => parse_color(other).map(Some),
+    }
+}
+
 pub(super) fn parse_color(s: &str) -> Result<Rgba> {
     let s = s.trim().trim_start_matches("0x").trim_start_matches('#');
     let hex = u32::from_str_radix(s, 16).context("invalid color")?;

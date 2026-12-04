@@ -35,6 +35,17 @@ pub fn internal_keyboard_change(
     (prev != cur).then_some(cur)
 }
 
+/// What a touchpad toggle should announce: the new `disabled` value, or
+/// `None` when nothing changed, `prev` is the first observation (a
+/// baseline) or margo reports no touchpad field.
+pub fn touchpad_change(
+    prev: Option<bool>,
+    cur: Option<&crate::state_json::RawTouchpad>,
+) -> Option<bool> {
+    let (prev, cur) = (prev?, cur?.disabled);
+    (prev != cur).then_some(cur)
+}
+
 /// Where a scroller column sits relative to the viewport. A column counts
 /// as on-screen while its centre is inside the viewport, so one peeking in
 /// by a few pixels at an edge still reads as hidden.
@@ -345,6 +356,22 @@ mod tests {
     }
 
     #[test]
+    fn touchpad_change_baselines_then_reports_flips() {
+        let state = |disabled| crate::state_json::RawTouchpad {
+            disabled,
+            present: true,
+        };
+        assert_eq!(touchpad_change(None, Some(&state(true))), None);
+        assert_eq!(touchpad_change(Some(false), Some(&state(true))), Some(true));
+        assert_eq!(
+            touchpad_change(Some(true), Some(&state(false))),
+            Some(false)
+        );
+        assert_eq!(touchpad_change(Some(true), Some(&state(true))), None);
+        assert_eq!(touchpad_change(Some(true), None), None);
+    }
+
+    #[test]
     fn keymode_change_baselines_then_reports_real_changes() {
         assert_eq!(
             keymode_change(None, "resize"),
@@ -487,6 +514,7 @@ mod tests {
             keymode: None,
             config_errors: Vec::new(),
             internal_keyboard: None,
+            touchpad: None,
         };
         let wins = active_tag_windows(&state);
         let ids: Vec<u64> = wins.iter().map(|w| w.id).collect();

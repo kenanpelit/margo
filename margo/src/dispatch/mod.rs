@@ -692,10 +692,21 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
             }
         }
         "togglefloating" => state.toggle_floating(),
-        "togglefullscreen" => state.toggle_fullscreen(),
-        "togglefullscreen_exclusive"
+        "togglefullscreen"
+        | "togglefullscreen_exclusive"
         | "togglefullscreen-exclusive"
-        | "togglefullscreenexclusive" => state.toggle_fullscreen_exclusive(),
+        | "togglefullscreenexclusive" => {
+            use crate::libinput_config::internal_keyboard::Request;
+            let mode = if action == "togglefullscreen" {
+                crate::state::FullscreenMode::WorkArea
+            } else {
+                crate::state::FullscreenMode::Exclusive
+            };
+            // Anything else (an old config's leftover arg) toggles, as
+            // these actions always did.
+            let req = Request::parse(arg.v.as_deref()).unwrap_or(Request::Toggle);
+            state.fullscreen_request(mode, req);
+        }
         // niri-float-sticky equivalent — pin the focused client to
         // every tag on its monitor. Toggle via the same action;
         // second press restores the previous tag set.
@@ -744,6 +755,13 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
                 None => {
                     tracing::warn!(arg = ?arg.v, "internal_keyboard: expected on, off or toggle")
                 }
+            }
+        }
+        "toggle_touchpad" | "toggletouchpad" | "touchpad" => {
+            use crate::libinput_config::internal_keyboard::Request;
+            match Request::parse(arg.v.as_deref()) {
+                Some(req) => state.touchpad_request(req),
+                None => tracing::warn!(arg = ?arg.v, "toggle_touchpad: expected on, off or toggle"),
             }
         }
         "restore_window" | "restorewindow" | "restore-window" => {

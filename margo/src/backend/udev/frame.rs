@@ -736,6 +736,54 @@ fn render_output(
         .then(|| Rc::new(elements))
 }
 
+/// What `conn` says about VRR, logged once per output.
+pub(super) fn vrr_support(
+    compositor: &super::GbmDrmCompositor,
+    conn: smithay::reexports::drm::control::connector::Handle,
+    output_name: &str,
+) -> smithay::backend::drm::VrrSupport {
+    use smithay::backend::drm::VrrSupport;
+    let support = compositor
+        .vrr_supported(conn)
+        .unwrap_or(VrrSupport::NotSupported);
+    tracing::info!(output = output_name, ?support, "vrr");
+    support
+}
+
+/// Turn VRR on / off for the next frame when the config's answer for this
+/// output ([`MargoState::output_wants_vrr`]) changed. Switching needs a
+/// connector that does it without a modeset — except turning it on for
+/// good (`vrr:1`), which may take one modeset.
+fn update_vrr(od: &mut OutputDevice, state: &mut MargoState) {
+    use smithay::backend::drm::VrrSupport;
+    if od.vrr_support == VrrSupport::NotSupported {
+        return;
+    }
+    let want = state.output_wants_vrr(&od.output_name);
+    if want == od.compositor.vrr_enabled() {
+        return;
+    }
+    let always = matches!(
+        crate::state::vrr::vrr_mode(&state.config.monitor_rules, &od.output_name),
+        crate::state::vrr::VrrMode::Always
+    );
+    if od.vrr_support == VrrSupport::RequiresModeset && !(want && always) {
+        return;
+    }
+    match od.compositor.use_vrr(want) {
+        Ok(()) => {
+            tracing::info!(output = %od.output_name, on = want, "vrr");
+            if let Some(mon) = state.monitors.iter_mut().find(|m| m.name == od.output_name) {
+                mon.vrr_active = want;
+            }
+            // wlr-randr / kanshi and the display settings see the switch.
+            state.publish_output_topology();
+            state.refresh_ipc_outputs();
+        }
+        Err(e) => tracing::warn!(output = %od.output_name, "vrr: {e:?}"),
+    }
+}
+
 /// The rest of [`render_output`] once the scene is built: serve
 /// screencopies, render, queue the flip and do the bookkeeping.
 fn present_output(
@@ -783,6 +831,9 @@ fn present_output(
     // to call `reset_buffers()` on every frame with a blur element, which
     // dropped and re-allocated every GBM buffer, DRM framebuffer and
     // EGLImage of the output once per frame.)
+    if !is_mirror {
+        update_vrr(od, state);
+    }
     let render_start = std::time::Instant::now();
     match od
         .compositor

@@ -22,7 +22,22 @@ pub struct ClientBorder {
     geom: Rect,
     width: f32,
     radius: f32,
+    /// Each corner's outer radius (`border_radius_corners`); `radius` is
+    /// the largest.
+    corners: [f32; 4],
     color: [f32; 4],
+    gradient: Gradient,
+}
+
+/// A border's gradient: `color` → `end` along `angle`, over `frame` (the
+/// window's own border box, or with `border_gradient_monitor` its
+/// monitor, in global logical coordinates). `end == color` is solid.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Gradient {
+    pub end: [f32; 4],
+    /// Radians; 0 runs left → right, π/2 top → bottom.
+    pub angle: f32,
+    pub frame: Option<Rect>,
 }
 
 impl Default for ClientBorder {
@@ -33,19 +48,35 @@ impl Default for ClientBorder {
             geom: Rect::default(),
             width: 0.0,
             radius: 0.0,
+            corners: [0.0; 4],
             color: [0.0; 4],
+            gradient: Gradient::default(),
         }
     }
 }
 
 impl ClientBorder {
-    pub fn update(&mut self, geom: Rect, width: f32, radius: f32, color: [f32; 4]) {
-        if self.geom != geom || self.width != width || self.radius != radius || self.color != color
+    pub fn update(
+        &mut self,
+        geom: Rect,
+        width: f32,
+        corners: [f32; 4],
+        color: [f32; 4],
+        gradient: Gradient,
+    ) {
+        let radius = corners.into_iter().fold(0.0, f32::max);
+        if self.geom != geom
+            || self.width != width
+            || self.corners != corners
+            || self.color != color
+            || self.gradient != gradient
         {
             self.geom = geom;
             self.width = width;
             self.radius = radius;
+            self.corners = corners;
             self.color = color;
+            self.gradient = gradient;
             self.commit.increment();
         }
     }
@@ -53,31 +84,73 @@ impl ClientBorder {
 
 /// The border colour a client settles on (no focus crossfade running).
 pub(crate) fn color_for(state: &MargoState, client_idx: usize, focused: bool) -> [f32; 4] {
+    colors_for(state, client_idx, focused).0
+}
+
+/// The border's start and end colour a client settles on: the end is the
+/// start unless a gradient end (`focuscolor_end` / `bordercolor_end`) is
+/// set for the colour picked.
+pub(crate) fn colors_for(
+    state: &MargoState,
+    client_idx: usize,
+    focused: bool,
+) -> ([f32; 4], [f32; 4]) {
     let c = &state.clients[client_idx];
     let cfg = &state.config;
+    let solid = |color: margo_config::Rgba| (color.0, color.0);
+    let lit = focused || c.is_overview_hovered;
     if c.is_urgent {
-        cfg.urgentcolor.0
+        solid(cfg.urgentcolor)
+    } else if let Some(color) = c.focus_color.filter(|_| lit) {
+        // Window rule colours (Hyprland 599ff9042) beat the role colours.
+        solid(color)
+    } else if let Some(color) = c.border_color.filter(|_| !lit) {
+        solid(color)
     } else if focused && c.is_in_scratchpad {
         // mango `scratchpadcolor`: the focused scratchpad window.
-        cfg.scratchpadcolor.0
+        solid(cfg.scratchpadcolor)
     } else if c.is_overlay {
-        cfg.overlaycolor.0
+        solid(cfg.overlaycolor)
     } else if c.is_global {
-        cfg.globalcolor.0
+        solid(cfg.globalcolor)
     } else if c.is_fullscreen {
-        cfg.maximizescreencolor.0
+        solid(cfg.maximizescreencolor)
     } else if let Some(color) = cfg.floatingcolor.filter(|_| focused && c.is_floating) {
         // The focused floating window, so a float over the tiled stack is
         // told apart at a glance. Unset → falls through to `focuscolor`.
-        color.0
-    } else if focused || c.is_overview_hovered {
+        solid(color)
+    } else if lit {
         // Overview hover reuses focuscolor so the user can see at a
         // glance which thumbnail a click would activate without
         // shifting actual keyboard focus on every cursor wiggle.
-        cfg.focuscolor.0
+        (
+            cfg.focuscolor.0,
+            cfg.focuscolor_end.unwrap_or(cfg.focuscolor).0,
+        )
     } else {
-        cfg.bordercolor.0
+        (
+            cfg.bordercolor.0,
+            cfg.bordercolor_end.unwrap_or(cfg.bordercolor).0,
+        )
     }
+}
+
+/// How far a crossfade has come from `initial` to `target`, judged by the
+/// channel that changes most (1 when nothing changes).
+fn crossfade_progress(initial: [f32; 4], current: [f32; 4], target: [f32; 4]) -> f32 {
+    let (i, span) = (0..4)
+        .map(|i| (i, target[i] - initial[i]))
+        .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))
+        .unwrap_or((0, 0.0));
+    if span.abs() < 1e-4 {
+        1.0
+    } else {
+        ((current[i] - initial[i]) / span).clamp(0.0, 1.0)
+    }
+}
+
+fn lerp(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 
 pub fn refresh(state: &mut MargoState) {
@@ -218,8 +291,9 @@ fn refresh_client(state: &mut MargoState, idx: usize, focused: Option<usize>) {
 
         (g, c.border_width as f32, hide)
     };
-    let color = if hide {
-        [0.0; 4]
+    let is_focused = focused == Some(idx);
+    let (color, end) = if hide {
+        ([0.0; 4], [0.0; 4])
     } else if state.clients[idx].opacity_animation.running
         && state.clients[idx].opacity_animation.current_border_color != [0.0, 0.0, 0.0, 0.0]
     {
@@ -227,10 +301,37 @@ fn refresh_client(state: &mut MargoState, idx: usize, focused: Option<usize>) {
         // colour from `tick_animations`. Reading directly off the
         // animation struct keeps the cross-fade visible *between*
         // arrange passes too (every render driven by an
-        // animation tick refreshes this).
-        state.clients[idx].opacity_animation.current_border_color
+        // animation tick refreshes this). A gradient's end colour
+        // crossfades alongside, from the other focus state's end.
+        let oa = &state.clients[idx].opacity_animation;
+        let t = crossfade_progress(
+            oa.initial_border_color,
+            oa.current_border_color,
+            oa.target_border_color,
+        );
+        let (from_start, from_end) = colors_for(state, idx, !is_focused);
+        let (to_start, to_end) = colors_for(state, idx, is_focused);
+        let current = oa.current_border_color;
+        if from_start == from_end && to_start == to_end {
+            // Solid on both sides: the end is the interpolated colour.
+            (current, current)
+        } else {
+            (current, lerp(from_end, to_end, t))
+        }
     } else {
-        color_for(state, idx, focused == Some(idx))
+        colors_for(state, idx, is_focused)
+    };
+    let gradient = Gradient {
+        end,
+        angle: state.config.border_gradient_angle.to_radians(),
+        frame: if end != color && state.config.border_gradient_monitor {
+            state
+                .monitors
+                .get(state.clients[idx].monitor)
+                .map(|m| m.monitor_area)
+        } else {
+            None
+        },
     };
     // Overview-selected thumbnail gets a thicker border so the
     // keyboard / pointer pick reads at a glance even at small
@@ -251,15 +352,12 @@ fn refresh_client(state: &mut MargoState, idx: usize, focused: Option<usize>) {
     // `radius - border_width`, so pass `border_radius + width` as the outer
     // radius → inner == the window's radius. A square window
     // (border_radius 0) keeps a square border.
-    let base_radius = state.client_radius(idx);
-    let radius = if base_radius > 0.0 {
-        base_radius + effective
-    } else {
-        0.0
-    };
+    // Per corner (`border_radius_corners`): a square corner stays square.
+    let corners = crate::render::corner_radii(state.client_radius(idx), state.corner_shape())
+        .map(|base| if base > 0.0 { base + effective } else { 0.0 });
     state.clients[idx]
         .border
-        .update(geom, effective, radius, color);
+        .update(geom, effective, corners, color, gradient);
 }
 
 pub fn render_elements(
@@ -294,14 +392,27 @@ pub fn render_element_for_client(
         (b.geom.width + 2 * w, b.geom.height + 2 * w).into(),
     );
 
-    Some(RoundedBorderElement::new(
-        b.id.clone(),
-        geom,
-        b.color,
-        b.radius,
-        b.width,
-        1.0,
-        b.commit,
-        program,
-    ))
+    // The gradient frame relative to the element: its own box, or the
+    // monitor (`border_gradient_monitor`) so neighbours line up.
+    let frame = match b.gradient.frame {
+        Some(m) => Rectangle::new(
+            (m.x - (b.geom.x - w), m.y - (b.geom.y - w)).into(),
+            (m.width, m.height).into(),
+        ),
+        None => Rectangle::from_size(geom.size),
+    };
+    Some(
+        RoundedBorderElement::new(
+            b.id.clone(),
+            geom,
+            b.color,
+            b.radius,
+            b.width,
+            1.0,
+            b.commit,
+            program,
+        )
+        .with_corners(b.corners)
+        .with_gradient(b.gradient.end, b.gradient.angle, frame),
+    )
 }

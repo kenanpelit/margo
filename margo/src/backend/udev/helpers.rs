@@ -243,3 +243,84 @@ mod tests {
         assert!(pool.iter().all(|&x| x == 0));
     }
 }
+
+/// `monitorrule … bitdepth:10`: raise the link's max bpc and return the
+/// scanout formats to try (`color_formats`).
+pub(super) fn scanout_formats(
+    drm: &impl smithay::reexports::drm::control::Device,
+    conn: connector::Handle,
+    rule: Option<&margo_config::MonitorRule>,
+) -> &'static [smithay::backend::allocator::Fourcc] {
+    let bitdepth = rule.map(|r| r.bitdepth).filter(|d| *d != 0);
+    if let Some(bpc) = bitdepth {
+        set_max_bpc(drm, conn, bpc);
+    }
+    color_formats(bitdepth)
+}
+
+/// The scanout formats for a `monitorrule … bitdepth:` (`None` = unset):
+/// 10 tries the 10-bit formats first, then the 8-bit ones in case the
+/// plane can't take them (`DrmCompositor::new` uses the first that works).
+pub(super) fn color_formats(
+    bitdepth: Option<u8>,
+) -> &'static [smithay::backend::allocator::Fourcc] {
+    use smithay::backend::allocator::Fourcc;
+    const EIGHT: &[Fourcc] = &[Fourcc::Xrgb8888, Fourcc::Argb8888];
+    const TEN: &[Fourcc] = &[
+        Fourcc::Xrgb2101010,
+        Fourcc::Argb2101010,
+        Fourcc::Xrgb8888,
+        Fourcc::Argb8888,
+    ];
+    match bitdepth {
+        Some(10) => TEN,
+        _ => EIGHT,
+    }
+}
+
+/// Set the connector's `max bpc` to `bpc`, clamped to what the driver
+/// allows (Hyprland e0e9c8437): the link then carries the scanout's bits.
+/// Only for a rule that names a `bitdepth`; best-effort, logged.
+fn set_max_bpc(
+    drm: &impl smithay::reexports::drm::control::Device,
+    conn: connector::Handle,
+    bpc: u8,
+) {
+    use smithay::reexports::drm::control::property;
+    let Ok(props) = drm.get_properties(conn) else {
+        return;
+    };
+    for (prop, _) in props.iter() {
+        let Ok(info) = drm.get_property(*prop) else {
+            continue;
+        };
+        if info.name().to_str() != Ok("max bpc") {
+            continue;
+        }
+        let value = match info.value_type() {
+            property::ValueType::UnsignedRange(min, max) => u64::from(bpc).clamp(min, max),
+            _ => u64::from(bpc),
+        };
+        match drm.set_property(conn, *prop, value) {
+            Ok(()) => tracing::info!(bpc = value, "max bpc set"),
+            Err(e) => tracing::warn!(bpc = value, error = %e, "max bpc: could not set"),
+        }
+        return;
+    }
+    tracing::debug!("connector has no max bpc property");
+}
+
+#[cfg(test)]
+mod color_format_tests {
+    use super::color_formats;
+    use smithay::backend::allocator::Fourcc;
+
+    #[test]
+    fn ten_bits_try_the_ten_bit_formats_first_and_fall_back() {
+        assert_eq!(color_formats(None), &[Fourcc::Xrgb8888, Fourcc::Argb8888]);
+        assert_eq!(color_formats(Some(8)), color_formats(None));
+        let ten = color_formats(Some(10));
+        assert_eq!(ten[0], Fourcc::Xrgb2101010);
+        assert!(ten.ends_with(&[Fourcc::Xrgb8888, Fourcc::Argb8888]));
+    }
+}

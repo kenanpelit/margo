@@ -55,7 +55,7 @@ impl ShadowProgram {
             FRAG_SRC,
             &[
                 UniformName::new("rect_size", UniformType::_2f),
-                UniformName::new("corner_radius", UniformType::_1f),
+                UniformName::new("corner_radius", UniformType::_4f),
                 UniformName::new("blur_radius", UniformType::_1f),
                 UniformName::new("inset", UniformType::_1f),
                 UniformName::new("shadow_color", UniformType::_4f),
@@ -94,6 +94,8 @@ pub struct ShadowRenderElement {
     window_rect: Rectangle<i32, Logical>,
     /// Window's corner radius (logical px).
     corner_radius: f32,
+    /// Each corner's share of it (`border_radius_corners`).
+    corners: crate::render::CornerShape,
     /// Soft-edge falloff in px. Bigger = blurrier.
     blur_radius: f32,
     /// How far the shadow extends past the window edge before the
@@ -140,18 +142,13 @@ impl ShadowRenderElement {
         // pixels without moving the element (colour, radius after a
         // `mctl reload`) has to show up in the commit, or the old shadow
         // stays on screen until unrelated damage.
-        let params_key = color
-            .iter()
-            .copied()
-            .chain([corner_radius, blur, size])
-            .fold(0usize, |acc, v| {
-                acc.wrapping_mul(31).wrapping_add(v.to_bits() as usize)
-            });
+        let params_key = shadow_params_key(color, corner_radius, blur, size, crate::render::ROUND);
         Self {
             id,
             geometry,
             window_rect,
             corner_radius,
+            corners: crate::render::ROUND,
             blur_radius: blur,
             inset: size,
             color,
@@ -162,7 +159,38 @@ impl ShadowRenderElement {
     }
 }
 
+/// Everything that changes the shadow's pixels without moving it, folded
+/// into its commit (see `ShadowRenderElement::new`).
+fn shadow_params_key(
+    color: [f32; 4],
+    corner_radius: f32,
+    blur: f32,
+    size: f32,
+    corners: crate::render::CornerShape,
+) -> usize {
+    color
+        .into_iter()
+        .chain([corner_radius, blur, size])
+        .chain(corners)
+        .fold(0usize, |acc, v| {
+            acc.wrapping_mul(31).wrapping_add(v.to_bits() as usize)
+        })
+}
+
 impl ShadowRenderElement {
+    /// Round each corner by its share of the radius (`MargoState::corner_shape`).
+    pub fn with_corner_shape(mut self, shape: crate::render::CornerShape) -> Self {
+        self.corners = shape;
+        self.commit = CommitCounter::from(shadow_params_key(
+            self.color,
+            self.corner_radius,
+            self.blur_radius,
+            self.inset,
+            shape,
+        ));
+        self
+    }
+
     /// Element-local physical rects the shadow can be seen in: everything
     /// but the part the window sits on.
     fn visible_rects(&self) -> Vec<Rectangle<i32, Physical>> {
@@ -245,7 +273,10 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
         let scale_x = self.scale.x as f32;
         let uniforms = [
             Uniform::new("rect_size", (phys_w, phys_h)),
-            Uniform::new("corner_radius", self.corner_radius * scale_x),
+            Uniform::new(
+                "corner_radius",
+                crate::render::corner_radii(self.corner_radius * scale_x, self.corners),
+            ),
             Uniform::new("blur_radius", self.blur_radius * scale_x),
             Uniform::new("inset", self.inset * scale_x),
             Uniform {
@@ -300,7 +331,8 @@ const FRAG_SRC: &str = r#"
 precision highp float;
 
 uniform vec2 rect_size;
-uniform float corner_radius;
+// Per corner: top left, top right, bottom right, bottom left.
+uniform vec4 corner_radius;
 uniform float blur_radius;
 uniform float inset;
 uniform vec4 shadow_color;
@@ -321,7 +353,9 @@ void main() {
     // by the shadow padding (`inset + blur_radius`) on each side.
     vec2 inner_half = rect_size * 0.5 - vec2(inset + blur_radius);
     inner_half = max(inner_half, vec2(0.0));
-    float dist = rounded_box_sdf(p, inner_half, corner_radius);
+    float radius = p.x < 0.0 ? (p.y < 0.0 ? corner_radius.x : corner_radius.w)
+                             : (p.y < 0.0 ? corner_radius.y : corner_radius.z);
+    float dist = rounded_box_sdf(p, inner_half, radius);
     // Soft falloff: 1.0 at the window edge, 0 at `blur_radius`
     // away. The `dist - inset` shift offsets where the falloff
     // *starts* relative to the window edge — bigger inset means
