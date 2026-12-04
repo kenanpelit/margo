@@ -79,6 +79,7 @@ pub const WINDOWRULE_KEYS: &[&str] = &[
     "indleinhibit_when_focus",
     "nofocus",
     "focus_on_xdg_activate",
+    "stay_focused",
     "nofadein",
     "nofadeout",
     "no_force_center",
@@ -262,6 +263,7 @@ pub(super) fn parse_windowrule(cfg: &mut Config, val: &str, once: bool) -> Resul
             }
             "nofocus" => rule.no_focus = Some(parse_bool_s(&v)),
             "focus_on_xdg_activate" => rule.focus_on_xdg_activate = Some(parse_bool_s(&v)),
+            "stay_focused" => rule.stay_focused = Some(parse_bool_s(&v)),
             "nofadein" => rule.no_fade_in = Some(parse_bool_s(&v)),
             "nofadeout" => rule.no_fade_out = Some(parse_bool_s(&v)),
             "no_force_center" => rule.no_force_center = Some(parse_bool_s(&v)),

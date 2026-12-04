@@ -136,3 +136,41 @@ fn a_reload_swaps_the_configured_wallpaper() {
         assert_eq!(size(&fx), Some(want), "{}", path.display());
     }
 }
+
+/// The layout the user switched to survives a reload (mango a204cde0):
+/// before, every `mctl reload` (and every auto-reload on save) put the
+/// keyboard back on the first layout. A keymap with fewer layouts falls
+/// back to the first.
+#[test]
+fn a_reload_keeps_the_active_keyboard_layout() {
+    let dir = std::env::temp_dir().join(format!("margo-reload-layout-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let config = dir.join("config.conf");
+    std::fs::write(&config, "xkb_rules_layout = us,tr\n").unwrap();
+
+    let mut fx = Fixture::new();
+    fx.add_keyboard();
+    let state = &mut fx.server.state;
+    state.config_path = Some(config.clone());
+    state.generations_dir = dir.join("generations");
+    state.reload_config().unwrap();
+    state.cycle_keyboard_layout();
+    let switched = state.current_kb_layout.clone();
+    assert!(switched.contains("Turkish"), "{switched}");
+
+    state.reload_config().unwrap();
+    assert_eq!(
+        state.current_kb_layout, switched,
+        "the reload kept the layout"
+    );
+
+    std::fs::write(&config, "xkb_rules_layout = us\n").unwrap();
+    state.reload_config().unwrap();
+    assert!(
+        state.current_kb_layout.contains("English"),
+        "{}",
+        state.current_kb_layout
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}

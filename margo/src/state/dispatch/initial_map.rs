@@ -71,8 +71,10 @@ impl MargoState {
         }
 
         let target_mon = self.clients[idx].monitor;
-        let focus_new =
-            allow_focus && !self.clients[idx].no_focus && !self.clients[idx].open_silent;
+        let focus_new = allow_focus
+            && !self.clients[idx].no_focus
+            && !self.clients[idx].open_silent
+            && !self.focus_is_held(Some(idx));
         let window = self.clients[idx].window.clone();
 
         let map_loc = self

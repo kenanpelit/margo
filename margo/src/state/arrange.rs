@@ -976,7 +976,15 @@ impl MargoState {
                 .monitors
                 .get(c.monitor)
                 .is_some_and(|m| m.visible_tiled == 1);
-        if c.no_radius || c.is_fullscreen || lone_tiled {
+        // monocle_no_radius: the monocle layout's windows fill the work
+        // area, so square corners (maximized ones too; floating keep theirs).
+        let monocle = self.config.monocle_no_radius
+            && (!c.is_floating || c.is_maximized_screen)
+            && self
+                .monitors
+                .get(c.monitor)
+                .is_some_and(|m| m.current_layout() == crate::layout::LayoutId::Monocle);
+        if c.no_radius || c.is_fullscreen || lone_tiled || monocle {
             0.0
         } else {
             self.config.border_radius.max(0) as f32

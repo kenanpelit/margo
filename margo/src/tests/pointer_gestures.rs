@@ -106,6 +106,41 @@ fn an_unbound_swipe_reaches_the_client_and_a_bound_one_does_not() {
 }
 
 #[test]
+fn a_bound_pinch_runs_its_bind_once_and_stays_margos() {
+    let mut config = Config::default();
+    config.gesture_bindings.push(GestureBinding {
+        modifiers: margo_config::Modifiers::empty(),
+        motion: input::gestures::PINCH_INWARD,
+        fingers: 2,
+        action: "toggle_overview".into(),
+        arg: Default::default(),
+    });
+    let (mut fx, id, _keep) = window_under_pointer(config);
+    let state = &mut fx.server.state;
+    input::gesture_pinch_begin(state, 2, 1);
+    input::gesture_pinch_update(state, 2, (0.0, 0.0), 0.95, 0.0);
+    assert!(!state.is_overview_open(), "not past the threshold yet");
+    input::gesture_pinch_update(state, 3, (0.0, 0.0), 0.8, 0.0);
+    assert!(
+        state.is_overview_open(),
+        "the inward pinch opened the overview"
+    );
+    input::gesture_pinch_update(state, 4, (0.0, 0.0), 0.6, 0.0);
+    input::gesture_pinch_end(state, 5, false);
+    assert!(state.is_overview_open(), "once per pinch: no second toggle");
+    assert!(
+        events(&mut fx, id).is_empty(),
+        "a bound pinch never reaches the client"
+    );
+
+    // A two-finger swipe is not the pinch bind's: it still goes to the client.
+    let state = &mut fx.server.state;
+    input::gesture_swipe_begin(state, 2, 6);
+    input::gesture_swipe_end(state, 7, false);
+    assert_eq!(events(&mut fx, id), ["swipe begin 2", "swipe end"]);
+}
+
+#[test]
 fn nothing_is_forwarded_while_locked() {
     let (mut fx, id, _keep) = window_under_pointer(Config::default());
     let state = &mut fx.server.state;

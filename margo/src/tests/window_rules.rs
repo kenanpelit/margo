@@ -285,6 +285,59 @@ fn windowrule_once_applies_to_the_first_matching_client_only() {
     );
 }
 
+/// `stay_focused:1` (mango 604d6f04): while the password manager has focus
+/// and is visible, a newly opened window does not take focus from it; once
+/// it is not focused, new windows take focus as usual.
+#[test]
+fn a_stay_focused_window_keeps_focus_from_new_windows() {
+    let config = Config {
+        window_rules: vec![WindowRule {
+            id: Some("^keepass$".into()),
+            stay_focused: Some(true),
+            ..Default::default()
+        }],
+        ..Config::default()
+    };
+    let mut fx = Fixture::with_config(config);
+    fx.add_keyboard();
+    fx.add_output("DP-1", (1920, 1080));
+    let map = |fx: &mut Fixture, app_id: &str| {
+        let id = fx.add_client();
+        let (toplevel, surface) = fx.client(id).create_toplevel();
+        toplevel.set_app_id(app_id.into());
+        surface.commit();
+        fx.client(id).flush();
+        fx.roundtrip(id);
+        (toplevel, surface)
+    };
+    let focused = |fx: &Fixture| {
+        let state = &fx.server.state;
+        state
+            .focused_client_idx()
+            .map(|i| state.clients[i].app_id.clone())
+    };
+    let _keepass = map(&mut fx, "keepass");
+    assert_eq!(focused(&fx).as_deref(), Some("keepass"));
+    let _kitty = map(&mut fx, "kitty");
+    assert_eq!(
+        focused(&fx).as_deref(),
+        Some("keepass"),
+        "focus stays on keepass"
+    );
+
+    // The user moves focus on: now a new window takes it again.
+    let state = &mut fx.server.state;
+    let kitty = state
+        .clients
+        .iter()
+        .position(|c| c.app_id == "kitty")
+        .unwrap();
+    let window = state.clients[kitty].window.clone();
+    state.focus_surface(Some(crate::state::FocusTarget::Window(window)));
+    let _foot = map(&mut fx, "foot");
+    assert_eq!(focused(&fx).as_deref(), Some("foot"));
+}
+
 // ── T1 expansion: matcher edge-case unit tests ───────────────────────────────
 //
 // Focused on `matches_rule_text` + `window_rule_matches`'s positive /

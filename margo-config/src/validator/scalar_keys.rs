@@ -52,6 +52,7 @@ pub(super) const BOOL_KEYS: &[&str] = &[
     "minimize_restore_in_place",
     "monly",
     "mosaic_auto_overflow_tag",
+    "monocle_no_radius",
     "mosaic_overflow_stack",
     "mouse_natural_scrolling",
     "mru_accent_selection",

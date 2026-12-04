@@ -413,6 +413,9 @@ impl MargoState {
             if let Some(allow) = rule.focus_on_xdg_activate {
                 client.block_activation_focus = !allow;
             }
+            if let Some(value) = rule.stay_focused {
+                client.stay_focused = value;
+            }
             if let Some(allow) = rule.allow_shortcuts_inhibit {
                 client.allow_shortcuts_inhibit = allow;
             }

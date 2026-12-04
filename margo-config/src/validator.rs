@@ -56,6 +56,8 @@
 //!   * W010 — a leading, trailing or doubled comma margo ignores.
 //!   * W011 — a window/layer rule pattern that isn't a valid regex. margo
 //!     falls back to a plain substring match, so the rule still loads.
+//!   * W012 — a `switchbind` switch state margo doesn't know (`lid_on`,
+//!     `lid_off`, `tablet_on`, … ): the bind never fires.
 //!
 //! Values are `$var`-expanded and `source` wildcards resolved exactly as in
 //! the parser (shared code), so both read the same text and the same files.
@@ -383,6 +385,28 @@ fn validate_text(
                 message: msg.to_string(),
                 line_text: raw.to_string(),
             });
+        }
+
+        // W012: a switchbind state no switch reports — the bind is dead.
+        if key == "switchbind" {
+            let state = val.split(',').next().unwrap_or("").trim();
+            if crate::parser::switch_state_is_known(state).is_none() {
+                let val_start = eq_pos + 1 + val_trim_offset + 1;
+                report.push(ConfigDiagnostic {
+                    path: path.to_path_buf(),
+                    line: lineno,
+                    col: val_start,
+                    end_col: val_start + state.len().max(1),
+                    severity: Severity::Warning,
+                    code: "W012".into(),
+                    message: format!(
+                        "unknown switch state `{state}` — this switchbind never fires \
+                         (use lid_on, lid_off, tablet_on, tablet_off, keypad_slide_on or \
+                         keypad_slide_off)"
+                    ),
+                    line_text: raw.to_string(),
+                });
+            }
         }
 
         // W008 / W009: rule options the parser doesn't know.
@@ -924,7 +948,7 @@ fn is_bind_key(k: &str) -> bool {
     }
     k[4..]
         .chars()
-        .all(|c| matches!(c, 's' | 'l' | 'r' | 'p' | 'c'))
+        .all(|c| matches!(c, 's' | 'l' | 'r' | 'p' | 'c' | 'n'))
 }
 
 /// CSV-shaped value keys (comma-separated fields). Kept as a slice so
@@ -1588,6 +1612,15 @@ mod tests {
             "{:?}",
             r.diagnostics
         );
+    }
+
+    #[test]
+    fn an_unknown_switch_state_is_w012() {
+        let r =
+            validate_str("switchbind = lid,close,spawn,true\nswitchbind = lid_off,spawn,true\n");
+        let w: Vec<_> = r.diagnostics.iter().filter(|d| d.code == "W012").collect();
+        assert_eq!(w.len(), 1, "{:?}", r.diagnostics);
+        assert_eq!(w[0].line, 1);
     }
 
     // ── Rule options (W008 / W009) ───────────────────────────────────────

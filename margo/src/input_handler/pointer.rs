@@ -718,6 +718,13 @@ fn run_axis_binding<B: InputBackend, E: PointerAxisEvent<B>>(
     if state.config.axis_bindings.is_empty() {
         return false;
     }
+    // A touchpad's two-finger scroll is scrolling, not a wheel notch: it
+    // always reaches the client, or Super + a scroll in a browser would
+    // switch tags many times per swipe (mango 9776a49c). Bind the
+    // touchpad with `gesturebind` instead.
+    if event.source() == AxisSource::Finger {
+        return false;
+    }
     let delta = |axis| {
         event
             .amount(axis)

@@ -265,6 +265,26 @@ impl MargoState {
         }
     }
 
+    /// Whether the focused window holds on to focus (`stay_focused:1`, mango
+    /// 604d6f04): it is a mapped window still visible on its monitor, so a
+    /// new window or an xdg-activation request for `other` must not take
+    /// focus. The user moving focus (binds, clicks, a taskbar) is never
+    /// blocked; nor is focus already on `other`.
+    pub(crate) fn focus_is_held(&self, other: Option<usize>) -> bool {
+        let Some(idx) = self.focused_client_idx() else {
+            return false;
+        };
+        if Some(idx) == other {
+            return false;
+        }
+        let c = &self.clients[idx];
+        c.stay_focused
+            && self
+                .monitors
+                .get(c.monitor)
+                .is_some_and(|m| m.enabled && c.is_visible_on(c.monitor, m.current_tagset()))
+    }
+
     pub fn focused_monitor(&self) -> usize {
         self.focused_client_idx()
             .map(|i| self.clients[i].monitor)

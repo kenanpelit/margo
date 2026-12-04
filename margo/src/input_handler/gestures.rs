@@ -25,7 +25,10 @@ const SWIPE_MIN_DISTANCE_DEFAULT: f64 = 30.0;
 /// back/forward, GTK swipes). Decided at begin: the direction a bind
 /// matches on is only known at the end.
 fn swipe_is_bound(config: &margo_config::Config, fingers: u32) -> bool {
-    config.gesture_bindings.iter().any(|b| b.fingers == fingers)
+    config
+        .gesture_bindings
+        .iter()
+        .any(|b| b.fingers == fingers && !matches!(b.motion, PINCH_INWARD | PINCH_OUTWARD))
 }
 
 /// The pointer that gesture events go to, unless the session is locked.
@@ -99,8 +102,46 @@ pub(crate) fn gesture_swipe_end(state: &mut MargoState, time_ms: u32, cancelled:
     }
 }
 
+/// `gesturebind` motion codes of a pinch (`parse_motion`'s `inward` /
+/// `outward`, mango `6736a9ce`).
+pub(crate) const PINCH_INWARD: u32 = 9;
+pub(crate) const PINCH_OUTWARD: u32 = 10;
+/// How far the fingers' spread must change (a 10 % scale step) before a
+/// pinch counts as inward or outward — mango's `PINCH_SCALE_THRESHOLD`.
+const PINCH_SCALE_THRESHOLD: f64 = 0.1;
+
+/// A touchpad pinch with `fingers` belongs to margo when a `gesturebind`
+/// pinches with that finger count; otherwise it goes to the client
+/// (browser / image-viewer zoom).
+fn pinch_is_bound(config: &margo_config::Config, fingers: u32) -> bool {
+    config
+        .gesture_bindings
+        .iter()
+        .any(|b| b.fingers == fingers && matches!(b.motion, PINCH_INWARD | PINCH_OUTWARD))
+}
+
+/// The pinch motion a cumulative libinput `scale` (1.0 at the start) has
+/// reached, if it moved past the threshold.
+fn pinch_motion(scale: f64) -> Option<u32> {
+    if !scale.is_finite() || scale <= 0.0 {
+        None
+    } else if scale > 1.0 + PINCH_SCALE_THRESHOLD {
+        Some(PINCH_OUTWARD)
+    } else if scale < 1.0 - PINCH_SCALE_THRESHOLD {
+        Some(PINCH_INWARD)
+    } else {
+        None
+    }
+}
+
 pub(crate) fn gesture_pinch_begin(state: &mut MargoState, fingers: u32, time_ms: u32) {
     use smithay::input::pointer::GesturePinchBeginEvent;
+    state.input_gesture = Default::default();
+    state.input_gesture.fingers = fingers;
+    if !state.session_locked && pinch_is_bound(&state.config, fingers) {
+        state.input_gesture.pinch_active = true;
+        return;
+    }
     let Some(pointer) = gesture_pointer(state) else {
         return;
     };
@@ -123,6 +164,19 @@ pub(crate) fn gesture_pinch_update(
     rotation: f64,
 ) {
     use smithay::input::pointer::GesturePinchUpdateEvent;
+    if state.input_gesture.pinch_active {
+        // Fire once, the moment the pinch is clearly inward or outward,
+        // rather than on lift: the overview opens under the fingers.
+        if !state.input_gesture.pinch_fired
+            && let Some(motion) = pinch_motion(scale)
+        {
+            let fingers = state.input_gesture.fingers;
+            if dispatch_gesture(state, motion, fingers, "pinch") {
+                state.input_gesture.pinch_fired = true;
+            }
+        }
+        return;
+    }
     if !state.input_gesture.pinch_forwarded {
         return;
     }
@@ -142,6 +196,10 @@ pub(crate) fn gesture_pinch_update(
 
 pub(crate) fn gesture_pinch_end(state: &mut MargoState, time_ms: u32, cancelled: bool) {
     use smithay::input::pointer::GesturePinchEndEvent;
+    if state.input_gesture.pinch_active {
+        state.input_gesture = Default::default();
+        return;
+    }
     if !std::mem::take(&mut state.input_gesture.pinch_forwarded) {
         return;
     }
@@ -252,7 +310,12 @@ pub(crate) fn dispatch_swipe(
         return;
     }
     let motion = derive_motion_code(dx, dy);
+    dispatch_gesture(state, motion, fingers, source);
+}
 
+/// Run the `gesturebind` for `(fingers, motion, held modifiers)`, if any;
+/// whether one matched.
+fn dispatch_gesture(state: &mut MargoState, motion: u32, fingers: u32, source: &str) -> bool {
     let mods = state
         .seat
         .get_keyboard()
@@ -272,23 +335,47 @@ pub(crate) fn dispatch_swipe(
             motion = motion,
             mods = ?mods,
             action = ?binding.action,
-            "swipe match",
+            "gesture match",
         );
         let action = binding.action.clone();
         let arg = binding.arg.clone();
         crate::dispatch::dispatch_action(state, &action, &arg);
         state.request_repaint();
+        true
     } else {
         debug!(
-            "{source} swipe unmatched: fingers={} motion={} mods={:?}",
+            "{source} gesture unmatched: fingers={} motion={} mods={:?}",
             fingers, motion, mods
         );
+        false
     }
 }
 
 #[cfg(test)]
 mod gesture_tests {
-    use super::derive_motion_code;
+    use super::{PINCH_INWARD, PINCH_OUTWARD, derive_motion_code, pinch_motion};
+
+    #[test]
+    fn a_pinch_counts_once_its_spread_changes_by_a_tenth() {
+        assert_eq!(pinch_motion(1.0), None);
+        assert_eq!(pinch_motion(1.05), None);
+        assert_eq!(pinch_motion(0.95), None);
+        assert_eq!(pinch_motion(1.2), Some(PINCH_OUTWARD));
+        assert_eq!(pinch_motion(0.8), Some(PINCH_INWARD));
+        assert_eq!(pinch_motion(f64::NAN), None);
+        assert_eq!(pinch_motion(0.0), None);
+    }
+
+    #[test]
+    fn pinch_codes_match_the_parser() {
+        let cfg = margo_config::parse_config_str(
+            "gesturebind = none,inward,2,toggle_overview\ngesturebind = none,outward,3,toggle_overview\n",
+            None,
+        )
+        .unwrap();
+        assert_eq!(cfg.gesture_bindings[0].motion, PINCH_INWARD);
+        assert_eq!(cfg.gesture_bindings[1].motion, PINCH_OUTWARD);
+    }
 
     #[test]
     fn cardinal_directions_map_to_codes_0_through_3() {

@@ -395,6 +395,45 @@ impl XdgShellHandler for MargoState {
         }
     }
 
+    /// A popup keyboard focus sat on went away (a clicked menu closed):
+    /// hand focus back to the monitor's selected window instead of leaving
+    /// the keyboard on a dead surface (mango 283246a2, #1520).
+    fn popup_destroyed(&mut self, surface: PopupSurface) {
+        if self.session_locked {
+            return;
+        }
+        let Some(focus) = self.seat.get_keyboard().and_then(|k| k.current_focus()) else {
+            return;
+        };
+        let on_it = match &focus {
+            FocusTarget::Popup(s) => {
+                s == surface.wl_surface() || !smithay::utils::IsAlive::alive(s)
+            }
+            _ => false,
+        };
+        if !on_it {
+            return;
+        }
+        let mon = self.focused_monitor();
+        let tagset = self
+            .monitors
+            .get(mon)
+            .map(|m| m.current_tagset())
+            .unwrap_or(0);
+        match self.monitors.get(mon).and_then(|m| m.selected) {
+            Some(idx)
+                if self
+                    .clients
+                    .get(idx)
+                    .is_some_and(|c| c.is_visible_on(mon, tagset)) =>
+            {
+                let window = self.clients[idx].window.clone();
+                self.focus_surface(Some(FocusTarget::Window(window)));
+            }
+            _ => self.focus_most_recent_visible_or_clear(mon),
+        }
+    }
+
     fn toplevel_destroyed(&mut self, surface: ToplevelSurface) {
         let wl_surf = surface.wl_surface().clone();
         tracing::info!("toplevel destroyed");
@@ -570,7 +609,7 @@ impl MargoState {
         };
 
         // The output that contains the parent.
-        let Some(output_geo) = self
+        let Some(mut output_geo) = self
             .space
             .outputs()
             .filter_map(|o| self.space.output_geometry(o))
@@ -578,6 +617,23 @@ impl MargoState {
         else {
             return;
         };
+        // A window's menus stay inside its monitor's work area, clear of
+        // exclusive panels (the bar); a fullscreen window's may cover them,
+        // as may a layer surface's own (mango a723eb08).
+        if let Some(c) = self
+            .clients
+            .iter()
+            .find(|c| c.window.wl_surface().as_deref() == Some(&root))
+            && !c.is_fullscreen
+            && let Some(m) = self.monitors.get(c.monitor)
+        {
+            let w = m.work_area;
+            let work =
+                Rectangle::<i32, Logical>::new((w.x, w.y).into(), (w.width, w.height).into());
+            if let Some(inside) = output_geo.intersection(work) {
+                output_geo = inside;
+            }
+        }
 
         // Express the available output area in the popup's parent-local frame,
         // then let smithay clamp the geometry to it.

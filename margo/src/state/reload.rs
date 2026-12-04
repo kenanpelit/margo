@@ -226,6 +226,16 @@ impl MargoState {
         // smithay keeps the old keymap when compiling the new one fails.
         if let Some(keyboard) = self.seat.get_keyboard() {
             let xkb_options = new_config.xkb_rules.options_or_none();
+            // The layout the user switched to (`us,tr` + `grp:` toggle, or
+            // `cyclekblayout`) survives the reload, as long as the new
+            // keymap still has that many layouts (mango a204cde0). A
+            // virtual keyboard's own keymap has no say in it.
+            let layout_before = self.active_virtual_keymap.is_none().then(|| {
+                keyboard.with_xkb_state(self, |ctx| {
+                    let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
+                    xkb.active_layout()
+                })
+            });
             keyboard
                 .set_xkb_config(
                     self,
@@ -238,12 +248,25 @@ impl MargoState {
                     },
                 )
                 .map_err(|e| anyhow::anyhow!("reload xkb config: {e:?}"))?;
+            if let Some(layout) = layout_before.filter(|l| l.0 > 0) {
+                keyboard.with_xkb_state(self, |mut ctx| {
+                    let count = {
+                        let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
+                        xkb.layouts().count()
+                    };
+                    if (layout.0 as usize) < count {
+                        ctx.set_layout(layout);
+                    }
+                });
+            }
             keyboard.change_repeat_info(new_config.repeat_rate, new_config.repeat_delay);
             // The seat now carries the configured keymap, not a virtual
             // keyboard's: forget the marker so that device's next key
             // re-installs its own keymap instead of being decoded with
             // the user's layout.
             self.active_virtual_keymap = None;
+            // The bar's layout pill: the new keymap's name for the layout.
+            self.refresh_keyboard_layout();
         }
 
         self.config_fingerprint = Some(config_fingerprint(&sources));

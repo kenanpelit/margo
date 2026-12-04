@@ -5,6 +5,46 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Ports from mango 0.18.3–0.19.9:
+  - **Held keys repeat their binds** at `repeat_rate` after `repeat_delay`,
+    as in mango and niri: hold a focus, move, resize or volume key and it
+    keeps going. The new `n` bind flag (`bindn = …`) fires once per press;
+    the shipped default binds use it for launches, menus and toggles.
+    `quit`, `killclient`, `chvt` and `reload` never repeat.
+  - **Pinch gesture binds**: `gesturebind = NONE, inward, 2, toggle_overview`
+    (`inward` / `outward`, 2+ fingers). The bind fires once, as soon as the
+    pinch has clearly gone in or out; an unbound pinch still reaches the
+    app.
+  - `switchbind` states name the switch: `lid_on` / `lid_off`,
+    `tablet_on` / `tablet_off`, `keypad_slide_on` / `keypad_slide_off`
+    (`fold` / `unfold` still mean the lid). A lid bind no longer runs when
+    a convertible folds into tablet mode; `mctl check-config` warns (W012)
+    about a state no switch reports.
+  - `windowrule = stay_focused:1, …`: while that window has focus and is
+    visible, new windows and activation requests don't take focus from it.
+  - `monocle_no_radius = 1`: square corners while a monitor shows the
+    monocle layout (Settings → Appearance).
+  - `scratchpad_width_ratio` / `scratchpad_height_ratio = 0` leave that
+    dimension as the window has it.
+
+### Fixed
+
+- Ports from mango 0.18.3–0.19.9:
+  - A config reload kept switching the keyboard back to the first layout;
+    the layout you were on now survives it.
+  - Touchpad two-finger scrolling no longer triggers `axisbind`s (Super +
+    scroll in a browser switched tags many times per swipe).
+  - A window's menus and dropdowns stay inside the work area instead of
+    opening under the bar; a fullscreen window's may still cover it.
+  - Closing a clicked menu left the keyboard on the dead menu: focus goes
+    back to the window.
+  - `switch_proportion_preset` on a hand-resized column starts at the
+    first preset instead of skipping it.
+
 ## [5.5.0] – 2026-12-02
 
 **A sleep timer that pauses your players and then suspends, a Storage menu

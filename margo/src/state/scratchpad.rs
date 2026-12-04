@@ -176,9 +176,27 @@ impl MargoState {
                 c.float_geom.height.min(work_area.height.max(1)),
             )
         } else {
+            // A ratio of 0 leaves that dimension alone (mango 35ee66ed): the
+            // size the window had before (its floating size, else what it
+            // is now — what the app asked for).
+            let own = |floated: i32, now: i32, area: i32| {
+                let size = if floated > 0 { floated } else { now };
+                size.clamp(1, area.max(1))
+            };
+            let by_ratio = |ratio: f32, area: i32| (area as f32 * ratio).round() as i32;
+            let wr = self.config.scratchpad_width_ratio;
+            let hr = self.config.scratchpad_height_ratio;
             (
-                (work_area.width as f32 * self.config.scratchpad_width_ratio).round() as i32,
-                (work_area.height as f32 * self.config.scratchpad_height_ratio).round() as i32,
+                if wr > 0.0 {
+                    by_ratio(wr, work_area.width)
+                } else {
+                    own(c.float_geom.width, c.geom.width, work_area.width)
+                },
+                if hr > 0.0 {
+                    by_ratio(hr, work_area.height)
+                } else {
+                    own(c.float_geom.height, c.geom.height, work_area.height)
+                },
             )
         };
         // Recentre on the active monitor's work area, then layer

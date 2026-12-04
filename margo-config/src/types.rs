@@ -73,11 +73,23 @@ pub enum Distance {
     Long,
 }
 
+/// A `switchbind`'s switch state: `Fold` = the switch turned on (lid
+/// closed, tablet mode entered, keypad slid out), `Unfold` = turned off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FoldState {
     Unfold,
     Fold,
     Invalid,
+}
+
+/// Which hardware switch a `switchbind` is for (mango bf9ed9c5 / 4d389a31):
+/// a lid bind must not run when a convertible enters tablet mode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SwitchKind {
+    #[default]
+    Lid,
+    TabletMode,
+    KeypadSlide,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -343,6 +355,10 @@ pub struct KeyBinding {
     /// warning when set on BOTH sides of the pair; runtime dispatch is
     /// unaffected (still first-match-wins via `find_keybinding`).
     pub allow_conflict: bool,
+    /// `n` suffix (`bindn`, mango `cdd80428`): fire once per press. A held
+    /// key otherwise repeats its bind at `repeat_rate` after `repeat_delay`.
+    #[serde(default)]
+    pub no_repeat: bool,
 }
 
 // ── Mouse / axis / switch / gesture bindings ────────────────────────────────
@@ -365,6 +381,8 @@ pub struct AxisBinding {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SwitchBinding {
     pub fold: FoldState,
+    #[serde(default)]
+    pub switch: SwitchKind,
     pub action: ActionName,
     pub arg: Arg,
 }
@@ -470,6 +488,11 @@ pub struct WindowRule {
     /// `MargoClient::block_activation_focus` (inverted, like
     /// `open_focused` → `no_focus`).
     pub focus_on_xdg_activate: Option<bool>,
+    /// `stay_focused:1` (mango 604d6f04): while this window has focus and
+    /// stays visible, new windows and xdg-activation requests do not take
+    /// focus from it (a password manager you are typing into). Resolved
+    /// into `MargoClient::stay_focused`.
+    pub stay_focused: Option<bool>,
     pub no_fade_in: Option<bool>,
     pub no_fade_out: Option<bool>,
     pub no_force_center: Option<bool>,
@@ -767,6 +790,9 @@ pub struct Config {
     pub view_current_to_back: bool,
     pub no_border_when_single: bool,
     pub no_radius_when_single: bool,
+    /// `monocle_no_radius` (mango 023a05bb): square corners on every tiled
+    /// or maximized window while the monitor's layout is monocle.
+    pub monocle_no_radius: bool,
     pub snap_distance: i32,
     pub enable_floating_snap: bool,
     pub drag_tile_to_tile: bool,
@@ -1289,6 +1315,7 @@ impl Default for Config {
             view_current_to_back: false,
             no_border_when_single: false,
             no_radius_when_single: false,
+            monocle_no_radius: false,
             snap_distance: 30,
             enable_floating_snap: false,
             drag_tile_to_tile: false,

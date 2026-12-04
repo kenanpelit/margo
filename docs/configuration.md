@@ -347,6 +347,19 @@ mousebind = super, btn_left,  moveresize, curmove
 mousebind = super, btn_right, moveresize, curresize
 ```
 
+Flags go right after `bind`, in any order: `s` matches the keysym instead of
+the keycode, `l` also runs over the lock screen, `r` runs on release, `p` passes
+the key on to the app as well, `c` shares a combo on purpose (no W004) and `n`
+fires once per press. Holding a bound key repeats it at `repeat_rate` after
+`repeat_delay`, like typing — handy for volume, resize and focus binds. `quit`,
+`killclient`, `chvt` and `reload` never repeat; mark anything else that must
+run once with `n`:
+
+```ini
+bindn = super, Return, spawn, kitty                                   # one terminal per press
+bindl = NONE,  XF86AudioRaiseVolume, spawn, wpctl set-volume @DEFAULT_SINK@ 5%+  # held: keeps going
+```
+
 Duplicate-bind detection runs offline:
 
 ```bash
@@ -412,7 +425,10 @@ gesturebind = MODIFIERS, MOTION, FINGERS, ACTION[, ARG[, ARG…]]
   `down_right`. A swipe is treated as diagonal only when it is clearly at an
   angle (both axes carry > 40 % of the travel); otherwise it snaps to the
   nearest cardinal, so diagonal binds never steal a straight swipe.
-- **Fingers:** `3` or `4`.
+- **Fingers:** `3` or `4` (pinches: `2` or more).
+- **Pinch:** motion `inward` (fingers drawn together) or `outward` (spread).
+  The bind fires once, as soon as the pinch has clearly gone in or out; a pinch
+  with no bind for its finger count still reaches the app (browser zoom).
 - **Action:** any [dispatch action](#dispatch-actions) below; trailing fields
   are its args. Swipes shorter than `swipe_min_threshold` px are ignored.
 
@@ -434,6 +450,23 @@ gesturebind = NONE, up,        4, toggle_overview
 gesturebind = NONE, down,      4, toggle_overview
 gesturebind = NONE, up_left,   4, focusmon, left
 gesturebind = NONE, up_right,  4, focusmon, right
+
+# 2-finger pinch: in opens the overview, out closes it
+gesturebind = NONE, inward,  2, toggle_overview
+gesturebind = NONE, outward, 2, toggle_overview
+```
+
+Touchpad two-finger scrolling never triggers an `axisbind` — those are for a
+mouse wheel; bind the touchpad with `gesturebind`.
+
+Hardware switches bind with `switchbind = STATE, ACTION[, ARG…]`. `STATE` is
+`lid_on` (lid closed), `lid_off`, `tablet_on`, `tablet_off`, `keypad_slide_on`
+or `keypad_slide_off`; the older `fold` / `unfold` mean `lid_on` / `lid_off`.
+A lid bind never runs when a convertible folds into tablet mode:
+
+```ini
+switchbind = lid_on,     spawn, mlock
+switchbind = tablet_on,  spawn, mkeys
 ```
 
 On a touchscreen every finger goes to the app under it (taps, drags, pinch

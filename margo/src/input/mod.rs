@@ -32,6 +32,20 @@ pub struct KeyboardState {
     /// Probed once per libinput device when it is added (name, sysname,
     /// bus, has letter keys) — the internal-keyboard toggle's view.
     pub keyboard_infos: Vec<crate::libinput_config::internal_keyboard::KeyboardInfo>,
+    /// The bind a held key repeats (`input_handler::keyboard`'s bind
+    /// repeat, mango's `keyboard_repeat`), until that key is released or
+    /// another key is pressed.
+    pub bind_repeat: Option<BindRepeat>,
+}
+
+/// A held key's bind, re-run at `repeat_rate` after `repeat_delay`.
+#[derive(Debug)]
+pub struct BindRepeat {
+    pub keycode: u32,
+    pub modifiers: Modifiers,
+    pub action: String,
+    pub arg: margo_config::Arg,
+    pub token: smithay::reexports::calloop::RegistrationToken,
 }
 
 impl KeyboardState {
@@ -128,6 +142,10 @@ pub struct GestureState {
     pub swipe_forwarded: bool,
     pub pinch_forwarded: bool,
     pub hold_forwarded: bool,
+    /// A touchpad pinch margo keeps for its pinch `gesturebind`s.
+    pub pinch_active: bool,
+    /// Its bind already ran (once per pinch).
+    pub pinch_fired: bool,
 }
 
 // ── Keybinding matching ───────────────────────────────────────────────────────

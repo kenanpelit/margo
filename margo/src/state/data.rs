@@ -225,6 +225,10 @@ pub struct MargoClient {
     /// `request_activation` (xdg_activation.rs) marks the client
     /// urgent instead of focusing it.
     pub block_activation_focus: bool,
+    /// Window rule `stay_focused:1`: while focused and visible, keeps focus
+    /// from new windows and activation requests
+    /// ([`MargoState::focus_is_held`]).
+    pub stay_focused: bool,
     /// Window rule `allow_shortcuts_inhibit:0` refuses this client's
     /// keyboard-shortcuts-inhibit requests.
     pub allow_shortcuts_inhibit: bool,
@@ -376,6 +380,7 @@ impl MargoClient {
             allow_csd: false,
             no_focus: false,
             block_activation_focus: false,
+            stay_focused: false,
             allow_shortcuts_inhibit: true,
             no_fade_in: false,
             no_fade_out: false,

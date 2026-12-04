@@ -86,7 +86,11 @@ impl XdgActivationHandler for MargoState {
         // instead of jumping the view/focus to it.
         // Global `focus_on_activate = 0` (mango) does the same for every
         // client.
-        if !self.config.focus_on_activate || self.clients[idx].block_activation_focus {
+        // `stay_focused:1` on the focused window holds focus the same way.
+        if !self.config.focus_on_activate
+            || self.clients[idx].block_activation_focus
+            || self.focus_is_held(Some(idx))
+        {
             self.clients[idx].is_urgent = true;
             self.mark_state_dirty();
             self.request_repaint();

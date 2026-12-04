@@ -124,6 +124,14 @@ pub(crate) fn touch_down_at(
         .config
         .gesture_bindings
         .iter()
+        // A pinch bind is a touchpad pinch, not a touchscreen swipe.
+        .filter(|b| {
+            !matches!(
+                b.motion,
+                crate::input_handler::gestures::PINCH_INWARD
+                    | crate::input_handler::gestures::PINCH_OUTWARD
+            )
+        })
         .map(|b| b.fingers)
         .collect();
     if !state.input_touch.claimed && !state.session_locked && gesture_claims_touch(fingers, &bound)

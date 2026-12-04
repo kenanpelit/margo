@@ -67,7 +67,7 @@ impl MargoState {
         }
 
         let target_mon = client.monitor;
-        let focus_new = !client.no_focus && !client.open_silent;
+        let focus_new = !client.no_focus && !client.open_silent && !self.focus_is_held(None);
         let ft_handle = self.protocols.foreign_toplevel_list.new_toplevel::<Self>(
             crate::utils::clamp_wire_str(&client.title),
             crate::utils::clamp_wire_str(&client.app_id),

@@ -183,11 +183,16 @@ impl MargoState {
         };
         let current = self.clients[idx].scroller_proportion;
         let presets = &self.config.scroller_proportion_presets;
-        let current_pos = presets
+        // Walk the presets in the order the config lists them (mango
+        // 76b30fc1); a width that is no preset (resized by hand) starts at
+        // the first one rather than skipping it.
+        let next_proportion = match presets
             .iter()
             .position(|value| (*value - current).abs() < 0.01)
-            .unwrap_or(0);
-        let next_proportion = presets[(current_pos + 1) % presets.len()];
+        {
+            Some(pos) => presets[(pos + 1) % presets.len()],
+            None => presets[0],
+        };
         self.clients[idx].scroller_proportion = next_proportion;
         let mon_idx = self.clients[idx].monitor;
         self.arrange_monitor(mon_idx);

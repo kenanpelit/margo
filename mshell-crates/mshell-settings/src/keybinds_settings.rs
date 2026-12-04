@@ -1926,6 +1926,7 @@ bind = super,v,toggle_named_scratchpad,^clipse$,none,kitty --class clipse -e cli
             assert_eq!(b.flags.contains('l'), m.lock_apply, "{}", b.to_line());
             assert_eq!(b.flags.contains('p'), m.pass_apply, "{}", b.to_line());
             assert_eq!(b.flags.contains('c'), m.allow_conflict, "{}", b.to_line());
+            assert_eq!(b.flags.contains('n'), m.no_repeat, "{}", b.to_line());
 
             // What we write back must load in margo as the same bind.
             let regen = margo_binds(&b.to_line());

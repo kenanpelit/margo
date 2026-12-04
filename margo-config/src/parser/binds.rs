@@ -17,6 +17,7 @@ pub(super) fn parse_bind(cfg: &mut Config, key: &str, val: &str) -> Result<()> {
     let lock_apply = suffix.contains('l');
     let pass_apply = suffix.contains('p');
     let allow_conflict = suffix.contains('c');
+    let no_repeat = suffix.contains('n');
     let key_type = if suffix.contains('s') {
         KeyType::Sym
     } else {
@@ -54,6 +55,7 @@ pub(super) fn parse_bind(cfg: &mut Config, key: &str, val: &str) -> Result<()> {
         release_apply,
         pass_apply,
         allow_conflict,
+        no_repeat,
     });
     Ok(())
 }
@@ -99,11 +101,15 @@ pub(super) fn parse_switchbind(cfg: &mut Config, val: &str) -> Result<()> {
     if parts.len() < 2 {
         bail!("switchbind needs at least 2 fields");
     }
-    let fold = parse_fold(&parts[0]);
+    let (switch, fold) = parse_switch(&parts[0]);
     let action = parts[1].clone();
     let arg = build_arg(&parts[2..]);
-    cfg.switch_bindings
-        .push(SwitchBinding { fold, action, arg });
+    cfg.switch_bindings.push(SwitchBinding {
+        fold,
+        switch,
+        action,
+        arg,
+    });
     Ok(())
 }
 
@@ -120,6 +126,9 @@ fn parse_motion(s: &str) -> u32 {
         "down_left" | "down-left" | "downleft" => 6,
         "down_right" | "down-right" | "downright" => 7,
         "none" => 8,
+        // Pinches (mango 6736a9ce): fingers drawn together / spread apart.
+        "inward" | "pinch_in" | "pinch-in" | "in" => 9,
+        "outward" | "pinch_out" | "pinch-out" | "out" => 10,
         // Numeric fallback for backward compat
         other => other.parse::<u32>().unwrap_or(0),
     }
@@ -195,6 +204,8 @@ pub(super) fn inject_default_chvt_bindings(cfg: &mut Config) {
             release_apply: false,
             pass_apply: false,
             allow_conflict: false,
+            // A held Ctrl+Alt+F2 must not switch VTs over and over.
+            no_repeat: true,
         });
     }
 }
@@ -460,11 +471,27 @@ fn parse_distance(s: &str) -> Distance {
     }
 }
 
-fn parse_fold(s: &str) -> FoldState {
-    match s.trim().to_ascii_lowercase().as_str() {
-        "fold" => FoldState::Fold,
-        "unfold" => FoldState::Unfold,
-        _ => FoldState::Invalid,
+/// `Some` when `s` names a switch state `switchbind` knows (the
+/// validator's W012).
+pub fn switch_state_is_known(s: &str) -> Option<(SwitchKind, FoldState)> {
+    let parsed = parse_switch(s);
+    (parsed.1 != FoldState::Invalid).then_some(parsed)
+}
+
+/// A `switchbind` switch state (mango's names): `lid_on` / `lid_off`
+/// (lid closed / opened; `fold` / `unfold` are the older names),
+/// `tablet_on` / `tablet_off`, `keypad_slide_on` / `keypad_slide_off`. The
+/// Sway spellings `lid:on` … are accepted too.
+pub(crate) fn parse_switch(s: &str) -> (SwitchKind, FoldState) {
+    let name = s.trim().to_ascii_lowercase().replace(':', "_");
+    match name.as_str() {
+        "fold" | "lid_on" => (SwitchKind::Lid, FoldState::Fold),
+        "unfold" | "lid_off" => (SwitchKind::Lid, FoldState::Unfold),
+        "tablet_on" => (SwitchKind::TabletMode, FoldState::Fold),
+        "tablet_off" => (SwitchKind::TabletMode, FoldState::Unfold),
+        "keypad_slide_on" => (SwitchKind::KeypadSlide, FoldState::Fold),
+        "keypad_slide_off" => (SwitchKind::KeypadSlide, FoldState::Unfold),
+        _ => (SwitchKind::Lid, FoldState::Invalid),
     }
 }
 
@@ -669,5 +696,48 @@ mod tests {
         assert_eq!(find("spawn").v.as_deref(), Some("foot"));
         assert_eq!(find("view").ui, 1);
         assert_eq!(find("setmfact").f, -0.05);
+    }
+
+    #[test]
+    fn switchbind_names_the_switch_and_its_state() {
+        let cfg = parse_config_str(
+            "switchbind = lid_on,spawn,a\nswitchbind = fold,spawn,b\nswitchbind = tablet:off,spawn,c\n\
+             switchbind = keypad_slide_on,spawn,d\nswitchbind = lid,spawn,e\n",
+            None,
+        )
+        .unwrap();
+        let got: Vec<_> = cfg
+            .switch_bindings
+            .iter()
+            .map(|b| (b.switch, b.fold))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (SwitchKind::Lid, FoldState::Fold),
+                (SwitchKind::Lid, FoldState::Fold),
+                (SwitchKind::TabletMode, FoldState::Unfold),
+                (SwitchKind::KeypadSlide, FoldState::Fold),
+                (SwitchKind::Lid, FoldState::Invalid),
+            ]
+        );
+    }
+
+    #[test]
+    fn bindn_fires_once_per_press() {
+        let cfg = parse_config_str(
+            "bindn = super,Return,spawn,foot\nbind = super,j,focusstack,1\n",
+            None,
+        )
+        .unwrap();
+        assert!(cfg.key_bindings[0].no_repeat);
+        assert!(!cfg.key_bindings[1].no_repeat);
+        assert!(crate::parser::is_bind_key("bindsn"));
+    }
+
+    #[test]
+    fn pinch_directions_parse() {
+        assert_eq!(parse_motion("inward"), 9);
+        assert_eq!(parse_motion("outward"), 10);
     }
 }

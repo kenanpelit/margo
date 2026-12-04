@@ -138,6 +138,86 @@ pub(crate) fn handle_virtual_keyboard(
     }
 }
 
+/// Stop a held key's bind repeat, if one runs.
+pub(crate) fn stop_bind_repeat(state: &mut MargoState) {
+    if let Some(repeat) = state.input_keyboard.bind_repeat.take() {
+        state.loop_handle.remove(repeat.token);
+    }
+}
+
+/// Re-run `kb` while `keycode` stays held: after `repeat_delay` ms, then
+/// `repeat_rate` times a second (mango's `keyboard_repeat`; niri repeats
+/// its binds the same way). A `bindn` bind (`no_repeat`) fires once per
+/// press; `repeat_rate = 0` turns repeating off for every bind. The repeat
+/// stops on the key's release, on any other key press, on a modifier
+/// change (Super let go while `L` is still down) and when the session
+/// locks unless the bind runs over the lock (`bindl`).
+fn start_bind_repeat(state: &mut MargoState, keycode: u32, kb: &margo_config::KeyBinding) {
+    stop_bind_repeat(state);
+    if kb.no_repeat || state.config.repeat_rate <= 0 || state.config.repeat_delay < 0 {
+        return;
+    }
+    // Actions that end or switch the session, and closing a window, never
+    // repeat: a press held a moment too long must not close two windows.
+    if matches!(
+        kb.action.as_str(),
+        "quit"
+            | "force_unlock"
+            | "force-unlock"
+            | "chvt"
+            | "reload"
+            | "reload_config"
+            | "setkeymode"
+            | "session_end"
+            | "killclient"
+            | "smartkillclient"
+    ) {
+        return;
+    }
+    let delay = std::time::Duration::from_millis(state.config.repeat_delay as u64);
+    let timer = calloop::timer::Timer::from_duration(delay);
+    let token = match state
+        .loop_handle
+        .insert_source(timer, |_, _, state: &mut MargoState| {
+            let Some(repeat) = state.input_keyboard.bind_repeat.as_ref() else {
+                return calloop::timer::TimeoutAction::Drop;
+            };
+            let held = state
+                .seat
+                .get_keyboard()
+                .map(|k| smithay_mods_to_margo(&k.modifier_state()))
+                .unwrap_or_else(margo_config::Modifiers::empty);
+            let rate = state.config.repeat_rate;
+            let lock_safe = !state.session_locked
+                || state.config.key_bindings.iter().any(|kb| {
+                    kb.lock_apply && kb.action == repeat.action && kb.modifiers == repeat.modifiers
+                });
+            if held != repeat.modifiers || rate <= 0 || !lock_safe {
+                // The source is dropped on return: forget it first.
+                state.input_keyboard.bind_repeat = None;
+                return calloop::timer::TimeoutAction::Drop;
+            }
+            let (action, arg) = (repeat.action.clone(), repeat.arg.clone());
+            crate::dispatch::dispatch_action(state, &action, &arg);
+            calloop::timer::TimeoutAction::ToDuration(std::time::Duration::from_micros(
+                1_000_000 / rate.max(1) as u64,
+            ))
+        }) {
+        Ok(token) => token,
+        Err(e) => {
+            tracing::warn!("bind repeat timer: {e}");
+            return;
+        }
+    };
+    state.input_keyboard.bind_repeat = Some(crate::input::BindRepeat {
+        keycode,
+        modifiers: kb.modifiers,
+        action: kb.action.clone(),
+        arg: kb.arg.clone(),
+        token,
+    });
+}
+
 /// Swallow a pressed key and remember it, so its release is swallowed
 /// too. (Portal global shortcuts track their own releases.)
 fn swallow_key(state: &mut MargoState, keycode: u32) -> FilterResult<()> {
@@ -184,6 +264,15 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
             serial,
             time,
             |state, modifiers, handle| {
+                // A held bind repeats only until its key is let go or
+                // another key goes down (the new press may start its own).
+                let repeating = state.input_keyboard.bind_repeat.as_ref().map(|r| r.keycode);
+                if repeating.is_some()
+                    && (key_state == KeyState::Pressed || repeating == Some(keycode.raw()))
+                {
+                    stop_bind_repeat(state);
+                }
+
                 // A key whose press a binding swallowed: swallow its release
                 // too (see `KeyboardState::swallowed_keys`). Checked before
                 // everything else so a lock / focus change in between
@@ -242,9 +331,10 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                             // the lock screen stays secure (no spawning terminals over
                             // it). Without this the `l` suffix was a silent no-op.
                             if kb.lock_apply {
-                                let action = kb.action.clone();
-                                let arg = kb.arg.clone();
-                                crate::dispatch::dispatch_action(state, &action, &arg);
+                                let kb = kb.clone();
+                                crate::dispatch::dispatch_action(state, &kb.action, &kb.arg);
+                                // Holding a volume key over the lock keeps stepping.
+                                start_bind_repeat(state, keycode.raw(), &kb);
                                 return swallow_key(state, keycode.raw());
                             }
                         }
@@ -355,6 +445,7 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                     }
 
                     if let Some(kb) = matched {
+                        let kb = kb.clone();
                         info!(
                             action = ?kb.action,
                             arg = ?kb.arg,
@@ -397,6 +488,7 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                         if action != "spawn" {
                             state.active_output_source = crate::state::ActiveOutputSource::Focus;
                         }
+                        start_bind_repeat(state, keycode.raw(), &kb);
                         return swallow_key(state, keycode.raw());
                     }
 

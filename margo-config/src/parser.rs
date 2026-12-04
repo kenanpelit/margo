@@ -22,7 +22,7 @@ use binds::{
     inject_default_chvt_bindings, parse_axisbind, parse_bind, parse_gesturebind, parse_mousebind,
     parse_switchbind, parse_touchgesturebind,
 };
-pub use binds::{keysym_raw_from_name, parse_modifiers};
+pub use binds::{keysym_raw_from_name, parse_modifiers, switch_state_is_known};
 pub use options::OPTION_KEYS;
 use options::{parse_env, parse_option};
 pub use rules::{
@@ -507,14 +507,14 @@ pub(crate) fn expand_vars(value: &str, vars: &Vars) -> String {
 
 /// Is `k` a keyboard-bind key margo loads: `bind` plus any of the flag
 /// suffixes `s` (keysym), `l` (lock), `r` (release), `p` (pass), `c` (allow
-/// conflict)? Public so editors of the config text classify lines the same way.
+/// conflict), `n` (no repeat)? Public so editors of the config text classify lines the same way.
 pub fn is_bind_key(k: &str) -> bool {
     if !k.starts_with("bind") {
         return false;
     }
     k[4..]
         .chars()
-        .all(|c| matches!(c, 's' | 'l' | 'r' | 'p' | 'c'))
+        .all(|c| matches!(c, 's' | 'l' | 'r' | 'p' | 'c' | 'n'))
 }
 
 /// Drop one pair of matching enclosing quotes (`"…"` or `'…'`) from an
