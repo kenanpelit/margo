@@ -5,6 +5,46 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.0] – 2026-12-12
+
+**Ports from mango, niri and Hyprland: a jump mode for the overview (press
+a window's letter to go to it), stack-only focus cycling, two-finger
+touchpad binds, an `is_maximized` window rule, windows out of sight told
+they are suspended so browsers and players can rest, and window rules for
+apps that draw their own decorations.**
+
+### Added
+
+- Ports from mango 0.19.10–0.19.14:
+  - **Overview jump mode**: `togglejump` opens the grid overview with a
+    letter on each window; press it to focus that window, Escape to leave.
+    `togglejump, 1` gives letters only to the windows on the current tags;
+    `jump_labels` sets the letters and their order.
+  - `focusstack, stack_next` / `stack_prev` cycle through the stack and skip
+    the master area (tile, right tile, deck, center tile, tgmix).
+  - **Two-finger touchpad binds**: `gesturebind = SUPER, left, 2, focusdir,
+    left`. The swipe runs the bind only while a bind matches the held
+    modifiers; otherwise two fingers scroll the app as before.
+  - `is_maximized:1` window rule: the window opens maximized (work-area
+    fullscreen, the bar stays); `isfullscreen:1` wins over it.
+- Ports from niri:
+  - A window out of sight for 3 seconds (another tag, a hidden scratchpad,
+    minimized, screens off or locked) is told it is **suspended**, so
+    browsers and players can stop drawing; it is told it is visible again as
+    soon as it is shown.
+  - `force_send_frame_callbacks` action, for an app that stopped updating.
+- Ports from Hyprland:
+  - `csd:1` / `csd:0` window-rule condition: windows that draw their own
+    decorations (or don't), including X11 apps whose Motif hints ask for no
+    frame — e.g. `windowrule = isnoborder:1, csd:1`.
+  - `mctl outputs --scales` lists the scales each output can use without
+    blurring; `--json` carries them as `available_scales`.
+
+### Fixed
+
+- An `isfullscreen:1` window rule now really opens the window fullscreen;
+  it only set the flag, and the window stayed tiled.
+
 ## [5.6.0] – 2026-12-04
 
 **Ports from mango, niri and Hyprland: held keys repeat their binds
