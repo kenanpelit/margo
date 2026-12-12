@@ -233,6 +233,10 @@ pub struct MargoClient {
     pub vrr: Option<margo_config::WindowVrr>,
     /// Window rule `offscreen_fps` (`repaint::send_frame_callbacks_fallback`).
     pub offscreen_fps: Option<u32>,
+    /// Since when the window has been out of sight, and whether it was told
+    /// so with the xdg_toplevel `suspended` state (`state::suspend`).
+    pub hidden_since: Option<std::time::Instant>,
+    pub suspended: bool,
     /// Window rule `focuscolor` / `bordercolor` (`border::color_for`).
     pub focus_color: Option<margo_config::Rgba>,
     pub border_color: Option<margo_config::Rgba>,
@@ -395,6 +399,8 @@ impl MargoClient {
             stay_focused: false,
             vrr: None,
             offscreen_fps: None,
+            hidden_since: None,
+            suspended: false,
             focus_color: None,
             border_color: None,
             allow_shortcuts_inhibit: true,

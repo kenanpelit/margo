@@ -612,11 +612,20 @@ pub(super) enum Command {
                       EXAMPLES:\n  \
                         mctl outputs\n  \
                         mctl outputs --json\n  \
-                        mctl outputs --json | jq '.[].name'"
+                        mctl outputs --json | jq '.[].name'\n  \
+                        mctl outputs --scales\n\
+                      \n\
+                      --scales lists, per output, the scales from 0.5 to 4 at \
+                      which its mode has a whole-pixel logical size and that \
+                      fractional-scale clients get exactly (whole 120ths); \
+                      `--json` always carries them as `available_scales`."
     )]
     Outputs {
         #[arg(long)]
         json: bool,
+        /// Also list the scales each output can use without blurring.
+        #[arg(long)]
+        scales: bool,
     },
 
     /// Per-output frame counters: renders, empties, empty ratio, queue errors.

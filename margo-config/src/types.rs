@@ -420,6 +420,10 @@ pub struct WindowRule {
     pub title: Option<String>,
     pub exclude_id: Option<String>,
     pub exclude_title: Option<String>,
+    /// `csd:1` / `csd:0` (Hyprland d5e6dea2e): match only windows that draw
+    /// their own decorations, or only those that don't (`MargoState::
+    /// client_draws_decorations`: xdg / KDE decoration mode, X11 Motif hints).
+    pub csd: Option<bool>,
     pub tags: u32,
     /// Optional size constraints (logical px). `0` = unconstrained.
     pub min_width: i32,
@@ -435,6 +439,10 @@ pub struct WindowRule {
     pub block_out_from_screencast: Option<bool>,
     pub is_floating: Option<bool>,
     pub is_fullscreen: Option<bool>,
+    /// `is_maximized:1` (mango 2473fbec): the window opens maximized, which in
+    /// margo is work-area fullscreen (bar stays visible), as an app's own
+    /// maximize request is.
+    pub is_maximized: Option<bool>,
     pub is_fake_fullscreen: Option<bool>,
     pub scroller_proportion: Option<f32>,
     pub animation_type_open: Option<String>,
@@ -878,6 +886,10 @@ pub struct Config {
     /// 0.5 as default; lower → more workspaces fit at once. Values
     /// outside `[0.1, 1.0]` clamp at parse time.
     pub overview_zoom: f32,
+    /// `togglejump` (mango a515ad9b): the characters given out as jump
+    /// hints, in order, one per overview window; windows past the end get
+    /// none.
+    pub jump_labels: String,
     /// Snappy overview open/close transition duration (ms). Falls
     /// back to a hard-coded 180ms when 0.
     pub overview_transition_ms: u32,
@@ -1391,6 +1403,7 @@ impl Default for Config {
             overview_gap_inner: 5,
             overview_gap_outer: 30,
             overview_zoom: 0.5,
+            jump_labels: "HJKLASDFGQWERTYUIOPZXCVBNM".to_string(),
             overview_transition_ms: 180,
             warmup_hidden_ms: 10000,
             overview_selected_border_multiplier: 1.6,

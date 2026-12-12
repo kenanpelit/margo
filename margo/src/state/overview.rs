@@ -124,6 +124,7 @@ impl MargoState {
 
     pub fn close_overview(&mut self, activate_window: Option<Window>) {
         let was_open = self.is_overview_open();
+        self.jump = None;
         if !was_open {
             return;
         }

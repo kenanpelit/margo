@@ -54,7 +54,7 @@ impl MargoState {
         // Tag-home redirect: if rules picked tag N but didn't pin a
         // monitor, route to the tag's home output.
         let no_explicit_monitor = !self
-            .matching_window_rules(&self.clients[idx].app_id, &self.clients[idx].title)
+            .matching_rules_for(&self.clients[idx])
             .iter()
             .any(|(_, r)| r.monitor.is_some());
         if no_explicit_monitor {
@@ -107,7 +107,15 @@ impl MargoState {
         self.maybe_auto_group(idx);
         self.session_window_mapped(idx);
 
-        if !self.monitors.is_empty() {
+        // `isfullscreen:1` / `is_maximized:1` set only the flag; give the
+        // window the mode too, so it is sized to the work area and told it
+        // is fullscreen.
+        if self.clients[idx].is_fullscreen
+            && self.clients[idx].fullscreen_mode == crate::state::FullscreenMode::Off
+            && target_mon < self.monitors.len()
+        {
+            self.set_client_fullscreen_mode(idx, crate::state::FullscreenMode::WorkArea);
+        } else if !self.monitors.is_empty() {
             self.arrange_monitor(target_mon);
         }
 

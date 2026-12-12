@@ -20,6 +20,7 @@ mod focus_methods;
 mod focus_target;
 mod frame_clock_sched;
 mod groups;
+pub(crate) mod jump;
 mod mirror;
 mod output_global;
 mod reload;
@@ -40,6 +41,7 @@ mod screencast;
 mod scroller_overview;
 mod session_end;
 mod state_file;
+mod suspend;
 mod theme;
 mod twilight_methods;
 pub(crate) mod vrr;
@@ -384,6 +386,12 @@ pub struct MargoState {
     /// without the user having to move it. Cleared in `layer_destroyed`.
     pub layer_buffer_mapped:
         std::collections::HashSet<smithay::reexports::wayland_server::backend::ObjectId>,
+    /// Surfaces with an `org_kde_kwin_server_decoration` object, and whether
+    /// their mode is client-side (`handlers::kde_decoration`).
+    /// Overview jump mode, while it is open (`state::jump`).
+    pub jump: Option<jump::JumpMode>,
+    pub kde_client_side:
+        std::collections::HashMap<smithay::reexports::wayland_server::backend::ObjectId, bool>,
     /// Per-output frame-callback sequence number. Bumped once per real
     /// vblank (in `note_vblank`) and once per estimated vblank (when
     /// the timer queued from the empty-render path fires). Surfaces
@@ -861,6 +869,8 @@ impl MargoState {
             layer_layout_hashes: std::collections::HashMap::new(),
             layer_kb_interactivity_hashes: std::collections::HashMap::new(),
             layer_buffer_mapped: std::collections::HashSet::new(),
+            kde_client_side: std::collections::HashMap::new(),
+            jump: None,
             frame_callback_sequence: std::collections::HashMap::new(),
             perf_counters: std::collections::HashMap::new(),
             frame_callback_fallback_output: Output::new(

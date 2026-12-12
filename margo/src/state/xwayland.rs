@@ -53,7 +53,7 @@ impl MargoState {
         //   windowrule = tags:7, appid:^transmission$
         // and the windowrule doesn't have to repeat `monitor:eDP-1`.
         let no_explicit_monitor = !self
-            .matching_window_rules(&client.app_id, &client.title)
+            .matching_rules_for(&client)
             .iter()
             .any(|(_, r)| r.monitor.is_some());
         if no_explicit_monitor {

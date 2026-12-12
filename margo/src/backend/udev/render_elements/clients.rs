@@ -461,6 +461,14 @@ pub(super) fn push_client_elements(
 
         match window.underlying_surface() {
             WindowSurface::Wayland(surface) => {
+                super::jump_hints::push_jump_hint(
+                    renderer,
+                    state,
+                    client,
+                    output_geo,
+                    output_scale,
+                    elements,
+                );
                 let wl_surface = surface.wl_surface();
                 let popup_elements = PopupManager::popups_for_surface(wl_surface).flat_map(
                     |(popup, popup_offset)| {
@@ -919,6 +927,14 @@ pub(super) fn push_client_elements(
                 }
             }
             WindowSurface::X11(_) => {
+                super::jump_hints::push_jump_hint(
+                    renderer,
+                    state,
+                    client,
+                    output_geo,
+                    output_scale,
+                    elements,
+                );
                 if let (Some(client), Some(program)) = (client, border_program.as_ref()) {
                     if let Some(border) = crate::border::render_element_for_client(
                         client,

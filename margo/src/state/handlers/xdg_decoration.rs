@@ -70,6 +70,32 @@ impl XdgDecorationHandler for MargoState {
 }
 
 impl MargoState {
+    /// Whether `client` draws its own decorations, for the `csd:` window-rule
+    /// condition (Hyprland d5e6dea2e, 618b2a462): a Wayland window told
+    /// client-side over xdg-decoration or the KDE protocol, or with no
+    /// decoration object at all (both protocols mean client-side then); an
+    /// X11 window whose Motif hints ask for no window-manager decorations.
+    pub(crate) fn client_draws_decorations(&self, client: &crate::state::MargoClient) -> bool {
+        use smithay::desktop::WindowSurface;
+        match client.window.underlying_surface() {
+            WindowSurface::Wayland(toplevel) => {
+                // The mode margo decided on (sent with the next or last
+                // configure); the client follows it.
+                match toplevel.with_pending_state(|s| s.decoration_mode) {
+                    Some(mode) => mode == XdgDecorationMode::ClientSide,
+                    None => self
+                        .kde_client_side
+                        .get(&smithay::reexports::wayland_server::Resource::id(
+                            toplevel.wl_surface(),
+                        ))
+                        .copied()
+                        .unwrap_or(true),
+                }
+            }
+            WindowSurface::X11(surface) => surface.is_decorated(),
+        }
+    }
+
     /// What decoration mode should we send to a freshly-bound or
     /// reset toplevel? Defaults to `ServerSide`; flips to
     /// `ClientSide` only when the client is in our `clients` vec

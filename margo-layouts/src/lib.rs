@@ -160,6 +160,19 @@ pub enum LayoutId {
 }
 
 impl LayoutId {
+    /// Whether the layout gives its first `nmaster` tiled windows a master
+    /// area (the rest form the stack).
+    pub fn has_master(&self) -> bool {
+        matches!(
+            self,
+            LayoutId::Tile
+                | LayoutId::RightTile
+                | LayoutId::Deck
+                | LayoutId::CenterTile
+                | LayoutId::TgMix
+        )
+    }
+
     pub fn symbol(&self) -> &'static str {
         match self {
             LayoutId::Tile => "T",

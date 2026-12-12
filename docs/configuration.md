@@ -108,6 +108,13 @@ throttling:
 warmup_hidden_ms = 10000
 ```
 
+A window out of sight for 3 seconds (another tag, a hidden scratchpad,
+minimized, screens off or locked) is told it is *suspended* (xdg_toplevel
+v6), so browsers and players can stop drawing; it is told it is visible again
+as soon as it is shown. Nothing to configure, as in Mutter and niri. If an
+app stops updating anyway, the `force_send_frame_callbacks` action sends every
+surface a frame callback at once (`mctl dispatch force_send_frame_callbacks`).
+
 ## Layouts
 
 margo ships **11 layouts** — 9 partition-style tiling algorithms plus **floating** and **mosaic** for non-partition desktops — and a separate zoom-out **overview** mode. Each tag remembers its own layout choice. Set one by name with the `setlayout` action, or cycle with `switch_layout`.
@@ -237,7 +244,7 @@ bind = super, p, switch_proportion_preset     # cycle scroller_proportion_preset
 
 ## Window rules
 
-Match by `app_id` regex, `title` regex, or both. Negation via `exclude_appid` / `exclude_title`. Common shapes:
+Match by `app_id` regex, `title` regex, or both. Negation via `exclude_appid` / `exclude_title`. `csd:1` / `csd:0` match only windows that draw their own decorations (client-side over xdg-decoration or the KDE protocol, no decoration object, or X11 Motif hints asking for none) or only those that don't. Common shapes:
 
 ```ini
 # Float small toolboxes
@@ -256,6 +263,12 @@ windowrule = block_out_from_screencast:1, appid:^(KeePassXC|1Password)$
 
 # Scratchpad — toggleable hidden window
 windowrule = isnamedscratchpad:1, appid:^kitty-scratch$
+
+# Open maximized (work-area fullscreen, the bar stays); isfullscreen wins
+windowrule = is_maximized:1, appid:^org\.gnome\.Nautilus$
+
+# No border on windows that draw their own frame
+windowrule = isnoborder:1, csd:1
 ```
 
 `mctl rules --appid X --title Y --verbose` — debug rules **without** running margo. Match / Reject(reason) per rule.
@@ -425,7 +438,11 @@ gesturebind = MODIFIERS, MOTION, FINGERS, ACTION[, ARG[, ARG…]]
   `down_right`. A swipe is treated as diagonal only when it is clearly at an
   angle (both axes carry > 40 % of the travel); otherwise it snaps to the
   nearest cardinal, so diagonal binds never steal a straight swipe.
-- **Fingers:** `3` or `4` (pinches: `2` or more).
+- **Fingers:** `3` or `4` (pinches: `2` or more). `2` binds a two-finger
+  swipe, which libinput reports as scrolling: while such a bind matches the
+  held modifiers, that scroll direction runs it (at most once per
+  `axis_bind_apply_timeout` ms) instead of scrolling the app. Give two-finger
+  binds a modifier — `NONE` would take every scroll of that direction.
 - **Pinch:** motion `inward` (fingers drawn together) or `outward` (spread).
   The bind fires once, as soon as the pinch has clearly gone in or out; a pinch
   with no bind for its finger count still reaches the app (browser zoom).
@@ -454,6 +471,10 @@ gesturebind = NONE, up_right,  4, focusmon, right
 # 2-finger pinch: in opens the overview, out closes it
 gesturebind = NONE, inward,  2, toggle_overview
 gesturebind = NONE, outward, 2, toggle_overview
+
+# Super + 2-finger swipe: focus windows (plain two-finger scroll still scrolls)
+gesturebind = SUPER, left,  2, focusdir, left
+gesturebind = SUPER, right, 2, focusdir, right
 ```
 
 Touchpad two-finger scrolling never triggers an `axisbind` — those are for a
@@ -514,7 +535,7 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 
 | Action | Arg | Description |
 | --- | --- | --- |
-| `focusstack` | `<DIRECTION>` | Cycle keyboard focus through the stack: next (1) / previous (-1). The direction may be a signed integer or one of `left right up down prev next` (left/up = previous). |
+| `focusstack` | <code>&lt;DIRECTION&#124;stack_next&#124;stack_prev&gt;</code> | Cycle keyboard focus through the stack: next (1) / previous (-1). The direction may be a signed integer or one of `left right up down prev next` (left/up = previous). `stack_next` / `stack_prev` cycle the same way but skip the master area in master-stack layouts (tile, right_tile, deck, center_tile, tgmix). |
 | `focusdir` | <code>&lt;left&#124;right&#124;up&#124;down&gt;</code> | Focus the nearest window in a direction. Spatial, like mango: monocle steps the stack on left/right. At the edge `focus_cross_tag` jumps to the nearest occupied tag, else `focus_cross_monitor` to the adjacent monitor (which also lets the search include other monitors). A numeric argument cycles the stack like `focusstack`. |
 | `focuslast`, `focus_last`, `focus-last` |  | Toggle focus back to the previously-focused window on this monitor. dwl's `focuslast`: jumps to the window you were on before the current one; press again to return. No-op when there is no prior window, or it has since closed or left the tag. |
 | `focus_window_or_workspace`, `focuswindoworworkspace` | `<DIRECTION>` | Focus the window in a direction, or switch to the adjacent workspace if there is none that way. Spatial directional focus with an edge fallback (mango 0.15.5): if a window lies `left`/`right`/`up`/`down` of the focused one it gains focus; otherwise the compositor views the previous tag (left/up) or next tag (right/down). Unlike `focusdir` (which cycles the stack and never runs out), this uses true geometry so it can fall through at a tag edge. |
@@ -593,6 +614,7 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 | Action | Arg | Description |
 | --- | --- | --- |
 | `toggle_overview` |  | Enter / leave the zoom-out overview of all tags. Geometric Grid arrangement of every visible client across all tags inside the zoomed work area (`overview_zoom`, default 0.5). Each window keeps a deterministic spot — Mango/Hypr-style spatial continuity. Trigger via keybind, hot corner (`hot_corner_top_left = toggle_overview`), or 4-finger touchpad swipe up (`gesture = swipe, 4, up, toggle_overview`). Pair with `overview_focus_next/_prev` for niri-style alt+Tab keyboard MRU cycling. |
+| `togglejump`, `toggle_jump` | `[1]` | Open the overview with a jump hint on each window, or close it. Press a window's character to focus it and leave the overview; Escape leaves without a choice. `1` gives hints only to the windows on each monitor's current tags. Hints come from `jump_labels` (mango's jump mode). |
 | `overview_focus_next` |  | alt+Tab next thumbnail (opens overview if closed). Cycles forward through visible thumbnails. If overview is closed, opens it first and lands on the first thumbnail. Each step calls `focus_surface` so the border + smithay keyboard focus track the selection — overview stays open until `overview_activate` (or close keybind) commits the choice. |
 | `overview_focus_prev` |  | alt+shift+Tab previous thumbnail (opens overview if closed). Reverse direction of `overview_focus_next`. Same auto-open behaviour and same focus-follows-cycle semantics. |
 | `overview_activate` |  | Close overview keeping the currently-selected thumbnail focused. Bind to Enter (or Esc) to commit the keyboard-cycle's selection. Without a hover/focus target, falls through to `close_overview(None)` and restores the pre-overview tag. |
@@ -617,6 +639,7 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 | `sendkey` | `<COMBO>[,<APPID-REGEX>][,<FALLBACK>]` | Inject a synthetic key combo into the focused window. COMBO is `+`-joined modifiers + one key (xkb names): `ctrl+Tab`, `ctrl+shift+Tab`, `ctrl+Page_Up`. With an optional anchored APPID-REGEX the combo is sent only when the focused window's app_id matches; otherwise the optional FALLBACK action (`action[:arg]`, e.g. `focusdir:up`) runs. Handy on a touchpad gesture for browser tab switching. Layout-independent keys only (Tab, Page_Up/Down, arrows, F-keys, Home/End, Esc, Return, Space, digits). |
 | `run_script`, `run-script`, `rhai-eval` | `<PATH>` | Evaluate a Rhai script against the live compositor (W3.2). Same binding surface + sandbox as ~/.config/margo/init.rhai; works whether or not init.rhai exists. Hooks registered inside the script persist after the run. User-facing wrapper: `mctl run <file>`. |
 | `dpms` | <code>&lt;on&#124;off&#124;toggle&gt; [OUTPUT]</code> | Real panel power off / on via DPMS. Arg 1 defaults to `toggle`; arg 2 is an optional connector name (`eDP-1`), otherwise all outputs. Any input afterwards wakes the screen, so an off is always recoverable. `mctl dispatch dpms off eDP-1`. |
+| `force_send_frame_callbacks`, `force-send-frame-callbacks` |  | Send every window and layer surface a frame callback now. For an app that seems frozen because it waits for a frame callback (niri's action of the same name): a quick way to tell a compositor stall from an app bug. `mctl dispatch force_send_frame_callbacks`. |
 | `loglevel`, `log_level` | `<LEVEL>` | Set the file-log level live (error / warn / info / debug / trace). Wrapper: `mctl log level <lvl>`. Defaults to `info`. |
 | `logenabled`, `log_enabled` | `<BOOL>` | Turn file logging on / off live. Accepts 1/true/on/yes/enable(d) or their negatives. Wrapper: `mctl log enable` / `mctl log disable`. |
 | `twilight_toggle` |  | Toggle the built-in blue-light filter (twilight) on / off. Resets to the configured schedule and resamples on the next frame. |

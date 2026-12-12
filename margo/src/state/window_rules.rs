@@ -308,7 +308,7 @@ impl MargoState {
         // Pre-mount path (X11 + initial XDG before the client is in
         // `self.clients`). The post-mount equivalent is
         // [`reapply_rules`].
-        let rules = self.matching_window_rules(&client.app_id, &client.title);
+        let rules = self.matching_rules_for(client);
         // Pre-mount clients aren't in `self.clients` yet, so there is no
         // "focused window" to anchor a dialog over — centre on the work area.
         Self::apply_matched_window_rules(
@@ -367,6 +367,11 @@ impl MargoState {
             }
             if let Some(value) = rule.is_fullscreen {
                 client.is_fullscreen = value;
+            }
+            // Maximized is work-area fullscreen in margo; finalize_initial_map
+            // turns the flag into the mode.
+            if rule.is_maximized == Some(true) {
+                client.is_fullscreen = true;
             }
             if let Some(value) = rule.is_fake_fullscreen {
                 client.is_fake_fullscreen = value;
@@ -725,7 +730,7 @@ impl MargoState {
             let client = &self.clients[idx];
             (client.app_id.clone(), client.title.clone())
         };
-        let rules = self.matching_window_rules(&app_id, &title);
+        let rules = self.matching_rules_for(&self.clients[idx]);
         if rules.is_empty() {
             tracing::trace!(
                 target: "windowrule",
@@ -770,18 +775,34 @@ impl MargoState {
     /// Matched rules paired with their position in `config.window_rules`
     /// — `apply_matched_window_rules` needs the index to key
     /// `rule_once_consumed` for `windowrule-once`.
+    /// The window rules that match a window with `app_id` and `title`;
+    /// `csd` is whether it draws its own decorations (`None`: not known
+    /// yet, so a rule with a `csd:` condition does not match).
     pub(crate) fn matching_window_rules(
         &self,
         app_id: &str,
         title: &str,
+        csd: Option<bool>,
     ) -> Vec<(usize, WindowRule)> {
         self.config
             .window_rules
             .iter()
             .enumerate()
-            .filter(|(_, rule)| self.window_rule_matches(rule, app_id, title))
+            .filter(|(_, rule)| {
+                self.window_rule_matches(rule, app_id, title)
+                    && rule.csd.is_none_or(|want| csd == Some(want))
+            })
             .map(|(i, rule)| (i, rule.clone()))
             .collect()
+    }
+
+    /// The window rules that match `client`, its `csd:` state included.
+    pub(crate) fn matching_rules_for(&self, client: &MargoClient) -> Vec<(usize, WindowRule)> {
+        self.matching_window_rules(
+            &client.app_id,
+            &client.title,
+            Some(self.client_draws_decorations(client)),
+        )
     }
 
     pub(crate) fn window_rule_matches(&self, rule: &WindowRule, app_id: &str, title: &str) -> bool {

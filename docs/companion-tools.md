@@ -42,6 +42,7 @@ mctl status --json                       # stable schema, version: 1
 mctl clients --tag 2                     # every window on tag 2 (table)
 mctl clients --json | jq '.[].app_id'
 mctl outputs --json | jq '.[].name'
+mctl outputs --scales                    # scales each output can use unblurred
 mctl focused                             # `app_id · title`, scriptable
 mctl watch                               # streaming state on stdout
 ```

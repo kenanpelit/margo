@@ -154,6 +154,7 @@ pub(super) fn parse_option(cfg: &mut Config, key: &str, val: &str) -> Result<()>
         "overviewgappi" => cfg.overview_gap_inner = parse_i32(val),
         "overviewgappo" => cfg.overview_gap_outer = parse_i32(val),
         "overview_zoom" => cfg.overview_zoom = parse_f32(val).clamp(0.1, 1.0),
+        "jump_labels" => cfg.jump_labels = parse_jump_labels(val),
         "overview_transition_ms" => cfg.overview_transition_ms = parse_u32(val),
         "warmup_hidden_ms" => cfg.warmup_hidden_ms = parse_u32(val),
         "overview_selected_border_multiplier" => {
@@ -701,6 +702,7 @@ pub const OPTION_KEYS: &[&str] = &[
     "overview_transition_ms",
     "warmup_hidden_ms",
     "overview_zoom",
+    "jump_labels",
     "ov_tab_mode",
     "scroller_overview_gap",
     "mru_thumb_height",
@@ -837,6 +839,27 @@ fn parse_corners(val: &str) -> Result<Option<[i32; 4]>> {
             "border_radius_corners: give 1 or 4 radii, got {}",
             radii.len()
         ),
+    }
+}
+
+/// `jump_labels`: the distinct printable ASCII characters of `val`, upper
+/// case, in order; the default set when none is left.
+fn parse_jump_labels(val: &str) -> String {
+    let mut out = String::new();
+    for c in val
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_graphic())
+        .map(|c| c.to_ascii_uppercase())
+    {
+        if !out.contains(c) {
+            out.push(c);
+        }
+    }
+    if out.is_empty() {
+        crate::types::Config::default().jump_labels
+    } else {
+        out
     }
 }
 
@@ -1100,6 +1123,14 @@ mod tests {
         // groups stay invisible until explicitly opted into.
         let cfg = parse_conf("grpdef", "borderpx = 2\n");
         assert_eq!(cfg.group_bar_height, 0);
+    }
+
+    #[test]
+    fn jump_labels_are_distinct_upper_case_characters() {
+        let c = parse_config_str("jump_labels = asdfa j;\n", None).unwrap();
+        assert_eq!(c.jump_labels, "ASDFJ;");
+        let c = parse_config_str("jump_labels = \n", None).unwrap();
+        assert_eq!(c.jump_labels, "HJKLASDFGQWERTYUIOPZXCVBNM");
     }
 
     #[test]

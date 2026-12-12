@@ -314,6 +314,68 @@ pub(crate) fn dispatch_swipe(
     dispatch_gesture(state, motion, fingers, source);
 }
 
+/// The swipe motion code (`parse_motion`: 0 up, 1 down, 2 right, 3 left)
+/// of a two-finger touchpad scroll and its sign; vertical wins when both
+/// axes move. `None` for the zero-amount event that ends a scroll.
+fn two_finger_motion(horizontal: f64, vertical: f64) -> Option<(u32, i8)> {
+    if vertical != 0.0 {
+        Some(if vertical > 0.0 { (1, 1) } else { (0, -1) })
+    } else if horizontal != 0.0 {
+        Some(if horizontal > 0.0 { (2, 1) } else { (3, -1) })
+    } else {
+        None
+    }
+}
+
+/// Whether a two-finger `gesturebind` matches `motion` with `mods` held.
+fn two_finger_bound(
+    config: &margo_config::Config,
+    mods: margo_config::Modifiers,
+    motion: u32,
+) -> bool {
+    config
+        .gesture_bindings
+        .iter()
+        .any(|b| b.fingers == 2 && b.motion == motion && b.modifiers == mods)
+}
+
+/// Two-finger touchpad `gesturebind`s (mango 55da5501): libinput reports a
+/// two-finger swipe as scrolling, so a matching bind is run from the scroll
+/// itself — at most once per `axis_bind_apply_timeout` ms while it goes on,
+/// at once when it turns around — and the scroll does not reach the app.
+/// Without a matching bind the scroll is the app's, as before. Returns
+/// whether the scroll was taken.
+pub(crate) fn run_two_finger_gesture(
+    state: &mut MargoState,
+    horizontal: f64,
+    vertical: f64,
+    time_ms: u32,
+) -> bool {
+    if state.session_locked {
+        return false;
+    }
+    let Some((motion, sign)) = two_finger_motion(horizontal, vertical) else {
+        return false;
+    };
+    let mods = state
+        .seat
+        .get_keyboard()
+        .map(|k| smithay_mods_to_margo(&k.modifier_state()))
+        .unwrap_or_else(margo_config::Modifiers::empty);
+    if !two_finger_bound(&state.config, mods, motion) {
+        return false;
+    }
+    let timers = &mut state.input_timers;
+    let reversed = timers.axis_bind_dir != 0 && timers.axis_bind_dir != sign;
+    let due = time_ms.wrapping_sub(timers.axis_bind_time) > state.config.axis_bind_apply_timeout;
+    timers.axis_bind_time = time_ms;
+    timers.axis_bind_dir = sign;
+    if due || reversed {
+        dispatch_gesture(state, motion, 2, "touchpad two-finger");
+    }
+    true
+}
+
 /// Run the `gesturebind` for `(fingers, motion, held modifiers)`, if any;
 /// whether one matched.
 fn dispatch_gesture(state: &mut MargoState, motion: u32, fingers: u32, source: &str) -> bool {
@@ -354,7 +416,44 @@ fn dispatch_gesture(state: &mut MargoState, motion: u32, fingers: u32, source: &
 
 #[cfg(test)]
 mod gesture_tests {
-    use super::{PINCH_INWARD, PINCH_OUTWARD, derive_motion_code, pinch_motion};
+    use super::{
+        PINCH_INWARD, PINCH_OUTWARD, derive_motion_code, pinch_motion, two_finger_bound,
+        two_finger_motion,
+    };
+
+    #[test]
+    fn a_two_finger_scroll_maps_to_a_swipe_motion() {
+        assert_eq!(two_finger_motion(0.0, 3.0), Some((1, 1)), "down");
+        assert_eq!(two_finger_motion(0.0, -3.0), Some((0, -1)), "up");
+        assert_eq!(two_finger_motion(2.0, 0.0), Some((2, 1)), "right");
+        assert_eq!(two_finger_motion(-2.0, 0.0), Some((3, -1)), "left");
+        assert_eq!(two_finger_motion(2.0, -1.0), Some((0, -1)), "vertical wins");
+        assert_eq!(two_finger_motion(0.0, 0.0), None, "the end of a scroll");
+    }
+
+    #[test]
+    fn only_a_two_finger_bind_with_the_held_mods_takes_the_scroll() {
+        let config = margo_config::parse_config_str(
+            "gesturebind = SUPER, left, 2, focusdir, left\ngesturebind = NONE, up, 3, toggleoverview\n",
+            None,
+        )
+        .unwrap();
+        let sup = margo_config::Modifiers::LOGO;
+        let none = margo_config::Modifiers::empty();
+        assert!(
+            two_finger_bound(&config, sup, 3),
+            "Super + two fingers left"
+        );
+        assert!(
+            !two_finger_bound(&config, none, 3),
+            "without Super the app scrolls"
+        );
+        assert!(!two_finger_bound(&config, sup, 2), "right is not bound");
+        assert!(
+            !two_finger_bound(&config, none, 0),
+            "a three-finger bind is not a two-finger one"
+        );
+    }
 
     #[test]
     fn a_pinch_counts_once_its_spread_changes_by_a_tenth() {

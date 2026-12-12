@@ -334,7 +334,7 @@ impl MargoState {
             return; // already grouped (e.g. session restore)
         }
         let wants_group = self
-            .matching_window_rules(&self.clients[idx].app_id, &self.clients[idx].title)
+            .matching_rules_for(&self.clients[idx])
             .iter()
             .any(|(_, r)| r.group == Some(true));
         if !wants_group {

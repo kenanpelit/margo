@@ -86,8 +86,8 @@ fn main() -> Result<()> {
         } => {
             return cmd_clients(*json, *tag, monitor.as_deref(), app_id.as_deref(), *wide);
         }
-        Command::Outputs { json } => {
-            return cmd_outputs(*json);
+        Command::Outputs { json, scales } => {
+            return cmd_outputs(*json, *scales);
         }
         Command::Perf { json, watch } => {
             return cmd_perf(*json, *watch);

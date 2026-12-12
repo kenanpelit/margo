@@ -173,6 +173,8 @@ fn print_rule(rule: &margo_config::WindowRule) {
     }
     flag!(is_floating, "isfloating");
     flag!(is_fullscreen, "isfullscreen");
+    flag!(is_maximized, "is_maximized");
+    flag!(csd, "csd");
     flag!(is_named_scratchpad, "isnamedscratchpad");
     flag!(no_border, "isnoborder");
     flag!(no_animation, "isnoanimation");

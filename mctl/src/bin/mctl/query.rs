@@ -402,7 +402,37 @@ pub(super) fn cmd_clients(
     Ok(())
 }
 
-pub(super) fn cmd_outputs(json_out: bool) -> Result<()> {
+/// The scales a state-file output entry's mode maps onto whole logical
+/// pixels, as fractional-scale clients get them exactly (Hyprland's
+/// `availableScales`), from 0.5 to 4.
+fn available_scales(o: &serde_json::Value) -> Vec<f64> {
+    let dim = |k: &str| {
+        o["mode"][k]
+            .as_u64()
+            .and_then(|v| u32::try_from(v).ok())
+            .unwrap_or(0)
+    };
+    margo_config::output_scale::exact_scales(
+        dim("physical_width"),
+        dim("physical_height"),
+        0.5,
+        4.0,
+    )
+}
+
+/// Scales as a short list: `1, 1.25, 1.5`.
+fn format_scales(scales: &[f64]) -> String {
+    scales
+        .iter()
+        .map(|s| {
+            let t = format!("{s:.4}");
+            t.trim_end_matches('0').trim_end_matches('.').to_string()
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub(super) fn cmd_outputs(json_out: bool, show_scales: bool) -> Result<()> {
     use std::io::IsTerminal;
     let state = read_state_file()?;
     let outputs = state["outputs"]
@@ -410,7 +440,18 @@ pub(super) fn cmd_outputs(json_out: bool) -> Result<()> {
         .ok_or_else(|| anyhow::anyhow!("state file missing `outputs` array"))?;
 
     if json_out {
-        println!("{}", serde_json::to_string_pretty(outputs)?);
+        let with_scales: Vec<serde_json::Value> = outputs
+            .iter()
+            .map(|o| {
+                let scales = available_scales(o);
+                let mut o = o.clone();
+                if let Some(map) = o.as_object_mut() {
+                    map.insert("available_scales".into(), serde_json::json!(scales));
+                }
+                o
+            })
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&with_scales)?);
         return Ok(());
     }
 
@@ -458,6 +499,12 @@ pub(super) fn cmd_outputs(json_out: bool) -> Result<()> {
         println!(
             "{active_mark}{bold}{name:<8}{reset}  {dim}{x:>4},{y:<4}{reset}  {dim}{scale:<6.2}{reset}  {cyan}{mode:<10}{reset}  {tag_str} {dim}({w}×{h} logical){reset}",
         );
+        if show_scales {
+            println!(
+                "            {dim}scales: {}{reset}",
+                format_scales(&available_scales(o))
+            );
+        }
     }
 
     Ok(())
@@ -600,5 +647,19 @@ mod tests {
             mirror_status_line(&json!({ "error": "unknown topic: mirror" }))
                 .contains("older margo")
         );
+    }
+}
+
+#[cfg(test)]
+mod scale_tests {
+    use super::{available_scales, format_scales};
+
+    #[test]
+    fn an_output_entry_lists_its_exact_scales() {
+        let o = serde_json::json!({"mode": {"physical_width": 1920, "physical_height": 1080}});
+        let s = available_scales(&o);
+        assert!(s.contains(&1.25) && s.contains(&0.5) && s.contains(&4.0) && !s.contains(&1.75));
+        assert_eq!(format_scales(&[1.0, 1.25, 1.875]), "1, 1.25, 1.875");
+        assert!(available_scales(&serde_json::json!({})).is_empty());
     }
 }

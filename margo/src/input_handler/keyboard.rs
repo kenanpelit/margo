@@ -433,6 +433,15 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                     // passwords included, would land in the log file. A
                     // matched bind is logged below.
 
+                    // Overview jump mode: a hint or Escape, with no modifier
+                    // but Shift, wins over binds (`state::jump`).
+                    if state.jump.is_some()
+                        && !(modifiers.ctrl || modifiers.alt || modifiers.logo)
+                        && state.jump_key(keysym.raw())
+                    {
+                        return swallow_key(state, keycode.raw());
+                    }
+
                     let mut matched = find_keybinding(
                         &state.config.key_bindings,
                         mods,

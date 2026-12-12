@@ -190,6 +190,7 @@ complete -c mctl -n "__fish_mctl_using_subcommand clients" -l json -d 'JSON dump
 complete -c mctl -n "__fish_mctl_using_subcommand clients" -l wide -d 'Include the geometry column (`x,y wxh`)'
 complete -c mctl -n "__fish_mctl_using_subcommand clients" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c mctl -n "__fish_mctl_using_subcommand outputs" -l json
+complete -c mctl -n "__fish_mctl_using_subcommand outputs" -l scales -d 'Also list the scales each output can use without blurring'
 complete -c mctl -n "__fish_mctl_using_subcommand outputs" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c mctl -n "__fish_mctl_using_subcommand perf" -l json
 complete -c mctl -n "__fish_mctl_using_subcommand perf" -l watch -d 'Refresh the table once a second until interrupted (ignored with --json)'

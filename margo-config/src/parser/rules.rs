@@ -27,6 +27,7 @@ pub const WINDOWRULE_KEYS: &[&str] = &[
     "not_appid",
     "exclude_title",
     "not_title",
+    "csd",
     "min_width",
     "min_height",
     "max_width",
@@ -49,6 +50,8 @@ pub const WINDOWRULE_KEYS: &[&str] = &[
     "isfullscreen",
     "fullscreen",
     "is_fullscreen",
+    "is_maximized",
+    "ismaximized",
     "isfakefullscreen",
     "fakefullscreen",
     "is_fake_fullscreen",
@@ -115,6 +118,7 @@ pub const WINDOWRULE_MATCHERS: &[&str] = &[
     "not_appid",
     "exclude_title",
     "not_title",
+    "csd",
 ];
 
 /// Options `monitorrule` accepts.
@@ -203,6 +207,7 @@ pub(super) fn parse_windowrule(cfg: &mut Config, val: &str, once: bool) -> Resul
             // Niri-style exclude clauses — invert the match.
             "exclude_appid" | "exclude_app_id" | "not_appid" => rule.exclude_id = Some(v),
             "exclude_title" | "not_title" => rule.exclude_title = Some(v),
+            "csd" => rule.csd = Some(parse_bool_s(&v)),
             // Niri-style size constraints. Apply to both tiled (clamps the
             // computed geometry) and floating windows.
             "min_width" => rule.min_width = parse_i32_s(&v).max(0),
@@ -250,6 +255,7 @@ pub(super) fn parse_windowrule(cfg: &mut Config, val: &str, once: bool) -> Resul
             "isfullscreen" | "fullscreen" | "is_fullscreen" => {
                 rule.is_fullscreen = Some(parse_bool_s(&v))
             }
+            "is_maximized" | "ismaximized" => rule.is_maximized = Some(parse_bool_s(&v)),
             "isfakefullscreen" | "fakefullscreen" | "is_fake_fullscreen" => {
                 rule.is_fake_fullscreen = Some(parse_bool_s(&v))
             }

@@ -276,6 +276,9 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
                 }
             }
         }
+        "force_send_frame_callbacks" | "force-send-frame-callbacks" => {
+            state.force_send_frame_callbacks()
+        }
         "loglevel" | "log_level" => {
             let level = arg.v.as_deref().unwrap_or("info");
             match crate::LOG_HANDLE.get() {
@@ -575,7 +578,8 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
             }
         }
         "focusstack" => {
-            state.focus_stack(direction_arg(arg));
+            let (direction, skip_master) = stack_arg(arg);
+            state.focus_stack_in(direction, skip_master);
             state.warp_cursor_to_focus(false);
         }
         // Spatial (mango). A numeric argument (`focusdir,1`) keeps the old
@@ -990,6 +994,10 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
         // (Settings → Overview). `toggle_grid_overview` /
         // `toggle_scroller_overview` force a specific one.
         "toggle_overview" => state.toggle_overview_styled(),
+        "togglejump" | "toggle_jump" => {
+            let current_only = arg.i == 1 || arg.v.as_deref().is_some_and(|v| v.trim() == "1");
+            state.toggle_jump(current_only);
+        }
         "toggle_grid_overview" => state.toggle_overview(),
         "open_grid_overview" => state.open_overview(),
         "close_grid_overview" => state.close_overview(None),
@@ -1044,6 +1052,19 @@ fn tag_arg(arg: &Arg) -> u32 {
 
 fn float_arg(arg: &Arg) -> f32 {
     if arg.f != 0.0 { arg.f } else { arg.i as f32 }
+}
+
+/// `focusstack`'s argument: a direction, or mango's `stack_next` /
+/// `stack_prev`, which also skip the master area.
+fn stack_arg(arg: &Arg) -> (i32, bool) {
+    let value = arg.v.as_deref().or(arg.v2.as_deref()).unwrap_or("");
+    if value.eq_ignore_ascii_case("stack_next") {
+        (1, true)
+    } else if value.eq_ignore_ascii_case("stack_prev") {
+        (-1, true)
+    } else {
+        (direction_arg(arg), false)
+    }
 }
 
 fn direction_arg(arg: &Arg) -> i32 {

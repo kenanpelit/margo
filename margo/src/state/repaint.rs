@@ -394,6 +394,7 @@ impl MargoState {
     /// mshell-on-niri are smooth.
     pub fn send_frame_callbacks(&mut self, output: &Output, time: impl Into<std::time::Duration>) {
         let time = time.into();
+        self.wake_shown_clients(output);
         // Every real or estimated present ends here: the next post-dispatch
         // hook may advance running animations for the next frame.
         self.animation_presented_since_tick = true;
@@ -595,6 +596,7 @@ impl MargoState {
     pub fn send_frame_callbacks_fallback(&mut self) {
         let time = self.clock.now();
         let now = std::time::Instant::now();
+        self.suspend_hidden_clients(now);
         let warmup_window = std::time::Duration::from_millis(self.config.warmup_hidden_ms as u64);
 
         for client in &self.clients {
@@ -638,6 +640,28 @@ impl MargoState {
         // draining its commit queue at the fallback cadence.
         self.release_hidden_pacing_barriers();
 
+        self.display_handle.flush_clients().ok();
+    }
+
+    /// `force_send_frame_callbacks` (niri 478daa84): a frame callback to
+    /// every window and layer surface at once, past every throttle.
+    pub fn force_send_frame_callbacks(&mut self) {
+        let time = self.clock.now();
+        let zero = Some(std::time::Duration::ZERO);
+        for client in &self.clients {
+            client
+                .window
+                .send_frame(&self.frame_callback_fallback_output, time, zero, |_, _| {
+                    None
+                });
+        }
+        for output in self.space.outputs() {
+            for layer in layer_map_for_output(output).layers() {
+                layer.send_frame(&self.frame_callback_fallback_output, time, zero, |_, _| {
+                    None
+                });
+            }
+        }
         self.display_handle.flush_clients().ok();
     }
 

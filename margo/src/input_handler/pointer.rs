@@ -695,6 +695,17 @@ pub(super) fn handle_pointer_axis<B: InputBackend, E: PointerAxisEvent<B>>(
     if run_axis_binding(state, &event) {
         return;
     }
+    if event.source() == AxisSource::Finger {
+        let amount = |axis| event.amount(axis).unwrap_or(0.0);
+        if super::gestures::run_two_finger_gesture(
+            state,
+            amount(Axis::Horizontal),
+            amount(Axis::Vertical),
+            event.time().millis(),
+        ) {
+            return;
+        }
+    }
 
     // AxisFrame::source() and AxisFrame::value() both use smithay::backend::input types.
     let source = event.source();

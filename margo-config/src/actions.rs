@@ -185,11 +185,14 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "focusstack",
         aliases: &[],
-        args: "<DIRECTION>",
+        args: "<DIRECTION|stack_next|stack_prev>",
         group: Group::Focus,
         summary: "Cycle keyboard focus through the stack: next (1) / previous (-1).",
         detail: "The direction may be a signed integer or one of \
-                 `left right up down prev next` (left/up = previous).",
+                 `left right up down prev next` (left/up = previous). \
+                 `stack_next` / `stack_prev` cycle the same way but skip the \
+                 master area in master-stack layouts (tile, right_tile, deck, \
+                 center_tile, tgmix).",
     },
     Action {
         name: "focusdir",
@@ -723,6 +726,17 @@ pub const ACTIONS: &[Action] = &[
         detail: "Geometric Grid arrangement of every visible client across all tags inside the zoomed work area (`overview_zoom`, default 0.5). Each window keeps a deterministic spot — Mango/Hypr-style spatial continuity. Trigger via keybind, hot corner (`hot_corner_top_left = toggle_overview`), or 4-finger touchpad swipe up (`gesture = swipe, 4, up, toggle_overview`). Pair with `overview_focus_next/_prev` for niri-style alt+Tab keyboard MRU cycling.",
     },
     Action {
+        name: "togglejump",
+        aliases: &["toggle_jump"],
+        args: "[1]",
+        group: Group::Overview,
+        summary: "Open the overview with a jump hint on each window, or close it.",
+        detail: "Press a window's character to focus it and leave the overview; \
+                 Escape leaves without a choice. `1` gives hints only to the \
+                 windows on each monitor's current tags. Hints come from \
+                 `jump_labels` (mango's jump mode).",
+    },
+    Action {
         name: "overview_focus_next",
         aliases: &[],
         args: "",
@@ -891,6 +905,17 @@ pub const ACTIONS: &[Action] = &[
                  name (`eDP-1`), otherwise all outputs. Any input afterwards \
                  wakes the screen, so an off is always recoverable. \
                  `mctl dispatch dpms off eDP-1`.",
+    },
+    Action {
+        name: "force_send_frame_callbacks",
+        aliases: &["force-send-frame-callbacks"],
+        args: "",
+        group: Group::System,
+        summary: "Send every window and layer surface a frame callback now.",
+        detail: "For an app that seems frozen because it waits for a frame \
+                 callback (niri's action of the same name): a quick way to tell \
+                 a compositor stall from an app bug. \
+                 `mctl dispatch force_send_frame_callbacks`.",
     },
     Action {
         name: "loglevel",

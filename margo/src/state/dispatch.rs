@@ -22,6 +22,7 @@ use super::{FocusTarget, MargoState};
 mod initial_map;
 mod layout;
 mod monitor;
+mod stack_focus;
 mod tags;
 mod window;
 
@@ -79,45 +80,6 @@ impl MargoState {
 
         self.clients[idx].tags = remaining_tags;
         self.focus_most_recent_visible_or_clear(mon_idx);
-        self.arrange_monitor(mon_idx);
-    }
-
-    pub fn focus_stack(&mut self, direction: i32) {
-        let mon_idx = self.focused_monitor();
-        if mon_idx >= self.monitors.len() {
-            return;
-        }
-        let tagset = self.monitors[mon_idx].current_tagset();
-
-        let visible: Vec<usize> = self
-            .clients
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.is_visible_on(mon_idx, tagset))
-            .map(|(i, _)| i)
-            .collect();
-
-        if visible.is_empty() {
-            return;
-        }
-
-        let len = visible.len();
-        let current_pos = self
-            .focused_client_idx()
-            .and_then(|ci| visible.iter().position(|&vi| vi == ci))
-            .unwrap_or(0);
-
-        let new_pos = if direction > 0 {
-            (current_pos + 1) % len
-        } else {
-            (current_pos + len - 1) % len
-        };
-
-        let new_idx = visible[new_pos];
-        self.monitors[mon_idx].prev_selected = self.monitors[mon_idx].selected;
-        self.monitors[mon_idx].selected = Some(new_idx);
-        let window = self.clients[new_idx].window.clone();
-        self.focus_surface(Some(FocusTarget::Window(window)));
         self.arrange_monitor(mon_idx);
     }
 

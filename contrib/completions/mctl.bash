@@ -2073,7 +2073,7 @@ _mctl() {
             return 0
             ;;
         mctl__subcmd__outputs)
-            opts="-h --json --help"
+            opts="-h --json --scales --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

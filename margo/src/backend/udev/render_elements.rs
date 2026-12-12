@@ -20,6 +20,7 @@ use overview::{build_mru_switcher_elements, build_scroller_overview_elements};
 mod capture;
 mod clients;
 mod cursor;
+mod jump_hints;
 mod layers;
 mod overview;
 
