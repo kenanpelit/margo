@@ -1008,6 +1008,32 @@ fn region_hash(region: &Region) -> u64 {
     hasher.finish()
 }
 
+/// What `update_input_region` does with a freshly computed region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RegionUpdate {
+    /// Same rectangles as last submitted: skip (a resubmit costs a pointer
+    /// leave/enter cycle and visible hover flicker).
+    Unchanged,
+    /// New rectangles: submit them AND request a frame. `wl_surface`
+    /// input regions are double-buffered — GDK only sends the
+    /// `set_input_region` on the surface's next commit, and a surface
+    /// commits only when it draws. The debounced update runs ~120 ms after
+    /// the last animation frame, typically after a menu's reveal animation
+    /// has already settled and nothing draws any more, so without a forced
+    /// frame the compositor keeps the pre-reveal region (just the border
+    /// ring) and every click on the open menu falls through to the window
+    /// below it, which then closes the menu.
+    SubmitAndCommit,
+}
+
+pub(crate) fn region_update(last_hash: u64, new_hash: u64) -> RegionUpdate {
+    if new_hash == last_hash {
+        RegionUpdate::Unchanged
+    } else {
+        RegionUpdate::SubmitAndCommit
+    }
+}
+
 // --- Subclass internals ---
 
 mod imp {
@@ -1253,11 +1279,19 @@ mod imp {
             // events even when the region is unchanged, and that shows up as
             // bar flicker during menu reveal animations: skip identical ones.
             let hash = region_hash(&region);
-            if hash == self.last_region_hash.get() {
-                return;
+            match region_update(self.last_region_hash.get(), hash) {
+                RegionUpdate::Unchanged => {}
+                RegionUpdate::SubmitAndCommit => {
+                    self.last_region_hash.set(hash);
+                    surface.set_input_region(Some(&region));
+                    // Force the commit that carries the region (see
+                    // `RegionUpdate::SubmitAndCommit`). The redraw this
+                    // triggers recomputes the same region, which
+                    // `region_update` then reports as `Unchanged`, so it
+                    // settles after one extra frame instead of looping.
+                    widget.queue_draw();
+                }
             }
-            self.last_region_hash.set(hash);
-            surface.set_input_region(Some(&region));
         }
     }
 }
@@ -1519,5 +1553,43 @@ pub(crate) mod tests {
         // The hole centre passes clicks through; the top band takes them.
         assert!(!whole.contains_point(200, 150));
         assert!(whole.contains_point(5, 5));
+    }
+
+    /// The menu-overlay sequence that left every menu button dead: the
+    /// overlay maps with the menu still closed (border ring only), the
+    /// reveal then grows the notch. The grown region must be submitted with
+    /// a forced commit, and the redraw that commit triggers must settle
+    /// instead of resubmitting forever.
+    #[test]
+    fn revealed_menu_region_is_submitted_with_a_commit_then_settles() {
+        let (w, h) = (2560.0, 1440.0);
+        let overlay = Viewport {
+            origin: (0.0, 0.0),
+            output: Some((w, h)),
+            owned: Some(vec![Rect::new(0.0, 36.0, w, h - 36.0 - 30.0)]),
+        };
+        let region_for =
+            |style: &FrameStyle| surface_input_region(style, w, h, &overlay, w as i32, h as i32);
+
+        let closed = region_for(&owner_style());
+        let mut open_style = owner_style();
+        open_style.top_revealer_size = (704.0, 858.0);
+        let open = region_for(&open_style);
+
+        // A point inside the revealed menu: not clickable before, clickable
+        // once the grown region is in.
+        let (mx, my) = (1280, 500);
+        assert!(!closed.contains_point(mx, my));
+        assert!(open.contains_point(mx, my));
+
+        let first = region_hash(&closed);
+        let grown = region_hash(&open);
+        assert_eq!(region_update(0, first), RegionUpdate::SubmitAndCommit);
+        assert_eq!(region_update(first, grown), RegionUpdate::SubmitAndCommit);
+        // The forced frame recomputes the identical region: no resubmit.
+        assert_eq!(
+            region_update(grown, region_hash(&region_for(&open_style))),
+            RegionUpdate::Unchanged
+        );
     }
 }

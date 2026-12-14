@@ -6,6 +6,9 @@ use crate::common_widgets::revealer_row::revealer_row::{
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelInput, RevealerRowLabelModel,
 };
+use crate::menus::menu_widgets::capture_keys::{
+    CaptureTarget, ScreenshotKey, attach_to_menu_window, screenshot_key,
+};
 use crate::menus::menu_widgets::screenshot::delay_option::{DelayOption, DelayOptionsList};
 use crate::menus::menu_widgets::screenshot::region_tools::{self, RegionTool};
 use crate::menus::menu_widgets::screenshot::save_option::{SaveOptionRow, SaveOptionsList};
@@ -358,32 +361,46 @@ impl Component for ScreenshotMenuWidgetModel {
 
         let widgets = view_output!();
 
-        // Keyboard shortcuts while the menu is open (DMS-style): one
-        // mnemonic key per capture target + Escape to dismiss. The menu
-        // surface holds Exclusive keyboard focus while revealed, so the
-        // Capture-phase controller on the root sees the keys.
+        // Keyboard shortcuts while the menu is open (DMS-style): plain
+        // letters per capture target + Escape to dismiss. Shift + letter
+        // belongs to Screen Recording (see `capture_keys`). The controller
+        // sits on the menu window so it works wherever the focus is, and
+        // only acts while this widget is mapped (its menu revealed).
         {
             let sender = sender.clone();
+            let this = root.downgrade();
             let kc = gtk::EventControllerKey::new();
             kc.set_propagation_phase(gtk::PropagationPhase::Capture);
-            kc.connect_key_pressed(move |_, keyval, _, _| {
+            kc.connect_key_pressed(move |_, keyval, _, state| {
                 use relm4::gtk::glib::Propagation;
+                if !this.upgrade().is_some_and(|w| w.is_mapped()) {
+                    return Propagation::Proceed;
+                }
                 if keyval == gtk::gdk::Key::Escape {
                     let _ = sender.output(ScreenshotMenuWidgetOutput::CloseMenu);
                     return Propagation::Stop;
                 }
-                let input = match keyval.to_unicode() {
-                    Some('a' | 'A') => Some(ScreenshotMenuWidgetInput::AllClicked),
-                    Some('m' | 'M') => Some(ScreenshotMenuWidgetInput::MonitorClicked),
-                    Some('w' | 'W') => Some(ScreenshotMenuWidgetInput::WindowClicked),
-                    Some('r' | 'R' | 's' | 'S') => Some(ScreenshotMenuWidgetInput::AreaClicked),
-                    // Availability is decided by the model at press time
-                    // (tools are re-probed on every open), not captured here.
-                    Some(c @ ('t' | 'T' | 'q' | 'Q' | 'p' | 'P')) => {
-                        Some(ScreenshotMenuWidgetInput::ToolKey(c))
-                    }
-                    _ => None,
-                };
+                let shift = state.contains(gtk::gdk::ModifierType::SHIFT_MASK);
+                let input = keyval
+                    .to_unicode()
+                    .and_then(|ch| screenshot_key(ch, shift))
+                    .map(|key| match key {
+                        ScreenshotKey::Capture(CaptureTarget::All) => {
+                            ScreenshotMenuWidgetInput::AllClicked
+                        }
+                        ScreenshotKey::Capture(CaptureTarget::Monitor) => {
+                            ScreenshotMenuWidgetInput::MonitorClicked
+                        }
+                        ScreenshotKey::Capture(CaptureTarget::Window) => {
+                            ScreenshotMenuWidgetInput::WindowClicked
+                        }
+                        ScreenshotKey::Capture(CaptureTarget::Area) => {
+                            ScreenshotMenuWidgetInput::AreaClicked
+                        }
+                        // Availability is decided by the model at press
+                        // time (tools are re-probed on every open).
+                        ScreenshotKey::Tool(c) => ScreenshotMenuWidgetInput::ToolKey(c),
+                    });
                 if let Some(i) = input {
                     sender.input(i);
                     Propagation::Stop
@@ -391,7 +408,7 @@ impl Component for ScreenshotMenuWidgetModel {
                     Propagation::Proceed
                 }
             });
-            root.add_controller(kc);
+            attach_to_menu_window(&root, kc);
         }
 
         ComponentParts { model, widgets }

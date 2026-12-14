@@ -7,6 +7,9 @@ use crate::common_widgets::revealer_row::revealer_row_label::RevealerRowLabelInp
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelModel,
 };
+use crate::menus::menu_widgets::capture_keys::{
+    CaptureTarget, RECORD_HINT, RecordKey, attach_to_menu_window, record_key,
+};
 use crate::menus::menu_widgets::screen_record::audio_option::{
     AudioChoice, AudioOption, AudioOptionsList, get_audio_option_icon_name, get_audio_option_label,
 };
@@ -31,7 +34,9 @@ use mshell_utils::notifications::show_file_saved_notification;
 use notify_rust::Notification;
 use reactive_graph::traits::{Get, GetUntracked};
 use reactive_stores::Patch;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, EventControllerExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{
+    BoxExt, ButtonExt, EventControllerExt, ObjectExt, OrientableExt, WidgetExt,
+};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::sync::Arc;
 use std::time::Duration;
@@ -248,7 +253,7 @@ impl Component for ScreenRecordMenuWidgetModel {
             gtk::Label {
                 add_css_class: "label-small",
                 add_css_class: "dim-label",
-                set_label: "A all · M monitor · W window · R area · S stop · Esc close",
+                set_label: RECORD_HINT,
                 set_halign: gtk::Align::Center,
                 set_margin_top: 12,
             },
@@ -367,36 +372,45 @@ impl Component for ScreenRecordMenuWidgetModel {
 
         let widgets = view_output!();
 
-        // Keyboard shortcuts while the menu is open (DMS-style): mnemonic
-        // keys per capture target + Escape to dismiss. While recording, the
-        // capture keys are ignored (the buttons are insensitive too) and
-        // S / Space stop the recording.
+        // Keyboard shortcuts while the menu is open: Shift + letter per
+        // capture target (plain letters belong to the Screenshots widget
+        // this menu is usually stacked under, see `capture_keys`), Space or
+        // Shift+S to stop, Escape to dismiss. The controller sits on the
+        // menu window so it works wherever the focus is, and only acts while
+        // this widget is mapped (its menu revealed).
         {
             let sender = sender.clone();
+            let this = root.downgrade();
             let kc = gtk::EventControllerKey::new();
             kc.set_propagation_phase(gtk::PropagationPhase::Capture);
-            kc.connect_key_pressed(move |_, keyval, _, _| {
+            kc.connect_key_pressed(move |_, keyval, _, state| {
                 use relm4::gtk::glib::Propagation;
+                if !this.upgrade().is_some_and(|w| w.is_mapped()) {
+                    return Propagation::Proceed;
+                }
                 if keyval == gtk::gdk::Key::Escape {
                     let _ = sender.output(ScreenRecordMenuWidgetOutput::CloseMenu);
                     return Propagation::Stop;
                 }
-                if is_recording() {
-                    if keyval == gtk::gdk::Key::space
-                        || matches!(keyval.to_unicode(), Some('s' | 'S'))
-                    {
-                        sender.input(ScreenRecordMenuWidgetInput::StopClicked);
-                        return Propagation::Stop;
-                    }
-                    return Propagation::Proceed;
-                }
-                let input = match keyval.to_unicode() {
-                    Some('a' | 'A') => Some(ScreenRecordMenuWidgetInput::AllClicked),
-                    Some('m' | 'M') => Some(ScreenRecordMenuWidgetInput::MonitorClicked),
-                    Some('w' | 'W') => Some(ScreenRecordMenuWidgetInput::WindowClicked),
-                    Some('r' | 'R') => Some(ScreenRecordMenuWidgetInput::AreaClicked),
-                    _ => None,
-                };
+                let shift = state.contains(gtk::gdk::ModifierType::SHIFT_MASK);
+                let input = keyval
+                    .to_unicode()
+                    .and_then(|ch| record_key(ch, shift, is_recording()))
+                    .map(|key| match key {
+                        RecordKey::Start(CaptureTarget::All) => {
+                            ScreenRecordMenuWidgetInput::AllClicked
+                        }
+                        RecordKey::Start(CaptureTarget::Monitor) => {
+                            ScreenRecordMenuWidgetInput::MonitorClicked
+                        }
+                        RecordKey::Start(CaptureTarget::Window) => {
+                            ScreenRecordMenuWidgetInput::WindowClicked
+                        }
+                        RecordKey::Start(CaptureTarget::Area) => {
+                            ScreenRecordMenuWidgetInput::AreaClicked
+                        }
+                        RecordKey::Stop => ScreenRecordMenuWidgetInput::StopClicked,
+                    });
                 if let Some(i) = input {
                     sender.input(i);
                     Propagation::Stop
@@ -404,7 +418,7 @@ impl Component for ScreenRecordMenuWidgetModel {
                     Propagation::Proceed
                 }
             });
-            root.add_controller(kc);
+            attach_to_menu_window(&root, kc);
         }
 
         ComponentParts { model, widgets }

@@ -10,6 +10,7 @@ pub(crate) mod bluetooth;
 pub(crate) mod calendar;
 pub(crate) mod calendar_data;
 pub(crate) mod calendar_grid;
+pub(crate) mod capture_keys;
 pub(crate) mod clipboard;
 pub(crate) mod clock;
 pub(crate) mod color_picker;
