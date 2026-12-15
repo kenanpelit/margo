@@ -5,7 +5,13 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [5.8.0] – 2026-12-15
+
+**Instant tag switching (`no_animation`), display profiles per monitor set
+with a 15 s keep-or-revert countdown, an AI prompt library, pinned systemd
+service toggles, Kanban and Habits tabs in Notes Hub (plus an mdash Habits
+card), `fc` file-content search, video wallpaper theme extraction, styled
+wallpaper brightness slider, and reliable menu input regions.**
 
 ### Added
 
@@ -112,6 +118,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   by then is not reported.
 - Keybinds cheatsheet: a key combo bound more than once (in the same
   `keymode`) is listed once, as the bind margo runs (the first).
+- mshell menus: commit `wl_surface` right after updating the input region so
+  menu buttons stay clickable immediately, and separate screenshot (`A`/`M`/`W`/`R`)
+  from screen-record (`Shift+A`/`M`/`W`/`R`) shortcuts in the capture menu.
 
 ## [5.7.0] – 2026-12-12
 
