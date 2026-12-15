@@ -3,7 +3,7 @@
 
 use crate::mpv::geometry::ScaleMode;
 use crate::mpv::youtube::Hints;
-use crate::mpv::{control, paper, track, ytdl_shim};
+use crate::mpv::{control, paper, still, track, ytdl_shim};
 use clap::{Args, Subcommand};
 
 /// Metadata for a YouTube video's history row, passed by the launcher's
@@ -124,6 +124,11 @@ pub enum WallpaperCommands {
         /// Fork into the background.
         #[arg(long)]
         daemon: bool,
+        /// Keep the shell's current wallpaper image. By default a frame of a
+        /// local video (cut once with ffmpeg, cached) becomes the shell's
+        /// wallpaper, so the theme colours and the lock screen follow it.
+        #[arg(long = "no-theme")]
+        no_theme: bool,
     },
     /// Stop the video wallpaper.
     Stop {
@@ -158,6 +163,7 @@ pub async fn execute(command: PlayCommands) -> anyhow::Result<()> {
                 no_loop,
                 scale,
                 daemon,
+                no_theme,
             } => {
                 let scale = ScaleMode::parse(&scale).ok_or_else(|| {
                     anyhow::anyhow!("geçersiz --scale: {scale} (fit|fill|stretch)")
@@ -167,6 +173,9 @@ pub async fn execute(command: PlayCommands) -> anyhow::Result<()> {
                     anyhow::bail!(
                         "wallpaper: kaynak yok (argüman ver veya panoya bir yol/URL koy)"
                     );
+                }
+                if !no_theme && let Some(video) = still::local_file(&src) {
+                    theme_from_video(&video).await;
                 }
                 let opts = paper::PaperOpts {
                     mute,
@@ -178,6 +187,34 @@ pub async fn execute(command: PlayCommands) -> anyhow::Result<()> {
             WallpaperCommands::Stop { output } => paper::stop(output.as_deref()),
         },
         PlayCommands::Ytdlp { args } => std::process::exit(ytdl_shim::run(&args)),
+    }
+}
+
+/// Hand a still of `video` to the shell as its wallpaper (theme colours,
+/// lock screen). Best effort: a missing ffmpeg or a shell that isn't
+/// running only warns, the video still plays.
+async fn theme_from_video(video: &std::path::Path) {
+    let video = video.to_path_buf();
+    let still = tokio::task::spawn_blocking(move || still::still_for(&video))
+        .await
+        .map_err(|e| e.to_string())
+        .and_then(|r| r);
+    let still = match still {
+        Ok(still) => still,
+        Err(e) => {
+            eprintln!("wallpaper: no theme frame: {e}");
+            return;
+        }
+    };
+    let set = async {
+        crate::bus::shell()
+            .await?
+            .set_wallpaper(still.to_string_lossy().as_ref())
+            .await?;
+        anyhow::Ok(())
+    };
+    if let Err(e) = set.await {
+        eprintln!("wallpaper: theme frame not applied (is mshell running?): {e}");
     }
 }
 

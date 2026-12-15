@@ -12372,7 +12372,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__play__subcmd__wallpaper__subcmd__start)
-            opts="-h --output --mute --no-loop --scale --daemon --help [SRC]"
+            opts="-h --output --mute --no-loop --scale --daemon --no-theme --help [SRC]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

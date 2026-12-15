@@ -3873,6 +3873,7 @@ _arguments "${_arguments_options[@]}" : \
 '--mute[Mute audio]' \
 '--no-loop[Play once instead of looping]' \
 '--daemon[Fork into the background]' \
+'--no-theme[Keep the shell'\''s current wallpaper image. By default a frame of a local video (cut once with ffmpeg, cached) becomes the shell'\''s wallpaper, so the theme colours and the lock screen follow it]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::src -- Video file or URL (defaults to clipboard contents):_default' \
