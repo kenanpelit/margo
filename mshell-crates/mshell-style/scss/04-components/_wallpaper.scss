@@ -86,3 +86,31 @@
     font-size: var(--font-2xs);
     color: var(--outline);
 }
+
+// Wallpaper menu brightness row (mshell_settings::wallpaper_brightness,
+// compact): icon + slider + readout + reset on one calm card, the same
+// shape as the Control Center slider rows. The slider itself carries the
+// shared `.settings-slider` trough/highlight/knob styling.
+.wallpaper-brightness-row.compact {
+  min-height: var(--row-min-height-compact);
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container);
+
+  .wallpaper-brightness-icon {
+    color: var(--on-surface-variant);
+    -gtk-icon-size: 16px;
+  }
+
+  .wallpaper-brightness-value {
+    color: var(--on-surface-variant);
+    font-size: var(--font-xs);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// Greyed out at 100% (nothing to reset) without collapsing the row.
+.wallpaper-brightness-reset:disabled {
+  opacity: 0.38;
+}

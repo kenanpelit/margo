@@ -18,21 +18,46 @@ use std::time::Duration;
 pub const MIN: f64 = 20.0;
 pub const MAX: f64 = 150.0;
 
-/// `Wallpaper brightness  [----o-----] 80 %  [reset]`. `compact` drops the
-/// description (the menu).
+/// The neutral value (the image as it is); the reset button returns here.
+pub const NEUTRAL: u32 = 100;
+
+/// The readout next to the slider, in the shell's slider style (`80%`).
+pub fn format_percent(v: u32) -> String {
+    format!("{v}%")
+}
+
+/// Slider position → stored percent: rounded and clamped to the range.
+pub fn percent_of(value: f64) -> u32 {
+    value.round().clamp(MIN, MAX) as u32
+}
+
+/// `Brightness  [----o-----] 80%  [reset]`. `compact` (the Wallpaper menu)
+/// swaps the title + description for a leading icon so the row reads like
+/// the Control Center's volume / brightness rows.
 pub fn brightness_row(compact: bool) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    row.add_css_class("action-row");
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, if compact { 8 } else { 12 });
     row.add_css_class("wallpaper-brightness-row");
+    if compact {
+        row.add_css_class("compact");
+    } else {
+        row.add_css_class("action-row");
+    }
     row.set_widget_name("setting:/wallpaper/brightness_percent");
 
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    let title = gtk::Label::new(Some("Brightness"));
-    title.add_css_class("label-medium-bold");
-    title.set_halign(gtk::Align::Start);
-    text.append(&title);
-    if !compact {
+    if compact {
+        let icon = gtk::Image::from_icon_name("display-brightness-symbolic");
+        icon.add_css_class("wallpaper-brightness-icon");
+        icon.set_valign(gtk::Align::Center);
+        icon.set_tooltip_text(Some("Wallpaper brightness"));
+        row.append(&icon);
+    } else {
+        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        text.set_valign(gtk::Align::Center);
+        text.set_hexpand(true);
+        let title = gtk::Label::new(Some("Brightness"));
+        title.add_css_class("label-medium-bold");
+        title.set_halign(gtk::Align::Start);
+        text.append(&title);
         let desc = gtk::Label::new(Some(
             "Dim (or brighten) the wallpaper; kept across wallpaper changes. The image files are not changed.",
         ));
@@ -41,9 +66,8 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
         desc.set_xalign(0.0);
         desc.set_wrap(true);
         text.append(&desc);
-        text.set_hexpand(true);
+        row.append(&text);
     }
-    row.append(&text);
 
     let current = config_manager()
         .config()
@@ -51,21 +75,33 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
         .brightness_percent()
         .get_untracked();
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, MIN, MAX, 5.0);
+    // Shared slider look (6 px pill trough, --primary fill + knob); without a
+    // class the Scale has no trough/highlight styling at all.
+    scale.add_css_class("settings-slider");
     scale.set_value(f64::from(current));
-    scale.add_mark(100.0, gtk::PositionType::Bottom, None);
     scale.set_draw_value(false);
     scale.set_hexpand(compact);
-    scale.set_width_request(180);
+    if !compact {
+        scale.set_width_request(200);
+    }
     scale.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&scale, "Wallpaper brightness");
-    let value = gtk::Label::new(Some(&format!("{current} %")));
-    value.add_css_class("label-small");
-    value.set_width_chars(5);
+    let value = gtk::Label::new(Some(&format_percent(current)));
+    value.add_css_class(if compact {
+        "wallpaper-brightness-value"
+    } else {
+        "action-row-value"
+    });
+    value.set_width_chars(4);
+    value.set_xalign(1.0);
+    value.set_valign(gtk::Align::Center);
     let reset = gtk::Button::from_icon_name("edit-undo-symbolic");
     mshell_common::a11y::name(&reset, "Reset the wallpaper brightness");
     reset.add_css_class("ok-button-flat");
+    reset.add_css_class("wallpaper-brightness-reset");
     reset.set_valign(gtk::Align::Center);
-    reset.set_tooltip_text(Some("Back to 100 %"));
+    reset.set_tooltip_text(Some("Back to 100%"));
+    reset.set_sensitive(current != NEUTRAL);
     row.append(&scale);
     row.append(&value);
     row.append(&reset);
@@ -74,10 +110,16 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
     let syncing = Rc::new(Cell::new(false));
     let generation = Rc::new(Cell::new(0u64));
     {
-        let (syncing, generation, value) = (syncing.clone(), generation.clone(), value.clone());
+        let (syncing, generation, value, reset) = (
+            syncing.clone(),
+            generation.clone(),
+            value.clone(),
+            reset.clone(),
+        );
         scale.connect_value_changed(move |s| {
-            let v = s.value().round() as u32;
-            value.set_label(&format!("{v} %"));
+            let v = percent_of(s.value());
+            value.set_label(&format_percent(v));
+            reset.set_sensitive(v != NEUTRAL);
             if syncing.get() {
                 return;
             }
@@ -93,7 +135,7 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
     }
     {
         let scale = scale.clone();
-        reset.connect_clicked(move |_| scale.set_value(100.0));
+        reset.connect_clicked(move |_| scale.set_value(f64::from(NEUTRAL)));
     }
     let mut effects = EffectScope::new();
     {
@@ -104,7 +146,7 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
                 .wallpaper()
                 .brightness_percent()
                 .get();
-            if (scale.value().round() as u32) != v {
+            if percent_of(scale.value()) != v {
                 syncing.set(true);
                 scale.set_value(f64::from(v));
                 syncing.set(false);
@@ -117,4 +159,22 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
         keep.borrow_mut().take();
     });
     row
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn readout_matches_the_shell_slider_style() {
+        assert_eq!(format_percent(80), "80%");
+        assert_eq!(format_percent(NEUTRAL), "100%");
+    }
+
+    #[test]
+    fn slider_values_round_and_clamp_to_the_range() {
+        assert_eq!(percent_of(79.6), 80);
+        assert_eq!(percent_of(5.0), MIN as u32);
+        assert_eq!(percent_of(400.0), MAX as u32);
+    }
 }
