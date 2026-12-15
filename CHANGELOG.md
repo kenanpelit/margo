@@ -21,6 +21,47 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   no_animation`). `skip_animation` / `skip-animation` / `no-animation` are
   accepted spellings too. Existing binds are unchanged; `mctl check-config`
   warns (W013) when the flag is put on an action that ignores it.
+- Ports from community-plugins (998851f2..a8d4cf37):
+  - Launcher **`fc <text>`** searches inside the files of the `fs`
+    folders with `rg` (else `grep`): fixed text or `re:` regex, smart
+    case, bounded (25 s, 400 matches, 5 per file, 2 MiB files). Enter
+    opens the match in an editor at its line
+    (`launcher.file_search.content_editor`, Settings → Launcher → File
+    search; blank = `$VISUAL` / `$EDITOR`, else the first installed of
+    nvim / vim / hx / nano / code), Ctrl+Enter reveals the file.
+  - System Updates: a switch per source group leaves it out of the next
+    Update only (reset at the next check; topgrade gets `--disable
+    system` / `--disable flatpak`), and a copy button puts the exact
+    update command on the clipboard.
+  - Margo Tags: `bars.widgets.margo_tags.active_layout_glyph` draws the
+    focused tag as its current layout icon instead of its number.
+  - `mshellctl play wallpaper start` sets a frame of a local video
+    (ffmpeg, cached in `~/.cache/mshell/video-stills/`) as the shell
+    wallpaper, so theme colours and the lock screen follow the video;
+    `--no-theme` keeps the current image.
+  - Alarm Clock: `alarm.upcoming_minutes` pops a quiet “Upcoming alarm”
+    notification that many minutes before an alarm (0 = off, the
+    default).
+
+### Changed
+
+- System Updates (native backend): with only the AUR enabled the terminal
+  upgrade runs the helper's `-Sua` (AUR only), with only the repos plain
+  `sudo pacman -Syu`; background mode runs the system step only for the
+  repos (it never builds the AUR).
+
+### Fixed
+
+- The wallpaper brightness slider (Wallpaper menu, Settings → Wallpaper)
+  had no slider styling (the shell has no Adwaita base), so it drew as a
+  faint line with a stray mark; it now uses the shared slider look, and
+  the menu row is a compact icon + slider + readout + reset card.
+- USB: a drive a file manager unmounts and powers off faster than the
+  shell sees it no longer raises “unplugged while mounted”: the udisks2
+  journal is read 3 s later for its power-off, and a drive that is back
+  by then is not reported.
+- Keybinds cheatsheet: a key combo bound more than once (in the same
+  `keymode`) is listed once, as the bind margo runs (the first).
 
 ## [5.7.0] – 2026-12-12
 

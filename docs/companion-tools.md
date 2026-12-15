@@ -266,9 +266,17 @@ mshellctl play focus            # focus the mpv window (hops monitor/tag)
 mshellctl play stop             # quit mpv
 
 # Native video wallpaper (wlr-layer-shell + EGL + direct libmpv render-API FFI)
-mshellctl play wallpaper start <SRC> [--output N] [--mute] [--no-loop] [--scale fit|fill|stretch]
+mshellctl play wallpaper start <SRC> [--output N] [--mute] [--no-loop] [--scale fit|fill|stretch] [--no-theme]
 mshellctl play wallpaper stop [--output N]
 ```
+
+For a local video file `wallpaper start` also cuts one frame (at 1 s, or
+the first frame of a shorter clip) with `ffmpeg` into
+`~/.cache/mshell/video-stills/` — once per file, reused while it is
+unchanged — and sets it as the shell's wallpaper, so the matugen theme
+colours and the lock screen follow the video. `--no-theme` keeps the
+current wallpaper image; without `ffmpeg` (or with mshell not running) the
+video plays anyway.
 
 YouTube videos started with `play` / `queue` resume where you stopped
 (unless the URL carries its own `t=`, or the video was watched to the end):

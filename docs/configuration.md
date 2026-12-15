@@ -691,6 +691,7 @@ launcher:
       - /media/data
       - ~/.config/app
     include_usb: false       # also search mounted USB / removable disks
+    content_editor: ""       # `fc` opens matches here; "" = $VISUAL/$EDITOR, else nvim/vim/hx/nano/code
 ```
 
 | Scope | Covers |
@@ -721,6 +722,15 @@ launcher:
   status line names the mix. The index holds at most 400 000 paths
   (1 500 000 for the whole system); the status line says *capped* when the
   limit cut the walk.
+- `fc <text>` searches **inside** the files of home (plus `folders` in
+  `HomeAndFolders` mode; never all of `/`) with `rg`, else GNU `grep`:
+  fixed text, `re:` for a regex, smart case. It starts once you pause
+  with at least 3 characters, runs under `nice` + `timeout` (25 s), keeps
+  400 matches / 5 per file, skips files over 2 MiB and binaries; `rg`
+  honours `.gitignore`, follows links to folders and stays on one file
+  system. Enter opens the match in `content_editor` at its line (terminal
+  editors in your terminal, `code` / `zed` / `subl` in a window);
+  Ctrl+Enter shows the file in the file manager.
 
 ## Shell dashboard (mdash)
 
