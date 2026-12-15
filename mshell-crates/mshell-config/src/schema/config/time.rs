@@ -79,6 +79,9 @@ pub struct AlarmConfig {
     /// pill shows the soonest one's time left. With none pending the pill
     /// is unchanged, so this is on by default.
     pub show_timer_on_pill: bool,
+    /// Minutes before an alarm a heads-up notification says it is coming
+    /// ("Alarm in 15 min"); 0 = off (the default).
+    pub upcoming_minutes: u32,
 }
 
 impl Default for AlarmConfig {
@@ -90,6 +93,7 @@ impl Default for AlarmConfig {
             notifications: true,
             urgency: "normal".to_string(),
             show_timer_on_pill: true,
+            upcoming_minutes: 0,
         }
     }
 }

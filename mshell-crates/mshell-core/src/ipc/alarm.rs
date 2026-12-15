@@ -130,6 +130,16 @@ pub(super) fn run_alarm_tick(last_minute: &std::rc::Rc<std::cell::Cell<i64>>) {
     let weekday = (now.day_of_week() % 7) as u8; // 0 = Sunday … 6 = Saturday
 
     let alarms = config_manager().config().alarm().alarms().get_untracked();
+    let lead = config_manager()
+        .config()
+        .alarm()
+        .upcoming_minutes()
+        .get_untracked();
+    for alarm in &alarms {
+        if alarm.enabled && upcoming_due(alarm, hour, minute, weekday, lead) {
+            notify_upcoming(alarm, lead);
+        }
+    }
     for (i, alarm) in alarms.iter().enumerate() {
         if !alarm.enabled || alarm.hour != hour || alarm.minutes != minute {
             continue;
@@ -152,6 +162,47 @@ pub(super) fn run_alarm_tick(last_minute: &std::rc::Rc<std::cell::Cell<i64>>) {
             });
         }
     }
+}
+
+/// Minutes in a week, for the weekday wrap of [`upcoming_due`].
+const WEEK_MINUTES: u32 = 7 * 24 * 60;
+
+/// Does `alarm` ring exactly `lead` minutes after `hour:minute` on
+/// `weekday` (0 = Sunday)? Wraps past midnight and the week, and checks
+/// the repeat day of the ring, not of now. `lead` 0 is off.
+pub(super) fn upcoming_due(
+    alarm: &mshell_config::schema::config::Alarm,
+    hour: u8,
+    minute: u8,
+    weekday: u8,
+    lead: u32,
+) -> bool {
+    if lead == 0 || lead >= WEEK_MINUTES {
+        return false;
+    }
+    let now = u32::from(weekday) * 1440 + u32::from(hour) * 60 + u32::from(minute);
+    let ring = (now + lead) % WEEK_MINUTES;
+    let (ring_day, ring_min) = (ring / 1440, ring % 1440);
+    u32::from(alarm.hour) * 60 + u32::from(alarm.minutes) == ring_min
+        && (alarm.repeat_mask == 0 || alarm.repeat_mask & (1 << ring_day) != 0)
+}
+
+/// The quiet heads-up before an alarm ([`upcoming_due`]).
+fn notify_upcoming(alarm: &mshell_config::schema::config::Alarm, lead: u32) {
+    let name = if alarm.name.trim().is_empty() {
+        "Alarm".to_string()
+    } else {
+        alarm.name.clone()
+    };
+    let body = format!(
+        "{name} rings at {:02}:{:02} (in {lead} min)",
+        alarm.hour, alarm.minutes
+    );
+    desktop::notify(
+        Notice::new("Alarm Clock", "Upcoming alarm", &body)
+            .icon("alarm-symbolic")
+            .urgency(Urgency::Low),
+    );
 }
 
 /// Ring settings shared by alarms and timers, read on the main thread.
@@ -275,5 +326,26 @@ mod tests {
         let ids: Vec<&str> = n.actions.iter().map(|(id, _)| id.as_str()).collect();
         assert_eq!(ids, vec!["stop", "snooze"]);
         assert_eq!(n.urgency, Urgency::Critical);
+    }
+
+    #[test]
+    fn the_upcoming_notice_fires_lead_minutes_before_the_ring_day() {
+        use mshell_config::schema::config::Alarm;
+        let alarm = |hour, minutes, repeat_mask| Alarm {
+            hour,
+            minutes,
+            repeat_mask,
+            enabled: true,
+            name: String::new(),
+        };
+        // Tue (2) 06:45, lead 15 → a 07:00 one-shot.
+        assert!(upcoming_due(&alarm(7, 0, 0), 6, 45, 2, 15));
+        assert!(!upcoming_due(&alarm(7, 0, 0), 6, 44, 2, 15));
+        assert!(!upcoming_due(&alarm(7, 0, 0), 6, 45, 2, 0), "0 is off");
+        // Sat (6) 23:50 + 30 → Sun (0) 00:20: the ring day is Sunday.
+        let sunday_only = alarm(0, 20, 1);
+        assert!(upcoming_due(&sunday_only, 23, 50, 6, 30));
+        let saturday_only = alarm(0, 20, 1 << 6);
+        assert!(!upcoming_due(&saturday_only, 23, 50, 6, 30));
     }
 }

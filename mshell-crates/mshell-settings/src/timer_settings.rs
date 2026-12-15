@@ -19,6 +19,7 @@ pub(crate) struct TimerSettingsModel {
     notifications: bool,
     show_timer_on_pill: bool,
     snooze_minutes: u32,
+    upcoming_minutes: u32,
     _effects: EffectScope,
 }
 
@@ -32,6 +33,7 @@ reactive_settings! {
     }
     clamped {
         Snooze => snooze_minutes: u32 => snooze_minutes in 1 ..= 120,
+        Upcoming => upcoming_minutes: u32 => upcoming_minutes in 0 ..= 120,
     }
 }
 
@@ -125,6 +127,23 @@ impl Component for TimerSettingsModel {
                         connect_value_changed[sender] => move |sb| {
                             sender.input(TimerSettingsInput::SnoozeChanged(sb.value() as u32));
                         } @snooze_minutes_handler,
+                    },
+                },
+                #[template]
+                Row {
+                    set_widget_name: "setting:/alarm/upcoming_minutes",
+                    #[template_child] title { set_label: "Upcoming alarm notice" },
+                    #[template_child] desc { set_label: "Minutes before an alarm a quiet notification says it is coming (e.g. 15). 0 turns it off." },
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        set_numeric: true,
+                        set_adjustment: &gtk::Adjustment::new(0.0, 0.0, 120.0, 1.0, 5.0, 0.0),
+                        #[watch]
+                        #[block_signal(upcoming_minutes_handler)]
+                        set_value: model.upcoming_minutes as f64,
+                        connect_value_changed[sender] => move |sb| {
+                            sender.input(TimerSettingsInput::UpcomingChanged(sb.value() as u32));
+                        } @upcoming_minutes_handler,
                     },
                 },
             },
