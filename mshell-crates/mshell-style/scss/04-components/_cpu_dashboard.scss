@@ -298,3 +298,24 @@
 .cpu-dashboard-group-member > box {
   margin-left: var(--space-4);
 }
+
+// ── Services tab: unit state dot (severity ladder §2) ───────
+.service-state-dot {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--outline-variant);
+
+  &.calm {
+    background-color: var(--success);
+  }
+  &.warn {
+    background-color: var(--warning);
+  }
+  &.danger {
+    background-color: var(--error);
+  }
+  &.dim {
+    background-color: var(--outline);
+  }
+}

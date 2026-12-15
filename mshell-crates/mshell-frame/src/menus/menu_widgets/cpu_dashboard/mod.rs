@@ -12,6 +12,8 @@ pub(crate) mod ports_tab;
 pub(crate) mod processes_tab;
 pub(crate) mod procs;
 pub(crate) mod selftest;
+pub(crate) mod services;
+pub(crate) mod services_tab;
 pub(crate) mod ui;
 
 /// Map a finished `pkexec` run to the user-facing outcome. 126 = the

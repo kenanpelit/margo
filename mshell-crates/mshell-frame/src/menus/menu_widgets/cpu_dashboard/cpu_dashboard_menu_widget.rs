@@ -18,7 +18,8 @@
 //! The page above is the **Overview** tab; the other tabs are child
 //! components that poll only while the menu is open and their tab is
 //! visible (`sync_tabs`): **Processes** (`processes_tab.rs`), **Ports**
-//! (`ports_tab.rs`), **Drives** (`drives_tab.rs`). The Overview hosts
+//! (`ports_tab.rs`), **Drives** (`drives_tab.rs`), **Services**
+//! (`services_tab.rs`: pinned systemd units). The Overview hosts
 //! the iGPU section (`gpu_section.rs`) and the ThinkPad fan row
 //! (`fan_section.rs`).
 //!
@@ -31,6 +32,7 @@ use super::fan_section::{FanSectionInput, FanSectionModel};
 use super::gpu_section::{GpuSectionInput, GpuSectionModel};
 use super::ports_tab::{PortsTabInput, PortsTabModel};
 use super::processes_tab::{ProcessesTabInput, ProcessesTabModel};
+use super::services_tab::{ServicesTabInput, ServicesTabModel};
 use crate::bars::bar_widgets::sysstat::{
     find_cpu_temp_sensor_pub, read_all_fans_pub, read_all_temp_sensors_pub, read_cpu_stat_pub,
     read_temp_millideg_pub,
@@ -187,6 +189,7 @@ pub(crate) struct CpuDashboardMenuWidgetModel {
     processes: Controller<ProcessesTabModel>,
     ports: Controller<PortsTabModel>,
     drives: Controller<DrivesTabModel>,
+    services: Controller<ServicesTabModel>,
     gpu: Controller<GpuSectionModel>,
     fan: Controller<FanSectionModel>,
 }
@@ -685,6 +688,7 @@ impl Component for CpuDashboardMenuWidgetModel {
             processes: ProcessesTabModel::builder().launch(()).detach(),
             ports: PortsTabModel::builder().launch(()).detach(),
             drives: DrivesTabModel::builder().launch(()).detach(),
+            services: ServicesTabModel::builder().launch(()).detach(),
             gpu: GpuSectionModel::builder().launch(()).detach(),
             fan: FanSectionModel::builder().launch(()).detach(),
         };
@@ -699,6 +703,9 @@ impl Component for CpuDashboardMenuWidgetModel {
         widgets
             .stack
             .add_titled(model.drives.widget(), Some("drives"), "Drives");
+        widgets
+            .stack
+            .add_titled(model.services.widget(), Some("services"), "Services");
 
         widgets.extras_box.append(model.gpu.widget());
         widgets.extras_box.append(model.fan.widget());
@@ -959,6 +966,9 @@ impl CpuDashboardMenuWidgetModel {
         ));
         self.drives.emit(DrivesTabInput::SetActive(
             self.revealed && self.tab == "drives",
+        ));
+        self.services.emit(ServicesTabInput::SetActive(
+            self.revealed && self.tab == "services",
         ));
         self.gpu.emit(GpuSectionInput::SetActive(
             self.revealed && self.tab == "overview",

@@ -66,6 +66,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     `ShiftInsert`, or `TypeText` to type it — after
     `prompt_library.paste_delay_ms`, 250). Stored in
     `$XDG_DATA_HOME/mshell/prompts.json`, shared by every monitor's menu.
+  - CPU dashboard → **Services** tab (service-toggles): systemd units
+    pinned in `service_toggles.units` (`{ unit, user }`, added from the tab
+    with a System / User switch) with a live state dot (running /
+    changing / stopped / failed / not installed, polled every 3 s while
+    the tab is open), Start or Stop, Restart and Unpin. System units run
+    `pkexec systemctl <verb> <unit>`, user units `systemctl --user <verb>
+    <unit>`; names are checked first (`[A-Za-z0-9@_.:-]`, no `..`, no
+    leading `-` / `.`, ≤ 255 bytes, a bare name means `.service`) and
+    every call is a fixed argv.
 
 ### Changed
 

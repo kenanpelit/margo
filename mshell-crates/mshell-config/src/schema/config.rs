@@ -30,6 +30,7 @@ mod osd;
 mod prompts;
 mod rss;
 mod screen_time;
+mod services;
 mod session;
 mod sleep_timer;
 mod social;
@@ -52,6 +53,7 @@ pub use osd::*;
 pub use prompts::*;
 pub use rss::*;
 pub use screen_time::*;
+pub use services::*;
 pub use session::*;
 pub use sleep_timer::*;
 pub use social::*;
@@ -120,6 +122,8 @@ pub struct Config {
     pub display_profiles: DisplayProfilesConfig,
     /// AI menu prompt library: paste behaviour.
     pub prompt_library: PromptLibraryConfig,
+    /// systemd units pinned to the CPU dashboard's Services tab.
+    pub service_toggles: ServiceTogglesConfig,
 }
 
 /// Transient state-change toasts — a small opaque corner card that auto-
