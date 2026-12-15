@@ -351,6 +351,7 @@ bind = super,       k,             focusstack, -1
 bind = super,       space,         togglefloating
 bind = super+shift, space,         togglefullscreen
 bind = super,       1,             view, 1
+bind = super+alt,   1,             view, 1, no_animation   # instant, no slide
 bind = super+shift, 1,             tag,  1
 bind = super,       Tab,           focuslast
 bind = super+ctrl,  r,             reload_config
@@ -517,15 +518,15 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 
 | Action | Arg | Description |
 | --- | --- | --- |
-| `view` | `<MASK>` | Switch to tag(s) by bitmask. Pressing the same tag twice toggles to the previously active tag when `view_current_to_back = 1` (dwl/mango alt-tab-for-tags pattern). Mask is 1&lt;&lt;(tag-1) → tag 1=1, tag 8=128. |
+| `view` | `<MASK> [no_animation]` | Switch to tag(s) by bitmask. Pressing the same tag twice toggles to the previously active tag when `view_current_to_back = 1` (dwl/mango alt-tab-for-tags pattern). Mask is 1&lt;&lt;(tag-1) → tag 1=1, tag 8=128. A trailing `no_animation` (also on `tagall`, `viewtoleft`, `viewtoright`, `view_insert`, `tagview`) switches instantly, skipping the tag slide (niri `skip-animation`). |
 | `toggleview` | `<MASK>` | Add or remove a tag from the active set (multi-tag view). |
 | `tag`, `tagsilent` | `<MASK>` | Move the focused window to tag(s); user stays on the current tag. dwm/dwl style. Use `tagview` to follow the window to its new tag. |
-| `tagview`, `tag_view`, `tag-view`, `movetagview` | `<MASK>` | Move the focused window AND switch to that tag (Hyprland follow). |
+| `tagview`, `tag_view`, `tag-view`, `movetagview` | `<MASK> [no_animation]` | Move the focused window AND switch to that tag (Hyprland follow). |
 | `toggletag` | `<MASK>` | Add or remove a tag from the focused window's mask. |
-| `tagall` |  | Show every tag at once (mask = 2^32-1). |
-| `viewtoleft`, `viewtoleft_have_client` |  | Cycle view to the previous occupied tag on the focused monitor. |
-| `viewtoright`, `viewtoright_have_client` |  | Cycle view to the next occupied tag on the focused monitor. |
-| `view_insert` | <code>&lt;prev&#124;next&gt;</code> | View the adjacent tag if empty, else insert a fresh empty tag and switch to it. Ported from mango 0.16.1. If the neighbouring tag already has windows, a new empty tag is inserted before (`prev`) or after (`next`) the current one — every later tag's clients and per-tag layout state shift up by one — and you land on it. No-op if the current view isn't a single tag, or there's no room to shift into (the last tag is already occupied). |
+| `tagall` | `[no_animation]` | Show every tag at once (mask = 2^32-1). |
+| `viewtoleft`, `viewtoleft_have_client` | `[no_animation]` | Cycle view to the previous occupied tag on the focused monitor. |
+| `viewtoright`, `viewtoright_have_client` | `[no_animation]` | Cycle view to the next occupied tag on the focused monitor. |
+| `view_insert` | <code>&lt;prev&#124;next&gt; [no_animation]</code> | View the adjacent tag if empty, else insert a fresh empty tag and switch to it. Ported from mango 0.16.1. If the neighbouring tag already has windows, a new empty tag is inserted before (`prev`) or after (`next`) the current one — every later tag's clients and per-tag layout state shift up by one — and you land on it. No-op if the current view isn't a single tag, or there's no room to shift into (the last tag is already occupied). |
 | `tagtoleft` |  | Move the focused window to the previous tag. |
 | `tagtoright` |  | Move the focused window to the next tag. |
 | `settagset` | `<MASK>` | Set the focused monitor's active tagset to a raw bitmask (arg 1). Tag N is bit `1 << (N-1)`. Arg 2 nonzero writes the *inactive* tagset slot instead. Low-level — `view` / `toggleview` are the usual verbs. |

@@ -83,12 +83,20 @@ nodes, matugen, and the mshell / portal D-Bus services. Prints a
 for the shell side.
 .SS "Control"
 .TP
-.B dispatch \fIACTION\fR [\fIARGS\fR]
+.B dispatch \fR[\fB\-\-no\-animation\fR] \fIACTION\fR [\fIARGS\fR]
 Run a compositor action by name (the same names used in
 .B bind
 lines). See
 .B ACTIONS
 below.
+.B \-\-no\-animation
+(alias
+.BR \-\-skip\-animation )
+makes a tag switch
+.RB ( view ", " tagall ", " viewtoleft ", " viewtoright ", " view_insert ", " tagview )
+instant, without the slide; same as a trailing
+.B no_animation
+argument.
 .TP
 .B tags \fIBITMASK\fR
 Set the active tagset on the target output (raw tag bitmask).
@@ -239,6 +247,7 @@ mctl tags 128                  # switch to tag 8
 mctl layout 1                  # scroller layout
 mctl dispatch togglefloating
 mctl dispatch view 4           # switch to tag 3
+mctl dispatch \-\-no\-animation view 4   # same, instantly
 mctl dispatch spawn 'kitty \-e htop'
 mctl \-o DP-2 layout 0          # target a specific output
 .EE

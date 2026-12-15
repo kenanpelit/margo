@@ -74,6 +74,7 @@ pub(super) enum Command {
                         mctl dispatch movewin 40 0                     # arg.i = 40, arg.i2 = 0\n  \
                         mctl dispatch spawn '' '' '' 'firefox …'       # string in slot 4 (arg.v)\n  \
                         mctl dispatch theme '' '' '' default           # preset name in slot 4\n  \
+                        mctl dispatch --no-animation view 2            # instant tag switch, no slide\n  \
                       \n\
                       Run `mctl actions --verbose` for per-action arg shapes."
     )]
@@ -87,6 +88,11 @@ pub(super) enum Command {
         /// slot 1 (numeric) instead of slot 4 (string).
         #[arg(trailing_var_arg = true)]
         args: Vec<String>,
+        /// Tag switches only (`view`, `tagall`, `viewtoleft`, `viewtoright`,
+        /// `view_insert`, `tagview`): switch instantly, without the tag
+        /// slide animation. Same as a trailing `no_animation` arg.
+        #[arg(long, visible_alias = "skip-animation")]
+        no_animation: bool,
     },
 
     /// File-logging controls (~/.local/state/margo/logs/margo-*.log).
@@ -887,9 +893,52 @@ pub(super) enum TwilightScheduleCmd {
     },
 }
 
+/// `mctl dispatch` positional args plus, with `--no-animation`, the
+/// trailing `no_animation` flag token margo strips off tag switches.
+pub(super) fn dispatch_args(args: &[String], no_animation: bool) -> Vec<&str> {
+    let flag = no_animation.then_some("no_animation");
+    args.iter().map(String::as_str).chain(flag).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn dispatch(argv: &[&str]) -> (String, Vec<String>, bool) {
+        let args = Args::try_parse_from(argv).unwrap();
+        let Command::Dispatch {
+            name,
+            args,
+            no_animation,
+        } = args.command
+        else {
+            panic!("expected Command::Dispatch");
+        };
+        (name, args, no_animation)
+    }
+
+    #[test]
+    fn dispatch_no_animation_flag() {
+        let (name, args, flag) = dispatch(&["mctl", "dispatch", "--no-animation", "view", "2"]);
+        assert_eq!(
+            (name.as_str(), args.as_slice(), flag),
+            ("view", &["2".to_string()][..], true)
+        );
+        assert_eq!(dispatch_args(&args, flag), ["2", "no_animation"]);
+        // Alias, and the arg-less tag switches.
+        let (_, args, flag) = dispatch(&["mctl", "dispatch", "viewtoleft", "--skip-animation"]);
+        assert!(flag && args.is_empty());
+        assert_eq!(dispatch_args(&args, flag), ["no_animation"]);
+        // After a positional, clap's trailing var-arg keeps it as an arg;
+        // margo strips `--no-animation` there too.
+        let (_, args, flag) = dispatch(&["mctl", "dispatch", "view", "2", "--no-animation"]);
+        assert!(!flag);
+        assert_eq!(dispatch_args(&args, flag), ["2", "--no-animation"]);
+        // Backwards compatible: no flag → args unchanged.
+        let (_, args, flag) = dispatch(&["mctl", "dispatch", "view", "4"]);
+        assert!(!flag);
+        assert_eq!(dispatch_args(&args, flag), ["4"]);
+    }
 
     #[test]
     fn config_list_parses() {

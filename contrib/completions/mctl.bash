@@ -801,7 +801,7 @@ _mctl() {
             return 0
             ;;
         mctl__subcmd__dispatch)
-            opts="-h --help <NAME> [ARGS]..."
+            opts="-h --skip-animation --no-animation --help <NAME> [ARGS]..."
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

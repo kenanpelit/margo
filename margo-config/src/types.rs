@@ -331,6 +331,11 @@ pub struct Arg {
     pub ui: u32,
     /// Bind-only secondary u32. Not on wire.
     pub ui2: u32,
+    /// Tag-switch actions only: switch without the tag slide/fade. Set
+    /// from a trailing `no_animation` token (bind, IPC or rhai) by
+    /// [`crate::actions::take_skip_animation_flag`]; never a wire slot.
+    #[serde(default)]
+    pub skip_animation: bool,
 }
 
 // ── Action name (replaces C function pointer in stored bindings) ─────────────

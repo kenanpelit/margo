@@ -158,7 +158,7 @@ fn build_engine() -> Engine {
     // ── Action invocation ───────────────────────────────────────────────
 
     engine.register_fn("dispatch", |action: &str, args: Array| {
-        let arg = args_to_arg(&args);
+        let arg = action_args_to_arg(action, args);
         with_state(|state| {
             crate::dispatch::dispatch_action(state, action, &arg);
         });
@@ -296,6 +296,25 @@ fn tag_mask_for(n: rhai::INT) -> rhai::INT {
             "init.rhai: tag() out of range [1, MAX_TAGS], returning 0"
         );
         0
+    }
+}
+
+/// [`args_to_arg`] for `action`: a tag switch's `"no_animation"` string
+/// (`dispatch("view", [tag(2), "no_animation"])`) becomes
+/// [`Arg::skip_animation`] rather than a string slot — same flag as binds.
+fn action_args_to_arg(action: &str, mut args: Array) -> Arg {
+    let skip_animation = margo_config::actions::supports_skip_animation(action) && {
+        let before = args.len();
+        args.retain(|v| {
+            !v.clone()
+                .into_string()
+                .is_ok_and(|s| margo_config::actions::is_skip_animation_flag(&s))
+        });
+        args.len() != before
+    };
+    Arg {
+        skip_animation,
+        ..args_to_arg(&args)
     }
 }
 
@@ -780,5 +799,20 @@ mod tests {
         // A finite f64 too large for f32 becomes inf when cast.
         let arg = args_to_arg(&vec![Dynamic::from(1e300_f64)]);
         assert_eq!(arg.f, 0.0);
+    }
+
+    #[test]
+    fn no_animation_string_is_a_flag_for_tag_switches() {
+        let arg = action_args_to_arg(
+            "view",
+            vec![Dynamic::from(4_i64), Dynamic::from("no_animation")],
+        );
+        assert!(arg.skip_animation);
+        assert_eq!((arg.ui, arg.v.as_deref()), (4, None));
+        let arg = action_args_to_arg("view", vec![Dynamic::from(4_i64)]);
+        assert!(!arg.skip_animation);
+        let arg = action_args_to_arg("spawn", vec![Dynamic::from("no_animation")]);
+        assert!(!arg.skip_animation);
+        assert_eq!(arg.v.as_deref(), Some("no_animation"));
     }
 }

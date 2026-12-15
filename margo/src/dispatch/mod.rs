@@ -618,7 +618,12 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
             state.move_client(direction4(arg));
             state.warp_cursor_to_focus(false);
         }
-        "view" => state.view_tag(tag_arg(arg)),
+        // Tag switches take a trailing `no_animation` flag (niri
+        // `17111dbd` `skip-animation`) → `arg.skip_animation`: switch
+        // instantly, cancelling any tag slide in flight.
+        "view" => {
+            state.with_tag_animation_skipped(arg.skip_animation, |s| s.view_tag(tag_arg(arg)))
+        }
         "toggleview" => state.toggle_view_tag(tag_arg(arg)),
         "tag" | "tagsilent" => state.tag_focused(tag_arg(arg)),
         // `tagview` = move the focused window to <tag> AND switch the
@@ -626,16 +631,26 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
         // is the behaviour the user usually wants when they think
         // "send this window to tag N and take me there." Plain `tag`
         // stays dwm-/dwl-style: window goes, user stays put.
-        "tagview" | "tag_view" | "tag-view" | "movetagview" => state.tag_view(tag_arg(arg)),
+        "tagview" | "tag_view" | "tag-view" | "movetagview" => {
+            state.with_tag_animation_skipped(arg.skip_animation, |s| s.tag_view(tag_arg(arg)))
+        }
         "toggletag" => state.toggle_client_tag(tag_arg(arg)),
-        "tagall" => state.view_tag(crate::TAGMASK),
-        "viewtoleft" | "viewtoleft_have_client" => state.view_relative(-1),
-        "viewtoright" | "viewtoright_have_client" => state.view_relative(1),
+        "tagall" => {
+            state.with_tag_animation_skipped(arg.skip_animation, |s| s.view_tag(crate::TAGMASK))
+        }
+        "viewtoleft" | "viewtoleft_have_client" => {
+            state.with_tag_animation_skipped(arg.skip_animation, |s| s.view_relative(-1))
+        }
+        "viewtoright" | "viewtoright_have_client" => {
+            state.with_tag_animation_skipped(arg.skip_animation, |s| s.view_relative(1))
+        }
         // mango 0.16.1: view the adjacent tag if empty, else insert a
         // fresh empty tag before/after the current one and switch to it.
         // `arg.v` = "prev" | "next" (anything else defaults to "prev",
         // matching mango's own `strcmp(..., "next") == 0 ? NEXT : PREV`).
-        "view_insert" => state.view_insert(arg.v.as_deref() == Some("next")),
+        "view_insert" => state.with_tag_animation_skipped(arg.skip_animation, |s| {
+            s.view_insert(arg.v.as_deref() == Some("next"))
+        }),
         "tagtoleft" => state.tag_relative(-1),
         "tagtoright" => state.tag_relative(1),
         "setlayout" => {

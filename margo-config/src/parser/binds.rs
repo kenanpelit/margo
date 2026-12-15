@@ -37,7 +37,7 @@ pub(super) fn parse_bind(cfg: &mut Config, key: &str, val: &str) -> Result<()> {
         // dispatch the empty action, a silent no-op.
         bail!("bind has an empty ACTION field: {}", val);
     }
-    let args = build_arg(&parts[3..]);
+    let args = build_action_arg(&action, &parts[3..]);
 
     let mode = cfg.key_mode.clone();
     let is_common = mode == "common";
@@ -68,7 +68,7 @@ pub(super) fn parse_mousebind(cfg: &mut Config, val: &str) -> Result<()> {
     let modifiers = parse_modifiers(&parts[0])?;
     let button = parse_button(&parts[1]);
     let action = parts[2].clone();
-    let arg = build_arg(&parts[3..]);
+    let arg = build_action_arg(&action, &parts[3..]);
     cfg.mouse_bindings.push(MouseBinding {
         modifiers,
         button,
@@ -86,7 +86,7 @@ pub(super) fn parse_axisbind(cfg: &mut Config, val: &str) -> Result<()> {
     let modifiers = parse_modifiers(&parts[0])?;
     let direction = parse_axis_direction(&parts[1]);
     let action = parts[2].clone();
-    let arg = build_arg(&parts[3..]);
+    let arg = build_action_arg(&action, &parts[3..]);
     cfg.axis_bindings.push(AxisBinding {
         modifiers,
         direction,
@@ -103,7 +103,7 @@ pub(super) fn parse_switchbind(cfg: &mut Config, val: &str) -> Result<()> {
     }
     let (switch, fold) = parse_switch(&parts[0]);
     let action = parts[1].clone();
-    let arg = build_arg(&parts[2..]);
+    let arg = build_action_arg(&action, &parts[2..]);
     cfg.switch_bindings.push(SwitchBinding {
         fold,
         switch,
@@ -143,7 +143,7 @@ pub(super) fn parse_gesturebind(cfg: &mut Config, val: &str) -> Result<()> {
     let motion = parse_motion(&parts[1]);
     let fingers = parts[2].parse::<u32>().unwrap_or(0);
     let action = parts[3].clone();
-    let arg = build_arg(&parts[4..]);
+    let arg = build_action_arg(&action, &parts[4..]);
     cfg.gesture_bindings.push(GestureBinding {
         modifiers,
         motion,
@@ -164,7 +164,7 @@ pub(super) fn parse_touchgesturebind(cfg: &mut Config, val: &str) -> Result<()> 
     let distance = parse_distance(&parts[2]);
     let fingers = parts[3].parse::<u32>().unwrap_or(0);
     let action = parts[4].clone();
-    let arg = build_arg(&parts[5..]);
+    let arg = build_action_arg(&action, &parts[5..]);
     cfg.touch_gesture_bindings.push(TouchGestureBinding {
         swipe,
         edge,
@@ -211,6 +211,18 @@ pub(super) fn inject_default_chvt_bindings(cfg: &mut Config) {
 }
 
 // ── Argument builder ─────────────────────────────────────────────────────────
+
+/// [`build_arg`] for a bind's `action`: a tag-switch action's trailing
+/// `no_animation` flag (`view,1,no_animation`) is stripped first and lands
+/// in [`Arg::skip_animation`] instead of a numeric / string slot.
+fn build_action_arg(action: &str, parts: &[String]) -> Arg {
+    let mut rest = parts.to_vec();
+    let skip_animation = crate::actions::take_skip_animation_flag(action, &mut rest);
+    Arg {
+        skip_animation,
+        ..build_arg(&rest)
+    }
+}
 
 fn build_arg(parts: &[String]) -> Arg {
     let mut arg = Arg::default();
@@ -706,6 +718,68 @@ mod tests {
         assert_eq!(find("spawn").v.as_deref(), Some("foot"));
         assert_eq!(find("view").ui, 1);
         assert_eq!(find("setmfact").f, -0.05);
+    }
+
+    #[test]
+    fn skip_animation_flag_is_stripped_from_tag_switch_binds() {
+        let cfg = parse_config_str(
+            "bind=SUPER,1,view,1,no_animation\n\
+             bind=SUPER,2,view,2,skip-animation\n\
+             bind=SUPER,3,view,4\n\
+             bind=ALT,Left,viewtoleft,no_animation\n\
+             bind=ALT,Right,viewtoright_have_client,no-animation\n\
+             bind=ALT,Down,viewtoright\n\
+             bind=SUPER,i,view_insert,next,no_animation\n\
+             bind=SUPER+SHIFT,1,tagview,1,no_animation\n\
+             bind=SUPER,0,tagall,skip_animation\n\
+             bind=SUPER,q,spawn,no_animation\n",
+            None,
+        )
+        .unwrap();
+        let arg = |n: usize| cfg.key_bindings[n].arg.clone();
+        // The flag is a flag: it never leaks into a numeric/string slot.
+        let a = arg(0);
+        assert!(a.skip_animation);
+        assert_eq!(
+            (a.ui, a.i, a.v.as_deref(), a.v2.as_deref()),
+            (1, 1, None, None)
+        );
+        assert!(arg(1).skip_animation && arg(1).ui == 2 && arg(1).v2.is_none());
+        let viewtoleft = arg(3);
+        assert!(viewtoleft.skip_animation && viewtoleft.v.is_none());
+        assert!(arg(4).skip_animation && arg(4).v.is_none()); // alias
+        let insert = arg(6);
+        assert!(insert.skip_animation);
+        assert_eq!(
+            (insert.v.as_deref(), insert.v2.as_deref()),
+            (Some("next"), None)
+        );
+        assert!(arg(7).skip_animation && arg(7).ui == 1);
+        assert!(arg(8).skip_animation && arg(8).v.is_none());
+        // Backwards compatible: unflagged tag switches stay animated, and
+        // the args are slotted exactly as before.
+        assert!(!arg(2).skip_animation && arg(2).ui == 4);
+        assert!(!arg(5).skip_animation);
+        // Not a tag switch: the token stays plain data (validator W013).
+        let spawn = arg(9);
+        assert!(!spawn.skip_animation);
+        assert_eq!(spawn.v.as_deref(), Some("no_animation"));
+    }
+
+    #[test]
+    fn skip_animation_flag_on_mouse_and_axis_binds() {
+        let cfg = parse_config_str(
+            "axisbind=SUPER,UP,viewtoleft_have_client,no_animation\n\
+             axisbind=SUPER,DOWN,viewtoright_have_client\n\
+             mousebind=SUPER,mouse:275,view,2,no_animation\n",
+            None,
+        )
+        .unwrap();
+        assert!(cfg.axis_bindings[0].arg.skip_animation);
+        assert!(cfg.axis_bindings[0].arg.v.is_none());
+        assert!(!cfg.axis_bindings[1].arg.skip_animation);
+        let m = &cfg.mouse_bindings[0].arg;
+        assert!(m.skip_animation && m.ui == 2);
     }
 
     #[test]

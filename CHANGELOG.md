@@ -5,6 +5,23 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Port from niri (`17111dbd`, "actions: add option to disable animation
+  when switching workspaces"): tag switches take an optional
+  **`no_animation`** flag that switches instantly, with no slide, and stops
+  any tag slide already running on that output. It works on `view`,
+  `tagall`, `viewtoleft` / `viewtoright` (and their `_have_client` forms),
+  `view_insert` and `tagview`:
+  `bind = super,1,view,1,no_animation`,
+  `bind = alt,Left,viewtoleft,no_animation`,
+  `mctl dispatch --no-animation view 2` (or `mctl dispatch view 2
+  no_animation`). `skip_animation` / `skip-animation` / `no-animation` are
+  accepted spellings too. Existing binds are unchanged; `mctl check-config`
+  warns (W013) when the flag is put on an action that ignores it.
+
 ## [5.7.0] – 2026-12-12
 
 **Ports from mango, niri and Hyprland: a jump mode for the overview (press

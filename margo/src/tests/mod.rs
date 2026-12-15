@@ -92,6 +92,7 @@ mod stack_focus;
 mod suspend;
 mod tag_mask;
 mod tag_mon;
+mod tag_skip_animation;
 mod tag_transition_anim;
 mod theme;
 mod touch;

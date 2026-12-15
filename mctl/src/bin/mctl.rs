@@ -132,11 +132,9 @@ fn main() -> Result<()> {
     match args.command {
         Command::Dispatch {
             name,
-            args: cmd_args,
-        } => {
-            let a: Vec<&str> = cmd_args.iter().map(String::as_str).collect();
-            send_dispatch(&name, &a)?;
-        }
+            args,
+            no_animation,
+        } => send_dispatch(&name, &cli::dispatch_args(&args, no_animation))?,
         Command::Log { action } => match action {
             LogCmd::Level { level } => send_dispatch("loglevel", &[&level])?,
             LogCmd::Enable => send_dispatch("logenabled", &["true"])?,

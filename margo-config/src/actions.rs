@@ -70,12 +70,15 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "view",
         aliases: &[],
-        args: "<MASK>",
+        args: "<MASK> [no_animation]",
         group: Group::Tag,
         summary: "Switch to tag(s) by bitmask.",
         detail: "Pressing the same tag twice toggles to the previously \
                  active tag when `view_current_to_back = 1` (dwl/mango \
-                 alt-tab-for-tags pattern). Mask is 1<<(tag-1) → tag 1=1, tag 8=128.",
+                 alt-tab-for-tags pattern). Mask is 1<<(tag-1) → tag 1=1, tag 8=128. \
+                 A trailing `no_animation` (also on `tagall`, `viewtoleft`, \
+                 `viewtoright`, `view_insert`, `tagview`) switches instantly, \
+                 skipping the tag slide (niri `skip-animation`).",
     },
     Action {
         name: "toggleview",
@@ -96,7 +99,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "tagview",
         aliases: &["tag_view", "tag-view", "movetagview"],
-        args: "<MASK>",
+        args: "<MASK> [no_animation]",
         group: Group::Tag,
         summary: "Move the focused window AND switch to that tag (Hyprland follow).",
         detail: "",
@@ -112,7 +115,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "tagall",
         aliases: &[],
-        args: "",
+        args: "[no_animation]",
         group: Group::Tag,
         summary: "Show every tag at once (mask = 2^32-1).",
         detail: "",
@@ -120,7 +123,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "viewtoleft",
         aliases: &["viewtoleft_have_client"],
-        args: "",
+        args: "[no_animation]",
         group: Group::Tag,
         summary: "Cycle view to the previous occupied tag on the focused monitor.",
         detail: "",
@@ -128,7 +131,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "viewtoright",
         aliases: &["viewtoright_have_client"],
-        args: "",
+        args: "[no_animation]",
         group: Group::Tag,
         summary: "Cycle view to the next occupied tag on the focused monitor.",
         detail: "",
@@ -136,7 +139,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "view_insert",
         aliases: &[],
-        args: "<prev|next>",
+        args: "<prev|next> [no_animation]",
         group: Group::Tag,
         summary: "View the adjacent tag if empty, else insert a fresh empty tag and switch to it.",
         detail: "Ported from mango 0.16.1. If the neighbouring tag already has \
@@ -1250,6 +1253,60 @@ pub fn all_names() -> Vec<&'static str> {
     out
 }
 
+/// Canonical names of the tag-switch actions that accept the trailing
+/// `no_animation` flag (niri `17111dbd`'s `skip-animation`): with it the
+/// tag changes instantly — no slide/fade, any in-flight tag animation on
+/// that monitor snapped to its end. Aliases resolve through [`ACTIONS`].
+pub const SKIP_ANIMATION_ACTIONS: &[&str] = &[
+    "view",
+    "tagall",
+    "viewtoleft",
+    "viewtoright",
+    "view_insert",
+    "tagview",
+];
+
+/// Every spelling of the skip-animation flag. The `--` forms are what
+/// `mctl dispatch NAME ARGS… --no-animation` forwards when clap's trailing
+/// var-arg swallows the option.
+pub const SKIP_ANIMATION_FLAGS: &[&str] = &[
+    "no_animation",
+    "no-animation",
+    "skip_animation",
+    "skip-animation",
+    "--no-animation",
+    "--skip-animation",
+];
+
+/// Whether `arg` (trimmed) is one of [`SKIP_ANIMATION_FLAGS`].
+pub fn is_skip_animation_flag(arg: &str) -> bool {
+    SKIP_ANIMATION_FLAGS.contains(&arg.trim())
+}
+
+/// Whether `action` (canonical name or alias) honours the skip-animation
+/// flag — i.e. is in [`SKIP_ANIMATION_ACTIONS`].
+pub fn supports_skip_animation(action: &str) -> bool {
+    ACTIONS.iter().any(|a| {
+        SKIP_ANIMATION_ACTIONS.contains(&a.name)
+            && (a.name == action || a.aliases.contains(&action))
+    })
+}
+
+/// Remove every skip-animation flag token from `args` when `action`
+/// supports it, returning whether one was present. The single parse point
+/// shared by `bind` lines, the IPC `dispatch` verb and `init.rhai`, so the
+/// flag never leaks into a numeric / string slot. For any other action the
+/// args are left untouched (the token is not a flag there — the config
+/// validator warns about it instead, W013).
+pub fn take_skip_animation_flag(action: &str, args: &mut Vec<String>) -> bool {
+    if !supports_skip_animation(action) {
+        return false;
+    }
+    let before = args.len();
+    args.retain(|a| !is_skip_animation_flag(a));
+    args.len() != before
+}
+
 /// Static list of layout names accepted by `setlayout`.
 pub const LAYOUT_NAMES: &[&str] = &[
     "tile",
@@ -1300,6 +1357,53 @@ mod tests {
             }
             assert!(!a.aliases.contains(&a.name), "`{}` aliases itself", a.name);
         }
+    }
+
+    #[test]
+    fn skip_animation_actions_are_real_and_resolve_aliases() {
+        for name in SKIP_ANIMATION_ACTIONS {
+            assert!(is_known(name), "`{name}` is not a catalogued action");
+        }
+        for spelling in [
+            "view",
+            "tagall",
+            "viewtoleft",
+            "viewtoleft_have_client",
+            "viewtoright",
+            "viewtoright_have_client",
+            "view_insert",
+            "tagview",
+            "tag-view",
+            "movetagview",
+        ] {
+            assert!(supports_skip_animation(spelling), "`{spelling}`");
+        }
+        for spelling in ["toggleview", "tag", "killclient", "spawn", "", "View"] {
+            assert!(!supports_skip_animation(spelling), "`{spelling}`");
+        }
+    }
+
+    #[test]
+    fn take_skip_animation_flag_strips_only_on_tag_switches() {
+        let strings = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        for flag in SKIP_ANIMATION_FLAGS {
+            let mut args = strings(&["4", flag]);
+            assert!(take_skip_animation_flag("view", &mut args), "{flag}");
+            assert_eq!(args, strings(&["4"]));
+        }
+        let mut args = strings(&[" no_animation "]);
+        assert!(take_skip_animation_flag("viewtoleft", &mut args));
+        assert!(args.is_empty());
+        // No flag → untouched, reported absent (backwards compatible).
+        let mut args = strings(&["4"]);
+        assert!(!take_skip_animation_flag("view", &mut args));
+        assert_eq!(args, strings(&["4"]));
+        // Other actions keep the token as data.
+        let mut args = strings(&["no_animation"]);
+        assert!(!take_skip_animation_flag("spawn", &mut args));
+        assert_eq!(args, strings(&["no_animation"]));
+        assert!(!is_skip_animation_flag("no_animations"));
+        assert!(!is_skip_animation_flag("NO_ANIMATION"));
     }
 
     #[test]

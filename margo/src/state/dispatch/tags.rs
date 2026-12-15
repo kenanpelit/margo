@@ -91,7 +91,10 @@ impl MargoState {
         // mask. Going to a higher tag → enter from the right / bottom;
         // going to a lower tag → enter from the left / top. Niri does
         // the same; mango's vertical mode swaps the axis.
-        let do_anim = self.config.animations
+        // `no_animation` flag (niri `skip-animation`): switch instantly.
+        let skip = self.tag_skip_animation;
+        let do_anim = !skip
+            && self.config.animations
             && self.config.animation_duration_tag > 0
             && current != new_tagmask;
         let direction = self.config.tag_animation_direction;
@@ -262,10 +265,22 @@ impl MargoState {
             }
         }
 
+        if skip {
+            self.snap_tag_animations(mon_idx, new_tagmask);
+        }
         self.update_pertag_for_tagset(mon_idx, new_tagmask);
         self.arrange_monitor(mon_idx);
+        if skip {
+            // Floating windows skip arrange's per-slot pass; drop the
+            // snap guard on every shown window so later moves animate.
+            for c in self.clients.iter_mut() {
+                if c.monitor == mon_idx && c.is_visible_on(mon_idx, new_tagmask) {
+                    c.is_tag_switching = false;
+                }
+            }
+        }
         self.focus_most_recent_visible_or_clear(mon_idx);
-        if do_anim {
+        if do_anim || skip {
             let output = self.monitors[mon_idx].output.clone();
             self.request_repaint_output(&output);
         }
@@ -275,6 +290,41 @@ impl MargoState {
         // `current_tag()` / `focused_appid()` sees the post-switch
         // state, not the pre-switch.
         crate::scripting::fire_tag_switch(self);
+    }
+
+    /// Run the tag-switch `f` with the `no_animation` flag (niri
+    /// `17111dbd` `skip-animation`) set to `skip`. The latch is cleared
+    /// afterwards even if `f` no-ops before reaching `view_tag_on`, so it
+    /// can never leak into a later, normal (animated) switch.
+    pub fn with_tag_animation_skipped(&mut self, skip: bool, f: impl FnOnce(&mut Self)) {
+        self.tag_skip_animation = skip;
+        f(self);
+        self.tag_skip_animation = false;
+    }
+
+    /// Cancel the tag-switch animation in flight on `mon_idx` for an
+    /// instant switch to `tagmask`: drop the outgoing slide snapshots
+    /// (pinned to `tags = !0` by `view_tag_on`), land every window that
+    /// will be shown at its animation target, and flag it
+    /// `is_tag_switching` so the arrange that follows snaps it into its
+    /// slot instead of starting a move.
+    fn snap_tag_animations(&mut self, mon_idx: usize, tagmask: u32) {
+        use crate::render::open_close::OpenCloseKind;
+        self.closing_clients.retain(|cc| {
+            !(cc.monitor == mon_idx
+                && cc.tags == !0u32
+                && matches!(cc.kind, OpenCloseKind::Slide(_)))
+        });
+        for c in self.clients.iter_mut() {
+            if c.monitor != mon_idx || !c.is_visible_on(mon_idx, tagmask) {
+                continue;
+            }
+            if c.animation.running {
+                c.geom = c.animation.current;
+                c.animation.running = false;
+            }
+            c.is_tag_switching = true;
+        }
     }
 
     pub fn toggle_view_tag(&mut self, tagmask: u32) {
@@ -466,7 +516,10 @@ impl MargoState {
     /// the window wasn't visible to begin with (moving a background/
     /// scratchpad window around shouldn't flash anything on screen).
     pub(crate) fn animate_tag_departure(&mut self, idx: usize) {
-        if !self.config.animations || self.config.animation_duration_tag == 0 {
+        if !self.config.animations
+            || self.config.animation_duration_tag == 0
+            || self.tag_skip_animation
+        {
             return;
         }
         let mon_idx = self.clients[idx].monitor;

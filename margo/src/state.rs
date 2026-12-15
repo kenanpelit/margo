@@ -468,6 +468,9 @@ pub struct MargoState {
     /// navigation when `tag_carousel` wraps the first/last tag, then
     /// consumed + reset inside `view_tag`.
     pub tag_carousel_dir: i8,
+    /// Set for the duration of a `no_animation` tag-switch dispatch (see
+    /// `with_tag_animation_skipped`): `view_tag_on` switches instantly.
+    pub tag_skip_animation: bool,
     /// Debounce latch for edge-scroller pointer focus: armed (true)
     /// while the pointer is away from a scroller's leading/trailing
     /// edge; cleared on a focus shift so resting at the edge fires
@@ -829,6 +832,7 @@ impl MargoState {
             state_dirty: std::cell::Cell::new(false),
             ipc: crate::ipc::server::IpcServer::default(),
             tag_carousel_dir: 0,
+            tag_skip_animation: false,
             edge_scroller_armed: true,
             clock: Clock::new(),
             should_quit: false,

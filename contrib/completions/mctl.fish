@@ -57,6 +57,7 @@ complete -c mctl -n "__fish_mctl_needs_command" -f -a "outputs" -d 'List every c
 complete -c mctl -n "__fish_mctl_needs_command" -f -a "perf" -d 'Per-output frame counters: renders, empties, empty ratio, queue errors'
 complete -c mctl -n "__fish_mctl_needs_command" -f -a "focused" -d 'Print the focused window\'s app_id + title (terse, scriptable)'
 complete -c mctl -n "__fish_mctl_needs_command" -f -a "help" -d 'Print this message or the help of the given subcommand(s)'
+complete -c mctl -n "__fish_mctl_using_subcommand dispatch" -l no-animation -l skip-animation -d 'Tag switches only (`view`, `tagall`, `viewtoleft`, `viewtoright`, `view_insert`, `tagview`): switch instantly, without the tag slide animation. Same as a trailing `no_animation` arg'
 complete -c mctl -n "__fish_mctl_using_subcommand dispatch" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c mctl -n "__fish_mctl_using_subcommand log; and not __fish_seen_subcommand_from level enable disable path open help" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c mctl -n "__fish_mctl_using_subcommand log; and not __fish_seen_subcommand_from level enable disable path open help" -f -a "level" -d 'Set the file-log level live: error | warn | info | debug | trace'

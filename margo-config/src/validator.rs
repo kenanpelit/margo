@@ -58,6 +58,8 @@
 //!     falls back to a plain substring match, so the rule still loads.
 //!   * W012 — a `switchbind` switch state margo doesn't know (`lid_on`,
 //!     `lid_off`, `tablet_on`, … ): the bind never fires.
+//!   * W013 — a `no_animation` flag on a bind whose action isn't a tag
+//!     switch (`view`, `viewtoleft`, …): the flag does nothing there.
 //!
 //! Values are `$var`-expanded and `source` wildcards resolved exactly as in
 //! the parser (shared code), so both read the same text and the same files.
@@ -537,6 +539,38 @@ fn validate_text(
                         severity: Severity::Warning,
                         code: "W005".into(),
                         message: format!("unknown bind action `{action}`{hint}"),
+                        line_text: raw.to_string(),
+                    });
+                }
+            }
+
+            // W013: a `no_animation` flag on an action that ignores it
+            // (only the tag-switch actions honour it; elsewhere the token
+            // would land in an arg slot as plain data).
+            let fields: Vec<&str> = val.split(',').collect();
+            if fields.len() > 3 {
+                let action = fields[2].trim();
+                if crate::actions::is_known(action)
+                    && !crate::actions::supports_skip_animation(action)
+                    && let Some(i) = (3..fields.len())
+                        .find(|&i| crate::actions::is_skip_animation_flag(fields[i]))
+                {
+                    let tok = fields[i];
+                    let lead = tok.len() - tok.trim_start().len();
+                    let col =
+                        val_start + fields[..i].iter().map(|f| f.len() + 1).sum::<usize>() + lead;
+                    report.push(ConfigDiagnostic {
+                        path: path.to_path_buf(),
+                        line: lineno,
+                        col,
+                        end_col: col + tok.trim().len(),
+                        severity: Severity::Warning,
+                        code: "W013".into(),
+                        message: format!(
+                            "`{}` has no effect on `{action}` — only tag switches ({}) take it",
+                            tok.trim(),
+                            crate::actions::SKIP_ANIMATION_ACTIONS.join(", ")
+                        ),
                         line_text: raw.to_string(),
                     });
                 }
@@ -1226,6 +1260,39 @@ mod tests {
                 "`{line}` names a real action, no W005 expected"
             );
         }
+    }
+
+    #[test]
+    fn skip_animation_flag_on_tag_switch_is_clean() {
+        for line in [
+            "bind = super,1,view,1,no_animation\n",
+            "bind = super,1,view,1,skip-animation\n",
+            "bind = alt,Left,viewtoleft,no_animation\n",
+            "bind = alt,Left,viewtoleft_have_client,no_animation\n", // alias
+            "bind = super,i,view_insert,next,no_animation\n",
+            "bind = super+shift,1,tagview,1,no_animation\n",
+            "bind = super,0,tagall,no_animation\n",
+            "bind = super,1,view,1\n", // unflagged: unchanged
+        ] {
+            let r = validate_str(line);
+            assert!(
+                !r.has_errors() && !r.has_warnings(),
+                "`{line}` should be clean"
+            );
+        }
+    }
+
+    #[test]
+    fn skip_animation_flag_on_other_action_is_w013() {
+        let line = "bind = super,q,killclient,no_animation\n";
+        let r = validate_str(line);
+        let w = r
+            .warnings()
+            .find(|w| w.code == "W013")
+            .expect("W013 expected for a flag on a non-tag-switch action");
+        assert!(w.message.contains("killclient"), "{}", w.message);
+        assert_eq!(&line[w.col - 1..w.end_col - 1], "no_animation"); // 1-based
+        assert!(!r.has_errors());
     }
 
     #[test]

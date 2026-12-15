@@ -309,7 +309,20 @@ const FREE_TEXT_TAIL_ACTIONS: &[&str] = &[
 ///   the non-numeric branch rejoined *every* token into `v`, so
 ///   `dpms off eDP-1` became `v = "off eDP-1"` — the mode unmatched
 ///   (silent toggle) and the output lost.
+///
+/// A tag switch's `no_animation` flag (`view 4 no_animation`,
+/// `viewtoleft --no-animation`) is stripped first and sets
+/// [`Arg::skip_animation`], the same way the `bind` parser does.
 pub fn args_to_dispatch_arg(action: &str, args: &[String]) -> Arg {
+    let mut args = args.to_vec();
+    let skip_animation = margo_config::actions::take_skip_animation_flag(action, &mut args);
+    Arg {
+        skip_animation,
+        ..slot_dispatch_args(action, &args)
+    }
+}
+
+fn slot_dispatch_args(action: &str, args: &[String]) -> Arg {
     let mut arg = Arg::default();
 
     if args.first().is_some_and(|s| s.parse::<i64>().is_ok()) {
@@ -920,6 +933,28 @@ mod tests {
         let a = args_to_dispatch_arg("view", &args(&["4"]));
         assert_eq!(a.i, 4);
         assert!(a.v.is_none());
+    }
+
+    #[test]
+    fn skip_animation_flag_is_stripped_for_tag_switches() {
+        // `dispatch view 4 no_animation`: still tag 3, flag set, and the
+        // token never lands in a slot.
+        let a = args_to_dispatch_arg("view", &args(&["4", "no_animation"]));
+        assert_eq!((a.i, a.i2, a.v.as_deref()), (4, 0, None));
+        assert!(a.skip_animation);
+        // `mctl dispatch viewtoleft --no-animation` (clap forwards it).
+        let a = args_to_dispatch_arg("viewtoleft", &args(&["--no-animation"]));
+        assert!(a.skip_animation && a.v.is_none() && a.f == 0.0);
+        let a = args_to_dispatch_arg("view_insert", &args(&["next", "skip-animation"]));
+        assert!(a.skip_animation);
+        assert_eq!((a.v.as_deref(), a.v2.as_deref()), (Some("next"), None));
+        // Backwards compatible: no flag → unchanged.
+        let a = args_to_dispatch_arg("view", &args(&["4"]));
+        assert!(!a.skip_animation);
+        // Other actions keep the token as data.
+        let a = args_to_dispatch_arg("spawn", &args(&["no_animation"]));
+        assert!(!a.skip_animation);
+        assert_eq!(a.v.as_deref(), Some("no_animation"));
     }
 
     #[test]
