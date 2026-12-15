@@ -293,10 +293,14 @@ pub(crate) fn removal_plan(d: &Drive) -> Vec<Step> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DriveEvent {
     Added(String),
-    /// `was_mounted`: unplugged without being unmounted first.
+    /// `was_mounted`: unplugged without being unmounted first. `path` and
+    /// `devices` (its volumes' `/dev` nodes) let [`check_unsafe_removal`]
+    /// tell a yank from a fast file-manager power-off.
     Removed {
         name: String,
         was_mounted: bool,
+        path: String,
+        devices: Vec<String>,
     },
 }
 
@@ -312,6 +316,8 @@ pub(crate) fn diff(old: &[Drive], new: &[Drive]) -> Vec<DriveEvent> {
             .map(|o| DriveEvent::Removed {
                 name: o.name.clone(),
                 was_mounted: o.any_mounted(),
+                path: o.path.clone(),
+                devices: o.volumes.iter().map(|v| v.device.clone()).collect(),
             }),
     );
     events
@@ -579,15 +585,26 @@ async fn watch_udisks(tx: watch::Sender<DrivesState>) {
     }
     let mut stream = futures::stream::select_all(streams);
     let mut previous: Option<Vec<Drive>> = None;
+    // When `previous` was taken: a drive mounted then was last seen mounted
+    // no earlier than this.
+    let mut previous_at = std::time::SystemTime::now();
     loop {
         match fetch(&conn).await {
             Ok(drives) => {
                 if let Some(prev) = &previous {
                     for ev in diff(prev, &drives) {
-                        notify(&ev);
+                        match ev {
+                            DriveEvent::Removed {
+                                was_mounted: true, ..
+                            } => {
+                                tokio::spawn(check_unsafe_removal(ev, previous_at));
+                            }
+                            ev => notify(&ev),
+                        }
                     }
                 }
                 previous = Some(drives.clone());
+                previous_at = std::time::SystemTime::now();
                 tx.send_if_modified(|s| {
                     let next = DrivesState {
                         available: true,
@@ -622,6 +639,89 @@ async fn watch_udisks(tx: watch::Sender<DrivesState>) {
     }
 }
 
+/// How long after a mounted drive drops out [`check_unsafe_removal`] waits
+/// before reading the journal: the drive can vanish while udisks2 is still
+/// powering it off, and udisks2 logs the power-off only once it is done.
+const UNSAFE_CHECK_DELAY: Duration = Duration::from_secs(3);
+
+/// A drive that was mounted at the last snapshot and is gone now. A file
+/// manager (Nautilus, Dolphin, `udisksctl power-off`…) can unmount and power
+/// it off inside one debounce window, so before warning, look a few seconds
+/// later in the udisks2 journal for a power-off of the drive since it was
+/// last seen mounted (`since`). A drive back by then was never unplugged.
+/// Without a readable journal it warns as before.
+async fn check_unsafe_removal(ev: DriveEvent, since: std::time::SystemTime) {
+    let DriveEvent::Removed { path, devices, .. } = &ev else {
+        return;
+    };
+    tokio::time::sleep(UNSAFE_CHECK_DELAY).await;
+    if current().drives.iter().any(|d| &d.path == path) {
+        return;
+    }
+    let since = since
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().saturating_sub(1))
+        .unwrap_or(0);
+    let log = tokio::time::timeout(
+        Duration::from_secs(10),
+        tokio::process::Command::new("journalctl")
+            .args(["-u", "udisks2", "--since", &format!("@{since}")])
+            .args(["-o", "cat", "--no-pager", "-q"])
+            .stdin(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await;
+    let powered_off = match log {
+        Ok(Ok(out)) if out.status.success() => {
+            powered_off_in_log(&String::from_utf8_lossy(&out.stdout), devices)
+        }
+        _ => false,
+    };
+    if powered_off {
+        let DriveEvent::Removed {
+            name,
+            path,
+            devices,
+            ..
+        } = ev
+        else {
+            return;
+        };
+        notify(&DriveEvent::Removed {
+            name,
+            was_mounted: false,
+            path,
+            devices,
+        });
+    } else {
+        notify(&ev);
+    }
+}
+
+/// Does the udisks2 journal (`-o cat`) show a power-off of the disk that
+/// holds one of `devices` (its partitions, e.g. `/dev/sdb1`)? udisks2 logs
+/// `Powered off /dev/sdb - successfully wrote to sysfs path …` for the
+/// whole disk; a partition belongs to it when the rest of its name is a
+/// partition number (`1`, or `p1` for `mmcblk0` / `nvme0n1`).
+pub(crate) fn powered_off_in_log(log: &str, devices: &[String]) -> bool {
+    log.lines().any(|line| {
+        let Some(rest) = line.split("Powered off ").nth(1) else {
+            return false;
+        };
+        let Some(disk) = rest.split_whitespace().next() else {
+            return false;
+        };
+        devices.iter().any(|dev| {
+            dev.strip_prefix(disk).is_some_and(|tail| {
+                let num = tail.strip_prefix('p').unwrap_or(tail);
+                tail.is_empty() || (!num.is_empty() && num.bytes().all(|b| b.is_ascii_digit()))
+            })
+        })
+    })
+}
+
 fn notify(ev: &DriveEvent) {
     use mshell_config::config_manager::config_manager;
     use mshell_config::schema::config::{ConfigStoreFields, ToastsStoreFields};
@@ -637,6 +737,7 @@ fn notify(ev: &DriveEvent) {
         DriveEvent::Removed {
             name,
             was_mounted: false,
+            ..
         } => {
             if !toasts.removable_drives().get_untracked() {
                 return;
@@ -647,6 +748,7 @@ fn notify(ev: &DriveEvent) {
         DriveEvent::Removed {
             name,
             was_mounted: true,
+            ..
         } => (
             "Drive unplugged while mounted",
             format!("{name} — unmount it first next time"),
@@ -1342,10 +1444,28 @@ mod tests {
             diff(&plugged, &[]),
             vec![DriveEvent::Removed {
                 name: "SanDisk Ultra".into(),
-                was_mounted: true
+                was_mounted: true,
+                path: d.into(),
+                devices: vec!["/dev/sdb1".into()],
             }]
         );
         assert!(diff(&plugged, &plugged).is_empty());
+    }
+
+    #[test]
+    fn a_logged_power_off_of_the_disk_is_found_for_its_partitions() {
+        let log = "Mounted /dev/sdb1 at /run/media/k/STICK\n\
+                   Unmounted /dev/sdb1 on behalf of uid 1000\n\
+                   Powered off /dev/sdb - successfully wrote to sysfs path\n";
+        let devs = |d: &[&str]| d.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(powered_off_in_log(log, &devs(&["/dev/sdb1"])));
+        assert!(powered_off_in_log(log, &devs(&["/dev/sdb"])));
+        assert!(!powered_off_in_log(log, &devs(&["/dev/sdc1"])));
+        // `sdb` is not the disk of `sdba1`.
+        assert!(!powered_off_in_log(log, &devs(&["/dev/sdba1"])));
+        assert!(!powered_off_in_log("", &devs(&["/dev/sdb1"])));
+        let mmc = "Powered off /dev/mmcblk0 - successfully wrote to sysfs path\n";
+        assert!(powered_off_in_log(mmc, &devs(&["/dev/mmcblk0p1"])));
     }
 
     #[test]
