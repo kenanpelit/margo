@@ -89,6 +89,7 @@ mod session_lock;
 mod session_regressions;
 mod session_snapshot;
 mod stack_focus;
+mod sticky_focus;
 mod suspend;
 mod tag_mask;
 mod tag_mon;

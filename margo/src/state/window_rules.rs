@@ -118,13 +118,19 @@ impl MargoState {
         }
 
         let tagset = self.monitors[mon_idx].current_tagset();
-        let candidate = self
-            .clients
-            .iter()
-            .enumerate()
-            .filter(|(_, c)| c.is_visible_on(mon_idx, tagset))
-            .max_by_key(|(_, c)| c.last_focus_serial)
-            .map(|(idx, _)| idx);
+        // A sticky (global) window is visible on every tag and usually the
+        // most recently focused one, so it would take focus on every tag
+        // switch. Prefer the tag's own windows; fall back to a sticky one
+        // only when the tag has nothing else.
+        let most_recent = |global: bool| {
+            self.clients
+                .iter()
+                .enumerate()
+                .filter(|(_, c)| c.is_global == global && c.is_visible_on(mon_idx, tagset))
+                .max_by_key(|(_, c)| c.last_focus_serial)
+                .map(|(idx, _)| idx)
+        };
+        let candidate = most_recent(false).or_else(|| most_recent(true));
 
         if let Some(idx) = candidate {
             self.monitors[mon_idx].selected = Some(idx);
