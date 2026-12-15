@@ -39,6 +39,8 @@ mod cursor_settings;
 mod date_time_settings;
 mod default_apps_settings;
 mod discord_settings;
+mod display_profiles;
+mod display_profiles_watch;
 mod display_settings;
 mod dock_settings;
 mod downloads_settings;
@@ -132,6 +134,7 @@ mod window_rules_settings;
 mod window_switcher_settings;
 mod world_clock_settings;
 
+pub use display_profiles_watch::display_outputs_changed;
 pub use settings::{
     SettingsWindowCommandOutput, SettingsWindowInit, SettingsWindowInput, SettingsWindowModel,
     SettingsWindowOutput,

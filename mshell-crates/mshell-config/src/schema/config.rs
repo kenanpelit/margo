@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 mod bars;
 mod crashes;
+mod display;
 mod dock;
 mod downloads;
 mod drive_health;
@@ -38,6 +39,7 @@ mod time;
 mod valent;
 pub use bars::*;
 pub use crashes::*;
+pub use display::*;
 pub use dock::*;
 pub use downloads::*;
 pub use drive_health::*;
@@ -112,6 +114,8 @@ pub struct Config {
     pub sleep_timer: SleepTimerConfig,
     /// Storage menu / pill and the low-space warning.
     pub storage: StorageConfig,
+    /// Saved monitor layouts per set of connected outputs.
+    pub display_profiles: DisplayProfilesConfig,
 }
 
 /// Transient state-change toasts — a small opaque corner card that auto-

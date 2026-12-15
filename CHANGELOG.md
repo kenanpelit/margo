@@ -42,6 +42,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   - Alarm Clock: `alarm.upcoming_minutes` pops a quiet “Upcoming alarm”
     notification that many minutes before an alarm (0 = off, the
     default).
+- Ports from community-plugins, round 2 (folded into existing surfaces):
+  - Settings → Monitors → **Display profiles** (display-profiles +
+    display-manager): one saved layout (on/off, mode, refresh, position,
+    rotation, scale, adaptive sync) per *set* of connected monitors, keyed
+    by make/model/serial so a different port still matches. Keep changes
+    saves it; it is put back automatically on hotplug, docking and login
+    (`display_profiles.auto_restore`, default on). A monitor never seen
+    before can get its native resolution at the highest refresh rate and a
+    scale from its pixel density (`display_profiles.auto_configure_new`,
+    default off). Saved layouts live in
+    `$XDG_DATA_HOME/mshell/display-profiles.json`; Preview saved applies
+    one with the keep-or-revert countdown, which now has a draining bar
+    and “Keep changes” / “Revert now” buttons.
 
 ### Changed
 

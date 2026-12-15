@@ -14,6 +14,10 @@
 //! The pure parts (parsing, placement, argument + rule generation, the
 //! countdown) live in [`crate::monitors_arrange`]. Saved rules are listed
 //! below with a Remove button, as before.
+//!
+//! **Display profiles** (`profiles.rs`, pure half in
+//! [`crate::display_profiles`]): Keep also remembers the layout for the
+//! connected set of monitors, which the hotplug watcher restores.
 
 use crate::compositor_conf::{read_block, write_block};
 use crate::monitors_arrange::{
@@ -23,6 +27,9 @@ use crate::monitors_arrange::{
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::time::Duration;
+
+mod profiles;
+use profiles::rebuild_profiles;
 
 /// Editor canvas size (matches Layout → Arrange monitors).
 const CANVAS_W: f64 = 470.0;
@@ -47,6 +54,13 @@ pub(crate) enum MonitorsInput {
     /// Countdown second for apply generation `.0`.
     Tick(u64),
     Remove(usize),
+    /// Remember the live layout for the connected set of monitors.
+    SaveProfile,
+    /// Load this setup's saved layout into the editor and preview it.
+    LoadProfile,
+    ForgetProfile(String),
+    SetAutoRestore(bool),
+    SetAutoConfigure(bool),
 }
 
 #[derive(Debug)]
@@ -78,6 +92,9 @@ pub(crate) struct MonitorsModel {
     canvas: gtk::Fixed,
     controls: gtk::ListBox,
     list_box: gtk::ListBox,
+    profiles_box: gtk::ListBox,
+    auto_restore: bool,
+    auto_configure_new: bool,
 }
 
 impl MonitorsModel {
@@ -97,9 +114,16 @@ impl MonitorsModel {
 
     fn confirm_text(&self) -> String {
         match self.flow.seconds_left() {
-            Some(s) => format!("Keep these display settings? Reverting in {s} s."),
+            Some(s) => format!("Keep these display settings? Reverting in {s} s…"),
             None => String::new(),
         }
+    }
+
+    /// Fraction of the keep-or-revert window still left (1 → 0).
+    fn confirm_fraction(&self) -> f64 {
+        self.flow
+            .seconds_left()
+            .map_or(0.0, |s| f64::from(s) / f64::from(CONFIRM_SECS))
     }
 
     fn status_text(&self) -> String {
@@ -539,28 +563,39 @@ impl Component for MonitorsModel {
 
                 // Confirm bar: shown while an applied arrangement counts down.
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 6,
                     #[watch]
                     set_visible: model.flow.seconds_left().is_some(),
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 8,
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_hexpand: true,
+                            set_halign: gtk::Align::Start,
+                            set_xalign: 0.0,
+                            set_wrap: true,
+                            #[watch]
+                            set_label: &model.confirm_text(),
+                        },
+                        gtk::Button {
+                            add_css_class: "ok-button-primary",
+                            set_label: "Keep changes",
+                            set_tooltip_text: Some("Keep, save as monitor rules and remember this layout for this set of monitors."),
+                            connect_clicked[sender] => move |_| sender.input(MonitorsInput::Keep),
+                        },
+                        gtk::Button {
+                            add_css_class: "ok-button-surface",
+                            set_label: "Revert now",
+                            connect_clicked[sender] => move |_| sender.input(MonitorsInput::Revert),
+                        },
+                    },
+                    // Drains over the 15 s window; empty = reverting.
+                    gtk::ProgressBar {
                         set_hexpand: true,
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        set_wrap: true,
                         #[watch]
-                        set_label: &model.confirm_text(),
-                    },
-                    gtk::Button {
-                        add_css_class: "ok-button-primary",
-                        set_label: "Keep",
-                        connect_clicked[sender] => move |_| sender.input(MonitorsInput::Keep),
-                    },
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Revert",
-                        connect_clicked[sender] => move |_| sender.input(MonitorsInput::Revert),
+                        set_fraction: model.confirm_fraction(),
                     },
                 },
 
@@ -588,6 +623,21 @@ impl Component for MonitorsModel {
                     },
                 },
 
+                gtk::Label { add_css_class: "label-large-bold", set_label: "Display profiles", set_halign: gtk::Align::Start, set_margin_top: 8 },
+                gtk::Label {
+                    add_css_class: "label-small",
+                    set_label: "One saved layout per set of connected monitors (matched by make, model and serial, so a different port still matches). Keep changes saves it too.",
+                    set_halign: gtk::Align::Start,
+                    set_xalign: 0.0,
+                    set_wrap: true,
+                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                },
+                #[local_ref]
+                profiles_box -> gtk::ListBox {
+                    add_css_class: "boxed-list",
+                    set_selection_mode: gtk::SelectionMode::None,
+                },
+
                 gtk::Label { add_css_class: "label-large-bold", set_label: "Saved monitor rules", set_halign: gtk::Align::Start, set_margin_top: 8 },
 
                 #[local_ref]
@@ -604,7 +654,7 @@ impl Component for MonitorsModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let model = MonitorsModel {
+        let mut model = MonitorsModel {
             live: Vec::new(),
             heads: Vec::new(),
             selected: None,
@@ -616,12 +666,26 @@ impl Component for MonitorsModel {
             canvas: gtk::Fixed::new(),
             controls: gtk::ListBox::new(),
             list_box: gtk::ListBox::new(),
+            profiles_box: gtk::ListBox::new(),
+            auto_restore: true,
+            auto_configure_new: false,
         };
+        {
+            use mshell_config::config_manager::config_manager;
+            use mshell_config::schema::config::ConfigStoreFields;
+            use reactive_graph::traits::GetUntracked;
+            let c = config_manager().config().display_profiles().get_untracked();
+            model.auto_restore = c.auto_restore;
+            model.auto_configure_new = c.auto_configure_new;
+        }
+        crate::display_profiles::store().ensure_loaded();
         let canvas = model.canvas.clone();
         let controls = model.controls.clone();
         let list_box = model.list_box.clone();
+        let profiles_box = model.profiles_box.clone();
         let widgets = view_output!();
         rebuild_list(&model, &sender);
+        rebuild_profiles(&model, &sender);
         spawn_load(&sender);
         let _ = root;
         ComponentParts { model, widgets }
@@ -733,6 +797,36 @@ impl Component for MonitorsModel {
                 }
                 redraw = false;
             }
+            MonitorsInput::SaveProfile => {
+                self.status = Some(
+                    self.save_profile()
+                        .map(|()| "Layout saved for this set of monitors.".into()),
+                );
+                rebuild_profiles(self, &sender);
+                redraw = false;
+            }
+            MonitorsInput::LoadProfile => {
+                if self.load_profile() {
+                    if self.dirty() {
+                        sender.input(MonitorsInput::Apply);
+                    } else {
+                        self.status = Some(Ok("The saved layout is already live.".into()));
+                    }
+                }
+            }
+            MonitorsInput::ForgetProfile(key) => {
+                self.forget_profile(&key);
+                rebuild_profiles(self, &sender);
+                redraw = false;
+            }
+            MonitorsInput::SetAutoRestore(on) => {
+                self.set_auto_restore(on);
+                redraw = false;
+            }
+            MonitorsInput::SetAutoConfigure(on) => {
+                self.set_auto_configure(on);
+                redraw = false;
+            }
         }
         if redraw {
             rebuild_canvas(self, &sender);
@@ -788,6 +882,7 @@ impl Component for MonitorsModel {
         }
         rebuild_canvas(self, &sender);
         rebuild_controls(self, &sender);
+        rebuild_profiles(self, &sender);
     }
 }
 
@@ -800,7 +895,15 @@ impl MonitorsModel {
                 self.rules = merge_rules(&read_block("monitorrule"), &heads);
                 write_block("monitorrule", &self.rules);
                 rebuild_list(self, sender);
-                self.status = Some(Ok("Kept and saved as monitor rules.".into()));
+                self.live = heads;
+                self.status = Some(match self.save_profile() {
+                    Ok(()) => Ok(
+                        "Kept, saved as monitor rules and remembered for this set of monitors."
+                            .into(),
+                    ),
+                    Err(e) => Err(e),
+                });
+                rebuild_profiles(self, sender);
             }
             ConfirmAction::Revert(heads) => {
                 self.status = Some(Ok("Reverting…".into()));

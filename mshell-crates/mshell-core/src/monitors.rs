@@ -55,6 +55,9 @@ pub(crate) fn sync_monitors(
         .collect();
     let plan = plan_sync(&groups, &current);
 
+    // Restore the saved layout for this set of outputs (worker thread).
+    mshell_settings::display_outputs_changed();
+
     info!(remove = ?plan.remove, add = ?plan.add.iter().map(|(c, _)| c).collect::<Vec<_>>(), "Syncing window groups to monitors");
     for connector in plan.remove {
         sender.input(ShellInput::RemoveWindowGroup(connector));

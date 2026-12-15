@@ -63,7 +63,7 @@ qalc                        libqalculate               calculator units / curren
 smartctl                    smartmontools              drive health in the CPU dashboard
 efibootmgr                  efibootmgr                 session menu "Reboot into…" (UEFI BootNext); mdots boot facts
 iw                          iw                         Wi-Fi hotspot
-wlr-randr                   wlr-randr                  mlayout monitor apply / capture
+wlr-randr                   wlr-randr                  mlayout monitor apply / capture, Settings → Monitors, display profiles
 wpctl                       wireplumber                launcher audio provider
 xdg-open                    xdg-utils                  opening URLs and files
 xdg-mime                    xdg-utils                  default-application lookup

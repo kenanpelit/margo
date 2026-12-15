@@ -72,6 +72,14 @@ pub(crate) struct Head {
     pub transform: usize,
     pub scale: f64,
     pub adaptive_sync: bool,
+    /// EDID identity as wlr-randr reports it (`Unknown` when the output
+    /// does not say). Read-only: the display profiles key on it.
+    pub make: String,
+    pub model: String,
+    pub serial: String,
+    /// Physical size in millimetres, `(0, 0)` when unknown (TVs,
+    /// projectors). Feeds the DPI-based default scale.
+    pub phys_mm: (i32, i32),
 }
 
 impl Head {
@@ -182,7 +190,22 @@ fn parse_head(v: &Value) -> Option<Head> {
             .get("adaptive_sync")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        make: str_field(v, "make"),
+        model: str_field(v, "model"),
+        serial: str_field(v, "serial"),
+        phys_mm: (
+            v["physical_size"]["width"].as_i64().unwrap_or(0) as i32,
+            v["physical_size"]["height"].as_i64().unwrap_or(0) as i32,
+        ),
     })
+}
+
+fn str_field(v: &Value, key: &str) -> String {
+    v.get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .trim()
+        .to_string()
 }
 
 /// Which side of the anchor output a moved output goes.
