@@ -160,6 +160,7 @@ fn matches_filter(b: &Keybind, needle: &str) -> bool {
         return true;
     }
     b.desc.to_ascii_lowercase().contains(needle)
+        || b.search.contains(needle)
         || b.key.to_ascii_lowercase().contains(needle)
         || b.mods
             .iter()

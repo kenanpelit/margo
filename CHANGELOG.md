@@ -5,6 +5,33 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Keybinds cheatsheet (Super+F1): touchpad **gestures** get their own
+  "Gestures" section ("3-finger ←", "4-finger ↗", "2-finger pinch in", with
+  their modifiers), and the search box also matches what a bind runs, so a
+  described bind is still found by its command (`snap`, `mshellctl`).
+- Undescribed binds now say what they do: tag binds name the tag
+  ("Go to tag 3", "Move window to tag 2" instead of a bitmask), summon and
+  named-scratchpad binds show what they launch ("Raise or launch
+  start-spotify"), and other actions keep their plain arguments
+  ("Focusdir left", "Movewin -40 0").
+- The shipped `default-binds.conf` / `default-config.conf` describe their
+  less obvious binds and every touchpad gesture with `#"…"` comments, and
+  video players (mpv, VLC, Celluloid) stay fully opaque when unfocused.
+
+### Fixed
+
+- A sticky window (`sticky_window`) no longer takes focus on every tag
+  switch: the tag's own most recent window is focused, and the sticky one
+  only on a tag that has nothing else.
+- Keybinds cheatsheet: `bindn` binds (and `bindsn`, `bindln`, …) were left
+  out entirely — most of a typical config, including every mpv bind. The
+  bind-flag check is now margo's own `is_bind_key`, so the list matches what
+  margo loads.
+
 ## [5.8.0] – 2026-12-15
 
 **Instant tag switching (`no_animation`), display profiles per monitor set

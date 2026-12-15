@@ -13,6 +13,10 @@
 //! A key combo bound more than once (in the same `keymode`) is listed
 //! once, as the bind margo actually runs: margo takes the first bind that
 //! matches a key press, so later duplicates are dead ([`load_sections_from`]).
+//!
+//! Every bind flavour margo loads is listed (`bind`, `bindn`, `bindsl`, …,
+//! judged by margo's own [`margo_config::is_bind_key`] so a new flag can't
+//! drop binds again), plus touchpad `gesturebind`s under "Gestures".
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -27,6 +31,9 @@ pub(crate) struct Keybind {
     pub key: String,
     /// Human description.
     pub desc: String,
+    /// What the bind runs (`action args`), lower-cased: the filter also
+    /// matches it, so a described bind is still found by its command.
+    pub search: String,
     /// Canonical modifiers + the raw key, case-folded: two binds with the
     /// same combo are the same key press to margo (`SUPER,Return` and
     /// `super,return`).
@@ -46,6 +53,7 @@ const CATEGORIES: &[&str] = &[
     "Windows",
     "Workspaces",
     "Layout",
+    "Gestures",
     "Scratchpad",
     "Media",
     "Shell",
@@ -173,29 +181,23 @@ fn read_keymode(line: &str) -> Option<String> {
     Some(strip_inline_comment(value).trim().to_string())
 }
 
-/// Parse one `bind = …` line → (category, Keybind). `None` for
-/// non-bind lines.
+/// Parse one `bind = …` / `gesturebind = …` line → (category, Keybind).
+/// `None` for other lines.
 fn parse_bind(line: &str) -> Option<(&'static str, Keybind)> {
-    let t = line.trim();
-    // `bind` plus margo's flag suffixes (`bindr`, `bindl`, `bindsp`, …).
-    let rest = t.strip_prefix("bind")?;
-    let flags_end = rest
-        .find(|c: char| !c.is_ascii_alphabetic())
-        .unwrap_or(rest.len());
-    let (flags, rest) = rest.split_at(flags_end);
-    // Only the flags margo's parser accepts (`is_bind_key`: s/l/r/p/c).
-    // Hyprland's `binde`/`bindm` are not margo binds — margo skips them, so
-    // the cheatsheet must not list them.
-    if !flags
-        .chars()
-        .all(|c| matches!(c, 's' | 'l' | 'r' | 'p' | 'c'))
-    {
+    let (key, body) = line.trim().split_once('=')?;
+    let key = key.trim();
+    if key == "gesturebind" {
+        return parse_gesturebind(body.trim());
+    }
+    // `bind` plus margo's flag suffixes (`bindn`, `bindr`, `bindsl`, …), as
+    // margo's parser decides. Hyprland's `binde`/`bindm` are not margo binds
+    // — margo skips them, so the cheatsheet must not list them.
+    if !margo_config::is_bind_key(key) {
         return None;
     }
-    let body = rest.trim_start().strip_prefix('=')?.trim();
 
     // Split off a trailing description comment.
-    let (body, desc_comment) = split_comment(body);
+    let (body, desc_comment) = split_comment(body.trim());
 
     let mut parts = body.splitn(3, ',');
     let mod_part = parts.next()?.trim();
@@ -208,25 +210,62 @@ fn parse_bind(line: &str) -> Option<(&'static str, Keybind)> {
 
     let mods = parse_mods(mod_part)?;
     let key = format_key(key_raw);
+    let combo = format!("{}+{}", mods.join("+"), key_raw.to_lowercase());
+    Some(finish(mods, key, combo, action_rest, desc_comment))
+}
 
-    // action_rest = "ACTION,ARG1,ARG2,…"
+/// `gesturebind = MODS,MOTION,FINGERS,ACTION,ARGS` (margo's
+/// `parse_gesturebind`): shown as "3-finger ←" with its modifiers.
+fn parse_gesturebind(body: &str) -> Option<(&'static str, Keybind)> {
+    let (body, desc_comment) = split_comment(body);
+    let mut parts = body.splitn(4, ',');
+    let mod_part = parts.next()?.trim();
+    let motion = parts.next()?.trim().to_ascii_lowercase().replace('-', "_");
+    let fingers: u32 = parts.next()?.trim().parse().ok()?;
+    let action_rest = parts.next()?.trim();
+    let mods = parse_mods(mod_part)?;
+    let glyph = match motion.as_str() {
+        "up" => "↑",
+        "down" => "↓",
+        "left" => "←",
+        "right" => "→",
+        "up_left" | "upleft" => "↖",
+        "up_right" | "upright" => "↗",
+        "down_left" | "downleft" => "↙",
+        "down_right" | "downright" => "↘",
+        "in" | "inward" | "pinch_in" => "pinch in",
+        "out" | "outward" | "pinch_out" => "pinch out",
+        other => other,
+    };
+    let key = format!("{fingers}-finger {glyph}");
+    let combo = format!("gesture:{}+{motion}+{fingers}", mods.join("+"));
+    let (_, kb) = finish(mods, key, combo, action_rest, desc_comment);
+    Some(("Gestures", kb))
+}
+
+/// Build the Keybind from its parsed trigger and `ACTION,ARGS` tail.
+fn finish(
+    mods: Vec<&'static str>,
+    key: String,
+    combo: String,
+    action_rest: &str,
+    desc_comment: Option<String>,
+) -> (&'static str, Keybind) {
     let mut ar = action_rest.splitn(2, ',');
     let action = ar.next().unwrap_or("").trim();
     let args = ar.next().unwrap_or("").trim();
-
     let desc = desc_comment.unwrap_or_else(|| humanise(action, args));
-    let cat = categorise(action, args);
-
-    let combo = format!("{}+{}", mods.join("+"), key_raw.to_lowercase());
-    Some((
-        cat,
+    let search = format!("{action} {args}").to_lowercase();
+    (
+        categorise(action, args),
         Keybind {
             mods,
             key,
             desc,
+            search,
             combo,
         },
-    ))
+    )
 }
 
 /// Pull a trailing `#"quoted"` or ` # plain` comment off a bind body.
@@ -420,14 +459,38 @@ fn format_key(key: &str) -> String {
 /// Humanise an action+args when there's no comment.
 fn humanise(action: &str, args: &str) -> String {
     match action {
-        "spawn" | "exec" => launched_command(args)
-            .split_whitespace()
-            .take(4)
-            .collect::<Vec<_>>()
-            .join(" "),
+        "spawn" | "exec" => first_words(launched_command(args), 4),
         "" => "—".to_string(),
         other => {
-            // dispatch action name → "Title Case".
+            let lower = other.to_ascii_lowercase();
+            // Raise-or-launch binds: what they launch is the useful part.
+            let launch_title = match lower.as_str() {
+                "summon" => Some("Raise or launch"),
+                "toggle_named_scratchpad" => Some("Scratchpad"),
+                _ => None,
+            };
+            if let Some(title) = launch_title
+                && let Some(cmd) = args.splitn(3, ',').nth(2)
+                && !launched_command(cmd).is_empty()
+            {
+                return format!("{title} {}", first_words(launched_command(cmd), 4));
+            }
+            // Tag actions take a bitmask: name the tag(s) instead.
+            let tag_title = match lower.as_str() {
+                "view" => Some("Go to tag"),
+                "tag" => Some("Move window to tag"),
+                "tagview" => Some("Move window and go to tag"),
+                "toggleview" => Some("Toggle tag view"),
+                "toggletag" => Some("Toggle window on tag"),
+                _ => None,
+            };
+            if let Some(title) = tag_title
+                && let Some(tags) = args.split(',').next().and_then(tag_names)
+            {
+                return format!("{title} {tags}");
+            }
+            // dispatch action name → "Title Case", plus its plain arguments
+            // ("Focusdir left"); regex filters and long values are left out.
             let words: Vec<String> = other
                 .split(['_', '-'])
                 .filter(|w| !w.is_empty())
@@ -439,9 +502,39 @@ fn humanise(action: &str, args: &str) -> String {
                     }
                 })
                 .collect();
-            words.join(" ")
+            let shown: Vec<&str> = args
+                .split(',')
+                .map(str::trim)
+                .filter(|a| !a.is_empty() && !a.starts_with('^') && a.len() <= 24)
+                .take(2)
+                .collect();
+            let mut out = words.join(" ");
+            if !shown.is_empty() {
+                out.push(' ');
+                out.push_str(&shown.join(" "));
+            }
+            out
         }
     }
+}
+
+/// The first `n` words of a command.
+fn first_words(cmd: &str, n: usize) -> String {
+    cmd.split_whitespace().take(n).collect::<Vec<_>>().join(" ")
+}
+
+/// A tag bitmask as 1-based tag numbers (`4` → `3`, `5` → `1+3`); all of
+/// the low 9 bits set → `all`. `None` for a non-number or an empty mask.
+fn tag_names(mask: &str) -> Option<String> {
+    let mask: u64 = mask.trim().parse().ok()?;
+    if mask & 0x1ff == 0x1ff {
+        return Some("all".to_string());
+    }
+    let tags: Vec<String> = (0..32u32)
+        .filter(|i| mask & (1u64 << i) != 0)
+        .map(|i| (i + 1).to_string())
+        .collect();
+    (!tags.is_empty()).then(|| tags.join("+"))
 }
 
 /// The command a `spawn` bind launches, without a `uwsm app` launcher
@@ -493,13 +586,30 @@ fn categorise(action: &str, args: &str) -> &'static str {
                 "Launch"
             }
         }
-        "view" | "tag" | "toggleview" | "toggletag" | "viewall" | "focusstack" | "focusmon"
-        | "tagmon" => "Workspaces",
+        "view" | "tag" | "toggleview" | "toggletag" | "tagview" | "viewall" | "focusstack"
+        | "focusmon" | "tagmon" | "viewtoleft" | "viewtoright" | "tagtoleft" | "tagtoright"
+        | "mru_next" | "mru_prev" | "toggle_overview" | "overview_activate" => "Workspaces",
         "setlayout" | "cyclelayout" | "incnmaster" | "setmfact" | "incgaps" | "togglegaps"
         | "decgaps" => "Layout",
-        "killclient" | "togglefloating" | "togglefullscreen" | "fullscreen" | "movewindow"
-        | "resizewindow" | "zoom" | "swap" | "movestack" | "togglealwaysontop" | "summon"
-        | "unscratchpad" => "Windows",
+        "killclient"
+        | "togglefloating"
+        | "togglefullscreen"
+        | "fullscreen"
+        | "movewindow"
+        | "resizewindow"
+        | "zoom"
+        | "swap"
+        | "movestack"
+        | "togglealwaysontop"
+        | "summon"
+        | "unscratchpad"
+        | "focusdir"
+        | "exchange_client"
+        | "movewin"
+        | "resizewin"
+        | "togglefullscreen_exclusive"
+        | "sticky_window"
+        | "focus_window_or_workspace" => "Windows",
         _ => "General",
     }
 }
@@ -970,5 +1080,103 @@ mod tests {
             .map(|b| b.mods.clone())
             .collect();
         assert_eq!(ours, margo);
+    }
+
+    #[test]
+    fn bindn_and_every_margo_flag_are_listed() {
+        // `bindn` (pass the key through) was missing from the cheatsheet
+        // while margo loaded it: the flag check is margo's own now.
+        for ok in ["bindn", "bindsn", "bindln"] {
+            assert!(
+                parse_bind(&format!("{ok} = SUPER,q,killclient")).is_some(),
+                "{ok}"
+            );
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let conf = dir.path().join("config.conf");
+        std::fs::write(
+            &conf,
+            "bindn = alt,u,spawn,mshellctl play toggle\nbindsn = SUPER,q,killclient\n",
+        )
+        .unwrap();
+        let ours = all_binds(&load_sections_from(&conf)).len();
+        assert_eq!(ours, 2);
+        assert_eq!(ours, margo_bind_count(&conf, dir.path()));
+    }
+
+    #[test]
+    fn gesturebinds_are_listed_like_margo_loads_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let conf = dir.path().join("config.conf");
+        std::fs::write(
+            &conf,
+            "gesturebind = NONE,left,3,focusdir,left\n\
+             gesturebind = super,up_right,4,focusmon,right #\"Next monitor\"\n\
+             gesturebind = NONE,pinch-in,2,toggle_overview\n\
+             gesturebind = NONE,left,3,killclient\n",
+        )
+        .unwrap();
+        let sections = load_sections_from(&conf);
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].title, "Gestures");
+        let g = &sections[0].binds;
+        // The second NONE+left+3 is a duplicate margo never reaches.
+        assert_eq!(g.len(), 3, "{g:#?}");
+        assert_eq!(g[0].key, "3-finger ←");
+        assert_eq!(g[0].desc, "Focusdir left");
+        assert_eq!(g[1].key, "4-finger ↗");
+        assert_eq!(g[1].mods, ["Super"]);
+        assert_eq!(g[1].desc, "Next monitor");
+        assert_eq!(g[2].key, "2-finger pinch in");
+        let margo = margo_config::parse_config(Some(&conf))
+            .unwrap()
+            .gesture_bindings
+            .len();
+        assert_eq!(margo, 4);
+    }
+
+    #[test]
+    fn undescribed_binds_say_what_they_do() {
+        assert_eq!(bind("bindn = alt,1,view,4").desc, "Go to tag 3");
+        assert_eq!(bind("bind = super,0,view,4294967295").desc, "Go to tag all");
+        assert_eq!(
+            bind("bind = super+shift,2,tag,2").desc,
+            "Move window to tag 2"
+        );
+        assert_eq!(
+            bind("bind = super,5,toggleview,5").desc,
+            "Toggle tag view 1+3"
+        );
+        assert_eq!(
+            bind("bind = super,1,view,1,no_animation").desc,
+            "Go to tag 1"
+        );
+        assert_eq!(
+            bind("bindn = alt,1,summon,^(Kenp|kenp)$,none,uwsm app -a Kenp -- start-chrome-kenp")
+                .desc,
+            "Raise or launch start-chrome-kenp"
+        );
+        assert_eq!(
+            bind("bindn = super+alt,v,toggle_named_scratchpad,^clipse$,none,kitty --class clipse -e clipse")
+                .desc,
+            "Scratchpad kitty --class clipse -e"
+        );
+        assert_eq!(bind("bind = super,h,focusdir,left").desc, "Focusdir left");
+        assert_eq!(
+            bind("bind = super+ctrl,h,movewin,-40,0").desc,
+            "Movewin -40 0"
+        );
+        // Regex filters stay out of the text.
+        assert_eq!(
+            bind("bind = super,u,sendkey,ctrl+Tab,^(firefox|zen)$").desc,
+            "Sendkey ctrl+Tab"
+        );
+    }
+
+    #[test]
+    fn the_filter_text_includes_the_command() {
+        let kb = bind(r#"bindn = alt+shift,y,spawn,mshellctl play snap #"mpv: next corner""#);
+        assert_eq!(kb.desc, "mpv: next corner");
+        assert!(kb.search.contains("mshellctl play snap"));
     }
 }
