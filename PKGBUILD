@@ -172,6 +172,7 @@ optdepends=(
   "topgrade: alternative system-update backend (AUR)"
   # Launcher providers
   "fd: launcher file search"
+  "ripgrep: launcher content search (fc; grep otherwise)"
   "plocate: launcher file search from the locate index"
   "pass: launcher password-store provider"
   "playerctl: launcher media provider + media keys on the lock screen"

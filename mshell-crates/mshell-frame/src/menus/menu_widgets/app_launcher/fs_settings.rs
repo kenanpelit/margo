@@ -6,7 +6,8 @@ use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
     ConfigStoreFields, FileSearch, FileSearchScope, FileSearchStoreFields, LauncherStoreFields,
 };
-use mshell_launcher::providers::file_search::{FsSettings, SearchScope};
+use mshell_launcher::providers::file_search::scope::expanded_folders;
+use mshell_launcher::providers::file_search::{ContentSettings, FsSettings, SearchScope};
 use reactive_graph::traits::GetUntracked;
 
 fn to_launcher(scope: FileSearchScope) -> SearchScope {
@@ -35,12 +36,38 @@ pub(super) fn read() -> FsSettings {
     }
 }
 
-/// Write `s` to `launcher.file_search`.
+/// Write `s` to `launcher.file_search` (the other keys are kept).
 pub(super) fn save(s: FsSettings) {
-    let value = FileSearch {
-        scope: to_config(s.scope),
-        folders: s.folders,
-        include_usb: s.include_usb,
-    };
-    config_manager().update_config(move |c| c.launcher.file_search = value);
+    config_manager().update_config(move |c| {
+        let fs: &mut FileSearch = &mut c.launcher.file_search;
+        fs.scope = to_config(s.scope);
+        fs.folders = s.folders;
+        fs.include_usb = s.include_usb;
+    });
+}
+
+/// The `fc` content search's folders and editor: home, plus the extra
+/// folders in Home + folders mode. Whole-system mode still searches home
+/// (grepping all of `/` is not a launcher query).
+pub(super) fn content() -> ContentSettings {
+    let s = read();
+    let home = margo_fs::xdg::home().unwrap_or_else(|| "/".into());
+    let mut roots = vec![home.clone()];
+    if s.scope == SearchScope::HomeAndFolders {
+        roots.extend(
+            expanded_folders(&s.folders, &home.to_string_lossy())
+                .into_iter()
+                .map(std::path::PathBuf::from),
+        );
+    }
+    roots.dedup();
+    ContentSettings {
+        roots,
+        editor: config_manager()
+            .config()
+            .launcher()
+            .file_search()
+            .content_editor()
+            .get_untracked(),
+    }
 }

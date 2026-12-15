@@ -56,6 +56,10 @@ pub struct FileSearch {
     /// Also search the mounted USB / removable disks. They are walked
     /// only on an explicit "Rebuild search index", never on plug-in.
     pub include_usb: bool,
+    /// Editor the `fc` content search opens a match in, at its line
+    /// (`nvim`, `hx`, `code`, …). Empty: `$VISUAL` / `$EDITOR`, else the
+    /// first of nvim / vim / hx / nano / code installed.
+    pub content_editor: String,
 }
 
 /// Which roots the launcher's `fs` file search indexes.

@@ -52,6 +52,8 @@ pub(crate) enum LauncherSettingsInput {
     SetPassStorePath(String),
     /// Set `config.launcher.nvim_projects_dir` (blank = sessions only).
     SetNvimProjectsDir(String),
+    /// Set `launcher.file_search.content_editor` (blank = auto).
+    SetContentEditor(String),
     /// Append a `Name|url` favourite (validated first).
     WebSiteAdd(String),
     /// Remove the favourite at this index.
@@ -538,6 +540,40 @@ impl Component for LauncherSettingsModel {
                             connect_active_notify[sender] => move |sw| {
                                 sender.input(LauncherSettingsInput::FsUsbToggled(sw.is_active()));
                             } @fs_usb_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_widget_name: "setting:/launcher/file_search/content_editor",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Content search editor",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_label: "`fc <text>` searches inside the files of these folders; Enter opens a match in this editor at its line (nvim, hx, nano… in your terminal; code, zed… in a window). Blank: $VISUAL / $EDITOR, else the first installed of nvim, vim, hx, nano, code.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+                        #[name = "fs_editor_entry"]
+                        gtk::Entry {
+                            set_valign: gtk::Align::Center,
+                            set_placeholder_text: Some("auto"),
+                            set_max_width_chars: 12,
+                            connect_changed[sender] => move |e| {
+                                sender.input(LauncherSettingsInput::SetContentEditor(e.text().to_string()));
+                            },
                         },
                     },
                 },
@@ -1040,6 +1076,9 @@ impl Component for LauncherSettingsModel {
                 .get_untracked(),
         );
 
+        widgets
+            .fs_editor_entry
+            .set_text(&model.file_search.content_editor);
         widgets.nvim_projects_entry.set_text(
             &config_manager()
                 .config()
@@ -1089,6 +1128,14 @@ impl Component for LauncherSettingsModel {
                 config_manager().update_config(move |config| {
                     config.pass.store_path = path;
                 });
+            }
+            LauncherSettingsInput::SetContentEditor(editor) => {
+                let editor = editor.trim().to_string();
+                if self.file_search.content_editor != editor {
+                    self.file_search.content_editor = editor.clone();
+                    config_manager()
+                        .update_config(move |c| c.launcher.file_search.content_editor = editor);
+                }
             }
             LauncherSettingsInput::SetNvimProjectsDir(path) => {
                 let path = path.trim().to_string();

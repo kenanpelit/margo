@@ -38,6 +38,7 @@
 //! A filename match outranks a match that only hits the parent folders,
 //! and opened paths get the usual frecency boost.
 
+pub mod content;
 pub mod index;
 pub mod mounts;
 pub mod scope;
@@ -51,6 +52,7 @@ use crate::{
     provider::{Provider, RefreshNotifier},
     scoring::make_matcher,
 };
+pub use content::{ContentSearchProvider, ContentSettings};
 pub use index::{Backend, Entry, Index, choose_backend};
 use index::{BuildSpec, Cancel, MAX_INDEX, MAX_INDEX_SYSTEM, build_index};
 use margo_fs::path::on_path as command_exists;

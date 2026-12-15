@@ -29,7 +29,7 @@ zbarimg                     zbar                       screenshot-region QR deco
 qrencode                    qrencode                   QR codes to share text / Wi-Fi with a phone (QR menu, Network menu)
 ssh                         openssh                    SSH Sessions menu port forwards (ssh -L)
 gpu-screen-recorder         gpu-screen-recorder        hardware-encoded screen recording
-ffmpeg                      ffmpeg                     webcam overlay in screen recordings (V4L2 capture), audio downloads
+ffmpeg                      ffmpeg                     webcam overlay in screen recordings (V4L2 capture), audio downloads, video-wallpaper theme frame
 v4l2-ctl                    v4l-utils                  webcam overlay: pick a camera node + a 30 fps mode
 swappy                      swappy                     screenshot annotation
 satty                       satty                      screenshot annotation
@@ -54,6 +54,7 @@ bluetoothctl                bluez-utils                Bluetooth launcher provid
 cava                        cava                       audio visualizer pill
 fd                          fd                         launcher file search
 plocate                     plocate                    launcher file search (indexed)
+rg                          ripgrep                    launcher content search (fc; grep otherwise)
 pass                        pass                       launcher password provider
 nvim                        neovim                     launcher Neovim sessions provider
 wtype                       wtype                      launcher typing (pass, case convert)
@@ -99,6 +100,7 @@ lsblk                       -                          base (util-linux)
 setsid                      -                          base (util-linux)
 stdbuf                      -                          base (coreutils)
 timeout                     -                          base (coreutils)
+nice                        -                          base (coreutils)
 tar                         -                          base
 ip                          -                          base (iproute2)
 ss                          -                          base (iproute2)

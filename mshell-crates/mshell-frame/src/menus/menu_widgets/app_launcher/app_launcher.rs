@@ -640,6 +640,12 @@ impl Component for AppLauncherModel {
                 )
                 .with_search_setter(make_search_setter()),
         ));
+        // `fc`: text inside the `fs` folders; editor from Settings.
+        runtime.register(Box::new(
+            mshell_launcher::providers::ContentSearchProvider::new(Box::new(
+                super::fs_settings::content,
+            )),
+        ));
         // Same favicon switch as `web` sites (Settings → Launcher).
         runtime.register(Box::new(WebappProvider::new(|| {
             config_manager()

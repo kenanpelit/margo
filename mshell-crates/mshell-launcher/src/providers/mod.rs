@@ -41,7 +41,7 @@ pub use calculator::CalculatorProvider;
 pub use case_convert::CaseConvertProvider;
 pub use command::CommandProvider;
 pub use emoji::EmojiProvider;
-pub use file_search::FileSearchProvider;
+pub use file_search::{ContentSearchProvider, FileSearchProvider};
 pub use mctl::MctlProvider;
 pub use nvim::NvimProvider;
 pub use pass::PassProvider;
