@@ -191,3 +191,41 @@ $note-colours: (
   font-size: var(--font-sm);
   color: var(--on-surface);
 }
+
+// ── Kanban tab: columns side by side, tonal cards ─────────
+.kanban-board {
+  padding-bottom: var(--space-1);
+}
+.kanban-column {
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container-low);
+}
+.kanban-column-title {
+  font-weight: 600;
+  font-size: var(--font-sm);
+}
+.kanban-card {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-container-high);
+}
+.kanban-card-title {
+  font-size: var(--font-sm);
+}
+.kanban-btn {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 2px;
+  border-radius: var(--radius-xs);
+}
+.kanban-btn.danger image {
+  color: var(--error);
+}
+.kanban-progress {
+  min-height: 4px;
+}
+.kanban-details {
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-container-low);
+}

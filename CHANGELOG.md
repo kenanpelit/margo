@@ -75,6 +75,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     <unit>`; names are checked first (`[A-Za-z0-9@_.:-]`, no `..`, no
     leading `-` / `.`, ≤ 255 bytes, a bare name means `.service`) and
     every call is a fixed argv.
+  - Notes Hub → **Kanban** tab (llkanban): several boards (add / rename /
+    delete, the last one stays), custom columns (add / rename / move /
+    delete — a deleted column's cards move to its left neighbour), cards
+    added from each column's entry, moved up / down and left / right
+    between columns, and a card page with title, Markdown details and
+    subtasks (toggle, add, remove) with a progress bar. Deletes ask once
+    more. Saved in `$XDG_DATA_HOME/mshell/kanban.json` next to
+    `notes.json`, shared by every monitor's menu; card edits save as you
+    type.
 
 ### Changed
 
