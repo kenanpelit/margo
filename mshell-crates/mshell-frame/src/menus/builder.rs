@@ -4,7 +4,9 @@ use crate::menus::menu::{MenuModel, MenuOutput};
 use crate::menus::menu_widgets::agents::agents_menu_widget::{
     AgentsMenuWidgetInit, AgentsMenuWidgetModel,
 };
-use crate::menus::menu_widgets::ai::ai_menu_widget::{AiMenuWidgetInit, AiMenuWidgetModel};
+use crate::menus::menu_widgets::ai::ai_menu_widget::{
+    AiMenuWidgetInit, AiMenuWidgetModel, AiMenuWidgetOutput,
+};
 use crate::menus::menu_widgets::alarm_clock::alarm_clock_menu_widget::{
     AlarmClockMenuWidgetInit, AlarmClockMenuWidgetModel,
 };
@@ -381,7 +383,9 @@ pub fn build_widget(
         MenuWidget::Ai => Box::new(
             AiMenuWidgetModel::builder()
                 .launch(AiMenuWidgetInit {})
-                .detach(),
+                .forward(sender.output_sender(), |msg| match msg {
+                    AiMenuWidgetOutput::CloseMenu => MenuOutput::CloseMenu,
+                }),
         ),
         MenuWidget::NetworkToggle => Box::new(
             NetworkToggleMenuWidgetModel::builder()

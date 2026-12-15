@@ -8,13 +8,23 @@
 //! every monitor's AI menu (so one menu never saves its older copy over
 //! another's), persisted (when enabled) to the state dir by the store's
 //! single writer.
+//!
+//! A "Prompts" header toggle swaps the chat for the prompt library
+//! (`prompts_tab.rs`): Send / Insert land in this composer, Paste copies,
+//! closes the menu and pastes into the window underneath.
 
+use super::prompts_model::wtype_args;
+use super::prompts_tab::{PromptLibraryInput, PromptLibraryModel, PromptLibraryOutput};
 use mshell_ai::{Message, Provider, Role, config};
+use mshell_config::config_manager::config_manager;
 use mshell_config::doc_store::DocStore;
+use mshell_config::schema::config::{ConfigStoreFields, PromptPasteKeys};
+use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::{
-    AdjustmentExt, BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, WidgetExt,
+    AdjustmentExt, BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, ToggleButtonExt,
+    WidgetExt,
 };
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, LazyLock};
@@ -45,6 +55,10 @@ pub(crate) struct AiMenuWidgetModel {
     last_token_render: Option<std::time::Instant>,
     /// History restored from disk yet? (lazy, on first reveal.)
     loaded: bool,
+    /// Chat ↔ prompt library.
+    pages: gtk::Stack,
+    prompts_toggle: gtk::ToggleButton,
+    prompts: Controller<PromptLibraryModel>,
 }
 
 impl std::fmt::Debug for AiMenuWidgetModel {
@@ -64,10 +78,17 @@ pub(crate) enum AiMenuWidgetInput {
     Retry,
     CopyLast,
     ParentRevealChanged(bool),
+    /// Header toggle: show the prompt library (true) or the chat.
+    ShowPrompts(bool),
+    /// From the library.
+    Prompt(PromptLibraryOutput),
 }
 
 #[derive(Debug)]
-pub(crate) enum AiMenuWidgetOutput {}
+pub(crate) enum AiMenuWidgetOutput {
+    /// Close the menu (before pasting into the window underneath).
+    CloseMenu,
+}
 
 pub(crate) struct AiMenuWidgetInit {}
 
@@ -132,6 +153,15 @@ impl Component for AiMenuWidgetModel {
                         set_xalign: 0.0,
                     },
                 },
+                #[name = "prompts_toggle"]
+                gtk::ToggleButton {
+                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_icon_name: "view-list-bullet-symbolic",
+                    set_tooltip_text: Some("Prompt library"),
+                    connect_toggled[sender] => move |b| {
+                        sender.input(AiMenuWidgetInput::ShowPrompts(b.is_active()));
+                    },
+                },
                 gtk::Button {
                     set_css_classes: &["ok-button-surface", "dns-action"],
                     set_icon_name: "edit-copy-symbolic",
@@ -146,59 +176,75 @@ impl Component for AiMenuWidgetModel {
                 },
             },
 
-            // ── Transcript ──────────────────────────────────────
-            #[name = "scroller"]
-            gtk::ScrolledWindow {
-                add_css_class: "ai-transcript",
-                set_vscrollbar_policy: gtk::PolicyType::Automatic,
-                set_hscrollbar_policy: gtk::PolicyType::Never,
+            #[name = "pages"]
+            gtk::Stack {
                 set_vexpand: true,
-                // Small floor only — the menu is fixed-height, so its config
-                // `maximum_height` (Settings → Widgets → AI) governs the real
-                // size and the transcript vexpands to fill it.
-                set_min_content_height: 80,
+                set_vhomogeneous: false,
+                set_hhomogeneous: false,
+                set_transition_type: gtk::StackTransitionType::Crossfade,
 
-                #[name = "messages_box"]
-                gtk::Box {
+                add_named[Some("chat")] = &gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 8,
-                },
-            },
 
-            // ── Composer ────────────────────────────────────────
-            // The prompt is its own full-width single line; the actions sit
-            // on a compact row below, sized like the mode buttons.
-            #[name = "input"]
-            gtk::Entry {
-            add_css_class: mshell_common::autofocus::CLASS,
-                set_hexpand: true,
-                set_placeholder_text: Some("Ask anything… (Enter to send)"),
-                connect_activate => AiMenuWidgetInput::Send,
-            },
+                    // ── Transcript ──────────────────────────────────────
+                    #[name = "scroller"]
+                    gtk::ScrolledWindow {
+                        add_css_class: "ai-transcript",
+                        set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                        set_hscrollbar_policy: gtk::PolicyType::Never,
+                        set_vexpand: true,
+                        // Small floor only — the menu is fixed-height, so its config
+                        // `maximum_height` (Settings → Widgets → AI) governs the real
+                        // size and the transcript vexpands to fill it.
+                        set_min_content_height: 80,
 
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
-                set_homogeneous: true,
+                        #[name = "messages_box"]
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 8,
+                        },
+                    },
 
-                #[name = "send_btn"]
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_label: "Send",
-                    connect_clicked => AiMenuWidgetInput::Send,
+                    // ── Composer ────────────────────────────────────────
+                    // The prompt is its own full-width single line; the actions sit
+                    // on a compact row below, sized like the mode buttons.
+                    #[name = "input"]
+                    gtk::Entry {
+                        add_css_class: mshell_common::autofocus::CLASS,
+                        set_hexpand: true,
+                        set_placeholder_text: Some("Ask anything… (Enter to send)"),
+                        connect_activate => AiMenuWidgetInput::Send,
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 6,
+                        set_homogeneous: true,
+
+                        #[name = "send_btn"]
+                        gtk::Button {
+                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_label: "Send",
+                            connect_clicked => AiMenuWidgetInput::Send,
+                        },
+                        #[name = "stop_btn"]
+                        gtk::Button {
+                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_label: "Stop",
+                            set_visible: false,
+                            connect_clicked => AiMenuWidgetInput::Stop,
+                        },
+                        gtk::Button {
+                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_label: "Retry",
+                            connect_clicked => AiMenuWidgetInput::Retry,
+                        },
+                    },
                 },
-                #[name = "stop_btn"]
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_label: "Stop",
-                    set_visible: false,
-                    connect_clicked => AiMenuWidgetInput::Stop,
-                },
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_label: "Retry",
-                    connect_clicked => AiMenuWidgetInput::Retry,
-                },
+
+                #[local_ref]
+                add_named[Some("prompts")] = &prompts_root -> gtk::Box {},
             },
         }
     }
@@ -209,6 +255,10 @@ impl Component for AiMenuWidgetModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let meta_label_widget = gtk::Label::new(Some(&provider_model_label()));
+        let prompts = PromptLibraryModel::builder()
+            .launch(())
+            .forward(sender.input_sender(), AiMenuWidgetInput::Prompt);
+        let prompts_root = prompts.widget().clone();
         let widgets = view_output!();
         let model = AiMenuWidgetModel {
             messages: Vec::new(),
@@ -224,6 +274,9 @@ impl Component for AiMenuWidgetModel {
             current_ai: None,
             last_token_render: None,
             loaded: false,
+            pages: widgets.pages.clone(),
+            prompts_toggle: widgets.prompts_toggle.clone(),
+            prompts,
         };
         // Register the transcript-font provider on the display (USER priority so
         // it overrides the baked `.ai-bubble-text` rule) and apply the saved font.
@@ -313,6 +366,32 @@ impl Component for AiMenuWidgetModel {
                 self.set_busy(false);
                 self.persist();
             }
+            AiMenuWidgetInput::ShowPrompts(on) => {
+                self.pages
+                    .set_visible_child_name(if on { "prompts" } else { "chat" });
+                if on {
+                    self.prompts.emit(PromptLibraryInput::Shown);
+                } else {
+                    self.input.grab_focus();
+                }
+            }
+            AiMenuWidgetInput::Prompt(out) => match out {
+                PromptLibraryOutput::Insert(text) => {
+                    self.show_chat_with(&text);
+                }
+                PromptLibraryOutput::Send(text) => {
+                    self.show_chat_with(&text);
+                    sender.input(AiMenuWidgetInput::Send);
+                }
+                PromptLibraryOutput::Paste(text) => {
+                    let cfg = config_manager().config().prompt_library().get_untracked();
+                    if cfg.paste_keys != PromptPasteKeys::TypeText {
+                        self.input.clipboard().set_text(&text);
+                    }
+                    let _ = sender.output(AiMenuWidgetOutput::CloseMenu);
+                    paste_into_focused(text, cfg.paste_keys, cfg.paste_delay_ms);
+                }
+            },
             AiMenuWidgetInput::CopyLast => {
                 if let Some(last) = self
                     .messages
@@ -397,6 +476,15 @@ impl Component for AiMenuWidgetModel {
 }
 
 impl AiMenuWidgetModel {
+    /// Back to the chat with `text` in the composer, cursor at the end.
+    fn show_chat_with(&self, text: &str) {
+        self.prompts_toggle.set_active(false);
+        self.pages.set_visible_child_name("chat");
+        self.input.set_text(text);
+        self.input.grab_focus();
+        self.input.set_position(-1);
+    }
+
     fn set_busy(&self, busy: bool) {
         self.send_btn.set_visible(!busy);
         self.stop_btn.set_visible(busy);
@@ -546,6 +634,36 @@ fn history_path() -> PathBuf {
 }
 
 /// "Provider · model" for the header subtitle, from the live config.
+/// After the menu closed and focus went back to the window underneath,
+/// paste (or type) `text` there with `wtype` (fixed argv; the text only
+/// ever goes to `wtype -` on stdin).
+fn paste_into_focused(text: String, keys: PromptPasteKeys, delay_ms: u32) {
+    let delay = std::time::Duration::from_millis(u64::from(delay_ms.clamp(50, 2000)));
+    std::thread::spawn(move || {
+        std::thread::sleep(delay);
+        let mut cmd = std::process::Command::new("wtype");
+        cmd.args(wtype_args(keys));
+        let typed = keys == PromptPasteKeys::TypeText;
+        cmd.stdin(if typed {
+            std::process::Stdio::piped()
+        } else {
+            std::process::Stdio::null()
+        });
+        let result = cmd.spawn().and_then(|mut child| {
+            if typed && let Some(mut stdin) = child.stdin.take() {
+                use std::io::Write;
+                stdin.write_all(text.as_bytes())?;
+            }
+            child.wait()
+        });
+        match result {
+            Ok(st) if st.success() => {}
+            Ok(st) => tracing::warn!("prompt paste: wtype exited {st}"),
+            Err(e) => tracing::warn!("prompt paste: wtype: {e}"),
+        }
+    });
+}
+
 fn provider_model_label() -> String {
     let s = config::load();
     let provider = Provider::parse(&s.provider);

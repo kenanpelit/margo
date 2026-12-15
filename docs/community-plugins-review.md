@@ -252,6 +252,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **processes** — ours: mshell-frame/src/menus/menu_widgets/cpu_dashboard/processes_tab.rs + procs.rs — Processes tab has CPU/RAM/swap/disk IO per process, sort, search, kill.
 - **procmon** — ours: mshell-frame/src/menus/menu_widgets/cpu_dashboard/processes_tab.rs — Sortable/searchable process table with group-by-window and confirmed terminate/force-kill already implemented.
 - **profile-switcher** — ours: theme_picker menu + dark_mode + wallpaper menus; mshell settings backup — Appearance switching is covered by theme_picker/dark mode/wallpaper.
+- **prompt-library** — ours: mshell-frame/src/menus/menu_widgets/ai/{prompts_model,prompts_tab}.rs (AI menu → Prompts toggle) — Ported 2026-12-15: categorized prompts with chips, search, pin, inline add/edit/delete; Send / Insert into the AI chat, Copy, or Paste into the focused window (`prompt_library.paste_keys` via wtype); `$XDG_DATA_HOME/mshell/prompts.json`. Subcategories folded into one category level.
 - **quickask** — ours: mshell-ai + ai bar widget/menu — Native streaming AI chat with OpenAI-compatible/Anthropic/Gemini/Ollama providers covers a quick-ask panel.
 - **region-recorder** — ours: mshell-screenshot/src/record.rs + screen_record menu + mshellctl screenrecord — Region/window/monitor recording with wf-recorder or gpu-screen-recorder and mixed audio.
 - **resurrect** — ours: mdots — Declarative package/dotfiles restore covers it.

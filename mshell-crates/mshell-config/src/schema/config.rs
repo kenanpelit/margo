@@ -27,6 +27,7 @@ mod launcher;
 mod menus;
 mod notifications;
 mod osd;
+mod prompts;
 mod rss;
 mod screen_time;
 mod session;
@@ -48,6 +49,7 @@ pub use launcher::*;
 pub use menus::*;
 pub use notifications::*;
 pub use osd::*;
+pub use prompts::*;
 pub use rss::*;
 pub use screen_time::*;
 pub use session::*;
@@ -116,6 +118,8 @@ pub struct Config {
     pub storage: StorageConfig,
     /// Saved monitor layouts per set of connected outputs.
     pub display_profiles: DisplayProfilesConfig,
+    /// AI menu prompt library: paste behaviour.
+    pub prompt_library: PromptLibraryConfig,
 }
 
 /// Transient state-change toasts — a small opaque corner card that auto-

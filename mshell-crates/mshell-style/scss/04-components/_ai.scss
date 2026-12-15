@@ -55,3 +55,60 @@
 .ai-bubble-copy:hover {
   background-color: var(--surface-container-highest);
 }
+
+// ── Prompt library (header toggle → "prompts" page) ─────────
+.ai-prompt-chips {
+  padding-bottom: var(--space-1);
+}
+.ai-prompt-chip {
+  min-height: 26px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-xs);
+  background-color: var(--surface-container-high);
+}
+.ai-prompt-chip:checked {
+  background-color: var(--primary-container);
+  color: var(--on-primary-container);
+}
+.ai-prompt-list {
+  background-color: transparent;
+}
+.ai-prompt-list row {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  background-color: transparent;
+}
+.ai-prompt-row {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container-low);
+}
+.ai-prompt-title {
+  font-weight: 600;
+}
+.ai-prompt-category {
+  font-size: var(--font-2xs);
+  color: var(--on-surface-variant);
+}
+.ai-prompt-preview {
+  font-size: var(--font-xs);
+  color: var(--on-surface-variant);
+}
+.ai-prompt-btn {
+  min-width: 30px;
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+}
+.ai-prompt-btn.pinned image {
+  color: var(--primary);
+}
+.ai-prompt-empty {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-xs);
+  color: var(--on-surface-variant);
+}
+.ai-prompt-text {
+  border-radius: var(--radius-md);
+  background-color: var(--surface-container-low);
+}

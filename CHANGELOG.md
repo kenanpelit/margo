@@ -55,6 +55,17 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     `$XDG_DATA_HOME/mshell/display-profiles.json`; Preview saved applies
     one with the keep-or-revert countdown, which now has a draining bar
     and “Keep changes” / “Revert now” buttons.
+  - AI menu → **Prompt library** (prompt-library): a header toggle swaps
+    the chat for reusable prompts in categories (starter Writing / Coding /
+    Summarize / Translate set), with category chips, search over title,
+    category and text, pin to top, and an inline add/edit form; delete
+    asks once more. Each prompt can be **sent** to the chat, **inserted**
+    into the composer, **copied**, or **pasted into the focused window**
+    (the menu closes, then `wtype` presses
+    `prompt_library.paste_keys` — `CtrlV` default, `CtrlShiftV`,
+    `ShiftInsert`, or `TypeText` to type it — after
+    `prompt_library.paste_delay_ms`, 250). Stored in
+    `$XDG_DATA_HOME/mshell/prompts.json`, shared by every monitor's menu.
 
 ### Changed
 

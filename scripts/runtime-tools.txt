@@ -57,7 +57,7 @@ plocate                     plocate                    launcher file search (ind
 rg                          ripgrep                    launcher content search (fc; grep otherwise)
 pass                        pass                       launcher password provider
 nvim                        neovim                     launcher Neovim sessions provider
-wtype                       wtype                      launcher typing (pass, case convert)
+wtype                       wtype                      launcher typing (pass, case convert), AI prompt paste
 playerctl                   playerctl                  media keys on the lock screen, launcher media provider
 qalc                        libqalculate               calculator units / currency / percent
 smartctl                    smartmontools              drive health in the CPU dashboard
