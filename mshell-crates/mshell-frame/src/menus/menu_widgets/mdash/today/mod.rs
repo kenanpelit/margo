@@ -1,9 +1,11 @@
-//! The **Today** tab: calendar + weather on the left; the Today card
-//! (events + unread notifications), media and timers on the right — laid
+//! The **Today** tab: calendar + weather (+ habits, once you track some)
+//! on the left; the Today card (events + unread notifications), media and
+//! timers on the right — laid
 //! out in two columns by [`super::layout::today`] so both end level.
 
 pub(crate) mod calendar;
 pub(crate) mod fit;
+pub(crate) mod habits;
 pub(crate) mod media;
 pub(crate) mod timers;
 pub(crate) mod today_card;
@@ -12,6 +14,7 @@ pub(crate) mod weather;
 use super::card::GAP;
 use super::layout;
 use calendar::CalendarCards;
+use habits::HabitsCard;
 use media::{MediaCard, MediaEvent, MediaView};
 use mshell_config::schema::dashboard::{DashboardCard, DashboardTabConfig};
 use relm4::gtk;
@@ -44,6 +47,8 @@ impl TodayTab {
         let weather = WeatherCard::new();
         let media = Rc::new(MediaCard::new(on_media));
         let timers = TimersCard::new();
+        // Self-updating (follows the habits store); owned by its widget.
+        let habits = HabitsCard::new();
         // The idle media card takes the Today card's whole-row leftover
         // (both sit in the right column when both are shown).
         if cfg.shows(DashboardCard::Agenda) && cfg.shows(DashboardCard::Media) {
@@ -60,6 +65,7 @@ impl TodayTab {
                     DashboardCard::Weather => &weather.card.root,
                     DashboardCard::Media => &media.card.root,
                     DashboardCard::Timers => &timers.card.root,
+                    DashboardCard::Habits => &habits.card.root,
                     _ => continue,
                 };
                 // The Today card is the one flexible card: it takes the

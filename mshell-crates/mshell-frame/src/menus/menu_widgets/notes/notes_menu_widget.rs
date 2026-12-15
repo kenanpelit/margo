@@ -1,5 +1,6 @@
-//! Notes Hub menu widget — three tabs (Scratchpad / Notes /
-//! Todos) over the persistent `notes.json` document.
+//! Notes Hub menu widget — tabs (Scratchpad / Notes / Todos over the
+//! persistent `notes.json` document; Files, Kanban and Habits over their
+//! own stores).
 //!
 //! Layout:
 //!   * **Header** — the §12 [`PanelHeader`]: title, a counters line
@@ -17,6 +18,9 @@
 //!       editor, git history and AI actions ([`super::files_tab`]).
 //!     - Kanban: boards of columns of cards with Markdown details and
 //!       subtasks, in their own `kanban.json` ([`super::kanban_tab`]).
+//!     - Habits: daily habits with today's completion ring, streaks and
+//!       the last week, in `habits.json` ([`super::habits_tab`]; the
+//!       mdash Habits card shares the store).
 //!
 //! Every menu (one per monitor) works on the one shared
 //! [`notes_store`]: an edit is applied to the shared document, which
@@ -25,6 +29,7 @@
 //! that fails to parse is never saved over.
 
 use super::files_tab::{FilesTabInit, FilesTabInput, FilesTabModel};
+use super::habits_tab::{HabitsTabInput, HabitsTabModel};
 use super::kanban_tab::{KanbanTabInput, KanbanTabModel};
 use super::model::{
     CheckItem, ExportFormat, GENERAL_PAGE_ID, Note, NoteColor, NotesState, Todo, export_file_name,
@@ -44,12 +49,13 @@ use std::time::Duration;
 pub(super) const SAVE_DEBOUNCE: Duration = Duration::from_millis(600);
 
 /// The tabs, in segmented-control order (stack child names).
-const TABS: [(&str, &str); 5] = [
+const TABS: [(&str, &str); 6] = [
     ("scratchpad", "Scratchpad"),
     ("notes", "Notes"),
     ("todos", "Todos"),
     ("files", "Files"),
     ("kanban", "Kanban"),
+    ("habits", "Habits"),
 ];
 
 /// What the inline page-name entry is for.
@@ -73,6 +79,8 @@ pub(crate) struct NotesMenuWidgetModel {
     files: Controller<FilesTabModel>,
     /// Boards / columns / cards (its own component and `kanban.json`).
     kanban: Controller<KanbanTabModel>,
+    /// Daily habits (its own component and `habits.json`).
+    habits: Controller<HabitsTabModel>,
     /// Suppress the next save trigger from `scratchpad_view` so a
     /// programmatic `set_text` (after an external reload) doesn't
     /// pump back through the debounce path.
@@ -265,6 +273,7 @@ impl Component for NotesMenuWidgetModel {
         let todos_root = todos.root.clone();
         let files = FilesTabModel::builder().launch(FilesTabInit {}).detach();
         let kanban = KanbanTabModel::builder().launch(()).detach();
+        let habits = HabitsTabModel::builder().launch(()).detach();
         let scratchpad_quiet = std::rc::Rc::new(std::cell::Cell::new(false));
 
         // Scratchpad debounce → PersistNow. Each keystroke
@@ -323,6 +332,7 @@ impl Component for NotesMenuWidgetModel {
             todos,
             files,
             kanban,
+            habits,
             scratchpad_quiet,
         };
 
@@ -332,6 +342,7 @@ impl Component for NotesMenuWidgetModel {
         model.stack.add_named(&todos_root, Some("todos"));
         model.stack.add_named(model.files.widget(), Some("files"));
         model.stack.add_named(model.kanban.widget(), Some("kanban"));
+        model.stack.add_named(model.habits.widget(), Some("habits"));
         crate::menus::list_fit::mark_menu_list(&widgets.fill_list, 420);
         crate::menus::list_fit::mark_menu_list(&model.notes.scroller, 400);
         crate::menus::list_fit::mark_menu_list(&model.todos.scroller, 400);
@@ -357,6 +368,9 @@ impl Component for NotesMenuWidgetModel {
                     }
                     if *name == "kanban" {
                         self.kanban.emit(KanbanTabInput::Shown);
+                    }
+                    if *name == "habits" {
+                        self.habits.emit(HabitsTabInput::Shown);
                     }
                 }
             }

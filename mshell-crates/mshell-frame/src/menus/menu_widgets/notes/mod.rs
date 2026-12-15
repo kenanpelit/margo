@@ -1,6 +1,9 @@
 mod files_model;
 mod files_tab;
-mod kanban_model;
+pub(crate) mod habits_model;
+pub(crate) mod habits_ring;
+mod habits_tab;
+pub(crate) mod kanban_model;
 mod kanban_tab;
 pub(crate) mod model;
 pub(crate) mod notes_menu_widget;

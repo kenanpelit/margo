@@ -209,6 +209,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **git_companion** — ours: mshell-frame/src/github.rs + Github menu — GitHub inbox + my PRs cover the owner's GitHub use; GitLab/Gitea backends and per-repo issue counts aren't needed.
 - **github-notifications** — ours: mshell-frame/src/github.rs + menus/menu_widgets/github — Inbox with reason labels, open-and-mark-read, mark-all-read already native; only group-by-repo/density options are missing (trivial).
 - **gslapper** — ours: mshell-wallpaper + mshellctl/src/mpv/paper (per-output video wallpaper) — Image + mpv video wallpapers per output already exist; gSlapper/GStreamer backend is just an alternative engine.
+- **habits** — ours: mshell-frame/src/menus/menu_widgets/notes/{habits_model,habits_ring,habits_tab}.rs (Notes Hub → Habits tab) + mdash/today/habits.rs (mdash Today → Habits card) — Ported 2026-12-15: add/rename/reorder/delete daily habits, one-click today toggle, streak + best, last-7-days strip, today's completion ring; mdash card with the ring and quick toggles; `$XDG_DATA_HOME/mshell/habits.json`. Per-habit icons and a bar ring pill not ported.
 - **headroom** — ours: mshell-frame/src/agents/limits.rs (Agents widget/menu) — Claude + Codex plan limits via the same OAuth usage endpoints with pace forecast are native; Antigravity limits are native too (via `agy /quota`).
 - **hotspot** — ours: mshell-utils/src/hotspot.rs + CC Hotspot tile + network menu — nmcli hotspot start/stop with iw/ip-neigh client list is native (ported from this plugin).
 - **hypr-layout-switcher** — ours: MargoLayoutSwitcher bar widget / MargoLayout menu — Per-tag layout display and cycling is native.
@@ -343,6 +344,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - **config-swap** — Swaps Noctalia settings files; mdots and settings backup cover config management.
 - **cursor-effects** — Umbriel-only.
 - **cutemonitor-ups** — UPS hardware the owner does not have.
+- **day-progress** — A bar progress strip of how much of a configured day window has elapsed; decorative, and the Clock pill + mdash header already show the time and date.
 - **deepseek-peak** — DeepSeek/Ollama pricing windows; not the owner's providers.
 - **deepseek_usage** — DeepSeek balance; not the owner's providers.
 - **desktop-launcher** — Desktop icon grid; dock + launcher cover it and mshell has no desktop-widget layer worth adding for this.
@@ -504,3 +506,7 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 - Ported: **file-search** 1.0.2 Content tab (launcher `fc`, editor at the line); **usb-manager** journal check 3 s after a drop-out + no warning after a fast file-manager power-off; **topgrade-wrapper** one-off source exclusion + copy update command (System Updates); **keybind-cheatsheet** only the effective bind of a duplicated combo; **layout-workspaces** (new) as `margo_tags.active_layout_glyph` (focused tag drawn as its layout icon); **walleverything** 1.0.1 theme colours from video wallpapers (`mshellctl play wallpaper start` sets an ffmpeg frame as the shell wallpaper, `--no-theme` opts out); **clock** (new) upcoming-alarm notification (`alarm.upcoming_minutes`).
 - HAVE already: claude-sessions 1.7.2/1.7.3 (see Improve); file-search follow symlinks; ai-hub (mshell-ai chat menu + AI pill, streaming, keyring); clock (Alarm Clock menu: alarms with repeat days, snooze, timers, World Clocks); discord-voice-controls (DiscordVoice menu: mute/deafen/leave, participants); screenshot-menu (Screenshot menu with capture delay + capture keys); onedesk (Shelf pill + menu); home-drawer (launcher apps + dock); net-indicator (network pill throughput); unified-taskbar (Dock + MargoTagWindows icons); wallpaper-station (Wallpaper menu, folders, rotation, daily wallpaper, brightness).
 - SKIP: claude-sessions 1.7.4 (tooltip wording for Noctalia's fixed-width tooltip; GTK tooltips wrap); bookmarks 1.5.0 nested folders (no bookmarks widget; launcher scripts + custom pills cover the plugin); walleverything linux-wallpaperengine live wallpapers (not installed); wallpaper-station Wallhaven search / GIF converter (out of scope).
+
+## Tur 2 ports (2026-12-15)
+- Ported into existing surfaces: **display-profiles** + **display-manager** (Settings → Monitors: profiles per connected output set, hotplug restore, new-monitor defaults, countdown bar); **prompt-library** (AI menu → Prompts); **service-toggles** (CPU dashboard → Services); **llkanban** (Notes Hub → Kanban); **habits** (Notes Hub → Habits + mdash Habits card).
+- SKIP: **day-progress** (decorative).

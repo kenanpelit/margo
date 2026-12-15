@@ -229,3 +229,43 @@ $note-colours: (
   border-radius: var(--radius-sm);
   background-color: var(--surface-container-low);
 }
+
+// ── Habits tab + mdash Habits card ────────────────────────
+.habits-ring {
+  color: var(--primary);
+
+  &.complete {
+    color: var(--success);
+  }
+}
+.habits-ring-label {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.habits-head {
+  padding: var(--space-1) 0;
+}
+.habits-row {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-container-low);
+  margin-bottom: var(--space-1);
+}
+.habits-name {
+  font-weight: 600;
+}
+.habits-name.completed {
+  color: var(--on-surface-variant);
+}
+// Last-7-days strip: a dim dot per day, filled when done.
+.habits-day {
+  min-width: 7px;
+  min-height: 7px;
+  border-radius: var(--radius-pill);
+  background-color: var(--outline-variant);
+
+  &.done {
+    background-color: var(--primary);
+  }
+}

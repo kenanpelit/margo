@@ -749,7 +749,7 @@ menus:
       - !Dashboard
         tabs:
           - tab: Today       # Calendar, Agenda (the Today card), Weather,
-                             # Media, Timers
+                             # Media, Timers, Habits (once a habit exists)
           - tab: Controls    # Sliders, Tiles
           - tab: System      # Cpu, Memory, Temperature, Disk, Battery,
                              # Network, Updates, AiUsage

@@ -43,8 +43,8 @@ fn row(cards: &[DashboardCard], row: i32, shows: &impl Fn(DashboardCard) -> bool
 /// level. A column whose cards are all hidden disappears and the other
 /// takes the whole width.
 pub(crate) fn today(shows: impl Fn(DashboardCard) -> bool) -> Vec<Vec<DashboardCard>> {
-    use DashboardCard::{Agenda, Calendar, Media, Timers, Weather};
-    [vec![Calendar, Weather], vec![Agenda, Media, Timers]]
+    use DashboardCard::{Agenda, Calendar, Habits, Media, Timers, Weather};
+    [vec![Calendar, Weather, Habits], vec![Agenda, Media, Timers]]
         .into_iter()
         .map(|col| col.into_iter().filter(|c| shows(*c)).collect::<Vec<_>>())
         .filter(|col| !col.is_empty())
@@ -100,14 +100,14 @@ mod tests {
     fn today_is_calendar_and_weather_beside_agenda_media_timers() {
         assert_eq!(
             today(|_| true),
-            vec![vec![Calendar, Weather], vec![Agenda, Media, Timers]]
+            vec![vec![Calendar, Weather, Habits], vec![Agenda, Media, Timers]]
         );
     }
 
     #[test]
     fn today_every_subset_keeps_every_shown_card_and_no_empty_column() {
-        let cards = [Calendar, Agenda, Weather, Media, Timers];
-        for mask in 0u32..32 {
+        let cards = [Calendar, Agenda, Weather, Media, Timers, Habits];
+        for mask in 0u32..64 {
             let shown: Vec<_> = cards
                 .iter()
                 .enumerate()

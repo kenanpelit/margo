@@ -84,6 +84,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
     more. Saved in `$XDG_DATA_HOME/mshell/kanban.json` next to
     `notes.json`, shared by every monitor's menu; card edits save as you
     type.
+  - Notes Hub → **Habits** tab (habits): daily habits with a check that
+    ticks today, the current streak (kept until today ends) and best run,
+    a last-7-days strip, rename / reorder / delete (asks once more), and
+    today's completion ring with “2 of 3 done today”. mdash → Today gets a
+    **Habits** card (`DashboardCard::Habits`) with the same ring and a
+    quick toggle per habit; it only shows once a habit exists and can be
+    hidden like any card. Saved in `$XDG_DATA_HOME/mshell/habits.json`
+    (history older than two years is dropped).
 
 ### Changed
 

@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 /// One dashboard tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize, Store, JsonSchema)]
 pub enum DashboardTab {
-    /// Calendar + agenda, weather, media and timers.
+    /// Calendar + agenda, weather, media, timers and habits.
     Today,
     /// Volume / mic / brightness sliders and every quick-settings tile.
     Controls,
@@ -73,7 +73,14 @@ impl DashboardTab {
     pub fn cards(self) -> &'static [DashboardCard] {
         use DashboardCard as C;
         match self {
-            DashboardTab::Today => &[C::Calendar, C::Agenda, C::Weather, C::Media, C::Timers],
+            DashboardTab::Today => &[
+                C::Calendar,
+                C::Agenda,
+                C::Weather,
+                C::Media,
+                C::Timers,
+                C::Habits,
+            ],
             DashboardTab::Controls => &[C::Sliders, C::Tiles],
             DashboardTab::System => &[
                 C::Cpu,
@@ -99,6 +106,9 @@ pub enum DashboardCard {
     Weather,
     Media,
     Timers,
+    /// Today's habit ring + quick toggles (shown once a habit exists;
+    /// the habits live in the Notes Hub).
+    Habits,
     // ── Controls ──
     Sliders,
     Tiles,
@@ -124,6 +134,7 @@ impl DashboardCard {
             DashboardCard::Weather => "Weather",
             DashboardCard::Media => "Media",
             DashboardCard::Timers => "Timers & alarms",
+            DashboardCard::Habits => "Habits",
             DashboardCard::Sliders => "Sliders",
             DashboardCard::Tiles => "Quick settings",
             DashboardCard::Cpu => "CPU",
@@ -326,7 +337,7 @@ mod tests {
                 all.push(*card);
             }
         }
-        assert_eq!(all.len(), 16);
+        assert_eq!(all.len(), 17);
     }
 
     #[test]
