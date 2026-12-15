@@ -3,7 +3,9 @@
 //! Each pill is a `gtk::Button` showing the tag's 1-indexed number
 //! ("1".."9"), the configured glyph for its state
 //! (`bars.widgets.margo_tags.glyph_*`), or — with `minimap` on and windows
-//! on the tag — a tiny proportional map of those windows. The tag is in
+//! on the tag — a tiny proportional map of those windows; with
+//! `active_layout_glyph` on, the focused tag shows its current layout's icon
+//! instead ([`tag_content`]). The tag is in
 //! exactly one [`TagState`] (focused > urgent > occupied > empty), carried
 //! as CSS classes:
 //!
@@ -122,9 +124,33 @@ pub(crate) fn tag_classes(
     classes
 }
 
-/// Whether the pill draws its minimap instead of the label.
-fn minimap_shown(cfg: &MargoTagsConfig, map: &TagMinimap) -> bool {
-    cfg.minimap && !map.windows.is_empty()
+/// What a pill draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TagContent {
+    /// The number / state glyph ([`tag_label`]).
+    Label,
+    /// The tag's window map (`minimap`).
+    Minimap,
+    /// The tag's current layout icon (`active_layout_glyph`, focused tag).
+    Layout,
+}
+
+/// The pill's content: the focused tag's layout icon when
+/// `active_layout_glyph` is on and the layout is known, else the minimap
+/// when on and the tag has windows, else the label.
+pub(crate) fn tag_content(
+    cfg: &MargoTagsConfig,
+    state: TagState,
+    has_minimap: bool,
+    layout: &str,
+) -> TagContent {
+    if cfg.active_layout_glyph && state == TagState::Focused && !layout.is_empty() {
+        TagContent::Layout
+    } else if cfg.minimap && has_minimap {
+        TagContent::Minimap
+    } else {
+        TagContent::Label
+    }
 }
 
 /// Pixel size of a minimap with `aspect` (width / height).
@@ -160,6 +186,8 @@ pub(crate) struct MargoTagModel {
     windows: u16,
     urgent: bool,
     minimap: TagMinimap,
+    /// The owning output's current layout id (`tile`, `scroller`, …).
+    layout: String,
     masks: TagMasks,
     /// Mask of the focused tag(s), for the display mode.
     active: u32,
@@ -181,6 +209,15 @@ impl MargoTagModel {
         shown_tags(self.cfg.display, self.masks, self.active, count) & (1u32 << (id - 1)) != 0
     }
 
+    fn content(&self) -> TagContent {
+        tag_content(
+            &self.cfg,
+            self.state(),
+            !self.minimap.windows.is_empty(),
+            &self.layout,
+        )
+    }
+
     fn label(&self) -> String {
         tag_label(&self.cfg, self.state(), self.workspace.id.get())
     }
@@ -190,7 +227,7 @@ impl MargoTagModel {
             &self.cfg,
             self.state(),
             self.windows,
-            minimap_shown(&self.cfg, &self.minimap),
+            self.content() == TagContent::Minimap,
         )
     }
 }
@@ -240,9 +277,23 @@ impl Component for MargoTagModel {
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
                         #[watch]
-                        set_visible: !minimap_shown(&model.cfg, &model.minimap),
+                        set_visible: model.content() == TagContent::Label,
                         #[watch]
                         set_label: &model.label(),
+                    },
+
+                    // Same `.margo-tag-label` colour rules as the digit.
+                    gtk::Image {
+                        add_css_class: "margo-tag-label",
+                        add_css_class: "margo-tag-layout",
+                        set_halign: gtk::Align::Center,
+                        set_valign: gtk::Align::Center,
+                        #[watch]
+                        set_visible: model.content() == TagContent::Layout,
+                        #[watch]
+                        set_icon_name: Some(super::margo_layout::icon_for_layout(&model.layout)),
+                        #[watch]
+                        set_tooltip_text: Some(&format!("Tag {} · {}", model.workspace.id.get(), model.layout)),
                     },
 
                     #[name = "minimap"]
@@ -252,7 +303,7 @@ impl Component for MargoTagModel {
                         set_valign: gtk::Align::Center,
                         set_can_target: false,
                         #[watch]
-                        set_visible: minimap_shown(&model.cfg, &model.minimap),
+                        set_visible: model.content() == TagContent::Minimap,
                     },
                 },
             }
@@ -274,6 +325,7 @@ impl Component for MargoTagModel {
             let mut windows = ws.windows.watch();
             let mut urgent = ws.urgent.watch();
             let mut minimap = ws.minimap.watch();
+            let mut layout = ws.tiled_layout.watch();
             let mut masks = margo_service().tag_masks.watch();
             let shutdown_fut = shutdown.wait();
             tokio::pin!(shutdown_fut);
@@ -283,6 +335,7 @@ impl Component for MargoTagModel {
                     Some(v) = windows.next() => MargoTagCommandOutput::WindowsChanged(v),
                     Some(v) = urgent.next() => MargoTagCommandOutput::UrgentChanged(v),
                     Some(v) = minimap.next() => MargoTagCommandOutput::MinimapChanged(v),
+                    Some(v) = layout.next() => MargoTagCommandOutput::LayoutChanged(v),
                     Some(v) = masks.next() => MargoTagCommandOutput::MasksChanged(v),
                     else => break,
                 };
@@ -313,6 +366,7 @@ impl Component for MargoTagModel {
             windows: params.windows.get(),
             urgent: params.urgent.get(),
             minimap: params.minimap.get(),
+            layout: params.tiled_layout.get(),
             masks: margo_service().tag_masks.get(),
             cfg: config_manager()
                 .config()
@@ -374,6 +428,7 @@ impl Component for MargoTagModel {
             MargoTagCommandOutput::WindowsChanged(count) => self.windows = count,
             MargoTagCommandOutput::UrgentChanged(urgent) => self.urgent = urgent,
             MargoTagCommandOutput::MasksChanged(masks) => self.masks = masks,
+            MargoTagCommandOutput::LayoutChanged(layout) => self.layout = layout,
             MargoTagCommandOutput::MinimapChanged(map) => {
                 if map != self.minimap {
                     self.minimap = map;
@@ -391,6 +446,7 @@ pub(crate) enum MargoTagCommandOutput {
     UrgentChanged(bool),
     MinimapChanged(TagMinimap),
     MasksChanged(TagMasks),
+    LayoutChanged(String),
 }
 
 /// Rebuild the minimap: one box per window (tiled first, floating on top),
@@ -495,6 +551,39 @@ mod tests {
         let focused = tag_classes(&cfg, TagState::Focused, 1, true);
         assert!(focused.contains(&"tag-accent-secondary"));
         assert!(focused.contains(&"tag-minimap"));
+    }
+
+    #[test]
+    fn the_focused_tag_shows_its_layout_when_asked() {
+        let off = MargoTagsConfig::default();
+        assert_eq!(
+            tag_content(&off, TagState::Focused, false, "scroller"),
+            TagContent::Label
+        );
+        let on = MargoTagsConfig {
+            active_layout_glyph: true,
+            minimap: true,
+            ..MargoTagsConfig::default()
+        };
+        // The focused tag's layout icon wins over its minimap.
+        assert_eq!(
+            tag_content(&on, TagState::Focused, true, "scroller"),
+            TagContent::Layout
+        );
+        // Other tags keep their minimap / label.
+        assert_eq!(
+            tag_content(&on, TagState::Occupied, true, "scroller"),
+            TagContent::Minimap
+        );
+        assert_eq!(
+            tag_content(&on, TagState::Empty, false, "tile"),
+            TagContent::Label
+        );
+        // Unknown layout (mid-reload): the label, not a placeholder icon.
+        assert_eq!(
+            tag_content(&on, TagState::Focused, false, ""),
+            TagContent::Label
+        );
     }
 
     #[test]

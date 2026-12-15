@@ -159,3 +159,10 @@ $tag-accent-roles: primary, secondary, tertiary, error;
 .margo-tag-mini-viewport {
   border: 1px solid unquote("color-mix(in srgb, var(--on-surface) 70%, transparent)");
 }
+
+// `active_layout_glyph`: the focused tag's layout icon. It carries
+// `.margo-tag-label` too, so it takes the digit's colour rules (on-<role>
+// over the capsule fill); this only sizes it to the digit.
+.margo-tag-layout {
+  -gtk-icon-size: 14px;
+}

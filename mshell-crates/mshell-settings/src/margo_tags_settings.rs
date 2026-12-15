@@ -40,6 +40,7 @@ pub(crate) enum MargoTagsSettingsInput {
     Glyph(usize, String),
     Accent(usize, u32),
     Minimap(bool),
+    LayoutGlyph(bool),
 }
 
 /// One boxed-list row: title, description and a trailing control.
@@ -126,6 +127,19 @@ impl SimpleComponent for MargoTagsSettingsModel {
             &minimap,
         ));
 
+        let layout_glyph = gtk::Switch::new();
+        layout_glyph.set_active(cfg.active_layout_glyph);
+        let s = sender.clone();
+        layout_glyph.connect_active_notify(move |w| {
+            s.input(MargoTagsSettingsInput::LayoutGlyph(w.is_active()))
+        });
+        root.append(&row(
+            "setting:/bars/widgets/margo_tags/active_layout_glyph",
+            "Layout on the focused tag",
+            "Draw the focused tag as its current layout's icon (tile, scroller, monocle…) instead of its number; the other tags keep theirs.",
+            &layout_glyph,
+        ));
+
         let mut current = cfg.clone();
         for (i, (state, field)) in GLYPH_STATES.iter().enumerate() {
             let entry = gtk::Entry::new();
@@ -173,6 +187,10 @@ impl SimpleComponent for MargoTagsSettingsModel {
             }
             MargoTagsSettingsInput::Minimap(v) => {
                 config_manager().update_config(|c| c.bars.widgets.margo_tags.minimap = v);
+            }
+            MargoTagsSettingsInput::LayoutGlyph(v) => {
+                config_manager()
+                    .update_config(|c| c.bars.widgets.margo_tags.active_layout_glyph = v);
             }
             MargoTagsSettingsInput::Glyph(i, text) => {
                 let field = GLYPH_STATES[i].1;

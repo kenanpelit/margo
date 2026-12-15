@@ -402,6 +402,10 @@ pub struct MargoTagsConfig {
     /// Draw each occupied tag as a tiny proportional map of its windows
     /// instead of its number / glyph.
     pub minimap: bool,
+    /// Draw the focused tag as its current layout's icon (tile, scroller,
+    /// monocle…) instead of its number / glyph; the other tags keep theirs.
+    /// Ports the layout-workspaces plugin.
+    pub active_layout_glyph: bool,
 }
 
 impl Default for MargoTagsConfig {
@@ -417,6 +421,7 @@ impl Default for MargoTagsConfig {
             accent_urgent: TagAccent::Error,
             accent_occupied: TagAccent::Primary,
             minimap: false,
+            active_layout_glyph: false,
         }
     }
 }
@@ -1348,6 +1353,7 @@ mod margo_tags_tests {
         let d = MargoTagsConfig::default();
         assert_eq!(d.display, MargoTagsDisplay::All);
         assert!(!d.minimap);
+        assert!(!d.active_layout_glyph);
         assert!(d.glyph_focused.is_empty() && d.glyph_empty.is_empty());
         assert_eq!(
             (d.accent_focused, d.accent_urgent, d.accent_occupied),
@@ -1357,12 +1363,13 @@ mod margo_tags_tests {
 
     #[test]
     fn the_new_keys_round_trip() {
-        let yaml = "display: OccupiedPlusNext\nglyph_focused: \"🌕\"\naccent_urgent: Tertiary\nminimap: true\n";
+        let yaml = "display: OccupiedPlusNext\nglyph_focused: \"🌕\"\naccent_urgent: Tertiary\nminimap: true\nactive_layout_glyph: true\n";
         let cfg: MargoTagsConfig = yaml_serde::from_str(yaml).unwrap();
         assert_eq!(cfg.display, MargoTagsDisplay::OccupiedPlusNext);
         assert_eq!(cfg.glyph_focused, "🌕");
         assert_eq!(cfg.accent_urgent, TagAccent::Tertiary);
         assert!(cfg.minimap);
+        assert!(cfg.active_layout_glyph);
         let back: MargoTagsConfig =
             yaml_serde::from_str(&yaml_serde::to_string(&cfg).unwrap()).unwrap();
         assert_eq!(back, cfg);

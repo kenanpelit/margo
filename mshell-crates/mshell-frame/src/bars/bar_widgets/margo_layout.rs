@@ -166,7 +166,7 @@ impl Component for MargoLayoutModel {
     }
 }
 
-fn icon_for_layout(id: &str) -> &'static str {
+pub(crate) fn icon_for_layout(id: &str) -> &'static str {
     match id {
         "tile" => "layout-tile-symbolic",
         "scroller" => "layout-scrolling-symbolic",
