@@ -9,6 +9,10 @@
 //! `#"quoted"` or plain `# comment`; otherwise we humanise the
 //! action/command. Binds are grouped into a few action-type
 //! categories since margo configs don't carry category headers.
+//!
+//! A key combo bound more than once (in the same `keymode`) is listed
+//! once, as the bind margo actually runs: margo takes the first bind that
+//! matches a key press, so later duplicates are dead ([`load_sections_from`]).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -23,6 +27,10 @@ pub(crate) struct Keybind {
     pub key: String,
     /// Human description.
     pub desc: String,
+    /// Canonical modifiers + the raw key, case-folded: two binds with the
+    /// same combo are the same key press to margo (`SUPER,Return` and
+    /// `super,return`).
+    combo: String,
 }
 
 /// A titled group of binds.
@@ -126,11 +134,23 @@ fn load_sections_from(path: &Path) -> Vec<Section> {
 
     let mut by_cat: HashMap<&'static str, Vec<Keybind>> = HashMap::new();
     let mut vars = HashMap::new();
+    // `keymode = …` switches the mode later binds belong to, as in margo.
+    let mut mode = "default".to_string();
+    // (mode, combo) already bound: margo runs the first match, so a later
+    // bind of the same combo never fires and is left out.
+    let mut taken: HashSet<(String, String)> = HashSet::new();
     for line in &lines {
         if read_var(line, &mut vars) {
             continue;
         }
-        if let Some((cat, kb)) = parse_bind(&expand_vars(line, &vars)) {
+        let line = expand_vars(line, &vars);
+        if let Some(m) = read_keymode(&line) {
+            mode = m;
+            continue;
+        }
+        if let Some((cat, kb)) = parse_bind(&line)
+            && taken.insert((mode.clone(), kb.combo.clone()))
+        {
             by_cat.entry(cat).or_default().push(kb);
         }
     }
@@ -144,6 +164,13 @@ fn load_sections_from(path: &Path) -> Vec<Section> {
                 .map(|binds| Section { title, binds })
         })
         .collect()
+}
+
+/// The mode a `keymode = NAME` line switches to.
+fn read_keymode(line: &str) -> Option<String> {
+    let rest = line.trim().strip_prefix("keymode")?;
+    let value = rest.trim_start().strip_prefix('=')?;
+    Some(strip_inline_comment(value).trim().to_string())
 }
 
 /// Parse one `bind = …` line → (category, Keybind). `None` for
@@ -190,7 +217,16 @@ fn parse_bind(line: &str) -> Option<(&'static str, Keybind)> {
     let desc = desc_comment.unwrap_or_else(|| humanise(action, args));
     let cat = categorise(action, args);
 
-    Some((cat, Keybind { mods, key, desc }))
+    let combo = format!("{}+{}", mods.join("+"), key_raw.to_lowercase());
+    Some((
+        cat,
+        Keybind {
+            mods,
+            key,
+            desc,
+            combo,
+        },
+    ))
 }
 
 /// Pull a trailing `#"quoted"` or ` # plain` comment off a bind body.
@@ -772,6 +808,46 @@ mod tests {
             .collect();
         assert_eq!(keys, ["A", "B", "C", "D"]);
         assert_eq!(keys.len(), margo_bind_count(&conf, dir.path()));
+    }
+
+    #[test]
+    fn a_combo_bound_twice_shows_only_the_bind_margo_runs() {
+        let dir = tempfile::tempdir().unwrap();
+        let conf = dir.path().join("config.conf");
+        std::fs::write(
+            &conf,
+            "bind = SUPER,Return,spawn,kitty #\"Terminal\"\n\
+             source = late.conf\n\
+             keymode = resize\n\
+             bind = SUPER,Return,setkeymode,default #\"Leave resize\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("late.conf"),
+            "bind = super,return,spawn,foot #\"Foot\"\nbind = SUPER,f,togglefullscreen\n",
+        )
+        .unwrap();
+        let descs: Vec<String> = all_binds(&load_sections_from(&conf))
+            .iter()
+            .map(|b| b.desc.clone())
+            .collect();
+        // The first SUPER+Return wins (margo's first match); the resize
+        // mode's own SUPER+Return is a different bind.
+        assert!(descs.contains(&"Terminal".to_string()), "{descs:?}");
+        assert!(!descs.contains(&"Foot".to_string()), "{descs:?}");
+        assert!(descs.contains(&"Leave resize".to_string()), "{descs:?}");
+        assert_eq!(descs.len(), 3, "{descs:?}");
+    }
+
+    #[test]
+    fn keymode_lines_are_read() {
+        assert_eq!(read_keymode("keymode = resize").as_deref(), Some("resize"));
+        assert_eq!(
+            read_keymode("keymode=default # back").as_deref(),
+            Some("default")
+        );
+        assert_eq!(read_keymode("keymodes = x"), None);
+        assert_eq!(read_keymode("bind = SUPER,k,killclient"), None);
     }
 
     /// Binds margo itself loads from `conf`, minus the ones it injects.
