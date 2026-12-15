@@ -59,6 +59,9 @@ pub(crate) struct SystemUpdateMenuWidgetModel {
     pacman_ignored: Vec<String>,
     auxiliary_checked: Option<std::time::Instant>,
     hidden_names: Vec<String>,
+    /// Sources switched off for this update round only (reset at the
+    /// next check; see [`system_update::round`]).
+    left_out: Vec<Source>,
     _effects: EffectScope,
 }
 
@@ -113,6 +116,10 @@ pub(crate) enum SystemUpdateMenuWidgetInput {
     /// Background mode: run the AUR helper interactively in a
     /// terminal (PKGBUILD diffs shown) for the pending AUR updates.
     ReviewAur,
+    /// A section switch: include `Source` in this update round or not.
+    LeaveOut(Source, bool),
+    /// Copy the command Update would run to the clipboard.
+    CopyCommand,
 }
 
 #[derive(Debug)]
@@ -543,12 +550,27 @@ impl Component for SystemUpdateMenuWidgetModel {
                 },
             },
 
+            gtk::Label {
+                add_css_class: "label-small",
+                add_css_class: "system-update-left-out",
+                set_xalign: 0.0,
+                set_wrap: true,
+                #[watch]
+                set_visible: !model.left_out.is_empty(),
+                #[watch]
+                set_label: &system_update::round::left_out_note(&model.left_out),
+            },
+
+            gtk::Box {
+            set_orientation: gtk::Orientation::Horizontal,
+            set_spacing: 8,
+
             // Update button — terminal or background, per update_mode.
             gtk::Button {
                 add_css_class: "ok-button-primary",
-                set_halign: gtk::Align::Fill,
+                set_hexpand: true,
                 #[watch]
-                set_sensitive: model.report.as_ref().is_some_and(|r| !r.is_empty())
+                set_sensitive: model.report.as_ref().is_some_and(|r| left_in_count(r, &model.left_out) > 0)
                     && !matches!(model.run, RunStatus::Running { .. }),
                 connect_clicked[sender] => move |_| {
                     sender.input(SystemUpdateMenuWidgetInput::Update);
@@ -563,6 +585,19 @@ impl Component for SystemUpdateMenuWidgetModel {
                         set_label: update_label(model.news_confirm, aur_left_out(model.report.as_ref())),
                     },
                 },
+            },
+
+            // Copy the exact command Update runs (with this round's
+            // switches) to paste in a terminal.
+            gtk::Button {
+                add_css_class: "ok-button-surface",
+                set_icon_name: "edit-copy-symbolic",
+                set_tooltip_text: Some("Copy the update command"),
+                update_property: &[gtk::accessible::Property::Label("Copy the update command")],
+                connect_clicked[sender] => move |_| {
+                    sender.input(SystemUpdateMenuWidgetInput::CopyCommand);
+                },
+            },
             },
         }
     }
@@ -615,6 +650,7 @@ impl Component for SystemUpdateMenuWidgetModel {
                 .system_update()
                 .hidden_packages()
                 .get_untracked(),
+            left_out: Vec::new(),
             _effects: effects,
         };
         let widgets = view_output!();
@@ -787,7 +823,13 @@ impl Component for SystemUpdateMenuWidgetModel {
                     let report = self.report.get_or_insert_with(UpdateReport::default);
                     report.entries.append(&mut report.hidden);
                     system_update::ignore::apply_hidden(report, &self.hidden_names);
-                    rebuild_list(&widgets.list, report, &self.pacman_ignored, &sender);
+                    rebuild_list(
+                        &widgets.list,
+                        report,
+                        &self.pacman_ignored,
+                        &self.left_out,
+                        &sender,
+                    );
                     system_update::publish_report(report.clone());
                 }
             }
@@ -858,13 +900,19 @@ impl Component for SystemUpdateMenuWidgetModel {
                 self.news_confirm = false;
                 self.run_error = None;
                 let mode = system_update::configured_mode();
-                let expected = self
-                    .report
-                    .as_ref()
-                    .map_or(0, |r| system_update::upgrade_expected(r, mode));
+                let expected = self.report.as_ref().map_or(0, |r| {
+                    let left_out: usize = self.left_out.iter().map(|s| r.count(*s)).sum();
+                    system_update::upgrade_expected(r, mode).saturating_sub(left_out)
+                });
                 let background = mode == SystemUpdateMode::Background;
+                let left_out = self.left_out.clone();
                 sender.oneshot_command(async move {
-                    match system_update::launch_upgrade(ProbeConfig::from_config(), expected).await
+                    match system_update::launch_upgrade(
+                        ProbeConfig::from_config(),
+                        left_out,
+                        expected,
+                    )
+                    .await
                     {
                         Ok(()) => SystemUpdateMenuWidgetCommandOutput::Run(run::status()),
                         Err(e) => SystemUpdateMenuWidgetCommandOutput::LaunchFailed(e),
@@ -885,6 +933,43 @@ impl Component for SystemUpdateMenuWidgetModel {
                     }
                 });
                 let _ = sender.output(SystemUpdateMenuWidgetOutput::CloseMenu);
+            }
+            SystemUpdateMenuWidgetInput::LeaveOut(source, include) => {
+                let topgrade = config_manager()
+                    .config()
+                    .bars()
+                    .widgets()
+                    .system_update()
+                    .upgrade_backend()
+                    .get_untracked()
+                    == mshell_config::schema::config::SystemUpdateBackend::Topgrade;
+                let before = self.left_out.clone();
+                system_update::round::toggle(&mut self.left_out, source, include, topgrade);
+                if self.left_out != before
+                    && let Some(report) = &self.report
+                {
+                    rebuild_list(
+                        &widgets.list,
+                        report,
+                        &self.pacman_ignored,
+                        &self.left_out,
+                        &sender,
+                    );
+                }
+            }
+            SystemUpdateMenuWidgetInput::CopyCommand => {
+                match system_update::upgrade_command(ProbeConfig::from_config(), &self.left_out) {
+                    Ok(cmd) => {
+                        widgets.list.clipboard().set_text(&cmd);
+                        mshell_osd::toast::push_toast(mshell_osd::toast::ToastEvent {
+                            icon: "edit-copy-symbolic".to_string(),
+                            title: "Update command copied".to_string(),
+                            body: Some(cmd),
+                            severity: mshell_osd::toast::ToastSeverity::Calm,
+                        });
+                    }
+                    Err(e) => self.run_error = Some(e),
+                }
             }
             SystemUpdateMenuWidgetInput::ToggleSource(source, active) => {
                 let current = match source {
@@ -926,7 +1011,15 @@ impl Component for SystemUpdateMenuWidgetModel {
                 // current list without losing previously hidden entries.
                 system_update::ignore::apply_hidden(&mut report, &self.hidden_names);
                 self.refreshing = false;
-                rebuild_list(&widgets.list, &report, &self.pacman_ignored, &sender);
+                // A check starts a new round: every source is back in.
+                self.left_out.clear();
+                rebuild_list(
+                    &widgets.list,
+                    &report,
+                    &self.pacman_ignored,
+                    &self.left_out,
+                    &sender,
+                );
                 rebuild_audit(&widgets.audit_list, &report.audit, &sender);
                 let n = report.audit.advisories().len();
                 if let Some(page) = widgets.stack.child_by_name("security") {
@@ -944,7 +1037,13 @@ impl Component for SystemUpdateMenuWidgetModel {
             SystemUpdateMenuWidgetCommandOutput::PacmanIgnored(names) => {
                 self.pacman_ignored = names;
                 if let Some(report) = &self.report {
-                    rebuild_list(&widgets.list, report, &self.pacman_ignored, &sender);
+                    rebuild_list(
+                        &widgets.list,
+                        report,
+                        &self.pacman_ignored,
+                        &self.left_out,
+                        &sender,
+                    );
                 }
             }
             SystemUpdateMenuWidgetCommandOutput::Configs(found) => {
@@ -1138,6 +1237,7 @@ fn rebuild_list(
     list: &gtk::Box,
     report: &UpdateReport,
     pacman_ignored: &[String],
+    left_out: &[Source],
     sender: &ComponentSender<SystemUpdateMenuWidgetModel>,
 ) {
     while let Some(child) = list.first_child() {
@@ -1167,13 +1267,7 @@ fn rebuild_list(
             continue;
         }
 
-        let header = gtk::Label::builder()
-            .label(format!("{} ({})", source.label(), entries.len()))
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .build();
-        header.add_css_class("system-update-section-label");
-        list.append(&header);
+        list.append(&section_header(source, entries.len(), left_out, sender));
         if source == Source::Aur && aur_left_out(Some(report)) {
             list.append(&aur_review_row(sender));
         }
@@ -1213,6 +1307,46 @@ fn rebuild_list(
             list.append(&row);
         }
     }
+}
+
+/// Pending updates the next run applies: every source not left out.
+fn left_in_count(report: &UpdateReport, left_out: &[Source]) -> usize {
+    report.total() - left_out.iter().map(|s| report.count(*s)).sum::<usize>()
+}
+
+/// `AUR (4)  [switch]`: the section label plus the switch that leaves the
+/// source out of this update round only.
+fn section_header(
+    source: Source,
+    count: usize,
+    left_out: &[Source],
+    sender: &ComponentSender<SystemUpdateMenuWidgetModel>,
+) -> gtk::Box {
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    row.add_css_class("system-update-section-header");
+    let label = gtk::Label::builder()
+        .label(format!("{} ({count})", source.label()))
+        .halign(gtk::Align::Start)
+        .hexpand(true)
+        .xalign(0.0)
+        .build();
+    label.add_css_class("system-update-section-label");
+    row.append(&label);
+    let switch = gtk::Switch::new();
+    switch.set_valign(gtk::Align::Center);
+    switch.set_active(!left_out.contains(&source));
+    switch.set_tooltip_text(Some("Include in this update (resets at the next check)"));
+    mshell_common::a11y::name(
+        &switch,
+        &format!("Include {} in this update", source.label()),
+    );
+    let sender = sender.clone();
+    switch.connect_state_set(move |_, active| {
+        sender.input(SystemUpdateMenuWidgetInput::LeaveOut(source, active));
+        glib::Propagation::Proceed
+    });
+    row.append(&switch);
+    row
 }
 
 /// Background mode never builds AUR packages unattended: a note and a

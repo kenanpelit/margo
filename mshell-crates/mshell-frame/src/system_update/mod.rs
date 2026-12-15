@@ -20,6 +20,7 @@ pub(crate) mod history;
 pub(crate) mod ignore;
 pub(crate) mod news;
 pub(crate) mod pacnew;
+pub(crate) mod round;
 pub(crate) mod run;
 pub(crate) mod size;
 
@@ -568,7 +569,9 @@ pub(crate) fn publish_report(report: UpdateReport) {
 /// enabled sources.
 pub(crate) async fn upgrade_plan(cfg: ProbeConfig) -> run::UpgradePlan {
     run::UpgradePlan {
-        system: (cfg.repo || cfg.aur) && on_path("pacman"),
+        // Background mode never builds the AUR (it is left to the
+        // terminal review), so only the repos run the system step.
+        system: cfg.repo && on_path("pacman"),
         flatpak: cfg.flatpak && on_path("flatpak"),
     }
 }
@@ -651,31 +654,17 @@ fn configured_backend() -> mshell_config::schema::config::SystemUpdateBackend {
         .get_untracked()
 }
 
-/// The terminal steps for a backend: `topgrade` alone (it covers the
-/// system, AUR and Flatpak itself, per the user's topgrade.toml), or
-/// the native steps. A selected-but-missing topgrade is an error, not a
-/// silent fallback.
-pub(crate) fn backend_steps(
-    backend: mshell_config::schema::config::SystemUpdateBackend,
-    topgrade_installed: bool,
-    native: Vec<String>,
-) -> Result<Vec<String>, String> {
-    use mshell_config::schema::config::SystemUpdateBackend;
-    match backend {
-        SystemUpdateBackend::Native => Ok(native),
-        SystemUpdateBackend::Topgrade if topgrade_installed => Ok(vec!["topgrade".to_string()]),
-        SystemUpdateBackend::Topgrade => {
-            Err("topgrade isn't installed (package topgrade)".to_string())
-        }
-    }
-}
-
-/// Run the upgrade the configured way. `expected` (the pending count)
-/// sizes the background progress bar.
-pub(crate) async fn launch_upgrade(cfg: ProbeConfig, expected: usize) -> Result<(), String> {
+/// Run the upgrade the configured way, leaving the `left_out` sources out
+/// of this run ([`round`]). `expected` (the pending count) sizes the
+/// background progress bar.
+pub(crate) async fn launch_upgrade(
+    cfg: ProbeConfig,
+    left_out: Vec<Source>,
+    expected: usize,
+) -> Result<(), String> {
     use mshell_config::schema::config::SystemUpdateMode;
     match configured_mode() {
-        SystemUpdateMode::Terminal => launch_terminal_upgrade(cfg).await,
+        SystemUpdateMode::Terminal => launch_terminal_upgrade(cfg, &left_out).await,
         SystemUpdateMode::Background => {
             if !on_path("pkexec") {
                 return Err("pkexec (polkit) is not installed".into());
@@ -683,7 +672,7 @@ pub(crate) async fn launch_upgrade(cfg: ProbeConfig, expected: usize) -> Result<
             if !mshell_privileged::installed() {
                 return Err(mshell_privileged::MISSING.into());
             }
-            let plan = upgrade_plan(cfg).await;
+            let plan = upgrade_plan(round::without(cfg, &left_out)).await;
             run::start(run::background_steps(&plan), expected)
         }
     }
@@ -692,33 +681,29 @@ pub(crate) async fn launch_upgrade(cfg: ProbeConfig, expected: usize) -> Result<
 // ── Upgrade: open a terminal running the full upgrade ───────────
 
 /// Spawn the user's terminal running the upgrade for every enabled
-/// source: an AUR helper (covers repo + AUR) or `sudo pacman -Syu`
-/// / dnf / apt, then `flatpak update` when flatpak is enabled — or
+/// source not `left_out` ([`round::upgrade_steps`]): an AUR helper (repo +
+/// AUR) or `sudo pacman -Syu` / dnf / apt, then `flatpak update` — or
 /// `topgrade` with the topgrade backend.
-pub(crate) async fn launch_terminal_upgrade(cfg: ProbeConfig) -> Result<(), String> {
-    let mut steps: Vec<String> = Vec::new();
-    if cfg.repo || cfg.aur {
-        if on_path("paru") {
-            steps.push("paru -Syu".into());
-        } else if on_path("yay") {
-            steps.push("yay -Syu".into());
-        } else if on_path("pacman") {
-            steps.push("sudo pacman -Syu".into());
-        } else if on_path("dnf") {
-            steps.push("sudo dnf upgrade".into());
-        } else if on_path("apt") {
-            steps.push("sudo apt upgrade".into());
-        }
-    }
-    if cfg.flatpak && on_path("flatpak") {
-        steps.push("flatpak update".into());
-    }
-    let steps = backend_steps(configured_backend(), on_path("topgrade"), steps)?;
+pub(crate) async fn launch_terminal_upgrade(
+    cfg: ProbeConfig,
+    left_out: &[Source],
+) -> Result<(), String> {
+    let steps = round::upgrade_steps(configured_backend(), cfg, left_out, on_path)?;
     if steps.is_empty() {
         warn!("system_update: nothing to upgrade (no backend / all sources off)");
         return Err("nothing to upgrade (no backend / all sources off)".into());
     }
     spawn_in_terminal(&steps).await
+}
+
+/// The command the Update button would run now, as one line to paste in a
+/// terminal (the panel's copy button).
+pub(crate) fn upgrade_command(cfg: ProbeConfig, left_out: &[Source]) -> Result<String, String> {
+    let steps = round::upgrade_steps(configured_backend(), cfg, left_out, on_path)?;
+    if steps.is_empty() {
+        return Err("nothing to upgrade (no backend / all sources off)".into());
+    }
+    Ok(round::command_line(&steps))
 }
 
 /// Open the user's terminal running `steps` one after another, then
@@ -943,22 +928,8 @@ mod tests {
     }
 
     #[test]
-    fn topgrade_backend_replaces_the_native_steps() {
+    fn topgrade_backend_always_runs_in_a_terminal() {
         use mshell_config::schema::config::{SystemUpdateBackend, SystemUpdateMode};
-        let native = || vec!["paru -Syu".to_string(), "flatpak update".to_string()];
-        assert_eq!(
-            backend_steps(SystemUpdateBackend::Native, true, native()).unwrap(),
-            native()
-        );
-        assert_eq!(
-            backend_steps(SystemUpdateBackend::Topgrade, true, native()).unwrap(),
-            ["topgrade"]
-        );
-        assert!(
-            backend_steps(SystemUpdateBackend::Topgrade, false, native())
-                .unwrap_err()
-                .contains("package topgrade")
-        );
         // topgrade never runs detached; native follows the mode.
         assert_eq!(
             effective_mode(SystemUpdateMode::Background, SystemUpdateBackend::Topgrade),
