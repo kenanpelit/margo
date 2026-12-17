@@ -5,6 +5,23 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.1] – 2026-12-18
+
+**The clipboard menu's text is one size larger, and its code, mail and
+link rows show proper icons.**
+
+### Fixed
+
+- Clipboard menu text was too small after the 6.0.0 redesign: entry text,
+  code, the time/size line, day headers, type badges, the key-hint line,
+  the search field and the type tabs are each one size larger, and the
+  hint line and day headers no longer fade or space out their letters.
+- Code and mail rows in the clipboard menu drew a broken fallback icon:
+  `text-x-script-symbolic` and `mail-message-symbolic` are in neither
+  Adwaita nor common themes such as kora. They use
+  `utilities-terminal-symbolic` and `mail-send-symbolic` now, and links
+  `insert-link-symbolic`.
+
 ## [6.0.0] – 2026-12-18
 
 **A monitor plugged in again gets its tags, layouts and windows back;
