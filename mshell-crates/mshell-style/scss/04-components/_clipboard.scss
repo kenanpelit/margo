@@ -67,7 +67,7 @@
   border-radius: var(--radius-pill);
   min-height: 40px;
   padding: 0 var(--space-4);
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
   transition: box-shadow var(--motion-fast) var(--ease-standard);
 
   image {
@@ -84,9 +84,8 @@
 // One quiet line under the list: present for whoever looks for it,
 // never louder than the entries.
 .clipboard-hint-line {
-  font-size: var(--font-2xs);
+  font-size: var(--font-xs);
   color: var(--on-surface-variant);
-  opacity: 0.75;
   padding: 0 var(--space-1);
 }
 
@@ -118,9 +117,8 @@
 // Dim band the ListView draws above each day (Today · Yesterday ·
 // This week · Earlier, with a count). Not a row: no hover/selection.
 .clipboard-section-header {
-  font-size: var(--font-2xs);
+  font-size: var(--font-xs);
   font-weight: 700;
-  letter-spacing: 0.04em;
   color: var(--on-surface-variant);
   padding: var(--space-3) var(--space-3) var(--space-1);
   background: transparent;
@@ -174,19 +172,19 @@
 // The entry's text: the UI face at a readable size and weight. Code,
 // links, addresses, colours and files switch to monospace (`.mono`).
 .clipboard-item-text {
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
   font-weight: 400;
   color: var(--on-surface);
 
   &.mono {
     font-family: var(--font-family-monospace);
-    font-size: var(--font-xs);
+    font-size: var(--font-sm);
   }
 }
 
 // One dim metadata line under the content: time · size.
 .clipboard-item-meta {
-  font-size: var(--font-2xs);
+  font-size: var(--font-xs);
   color: var(--on-surface-variant);
 }
 
@@ -264,7 +262,7 @@
 .clipboard-item-type {
   color: var(--on-surface-variant);
   opacity: 0.8;
-  -gtk-icon-size: 12px;
+  -gtk-icon-size: 14px;
 }
 
 // ── Refined-category badge + colour swatch ────────────────────────
@@ -279,7 +277,7 @@
 }
 
 .clipboard-type-badge-label {
-  font-size: var(--font-2xs);
+  font-size: var(--font-xs);
   font-weight: 700;
   color: var(--on-surface-variant);
 }
@@ -298,4 +296,12 @@
 // its text to --on-surface so it stays legible.
 .clipboard-list row:selected .clipboard-type-badge-label {
   color: var(--on-surface);
+}
+
+// ── Type tabs ─────────────────────────────────────────────────────
+// The shared capsule track is sized for dense toolbars; in this menu the
+// tabs sit over a readable list and get one step more.
+.clipboard-menu-widget .ok-segmented .ok-segment {
+  font-size: var(--font-sm);
+  padding: var(--space-1) var(--space-3);
 }

@@ -101,10 +101,10 @@ impl ClipTab {
     /// type glyph.
     pub(crate) fn category_icon(cat: ClipCategory) -> &'static str {
         match cat {
-            ClipCategory::Url => "web-browser-symbolic",
+            ClipCategory::Url => "insert-link-symbolic",
             ClipCategory::Color => "color-select-symbolic",
-            ClipCategory::Code => "text-x-script-symbolic",
-            ClipCategory::Email => "mail-message-symbolic",
+            ClipCategory::Code => "utilities-terminal-symbolic",
+            ClipCategory::Email => "mail-send-symbolic",
             ClipCategory::Image => "image-x-generic-symbolic",
             ClipCategory::File => "text-x-generic-symbolic",
             ClipCategory::Text => "edit-paste-symbolic",
