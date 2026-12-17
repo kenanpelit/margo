@@ -175,6 +175,8 @@ pub(super) fn push_closing_layers(
         return;
     };
     let visibility = state.layer_visibility_on_output(output);
+    let output_size = crate::state::logical_output_rect(output, 0, 0);
+    let output_size = smithay::utils::Size::from((output_size.width, output_size.height));
     for (_id, anim) in state.layer_animations.iter() {
         if !anim.is_close
             || anim.output != *output
@@ -205,7 +207,7 @@ pub(super) fn push_closing_layers(
                 scale,
                 anim.progress,
                 1.0,
-                anim.kind,
+                anim.kind.facing(dst, output_size),
                 true,
                 0.6, // layer surfaces don't carry the same zoom_end_ratio config — pick a sensible default
                 smithay::backend::renderer::utils::CommitCounter::default(),

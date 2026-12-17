@@ -292,6 +292,9 @@ tagrule = id:5, wallpaper:/home/kenan/wall/lake.jpg
 
 Match the layer-shell namespace with `layer_name:` (regex) — used by bars, OSDs, launchers.
 Options: `layer_name`, `noanim`, `noblur`, `noshadow`, `animation_type_open`, `animation_type_close`.
+
+Animation types: `zoom`, `fade`, `slide` (toward the output's closest edge), `slide_in_<dir>` /
+`slide_out_<dir>` (`up`, `down`, `left`, `right`) and `none`.
 A rule is one line; there are no continuation lines.
 
 ```ini

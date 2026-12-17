@@ -76,6 +76,7 @@ pub const WINDOWRULE_KEYS: &[&str] = &[
     "is_overlay",
     "overlay",
     "allow_shortcuts_inhibit",
+    "shortcuts_inhibit",
     "ignore_maximize",
     "ignore_minimize",
     "isnosizehint",
@@ -279,6 +280,7 @@ pub(super) fn parse_windowrule(cfg: &mut Config, val: &str, once: bool) -> Resul
             // user typos don't silently drop on the floor.
             "isoverlay" | "is_overlay" | "overlay" => rule.is_overlay = Some(parse_bool_s(&v)),
             "allow_shortcuts_inhibit" => rule.allow_shortcuts_inhibit = Some(parse_bool_s(&v)),
+            "shortcuts_inhibit" => rule.shortcuts_inhibit = Some(parse_bool_s(&v)),
             "ignore_maximize" => rule.ignore_maximize = Some(parse_bool_s(&v)),
             "ignore_minimize" => rule.ignore_minimize = Some(parse_bool_s(&v)),
             "isnosizehint" => rule.no_size_hint = Some(parse_bool_s(&v)),

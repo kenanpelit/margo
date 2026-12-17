@@ -179,6 +179,20 @@ impl KeyboardTarget<MargoState> for FocusTarget {
             KeyboardTarget::key(s, seat, data, key, state, serial, time);
         }
     }
+    fn key_repeat(
+        &self,
+        seat: &Seat<MargoState>,
+        data: &mut MargoState,
+        key: KeysymHandle<'_>,
+        serial: Serial,
+        time: InputTime,
+    ) {
+        if let Some(x11) = self.inner_x11_surface() {
+            KeyboardTarget::key_repeat(x11, seat, data, key, serial, time);
+        } else if let Some(s) = self.inner_wl_surface() {
+            KeyboardTarget::key_repeat(s, seat, data, key, serial, time);
+        }
+    }
     fn modifiers(
         &self,
         seat: &Seat<MargoState>,

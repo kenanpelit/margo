@@ -26,7 +26,7 @@ use smithay::backend::renderer::gles::{
 };
 use smithay::backend::renderer::utils::{CommitCounter, DamageSet, OpaqueRegions};
 use smithay::utils::user_data::UserDataMap;
-use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Transform};
+use smithay::utils::{Buffer, Logical, Physical, Point, Rectangle, Scale, Size, Transform};
 
 /// Visual flavour for open/close animations. Picked from config strings
 /// `animation_type_open` / `animation_type_close`.
@@ -51,6 +51,10 @@ pub enum SlideDirection {
     Down,
     Left,
     Right,
+    /// Toward the closest edge of the output (`slide`), picked when the
+    /// animation is drawn: a window or bar near the right edge slides
+    /// right, one near the top slides up (mango `19fcff5f`).
+    Nearest,
 }
 
 impl OpenCloseKind {
@@ -60,6 +64,7 @@ impl OpenCloseKind {
     /// * `"zoom"` (default for both) → scale + alpha around centre.
     /// * `"fade"` → pure alpha.
     /// * `"slide_in_*"` / `"slide_out_*"` for `*` ∈ `{up, down, left, right}`.
+    /// * `"slide"` → toward the output's closest edge.
     ///
     /// Anything unrecognised falls back to `Zoom`. The `_in_/_out_`
     /// distinction in the config is just naming; the slide direction
@@ -69,6 +74,7 @@ impl OpenCloseKind {
         match s.as_str() {
             "fade" => OpenCloseKind::Fade,
             "zoom" => OpenCloseKind::Zoom,
+            "slide" | "slide_nearest" => OpenCloseKind::Slide(SlideDirection::Nearest),
             "slide_in_up" | "slide_up" | "slide_out_up" => OpenCloseKind::Slide(SlideDirection::Up),
             "slide_in_down" | "slide_down" | "slide_out_down" => {
                 OpenCloseKind::Slide(SlideDirection::Down)
@@ -81,6 +87,28 @@ impl OpenCloseKind {
             }
             _ => OpenCloseKind::Zoom,
         }
+    }
+
+    /// Resolve [`SlideDirection::Nearest`] for a surface at `rect` on an
+    /// output of `size` (both output-local): the edge it has the least way
+    /// to go to leave the output. Every other kind is returned as it is.
+    pub fn facing(self, rect: Rectangle<i32, Logical>, size: Size<i32, Logical>) -> Self {
+        if self != OpenCloseKind::Slide(SlideDirection::Nearest) {
+            return self;
+        }
+        let (x, y, w, h) = (rect.loc.x, rect.loc.y, rect.size.w, rect.size.h);
+        // How far it travels to leave through each edge; ties go to the
+        // earlier one, so a centred surface slides down.
+        let ways = [
+            (SlideDirection::Down, size.h - y),
+            (SlideDirection::Right, size.w - x),
+            (SlideDirection::Up, y + h),
+            (SlideDirection::Left, x + w),
+        ];
+        let (dir, _) = ways
+            .into_iter()
+            .fold(ways[0], |best, way| if way.1 < best.1 { way } else { best });
+        OpenCloseKind::Slide(dir)
     }
 }
 
@@ -233,7 +261,10 @@ impl OpenCloseRenderElement {
         let d = (dist as f32 * frac) as i32;
         match self.kind {
             OpenCloseKind::Slide(SlideDirection::Up) => Point::from((0, -d)),
-            OpenCloseKind::Slide(SlideDirection::Down) => Point::from((0, d)),
+            // An unresolved `Nearest` (no output size known) slides down.
+            OpenCloseKind::Slide(SlideDirection::Down | SlideDirection::Nearest) => {
+                Point::from((0, d))
+            }
             OpenCloseKind::Slide(SlideDirection::Left) => Point::from((-d, 0)),
             OpenCloseKind::Slide(SlideDirection::Right) => Point::from((d, 0)),
             _ => Point::from((0, 0)),
@@ -402,5 +433,57 @@ mod fade_tests {
     fn disabled_fade_keeps_zoom_opaque_but_fade_kind_still_fades() {
         assert_eq!(fade_alpha(None, OpenCloseKind::Zoom, false, 0.1), 1.0);
         assert_eq!(fade_alpha(None, OpenCloseKind::Fade, true, 0.25), 0.75);
+    }
+}
+
+#[cfg(test)]
+mod slide_tests {
+    use super::{OpenCloseKind, SlideDirection};
+    use smithay::utils::{Rectangle, Size};
+
+    const OUT: (i32, i32) = (1920, 1080);
+
+    fn facing(x: i32, y: i32, w: i32, h: i32) -> OpenCloseKind {
+        OpenCloseKind::parse("slide").facing(
+            Rectangle::new((x, y).into(), (w, h).into()),
+            Size::from(OUT),
+        )
+    }
+
+    #[test]
+    fn slide_picks_the_closest_edge() {
+        let slide = OpenCloseKind::Slide;
+        // A top bar slides up, a dock down, a right panel right.
+        assert_eq!(facing(0, 0, 1920, 40), slide(SlideDirection::Up));
+        assert_eq!(facing(400, 1020, 1120, 60), slide(SlideDirection::Down));
+        assert_eq!(facing(1520, 40, 400, 900), slide(SlideDirection::Right));
+        assert_eq!(facing(0, 100, 300, 800), slide(SlideDirection::Left));
+        // Centred: every way is as long; down wins the tie.
+        assert_eq!(facing(660, 290, 600, 500), slide(SlideDirection::Down));
+    }
+
+    #[test]
+    fn fixed_kinds_are_left_alone() {
+        let r = Rectangle::new((0, 0).into(), (100, 100).into());
+        for s in ["slide_out_right", "slide_in_up", "zoom", "fade"] {
+            let k = OpenCloseKind::parse(s);
+            assert_eq!(k.facing(r, Size::from(OUT)), k, "{s}");
+        }
+    }
+
+    #[test]
+    fn slide_was_zoom_before_and_is_a_slide_now() {
+        assert_eq!(
+            OpenCloseKind::parse("slide"),
+            OpenCloseKind::Slide(SlideDirection::Nearest)
+        );
+        assert_eq!(
+            OpenCloseKind::parse(" Slide "),
+            OpenCloseKind::Slide(SlideDirection::Nearest)
+        );
+        assert_eq!(
+            OpenCloseKind::parse("slide_in"),
+            OpenCloseKind::Slide(SlideDirection::Right)
+        );
     }
 }

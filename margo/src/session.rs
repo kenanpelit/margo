@@ -131,27 +131,7 @@ impl SessionSnapshot {
     pub fn capture(state: &mut MargoState) -> Self {
         let windows = state.capture_session_windows();
         let captured_at = chrono_like_now();
-        let monitors = state
-            .monitors
-            .iter()
-            .map(|m| MonitorSnapshot {
-                name: m.name.clone(),
-                seltags: m.seltags,
-                tagset: m.tagset,
-                pertag: PertagSnapshot {
-                    curtag: m.pertag.curtag,
-                    prevtag: m.pertag.prevtag,
-                    ltidxs: m
-                        .pertag
-                        .ltidxs
-                        .iter()
-                        .map(|l| l.name().to_string())
-                        .collect(),
-                    mfacts: m.pertag.mfacts.clone(),
-                    nmasters: m.pertag.nmasters.clone(),
-                },
-            })
-            .collect();
+        let monitors = state.monitors.iter().map(MonitorSnapshot::of).collect();
         let scratchpads = state
             .clients
             .iter()
@@ -332,6 +312,93 @@ impl MargoState {
     }
 }
 
+impl MonitorSnapshot {
+    /// One monitor's tags and per-tag layouts, as saved.
+    pub fn of(m: &crate::state::MargoMonitor) -> Self {
+        Self {
+            name: m.name.clone(),
+            seltags: m.seltags,
+            tagset: m.tagset,
+            pertag: PertagSnapshot {
+                curtag: m.pertag.curtag,
+                prevtag: m.pertag.prevtag,
+                ltidxs: m
+                    .pertag
+                    .ltidxs
+                    .iter()
+                    .map(|l| l.name().to_string())
+                    .collect(),
+                mfacts: m.pertag.mfacts.clone(),
+                nmasters: m.pertag.nmasters.clone(),
+            },
+        }
+    }
+}
+
+/// Put a saved [`MonitorSnapshot`] back on a live monitor: its tagset and
+/// per-tag layouts, mfact and nmaster. Used by session restore and by a
+/// monitor coming back after a hot-unplug (`state/monitor_memory.rs`).
+/// `forced_taglayouts` (`taglayout_force`) re-applies the config's per-tag
+/// layouts over the snapshot.
+pub(crate) fn apply_monitor_snapshot(
+    m: &mut crate::state::MargoMonitor,
+    ms: &MonitorSnapshot,
+    forced_taglayouts: Option<&[(u32, String)]>,
+) {
+    // Every value below is used as an index or fed to the layouts, and
+    // the autosave is applied on startup: one out-of-range field in the
+    // file would panic margo on every start. Fold / clamp / drop them.
+    let seltags = ms.seltags & 1;
+    let tagset = ms.tagset.map(|t| t & crate::TAGMASK);
+    // An active slot with no real tag would show an empty desktop;
+    // keep the live tagset in that case.
+    if tagset[seltags] != 0 {
+        m.seltags = seltags;
+        m.tagset = tagset;
+    }
+
+    // Per-tag fields — clamp to the locally-allocated length so a
+    // future MAX_TAGS change doesn't OOB on an old snapshot.
+    let n = m.pertag.ltidxs.len().min(ms.pertag.ltidxs.len());
+    for tag_i in 0..n {
+        if let Some(lt) = LayoutId::from_name(&ms.pertag.ltidxs[tag_i]) {
+            m.pertag.ltidxs[tag_i] = lt;
+        }
+    }
+    // Same range `setmfact` and tag rules clamp to; a NaN / inf keeps
+    // the live value.
+    for (live, &saved) in m.pertag.mfacts.iter_mut().zip(&ms.pertag.mfacts) {
+        if saved.is_finite() {
+            *live = saved.clamp(0.05, 0.95);
+        }
+    }
+    let n = m.pertag.nmasters.len().min(ms.pertag.nmasters.len());
+    m.pertag.nmasters[..n].copy_from_slice(&ms.pertag.nmasters[..n]);
+
+    // `curtag` / `prevtag` index the per-tag tables (0 = overview,
+    // 1..=MAX_TAGS). Out of range → derive `curtag` from a single
+    // active tag, else keep the live value.
+    let max_tag = crate::MAX_TAGS;
+    let active = m.tagset[m.seltags];
+    if ms.pertag.curtag <= max_tag {
+        m.pertag.curtag = ms.pertag.curtag;
+    } else if active.count_ones() == 1 {
+        m.pertag.curtag = active.trailing_zeros() as usize + 1;
+    }
+    m.pertag.curtag = m.pertag.curtag.min(max_tag);
+    m.pertag.prevtag = if ms.pertag.prevtag <= max_tag {
+        ms.pertag.prevtag
+    } else {
+        m.pertag.curtag
+    };
+
+    // `taglayout_force`: the config's per-tag layouts override the
+    // snapshot we just restored.
+    if let Some(taglayouts) = forced_taglayouts {
+        m.pertag.seed_taglayouts(taglayouts);
+    }
+}
+
 /// Apply a snapshot to the live state. Matches monitors by name;
 /// silently skips snapshot entries whose target monitor isn't
 /// connected today (the user re-plugged a different display, kanshi
@@ -358,59 +425,8 @@ pub fn apply_to_state(state: &mut MargoState, snap: &SessionSnapshot) -> usize {
             );
             continue;
         };
-        let m = &mut state.monitors[idx];
-        // Every value below is used as an index or fed to the layouts, and
-        // the autosave is applied on startup: one out-of-range field in the
-        // file would panic margo on every start. Fold / clamp / drop them.
-        let seltags = ms.seltags & 1;
-        let tagset = ms.tagset.map(|t| t & crate::TAGMASK);
-        // An active slot with no real tag would show an empty desktop;
-        // keep the live tagset in that case.
-        if tagset[seltags] != 0 {
-            m.seltags = seltags;
-            m.tagset = tagset;
-        }
-
-        // Per-tag fields — clamp to the locally-allocated length so a
-        // future MAX_TAGS change doesn't OOB on an old snapshot.
-        let n = m.pertag.ltidxs.len().min(ms.pertag.ltidxs.len());
-        for tag_i in 0..n {
-            if let Some(lt) = LayoutId::from_name(&ms.pertag.ltidxs[tag_i]) {
-                m.pertag.ltidxs[tag_i] = lt;
-            }
-        }
-        // Same range `setmfact` and tag rules clamp to; a NaN / inf keeps
-        // the live value.
-        for (live, &saved) in m.pertag.mfacts.iter_mut().zip(&ms.pertag.mfacts) {
-            if saved.is_finite() {
-                *live = saved.clamp(0.05, 0.95);
-            }
-        }
-        let n = m.pertag.nmasters.len().min(ms.pertag.nmasters.len());
-        m.pertag.nmasters[..n].copy_from_slice(&ms.pertag.nmasters[..n]);
-
-        // `curtag` / `prevtag` index the per-tag tables (0 = overview,
-        // 1..=MAX_TAGS). Out of range → derive `curtag` from a single
-        // active tag, else keep the live value.
-        let max_tag = crate::MAX_TAGS;
-        let active = m.tagset[m.seltags];
-        if ms.pertag.curtag <= max_tag {
-            m.pertag.curtag = ms.pertag.curtag;
-        } else if active.count_ones() == 1 {
-            m.pertag.curtag = active.trailing_zeros() as usize + 1;
-        }
-        m.pertag.curtag = m.pertag.curtag.min(max_tag);
-        m.pertag.prevtag = if ms.pertag.prevtag <= max_tag {
-            ms.pertag.prevtag
-        } else {
-            m.pertag.curtag
-        };
-
-        // `taglayout_force`: the config's per-tag layouts override the
-        // snapshot we just restored.
-        if force_taglayouts {
-            m.pertag.seed_taglayouts(&taglayouts);
-        }
+        let forced = force_taglayouts.then_some(taglayouts.as_slice());
+        apply_monitor_snapshot(&mut state.monitors[idx], ms, forced);
         applied += 1;
     }
 

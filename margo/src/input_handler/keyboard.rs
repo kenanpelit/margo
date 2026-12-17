@@ -7,7 +7,6 @@ use smithay::{
     desktop::layer_map_for_output,
     input::keyboard::{FilterResult, ModifiersState},
     utils::{Point, SERIAL_COUNTER},
-    wayland::seat::WaylandFocus,
     wayland::shell::wlr_layer::{KeyboardInteractivity, Layer as WlrLayer},
 };
 use tracing::info;
@@ -407,18 +406,9 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                 // entirely so the keys reach the guest. Session-lock
                 // path above already returned, so this only fires in
                 // the normal unlocked state.
-                let inhibited = state
-                    .seat
-                    .get_keyboard()
-                    .and_then(|kb| kb.current_focus())
-                    .and_then(|f| f.wl_surface().map(|cow| cow.into_owned()))
-                    .and_then(|surface| {
-                        state
-                            .keyboard_shortcuts_inhibiting_surfaces
-                            .get(&surface)
-                            .map(|i| i.is_active())
-                    })
-                    .unwrap_or(false);
+                // A window rule `shortcuts_inhibit:1` does the same for an
+                // app that never asks.
+                let inhibited = state.shortcuts_inhibited_by_focus();
                 if inhibited {
                     return FilterResult::Forward;
                 }

@@ -22,12 +22,13 @@ mod frame_clock_sched;
 mod groups;
 pub(crate) mod jump;
 mod mirror;
+pub(crate) mod monitor_memory;
 mod output_global;
 mod reload;
 mod repaint;
 pub(crate) use groups::GroupLock;
 mod input_timers;
-mod interactive_grab;
+pub(crate) mod interactive_grab;
 pub(crate) mod lock_guard;
 mod lock_screen;
 pub mod mru_switcher;
@@ -540,6 +541,8 @@ pub struct MargoState {
     pub animation_curves: AnimationCurves,
     pub clients: Vec<MargoClient>,
     pub monitors: Vec<MargoMonitor>,
+    /// Unplugged / switched-off monitors' tags, layouts and windows.
+    pub monitor_memory: monitor_memory::MonitorMemory,
 
     /// Monotonic allocator for tabbed-window-group ids. Starts at 1
     /// (`0` is never a valid group id) and only ever increments, so
@@ -860,6 +863,7 @@ impl MargoState {
             lock_surfaces: vec![],
             clients: vec![],
             monitors: vec![],
+            monitor_memory: Default::default(),
             next_group_id: 1,
             groups_locked: false,
             session_locked: false,

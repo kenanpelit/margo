@@ -59,3 +59,24 @@ impl KeyboardShortcutsInhibitHandler for MargoState {
         self.keyboard_shortcuts_inhibiting_surfaces.remove(&surface);
     }
 }
+
+impl MargoState {
+    /// Whether margo's binds are off for the keyboard focus: it holds an
+    /// active `zwp_keyboard_shortcuts_inhibit_v1` inhibitor, or it is a
+    /// window with the rule `shortcuts_inhibit:1`.
+    pub fn shortcuts_inhibited_by_focus(&self) -> bool {
+        let Some(focus) = self.seat.get_keyboard().and_then(|kb| kb.current_focus()) else {
+            return false;
+        };
+        if let crate::state::FocusTarget::Window(w) = &focus
+            && self
+                .client_idx(w)
+                .is_some_and(|idx| self.clients[idx].force_shortcuts_inhibit)
+        {
+            return true;
+        }
+        smithay::wayland::seat::WaylandFocus::wl_surface(&focus)
+            .and_then(|surface| self.keyboard_shortcuts_inhibiting_surfaces.get(&*surface))
+            .is_some_and(KeyboardShortcutsInhibitor::is_active)
+    }
+}

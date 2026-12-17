@@ -442,6 +442,9 @@ impl MargoState {
             if let Some(allow) = rule.allow_shortcuts_inhibit {
                 client.allow_shortcuts_inhibit = allow;
             }
+            if let Some(force) = rule.shortcuts_inhibit {
+                client.force_shortcuts_inhibit = force;
+            }
             if let Some(value) = rule.no_fade_in {
                 client.no_fade_in = value;
             }

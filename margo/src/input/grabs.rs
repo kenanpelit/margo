@@ -53,6 +53,10 @@ pub struct MoveSurfaceGrab {
     /// by dropping over empty space / the same tile. Only
     /// consulted when `was_tiled` is `true`.
     pub original_float_geom: crate::layout::Rect,
+    /// The fullscreen (or maximised) state the window left for the drag,
+    /// put back when the drag ends; see
+    /// [`MargoState::leave_fullscreen_for_move`].
+    pub fullscreen_before: crate::state::interactive_grab::FullscreenBeforeDrag,
 }
 
 impl PointerGrab<MargoState> for MoveSurfaceGrab {
@@ -154,6 +158,7 @@ impl PointerGrab<MargoState> for MoveSurfaceGrab {
             if self.was_tiled && data.config.drag_tile_to_tile {
                 resolve_drag_tile_drop(data, &self.window, self.original_float_geom);
             }
+            data.restore_fullscreen_after_move(&self.window, self.fullscreen_before);
             handle.unset_grab(self, data, event.serial, event.time, true);
         }
     }
@@ -248,6 +253,7 @@ impl PointerGrab<MargoState> for MoveSurfaceGrab {
         let window = self.window.clone();
         let restore =
             (self.was_tiled && data.config.drag_tile_to_tile).then_some(self.original_float_geom);
+        let fullscreen_before = self.fullscreen_before;
         data.loop_handle.insert_idle(move |data| {
             let Some(idx) = data.client_idx(&window) else {
                 return;
@@ -265,6 +271,7 @@ impl PointerGrab<MargoState> for MoveSurfaceGrab {
                 }
             }
             finish_grab_arrange(data, &window);
+            data.restore_fullscreen_after_move(&window, fullscreen_before);
         });
     }
 }

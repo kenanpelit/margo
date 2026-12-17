@@ -157,7 +157,9 @@ impl MargoState {
         // migration target); typing on a third output carries on.
         let focus_was_here = self.keyboard_focus_on_monitor(mon_idx);
 
-        // Migrate every client living on the doomed monitor.
+        // Migrate every client living on the doomed monitor; they come back
+        // when it is switched on again (`state/monitor_memory.rs`).
+        self.remember_displaced_clients(mon_idx, target);
         for c in self.clients.iter_mut() {
             if c.monitor == mon_idx {
                 c.monitor = target;
@@ -278,6 +280,7 @@ impl MargoState {
             self.wake_repaint_backend();
         }
         self.arrange_monitor(mon_idx);
+        self.restore_enabled_monitor(mon_idx);
         self.publish_output_topology();
         self.mark_state_dirty();
         tracing::info!(output = %self.monitors[mon_idx].name, "re-enabled output");

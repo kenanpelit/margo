@@ -243,6 +243,9 @@ pub struct MargoClient {
     /// Window rule `allow_shortcuts_inhibit:0` refuses this client's
     /// keyboard-shortcuts-inhibit requests.
     pub allow_shortcuts_inhibit: bool,
+    /// Window rule `shortcuts_inhibit:1`: margo's binds are off while it
+    /// has focus, whether or not it asks for an inhibitor.
+    pub force_shortcuts_inhibit: bool,
     pub no_fade_in: bool,
     pub no_fade_out: bool,
     pub no_blur: bool,
@@ -404,6 +407,7 @@ impl MargoClient {
             focus_color: None,
             border_color: None,
             allow_shortcuts_inhibit: true,
+            force_shortcuts_inhibit: false,
             no_fade_in: false,
             no_fade_out: false,
             no_blur: false,

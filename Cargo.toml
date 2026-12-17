@@ -344,16 +344,16 @@ mshell-wallpaper = { path = "mshell-crates/mshell-wallpaper" }
 
 [workspace.dependencies.smithay]
 git = "https://github.com/Smithay/smithay.git"
-# Master HEAD 2026-11-19 — well past the v0.7.0 tag (a166cf4c); pinning
+# Master HEAD 2026-12-17 — well past the v0.7.0 tag (a166cf4c); pinning
 # the tag would be a large downgrade, we track HEAD. This bump (from
-# 8a270232, 50 commits) carries: reference-counted KeymapFile and
-# set_keymap_from_keymap_file (virtual keyboards), a separate grab mutex
-# for input handles and a tablet set_grab deadlock fix, layer-shell layers
-# kept across unmap, xdg-decoration v2 and destroy handling, xwm ICCCM
-# withdraw / unmap-loop fixes, drm-syncobj timeline cleanup on drop,
-# negative/zero size guards, the gles y-inverted texture fix and
-# winit 0.31.0-beta.4. MSRV 1.88.
-rev = "a38bb709a0400759b6a4fab6129e0f1dd72808c3"
+# a38bb709, 30 commits) carries: the DRM cursor-buffer unbound write fix,
+# security-context fd validation, shm non-positive resize and subsurface
+# self-placement refusals, session-lock output cleanup, no panic on a
+# failed cursor mapping, wl_seat 10 (KeyboardTarget::key_repeat), tablet
+# pad button/ring/strip events, layer surfaces anchored to opposite edges
+# keeping a requested size, _NET_WM_DESKTOP, xwm fixes and winit
+# 0.31.0-beta.5. MSRV 1.88.
+rev = "c132890145517efe8a114767357afa392b7862dc"
 default-features = false
 
 # Local dev + test builds default to full DWARF (`debug = 2`), which is the

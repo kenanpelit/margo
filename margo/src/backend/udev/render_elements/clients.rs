@@ -49,7 +49,7 @@ pub(super) fn push_closing_clients(
                 scale,
                 cc.progress,
                 cc.opacity,
-                cc.kind,
+                cc.kind.facing(dst, output_geo.size),
                 true, // is_close
                 cc.extreme_scale,
                 smithay::backend::renderer::utils::CommitCounter::default(),
@@ -702,7 +702,7 @@ pub(super) fn push_client_elements(
                                     scale,
                                     anim.progress,
                                     window_alpha,
-                                    anim.kind,
+                                    anim.kind.facing(dst, output_geo.size),
                                     false,
                                     anim.extreme_scale,
                                     smithay::backend::renderer::utils::CommitCounter::default(),

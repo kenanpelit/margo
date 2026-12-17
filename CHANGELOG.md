@@ -5,6 +5,68 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**A monitor plugged in again gets its tags, layouts and windows back;
+fullscreen windows can be dragged; `slide` animations go toward the closest
+edge; a window rule turns margo's binds off for VM viewers; Smithay is at
+its latest master.**
+
+### Added
+
+- Port from mango 0.19.15–0.19.17 (`3a3ce11a`, "store monitor state when
+  hot-plug"), extended: a monitor that is unplugged and plugged in again
+  gets back its tags, per-tag layouts, mfact and nmaster, stays off if it
+  was switched off with `disable_monitor`, and the windows that had to
+  leave it come back with their own tags. Switching a monitor off and on
+  (`disable_monitor` / `enable_monitor`, wlr-randr `--off` / `--on`) brings
+  its windows back the same way. A window the user has meanwhile moved to a
+  third monitor stays where it is. The last 8 monitors are remembered,
+  known by connector name, make, model and serial.
+- Port from mango (`20f18c91`, "allow maximize and fullscreen drag"): a
+  fullscreen or maximised window can be dragged (`moveresize,curmove`, or an
+  app's own titlebar drag). It leaves fullscreen for the drag, held under
+  the cursor at the same spot it was grabbed, and is fullscreen again,
+  tiled or floating as before, where it is dropped — on a tile it swaps
+  with that tile, on another monitor it is fullscreen there.
+- Port from Hyprland (`a2eb48601`, "rules: add shortcuts_inhibit"): the
+  window rule `shortcuts_inhibit:1` turns margo's own binds off while that
+  window has focus, as if it held a keyboard-shortcuts inhibitor, for VM
+  and remote-desktop viewers that never ask for one
+  (`windowrule = shortcuts_inhibit:1, appid:^virt-manager$`; a commented
+  example is in the default config). Click another window to get the binds
+  back.
+
+### Changed
+
+- Port from mango (`19fcff5f`, "slide out horizontally also"): the
+  animation type `slide` goes toward the output's closest edge — a top bar
+  slides up, a dock down, a right-hand panel right, a centred window down.
+  It works for window open/close (`animation_type_open` /
+  `animation_type_close`, window rules) and layer close
+  (`layer_animation_type_close`, `layerrule`). `slide_in` / `slide_out` and
+  the `slide_*_<dir>` forms are unchanged.
+- Smithay moved to its latest master (`c1328901`, from `a38bb709`, 30
+  commits): DRM cursor buffers can no longer be written past their end, the
+  security-context fds are validated, an shm pool shrunk to a non-positive
+  size and a subsurface placed relative to itself are refused, a session
+  lock surface's output is dropped with it, a failed cursor buffer mapping
+  no longer panics, wl_seat 10, layer surfaces anchored to opposite edges
+  keep a size they ask for (centred, as wlroots does; GTK layer shells,
+  mshell included, ask for none there and are unchanged), and winit
+  0.31.0-beta.5. Smithay now reports tablet pad buttons, rings and strips;
+  margo ignores them for now.
+
+### Fixed
+
+- `slide` as an animation type was documented as a slide but parsed as
+  `zoom`, so the default config's `layerrule … animation_type_open:slide`
+  menus (control centre, dash, settings, …) zoomed. They slide now, toward
+  their closest edge.
+- Windows of an unplugged monitor moved to the first other monitor even
+  when it was switched off; they now go to an enabled one when there is
+  one.
+
 ## [5.9.0] – 2026-12-16
 
 **The keybinds cheatsheet finally shows every bind margo loads (`bindn`

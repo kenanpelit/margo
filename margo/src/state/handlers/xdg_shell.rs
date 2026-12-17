@@ -215,11 +215,18 @@ impl XdgShellHandler for MargoState {
             return;
         };
         let window = self.clients[idx].window.clone();
-        let initial_loc =
-            Point::<i32, Logical>::from((self.clients[idx].geom.x, self.clients[idx].geom.y));
         // CSD-initiated move via xdg_toplevel.move always starts
         // a regular drag — never the tile-to-tile swap path.
         let original_float_geom = self.clients[idx].float_geom;
+        // A maximised app's titlebar drag moves it too (fullscreen again
+        // where it is dropped).
+        let fullscreen_before = self.leave_fullscreen_for_move(idx);
+        let start = if fullscreen_before.mode == crate::state::FullscreenMode::Off {
+            self.clients[idx].geom
+        } else {
+            self.clients[idx].float_geom
+        };
+        let initial_loc = Point::<i32, Logical>::from((start.x, start.y));
         self.clients[idx].interactive_grab = true;
 
         let grab = crate::input::grabs::MoveSurfaceGrab {
@@ -228,6 +235,7 @@ impl XdgShellHandler for MargoState {
             initial_loc,
             was_tiled: false,
             original_float_geom,
+            fullscreen_before,
         };
         pointer.set_grab(self, grab, serial, smithay::input::pointer::Focus::Clear);
     }

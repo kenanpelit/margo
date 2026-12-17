@@ -100,7 +100,7 @@ pub(super) fn rescan_outputs(backend_data: &Rc<RefCell<BackendData>>, state: &mu
         // End a mirror using it first, so a lost source's target is back
         // in the layout before clients migrate.
         state.mirror_output_unplugged(&output.name());
-        migrate_clients_off_output(state, output);
+        state.migrate_clients_off_output(output);
         state.remove_output(output);
     }
 
@@ -179,6 +179,7 @@ pub(super) fn rescan_outputs(backend_data: &Rc<RefCell<BackendData>>, state: &mu
         }
     }
 
+    let added_names: Vec<String> = new_outputs.iter().map(|(_, od)| od.output.name()).collect();
     for (crtc_h, mut od) in new_outputs {
         // Kick the swapchain so the freshly-built compositor schedules a
         // first vblank — otherwise the new monitor stays blank until the
@@ -204,6 +205,13 @@ pub(super) fn rescan_outputs(backend_data: &Rc<RefCell<BackendData>>, state: &mu
         bd.outputs.insert(crtc_h, od);
     }
     drop(bd);
+
+    // A monitor plugged in again gets its tags, layouts and windows back.
+    for name in &added_names {
+        if let Some(idx) = state.monitors.iter().position(|m| &m.name == name) {
+            state.restore_plugged_monitor(idx);
+        }
+    }
 
     if !removed_outputs.is_empty() || added_any {
         state.arrange_all();
@@ -442,62 +450,4 @@ pub(super) fn setup_connector(
             vrr_support,
         },
     ))
-}
-
-fn migrate_clients_off_output(state: &mut MargoState, removed: &Output) {
-    let removed_idx = state.monitors.iter().position(|m| &m.output == removed);
-    let Some(removed_idx) = removed_idx else {
-        return;
-    };
-
-    // Close animations are drawn by monitor index: drop the removed
-    // output's (nothing left to draw them on) and shift the rest, or a
-    // snapshot would flash on whichever output inherits the index.
-    state.closing_clients.retain(|cc| cc.monitor != removed_idx);
-    for cc in state.closing_clients.iter_mut() {
-        if cc.monitor > removed_idx {
-            cc.monitor -= 1;
-        }
-    }
-
-    let target_idx = state
-        .monitors
-        .iter()
-        .enumerate()
-        .find(|(i, _)| *i != removed_idx)
-        .map(|(i, _)| i);
-
-    let Some(target_idx) = target_idx else {
-        return;
-    };
-
-    let target_tagset = state.monitors[target_idx].current_tagset();
-    let target_name = state.monitors[target_idx].name.clone();
-
-    let target_after = if target_idx > removed_idx {
-        target_idx - 1
-    } else {
-        target_idx
-    };
-
-    let mut migrated = 0;
-    for client in state.clients.iter_mut() {
-        if client.monitor == removed_idx {
-            client.monitor = target_after;
-            if client.tags & target_tagset == 0 {
-                client.tags |= target_tagset;
-            }
-            migrated += 1;
-        } else if client.monitor > removed_idx {
-            client.monitor -= 1;
-        }
-    }
-    if migrated > 0 {
-        tracing::info!(
-            migrated = migrated,
-            from = %removed.name(),
-            to = %target_name,
-            "migrated clients off removed output",
-        );
-    }
 }

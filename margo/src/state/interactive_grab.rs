@@ -2,7 +2,9 @@
 //! `moveresize,curresize`). The grab types themselves live in
 //! `input::grabs`.
 
+use super::dispatch::MIN_FLOAT_SIZE;
 use super::*;
+use crate::state::FullscreenMode;
 
 impl MargoState {
     /// Start an interactive move grab on the currently focused window.
@@ -14,10 +16,15 @@ impl MargoState {
             return;
         };
         let window = self.clients[idx].window.clone();
-        let initial_loc = smithay::utils::Point::<i32, smithay::utils::Logical>::from((
-            self.clients[idx].geom.x,
-            self.clients[idx].geom.y,
-        ));
+        let original_float_geom = self.clients[idx].float_geom;
+        let fullscreen_before = self.leave_fullscreen_for_move(idx);
+        let start = if fullscreen_before.mode == FullscreenMode::Off {
+            self.clients[idx].geom
+        } else {
+            self.clients[idx].float_geom
+        };
+        let initial_loc =
+            smithay::utils::Point::<i32, smithay::utils::Logical>::from((start.x, start.y));
         // Remember the pre-grab tiled state so the grab's drop
         // handler can decide between "swap with target tile" and
         // "restore to original float geometry". A client governed by
@@ -26,7 +33,6 @@ impl MargoState {
         // — see `resolve_drag_tile_drop`.
         let was_tiled = !self.clients[idx].is_floating
             || self.clients[idx].auto_float_owner == Some(crate::layout::LayoutId::Mosaic);
-        let original_float_geom = self.clients[idx].float_geom;
         self.clients[idx].interactive_grab = true;
         let Some(pointer) = self.seat.get_pointer() else {
             return;
@@ -48,6 +54,7 @@ impl MargoState {
             initial_loc,
             was_tiled,
             original_float_geom,
+            fullscreen_before,
         };
         pointer.set_grab(self, grab, serial, smithay::input::pointer::Focus::Clear);
     }
@@ -124,4 +131,74 @@ impl MargoState {
         };
         pointer.set_grab(self, grab, serial, smithay::input::pointer::Focus::Clear);
     }
+
+    /// A fullscreen (or maximised) window being dragged leaves that state
+    /// for the drag, so it can be moved like any other (mango `20f18c91`).
+    /// Its floating geometry is placed under the cursor at the same relative
+    /// spot the cursor had on the fullscreen window, so the pointer keeps
+    /// holding it. Returns the mode to put back when the drag ends
+    /// ([`Self::restore_fullscreen_after_move`]); `Off` when it was not
+    /// fullscreen.
+    pub(crate) fn leave_fullscreen_for_move(&mut self, idx: usize) -> FullscreenBeforeDrag {
+        let Some(c) = self.clients.get(idx) else {
+            return FullscreenBeforeDrag::default();
+        };
+        let before = FullscreenBeforeDrag {
+            mode: c.fullscreen_mode,
+            floating: c.is_floating,
+        };
+        if before.mode == FullscreenMode::Off {
+            return before;
+        }
+        let full = c.geom;
+        self.set_client_fullscreen_mode(idx, FullscreenMode::Off);
+        let c = &mut self.clients[idx];
+        if c.float_geom.width < MIN_FLOAT_SIZE || c.float_geom.height < MIN_FLOAT_SIZE {
+            // Never floated: take the size the layout gives it now.
+            c.float_geom = c.geom;
+        }
+        let (px, py) = (self.input_pointer.x, self.input_pointer.y);
+        let g = &mut c.float_geom;
+        g.x = grab_origin(px, full.x, full.width, g.width);
+        g.y = grab_origin(py, full.y, full.height, g.height);
+        before
+    }
+
+    /// End of a drag that began with [`Self::leave_fullscreen_for_move`]:
+    /// the window is fullscreen again, where it was dropped, and tiled or
+    /// floating as before (a drop on a tile has swapped it there).
+    pub(crate) fn restore_fullscreen_after_move(
+        &mut self,
+        window: &smithay::desktop::Window,
+        before: FullscreenBeforeDrag,
+    ) {
+        if before.mode == FullscreenMode::Off {
+            return;
+        }
+        let Some(idx) = self.client_idx(window) else {
+            return;
+        };
+        self.clients[idx].is_floating = before.floating;
+        self.set_client_fullscreen_mode(idx, before.mode);
+    }
+}
+
+/// A window's fullscreen state before a drag took it out of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FullscreenBeforeDrag {
+    /// `Off` when the window was not fullscreen: nothing to put back.
+    pub mode: FullscreenMode,
+    pub floating: bool,
+}
+
+/// Where a window of length `len` starts so that point `p`, which was at a
+/// fraction of the `full_len` span starting at `full_start`, is at the same
+/// fraction of it.
+pub(crate) fn grab_origin(p: f64, full_start: i32, full_len: i32, len: i32) -> i32 {
+    let frac = if full_len > 0 {
+        ((p - f64::from(full_start)) / f64::from(full_len)).clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    (p - frac * f64::from(len)).round() as i32
 }

@@ -466,6 +466,11 @@ pub struct WindowRule {
     pub is_global: Option<bool>,
     pub is_overlay: Option<bool>,
     pub allow_shortcuts_inhibit: Option<bool>,
+    /// `shortcuts_inhibit:1`: margo's own binds are off while this window
+    /// has focus, as if it held a keyboard-shortcuts inhibitor, for apps
+    /// that never ask for one (a VM or remote-desktop viewer). Hyprland
+    /// `a2eb48601`.
+    pub shortcuts_inhibit: Option<bool>,
     pub ignore_maximize: Option<bool>,
     pub ignore_minimize: Option<bool>,
     pub no_size_hint: Option<bool>,
