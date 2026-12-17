@@ -33,6 +33,9 @@ impl ClipboardHistory {
     ///
     /// Returns the id of the (new or promoted) entry.
     pub fn push(&self, mut entry: ClipboardEntry) -> u64 {
+        // Work out the menu's cached facts here, on the watcher's thread and
+        // outside the lock, so the menu never has to.
+        entry.facts();
         let mut inner = self.inner.lock().unwrap();
 
         if let Some(pos) = inner
@@ -61,6 +64,9 @@ impl ClipboardHistory {
     /// `next_id` past the highest restored id so new copies don't
     /// collide. Used once at startup.
     pub fn load_snapshot(&self, snapshot: Vec<ClipboardEntry>) {
+        for e in &snapshot {
+            e.facts();
+        }
         let mut inner = self.inner.lock().unwrap();
         inner.entries.clear();
         let mut max_id = 0;
@@ -245,6 +251,7 @@ mod tests {
             },
             content_hash: 42,
             pinned: false,
+            facts: Default::default(),
         }
     }
 
@@ -284,5 +291,44 @@ mod tests {
             Some(EntryPreview::Binary { size: 0, .. })
         ));
         assert!(history.resolve_preview_with(7, |_| None).is_none());
+    }
+
+    fn text_entry(text: &str) -> ClipboardEntry {
+        let data = text.as_bytes().to_vec();
+        ClipboardEntry {
+            id: 0,
+            timestamp: time::OffsetDateTime::now_utc(),
+            mime_type: "text/plain".into(),
+            content_hash: ClipboardEntry::content_hash(&data),
+            preview: EntryPreview::build("text/plain", &data),
+            data,
+            data_in_blob: false,
+            pinned: false,
+            facts: Default::default(),
+        }
+    }
+
+    #[test]
+    fn views_share_the_cached_search_text() {
+        let history = ClipboardHistory::new(10);
+        history.push(text_entry("  Merhaba DÜNYA\nikinci satır  "));
+        let (a, b) = (history.views(), history.views());
+        assert!(
+            Arc::ptr_eq(&a[0].haystack, &b[0].haystack),
+            "the search text is worked out once, not per view"
+        );
+        assert_eq!(&*a[0].haystack, "  merhaba dünya\nikinci satır  ");
+        assert_eq!((a[0].chars, a[0].lines), (26, 2), "trimmed text");
+        assert_eq!(a[0].category, crate::ClipCategory::Text);
+    }
+
+    #[test]
+    fn non_text_entries_have_no_size_facts() {
+        let history = ClipboardHistory::new(10);
+        history.load_snapshot(vec![pending_image(3)]);
+        let v = &history.views()[0];
+        assert_eq!((v.chars, v.lines), (0, 0));
+        assert_eq!(&*v.haystack, "image/png");
+        assert_eq!(v.category, crate::ClipCategory::Image);
     }
 }

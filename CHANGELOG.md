@@ -10,7 +10,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 **A monitor plugged in again gets its tags, layouts and windows back;
 fullscreen windows can be dragged; `slide` animations go toward the closest
 edge; a window rule turns margo's binds off for VM viewers; Smithay is at
-its latest master.**
+its latest master; the clipboard menu reads calmer and opens faster.**
 
 ### Added
 
@@ -39,6 +39,23 @@ its latest master.**
 
 ### Changed
 
+- Clipboard menu redesigned for reading: flat rows instead of alternating
+  cards, prose in the UI font at a readable size (code, links, addresses,
+  colours and files stay monospace), one dim line per row with the time and
+  size ("14:32 · 248 chars · 3 lines"), day sections with counts (Today ·
+  Yesterday · This week · Earlier), pin and delete shown on hover or on the
+  selected row (a pinned star always shows), a selected row marked by a
+  tint and an accent bar, and one quiet line of key hints under the list
+  instead of two rows of keycaps. Previews stop at 2 lines of prose or 3 of
+  code. The search field is always shown and typing on the list searches
+  (`/` still jumps there; `g`/`G`, `1`-`4` keep their meaning); Esc clears
+  the search, a second Esc closes the menu; an empty result says "No
+  matches".
+- Clipboard menu speed: each entry's category, search text and size are
+  worked out once, when it is copied or loaded, instead of for the whole
+  history on every open and search keystroke (1000 entries: 17.5 ms →
+  0.5 ms per rebuild), and scrolling updates the recycled rows in place
+  instead of building their widgets again.
 - Port from mango (`19fcff5f`, "slide out horizontally also"): the
   animation type `slide` goes toward the output's closest edge — a top bar
   slides up, a dock down, a right-hand panel right, a centred window down.

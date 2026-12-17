@@ -228,6 +228,7 @@ fn load_from(dir: &Path) -> Vec<ClipboardEntry> {
             data,
             data_in_blob,
             pinned: p.pinned,
+            facts: Default::default(),
         });
     }
     out
@@ -272,6 +273,7 @@ mod tests {
             data,
             data_in_blob: false,
             pinned: false,
+            facts: Default::default(),
         }
     }
 

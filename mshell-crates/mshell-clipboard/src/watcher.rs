@@ -890,6 +890,7 @@ fn build_entry(mime_type: String, data: Vec<u8>) -> Option<ClipboardEntry> {
         data,
         data_in_blob: false,
         pinned: false,
+        facts: Default::default(),
     })
 }
 

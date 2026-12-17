@@ -57,32 +57,37 @@
 }
 
 // ── Search entry ──────────────────────────────────────────────────
-// Calm pill query surface — the DELIBERATE panel-scoped pill exception
-// (DESIGN.md §12; every other search is an --entry-radius Adwaita
-// entry). .ok-entry zeroes GTK chrome; this gives it the panel pill
-// shape + quiet tonal fill. Focus ring is the ONLY visible border —
-// idle reads borderless.
+// Always shown. Calm pill query surface — the DELIBERATE panel-scoped pill
+// exception (DESIGN.md §12; every other search is an --entry-radius
+// Adwaita entry). .ok-entry zeroes GTK chrome; this gives it the panel
+// pill shape + a quiet tonal fill one step above the panel. Focus ring is
+// the ONLY visible border — idle reads borderless.
 .clipboard-search {
-  margin: var(--space-2) 0;
-  background-color: var(--surface-container);
+  background-color: var(--surface-container-high);
   border-radius: var(--radius-pill);
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 var(--space-4);
+  font-size: var(--font-sm);
   transition: box-shadow var(--motion-fast) var(--ease-standard);
+
+  image {
+    color: var(--on-surface-variant);
+    margin-right: var(--space-2);
+  }
 
   &:focus-within {
     box-shadow: inset 0 0 0 2px var(--primary);
   }
 }
 
-// ── Keyboard-shortcut hint band (real keycaps) ────────────────────
-// The footer now hosts `.kbd-chip` keycap chips (shared _keycap.scss)
-// instead of a wrapped hint string. This just gives the band a calm
-// resting frame; the caps + captions carry their own tier from the
-// shared component.
-.clipboard-hint-bar {
-  background: transparent;
-  padding: var(--space-1) 0;
+// ── Key hints ─────────────────────────────────────────────────────
+// One quiet line under the list: present for whoever looks for it,
+// never louder than the entries.
+.clipboard-hint-line {
+  font-size: var(--font-2xs);
+  color: var(--on-surface-variant);
+  opacity: 0.75;
+  padding: 0 var(--space-1);
 }
 
 // ── Empty state (DESIGN.md §17) ───────────────────────────────────
@@ -109,106 +114,80 @@
   color: var(--on-surface-variant);
 }
 
-// ── Date / pin section headers ────────────────────────────────────
-// Dim metadata band the ListView draws above each contiguous section
-// (Pinned · Today · Yesterday · This Week · "12 Jun"). Not a row, so it
-// carries no hover/selection chrome.
+// ── Day section headers ───────────────────────────────────────────
+// Dim band the ListView draws above each day (Today · Yesterday ·
+// This week · Earlier, with a count). Not a row: no hover/selection.
 .clipboard-section-header {
   font-size: var(--font-2xs);
   font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--on-surface-variant);
-  padding: var(--space-3) var(--space-1) var(--space-1);
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  background: transparent;
+}
+
+.clipboard-list header {
   background: transparent;
 }
 
 // ── History entry rows (virtualized factory rows) ─────────────────
 //
-// Flat audio-dashboard row pattern: `all: unset` + `@include state-layer()`.
-// The widget layout (overlay of content + actions) is built in Rust;
-// this styles what those classes look like.
-//
-// ENGINE PRESERVED: ListView / factory setup-bind-unbind, CustomFilter,
-// SingleSelection, tab_state, keyboard nav, search debounce, populate /
-// refilter, ClipRow model — all untouched. Only the visual layer changes.
+// Flat rows on the panel surface — no cards, no alternating fills: the
+// text is the content, a hover wash and the selected row's tint plus a
+// left accent bar carry the state. The widget layout (content | actions)
+// is built in Rust; this styles its classes.
 .clipboard-item {
   all: unset;
-  padding: var(--space-3) var(--space-3);
-  // Panel content rows take the card corner (DESIGN.md §12).
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   border-radius: var(--card-radius);
-  font-size: var(--font-xs);
-  font-family: var(--font-family-monospace);
   color: var(--on-surface);
-}
-
-// Alternating tonal surfaces make the boundary between consecutive copies
-// immediately visible, including when two neighbouring entries contain
-// similarly-shaped multi-line text. The two tiers deliberately STRADDLE the
-// panel's own `--surface-container` background (even one step above, odd one
-// step below) — a two-step spread that reads clearly at a glance while both
-// rows still lift off the panel, without leaving the neutral surface ladder.
-// The classes follow the logical filtered list position (assigned on factory
-// bind), so virtualization cannot scramble the pattern. Each variant supplies
-// its own base to the canonical state-layer mixin; hover/press therefore tint
-// the resting colour instead of replacing it.
-.clipboard-item.clipboard-item-even {
-  background-color: var(--surface-container-high);
-  @include state-layer(var(--surface-container-high));
-}
-
-.clipboard-item.clipboard-item-odd {
-  background-color: var(--surface-container-low);
-  @include state-layer(var(--surface-container-low));
+  background-color: transparent;
+  @include state-layer();
 }
 
 // Compact density (Settings → clipboard.density): tighter padding so
 // more entries fit on screen.
 .clipboard-menu-widget.compact {
   .clipboard-item {
-    padding: var(--space-2) var(--space-3);
-  }
-  .clipboard-list row {
-    margin-bottom: 1px;
+    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
   }
 }
 
-// Selected / focused row: a controlled 32% tint of the dominant
-// --primary (so it reads on every theme, unlike the theme-dependent
-// --primary-container) marks the active entry as you move with
-// Ctrl+n / Ctrl+k. Same idiom as the launcher result list. Suppress
-// GTK's default
-// selection background so only the accent reads.
 .clipboard-list {
   background: transparent;
 
   row {
     background: transparent;
+    margin-bottom: 2px;
 
     &:selected {
       background: transparent;
 
       .clipboard-item {
-        background-color: unquote("color-mix(in srgb, var(--primary) 32%, transparent)");
-        color: var(--on-surface);
-
-        .clipboard-item-title {
-          // Timestamp inherits --on-surface on selected rows
-          // so it still recedes relative to the preview text.
-          color: unquote("color-mix(in srgb, var(--on-surface) 70%, transparent)");
-        }
+        background-color: unquote("color-mix(in srgb, var(--primary) 18%, transparent)");
+        box-shadow: inset 3px 0 0 var(--primary);
       }
     }
   }
 }
 
-// ── Row timestamp (relative time: "8m ago") ───────────────────────
-// Metadata, not content — dim to --on-surface-variant so it recedes
-// behind the entry's copy text (which sits at --on-surface).
-// Must be `.clipboard-item .clipboard-item-title` (0,2,0) specificity
-// so it beats the inherited `color: var(--on-surface)` from the row.
-.clipboard-item .clipboard-item-title {
+// The entry's text: the UI face at a readable size and weight. Code,
+// links, addresses, colours and files switch to monospace (`.mono`).
+.clipboard-item-text {
+  font-size: var(--font-sm);
+  font-weight: 400;
+  color: var(--on-surface);
+
+  &.mono {
+    font-family: var(--font-family-monospace);
+    font-size: var(--font-xs);
+  }
+}
+
+// One dim metadata line under the content: time · size.
+.clipboard-item-meta {
   font-size: var(--font-2xs);
   color: var(--on-surface-variant);
-  transition: color var(--motion-fast) var(--ease-standard);
 }
 
 // ── Row preview: text / image thumbnail ──────────────────────────
@@ -263,9 +242,20 @@
   }
 }
 
-// Copy button (historical class, kept for compat — no visual chrome).
-.clipboard-copy-button {
-  all: unset;
+// Row actions show on hover and on the selected row; a pinned entry's
+// star stays. Hidden buttons keep their space, so text never reflows.
+.clipboard-trash-button,
+.clipboard-pin-button:not(.pinned) {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+
+.clipboard-list row:hover,
+.clipboard-list row:selected {
+  .clipboard-trash-button,
+  .clipboard-pin-button {
+    opacity: 1;
+  }
 }
 
 // Per-row content-type glyph (URL / colour / code / email / image /
@@ -273,8 +263,8 @@
 // preview. Colour entries use the generic colour-picker glyph.
 .clipboard-item-type {
   color: var(--on-surface-variant);
-  opacity: 0.7;
-  -gtk-icon-size: var(--icon-sm);
+  opacity: 0.8;
+  -gtk-icon-size: 12px;
 }
 
 // ── Refined-category badge + colour swatch ────────────────────────

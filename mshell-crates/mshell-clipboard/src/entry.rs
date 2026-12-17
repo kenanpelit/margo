@@ -1,5 +1,5 @@
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -23,6 +23,24 @@ pub struct ClipboardEntry {
     /// eviction and every auto-clear policy, and persist to disk
     /// regardless of the persist mode.
     pub pinned: bool,
+    /// What the menu derives from the payload (category, search text,
+    /// size), worked out on first use and kept: the payload never changes,
+    /// and redoing it for the whole history on every menu open and search
+    /// keystroke was the menu's main cost. Build entries with
+    /// `facts: OnceLock::new()`.
+    pub facts: OnceLock<EntryFacts>,
+}
+
+/// What [`ClipboardEntry::facts`] caches.
+#[derive(Clone, Debug)]
+pub struct EntryFacts {
+    pub category: ClipCategory,
+    /// Lower-cased search target: the full text for text entries, the
+    /// MIME type for the others.
+    pub haystack: Arc<str>,
+    /// Characters and lines of a text entry; 0 for the others.
+    pub chars: usize,
+    pub lines: usize,
 }
 
 /// Coarse content category used by the clipboard menu's type tabs +
@@ -119,6 +137,25 @@ impl ClipboardEntry {
         parse_color_hex(text.trim())
     }
 
+    /// The cached [`EntryFacts`], worked out on first call.
+    pub fn facts(&self) -> &EntryFacts {
+        self.facts.get_or_init(|| {
+            let (chars, lines) = if self.is_text() {
+                let text = String::from_utf8_lossy(&self.data);
+                let text = text.trim();
+                (text.chars().count(), text.lines().count().max(1))
+            } else {
+                (0, 0)
+            };
+            EntryFacts {
+                category: self.category(),
+                haystack: Arc::from(self.search_haystack()),
+                chars,
+                lines,
+            }
+        })
+    }
+
     /// Coarse content category for the menu's type tabs + per-row icon.
     pub fn category(&self) -> ClipCategory {
         if self.mime_type.starts_with("text/") {
@@ -150,13 +187,16 @@ impl ClipboardEntry {
     /// instead of [`crate::ClipboardHistory::entries`] is what keeps a
     /// menu open / search keystroke from copying the whole history.
     pub fn to_view(&self) -> EntryView {
+        let facts = self.facts();
         EntryView {
             id: self.id,
             timestamp: self.timestamp,
-            category: self.category(),
+            category: facts.category,
             pinned: self.pinned,
             preview: self.preview.clone(),
-            haystack: self.search_haystack(),
+            haystack: facts.haystack.clone(),
+            chars: facts.chars,
+            lines: facts.lines,
         }
     }
 }
@@ -174,9 +214,13 @@ pub struct EntryView {
     pub pinned: bool,
     pub preview: EntryPreview,
     /// Pre-lowercased search target (full text for text entries, MIME
-    /// for image/binary) so the live `/` filter is a cheap substring
-    /// test — computed once per populate, not per keystroke.
-    pub haystack: String,
+    /// for image/binary) so the live filter is a cheap substring test.
+    /// Shared with the entry's cached [`EntryFacts`], so building a view
+    /// copies no text.
+    pub haystack: Arc<str>,
+    /// Characters and lines of a text entry; 0 for the others.
+    pub chars: usize,
+    pub lines: usize,
 }
 
 #[derive(Clone, Debug)]
