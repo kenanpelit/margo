@@ -32,9 +32,16 @@ pub enum MtuneCommands {
     #[command(alias = "prev")]
     Previous,
     /// Seek: `90` = to 0:90, `+30` / `-15` = relative.
-    Seek { pos: String },
+    Seek {
+        // `seek -15` is a position, not an option.
+        #[arg(allow_hyphen_values = true)]
+        pos: String,
+    },
     /// Set volume `0.0`–`1.0` (`+0.1` / `-0.1` relative); omit to print it.
-    Volume { value: Option<String> },
+    Volume {
+        #[arg(allow_hyphen_values = true)]
+        value: Option<String>,
+    },
     /// Set playback speed `0.5`–`2.0` (`up` / `down` step ±0.1); omit to
     /// print it.
     Rate { value: Option<String> },
