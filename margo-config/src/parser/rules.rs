@@ -5,8 +5,8 @@ use anyhow::{Result, bail};
 use tracing::warn;
 
 use super::values::{
-    parse_bool_s, parse_color, parse_f32_s, parse_i32_s, parse_percent_fraction, parse_u32_s,
-    split_csv_colon,
+    clamp_keyword, parse_bool_s, parse_color, parse_f32_s, parse_i32_s, parse_percent_fraction,
+    parse_u32_s, split_csv_colon,
 };
 use crate::types::*;
 
@@ -166,10 +166,14 @@ pub const LAYERRULE_KEYS: &[&str] = &[
     "noblur",
     "noanim",
     "noshadow",
+    "over_fullscreen",
 ];
 
 /// The `layerrule` options that select layer surfaces.
 pub const LAYERRULE_MATCHERS: &[&str] = &["layer_name"];
+
+/// Options `keymoderule` accepts.
+pub const KEYMODERULE_KEYS: &[&str] = &["name", "fallthrough", "swallow", "once", "timeout"];
 
 /// A rule that names no selector but carried an unknown option almost always
 /// had its selector misspelled (`class:` for `appid:`, `namespace:` for
@@ -432,6 +436,7 @@ pub(super) fn parse_layerrule(cfg: &mut Config, val: &str) -> Result<()> {
             "noblur" => rule.no_blur = parse_bool_s(&v),
             "noanim" => rule.no_anim = parse_bool_s(&v),
             "noshadow" => rule.no_shadow = parse_bool_s(&v),
+            "over_fullscreen" => rule.over_fullscreen = parse_bool_s(&v),
             other => {
                 warn!("unknown layerrule option: {}", other);
                 if !other.is_empty() {
@@ -445,11 +450,66 @@ pub(super) fn parse_layerrule(cfg: &mut Config, val: &str) -> Result<()> {
     Ok(())
 }
 
+/// `keymoderule = name:mpv,fallthrough:1,timeout:8000`. A later rule for the
+/// same mode replaces the earlier one.
+pub(super) fn parse_keymoderule(cfg: &mut Config, val: &str) -> Result<()> {
+    let mut rule = KeymodeRule::default();
+    for (k, v) in split_csv_colon(val) {
+        match k.as_str() {
+            // Clamped like the `keymode` line that names the mode.
+            "name" => rule.name = clamp_keyword(&v, 27),
+            "fallthrough" => rule.fallthrough = parse_bool_s(&v),
+            "swallow" => rule.swallow = parse_bool_s(&v),
+            "once" => rule.once = parse_bool_s(&v),
+            "timeout" => rule.timeout_ms = parse_u32_s(&v),
+            other => warn!("unknown keymoderule option: {}", other),
+        }
+    }
+    if rule.name.is_empty() {
+        bail!("keymoderule needs a `name:` (the keymode it applies to): {val}");
+    }
+    if matches!(rule.name.as_str(), "default" | "common") {
+        bail!("keymoderule can't apply to the `{}` mode", rule.name);
+    }
+    cfg.keymode_rules.retain(|r| r.name != rule.name);
+    cfg.keymode_rules.push(rule);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
 
     use crate::parser::tests::parse_conf;
     use crate::parser::{parse_config, parse_config_str};
+
+    #[test]
+    fn keymoderule_lines_parse_and_the_last_one_wins() {
+        let cfg = parse_config_str(
+            "keymoderule = name:mpv,fallthrough:1,timeout:8000\n\
+             keymoderule = name:shot, once:1, swallow:1\n\
+             keymoderule = name:mpv,timeout:500\n",
+            None,
+        )
+        .unwrap();
+        let rule = |n: &str| cfg.keymode_rules.iter().find(|r| r.name == n).unwrap();
+        assert_eq!(cfg.keymode_rules.len(), 2);
+        assert_eq!(rule("mpv").timeout_ms, 500);
+        assert!(!rule("mpv").fallthrough, "replaced, not merged");
+        assert!(rule("shot").once && rule("shot").swallow);
+    }
+
+    #[test]
+    fn keymoderule_needs_the_name_of_a_real_mode() {
+        for line in [
+            "timeout:5",
+            "name:,once:1",
+            "name:default,once:1",
+            "name:common",
+        ] {
+            let cfg = parse_config_str(&format!("keymoderule = {line}\n"), None).unwrap();
+            assert!(cfg.keymode_rules.is_empty(), "{line}");
+        }
+    }
 
     #[test]
     fn out_of_range_tag_number_does_not_overflow() {
@@ -608,6 +668,7 @@ mod tests {
             ("pub(super) fn parse_monitorrule", super::MONITORRULE_KEYS),
             ("pub(super) fn parse_tagrule", super::TAGRULE_KEYS),
             ("pub(super) fn parse_layerrule", super::LAYERRULE_KEYS),
+            ("pub(super) fn parse_keymoderule", super::KEYMODERULE_KEYS),
         ] {
             let start = lines
                 .iter()

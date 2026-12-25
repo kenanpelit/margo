@@ -180,6 +180,33 @@ impl MargoState {
         self.layer_visibility_on_output(output).renders(layer)
     }
 
+    /// [`Self::layer_renders_on_output`] for one mapped surface, which knows
+    /// its namespace: a `layerrule = over_fullscreen:1` keeps an Overlay
+    /// surface visible where exclusive fullscreen hides the rest.
+    pub(crate) fn layer_surface_renders_on_output(
+        &self,
+        output: &Output,
+        layer: &smithay::desktop::LayerSurface,
+    ) -> bool {
+        self.layer_surface_renders(self.layer_visibility_on_output(output), layer)
+    }
+
+    /// Whether `layer` is drawn under `visibility`, its output's
+    /// [`Self::layer_visibility_on_output`] (resolved once per output by
+    /// callers that walk every surface).
+    pub(crate) fn layer_surface_renders(
+        &self,
+        visibility: LayerVisibility,
+        layer: &smithay::desktop::LayerSurface,
+    ) -> bool {
+        visibility.renders(layer.layer())
+            || (visibility == LayerVisibility::Fullscreen
+                && layer.layer() == WlrLayer::Overlay
+                && self.config.layer_rules.iter().any(|rule| {
+                    rule.over_fullscreen && super::matches_layer_name(rule, layer.namespace())
+                }))
+    }
+
     /// [`Self::layer_renders_on_output`] for every layer role at once: the
     /// monitor lookup and the exclusive-fullscreen client scan run once,
     /// not once per layer surface.
@@ -207,7 +234,7 @@ impl MargoState {
         if self.monitors[mon_idx].is_overview || !self.monitor_has_exclusive_fullscreen(mon_idx) {
             LayerVisibility::All
         } else {
-            LayerVisibility::None
+            LayerVisibility::Fullscreen
         }
     }
 
@@ -532,7 +559,7 @@ impl MargoState {
                 let map = layer_map_for_output(output);
                 for layer in map
                     .layers()
-                    .filter(|layer| visibility.renders(layer.layer()))
+                    .filter(|layer| self.layer_surface_renders(visibility, layer))
                 {
                     layer.send_frame(output, time, throttle, should_send);
                 }
@@ -796,9 +823,11 @@ impl MargoState {
 /// [`MargoState::layer_visibility_on_output`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LayerVisibility {
-    /// None (session locked, output out of the layout, exclusive
-    /// fullscreen).
+    /// None (session locked, output out of the layout).
     None,
+    /// Only the Overlay surfaces a `layerrule = over_fullscreen:1` names
+    /// (exclusive fullscreen). No role as a whole renders.
+    Fullscreen,
     /// Background and Bottom only (scroller overview).
     Lower,
     All,
@@ -807,7 +836,7 @@ pub(crate) enum LayerVisibility {
 impl LayerVisibility {
     pub(crate) fn renders(self, layer: WlrLayer) -> bool {
         match self {
-            Self::None => false,
+            Self::None | Self::Fullscreen => false,
             Self::Lower => matches!(layer, WlrLayer::Background | WlrLayer::Bottom),
             Self::All => true,
         }

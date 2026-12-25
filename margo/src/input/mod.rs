@@ -15,6 +15,9 @@ pub struct KeyboardState {
     pub modifiers: Modifiers,
     /// Current key mode name (e.g. "default", "resize").
     pub mode: String,
+    /// The timer that ends a mode with a `keymoderule` timeout
+    /// (`state::keymode`).
+    pub mode_timeout: Option<smithay::reexports::calloop::RegistrationToken>,
     /// Repeat rate (keys/sec).
     pub repeat_rate: i32,
     /// Repeat delay (ms before first repeat).
@@ -55,6 +58,7 @@ impl KeyboardState {
     pub fn new(config: &Config) -> Self {
         KeyboardState {
             mode: "default".to_string(),
+            mode_timeout: None,
             repeat_rate: config.repeat_rate,
             repeat_delay: config.repeat_delay,
             ..Default::default()
@@ -171,6 +175,24 @@ pub fn find_keybinding<'a>(
     bindings
         .iter()
         .find(|kb| keybinding_matches(kb, mods, keysym, keycode, mode, is_locked))
+}
+
+/// The bind a key press runs, trying each mode of `modes` in turn and, in a
+/// mode, each of `keysyms` (the handler passes the modified sym first, then
+/// the raw / latin ones). A keymode with `fallthrough` is followed by
+/// `default` here.
+pub fn find_keybinding_in_modes<'a>(
+    bindings: &'a [KeyBinding],
+    mods: Modifiers,
+    keysyms: &[u32],
+    keycode: u32,
+    modes: &[&str],
+) -> Option<&'a KeyBinding> {
+    modes.iter().find_map(|mode| {
+        keysyms
+            .iter()
+            .find_map(|&sym| find_keybinding(bindings, mods, sym, keycode, mode, false))
+    })
 }
 
 /// Whether a bind may run while the session is locked: the `force_unlock`

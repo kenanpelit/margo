@@ -3,8 +3,7 @@ use std::path::{Path, PathBuf};
 
 /// `var=name,value` definitions accumulated while parsing — shared across
 /// `source`/`include`'d files (a file can use a variable defined before its
-/// `source` line). Threaded through the recursive parse calls the same way
-/// `visited` already is.
+/// `source` line), so threaded through the recursive parse like `visited`.
 pub(crate) type Vars = HashMap<String, String>;
 
 use anyhow::{Result, anyhow, bail};
@@ -26,8 +25,8 @@ pub use binds::{keysym_raw_from_name, parse_modifiers, switch_state_is_known};
 pub use options::OPTION_KEYS;
 use options::{parse_env, parse_option};
 pub use rules::{
-    LAYERRULE_KEYS, LAYERRULE_MATCHERS, MONITORRULE_KEYS, TAGRULE_KEYS, WINDOWRULE_KEYS,
-    WINDOWRULE_MATCHERS,
+    KEYMODERULE_KEYS, LAYERRULE_KEYS, LAYERRULE_MATCHERS, MONITORRULE_KEYS, TAGRULE_KEYS,
+    WINDOWRULE_KEYS, WINDOWRULE_MATCHERS,
 };
 use rules::{parse_layerrule, parse_monitorrule, parse_tagrule, parse_windowrule};
 
@@ -416,6 +415,7 @@ fn parse_line(
         "monitorrule" => return parse_monitorrule(cfg, val),
         "tagrule" => return parse_tagrule(cfg, val),
         "layerrule" => return parse_layerrule(cfg, val),
+        "keymoderule" => return rules::parse_keymoderule(cfg, val),
         "env" => return parse_env(cfg, val),
         "exec" => {
             cfg.exec.push(val.to_string());

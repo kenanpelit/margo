@@ -191,21 +191,22 @@ fn build_desktop_elements(
     // Scroller overview returned above. On the ordinary desktop the
     // visibility decision is the same for every layer role; resolve the
     // monitor and exclusive-fullscreen scan once, not per layer.
-    let layers_visible = state.layer_renders_on_output(&od.output, WlrLayer::Top);
+    let visibility = state.layer_visibility_on_output(&od.output);
     // Use the same role-aware predicate as commit and callback scheduling.
-    // Exclusive fullscreen suppresses all layers; classic overview restores
-    // them even when an exclusive client appears among its thumbnails.
+    // Exclusive fullscreen suppresses the layers (but for Overlay surfaces
+    // with an `over_fullscreen` rule); classic overview restores them even
+    // when an exclusive client appears among its thumbnails.
     let upper_layers: Vec<_> = layer_map
         .layers()
         .rev()
-        .filter(|_| layers_visible)
         .filter(|surface| matches!(surface.layer(), WlrLayer::Overlay | WlrLayer::Top))
+        .filter(|surface| state.layer_surface_renders(visibility, surface))
         .collect();
     let lower_layers: Vec<_> = layer_map
         .layers()
         .rev()
-        .filter(|_| layers_visible)
         .filter(|surface| matches!(surface.layer(), WlrLayer::Bottom | WlrLayer::Background))
+        .filter(|surface| state.layer_surface_renders(visibility, surface))
         .collect();
     let border_program = crate::render::rounded_border::shader(renderer).map(|program| program.0);
     let clipped_surface_program =

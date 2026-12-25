@@ -623,6 +623,32 @@ pub struct LayerRule {
     pub no_blur: bool,
     pub no_anim: bool,
     pub no_shadow: bool,
+    /// Keep an Overlay surface on screen above an exclusive-fullscreen
+    /// window, which otherwise hides every layer surface. Display only: it
+    /// takes no pointer or keyboard input there.
+    #[serde(default)]
+    pub over_fullscreen: bool,
+}
+
+// ── Keymode rule ─────────────────────────────────────────────────────────────
+/// How one keymode (`setkeymode NAME`) behaves, from a `keymoderule` line.
+/// A mode without a rule keeps the plain behaviour: only its own and the
+/// `common` binds are live, every other key reaches the focused window, and
+/// the mode lasts until something leaves it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeymodeRule {
+    pub name: String,
+    /// Keys the mode doesn't bind run the `default` mode's binds, so tag
+    /// switching and the volume keys keep working inside the mode.
+    pub fallthrough: bool,
+    /// Keys no bind claims are dropped instead of being typed into the
+    /// focused window. Combos with Super / Ctrl / Alt still pass.
+    pub swallow: bool,
+    /// One bind, then back to `default`.
+    pub once: bool,
+    /// Back to `default` after this many milliseconds without a key the
+    /// mode binds. `0` = no timeout.
+    pub timeout_ms: u32,
 }
 
 // ── Bezier animation curve (4 control-point components) ─────────────────────
@@ -1309,6 +1335,7 @@ pub struct Config {
     pub monitor_rules: Vec<MonitorRule>,
     pub tag_rules: Vec<TagRule>,
     pub layer_rules: Vec<LayerRule>,
+    pub keymode_rules: Vec<KeymodeRule>,
     pub key_bindings: Vec<KeyBinding>,
     pub mouse_bindings: Vec<MouseBinding>,
     pub axis_bindings: Vec<AxisBinding>,
@@ -1648,6 +1675,7 @@ impl Default for Config {
             monitor_rules: vec![],
             tag_rules: vec![],
             layer_rules: vec![],
+            keymode_rules: vec![],
             key_bindings: vec![],
             mouse_bindings: vec![],
             axis_bindings: vec![],

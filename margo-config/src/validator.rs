@@ -46,7 +46,7 @@
 //!   * W005 — a bind ACTION that names no dispatch action (margo no-ops it).
 //!   * W006 — a key margo accepts but doesn't act on.
 //!   * W007 — `monitorrule` fields that only work together, set alone.
-//!   * W008 — an option a `windowrule` / `layerrule` / `tagrule` /
+//!   * W008 — an option a `windowrule` / `layerrule` / `tagrule` / `keymoderule` /
 //!     `monitorrule` doesn't know (the parser only logs it), with a
 //!     "did you mean".
 //!   * W009 — a window/layer rule with no recognised selector that also
@@ -731,14 +731,15 @@ struct RuleTable {
 
 fn rule_table(key: &str) -> Option<RuleTable> {
     use crate::parser::{
-        LAYERRULE_KEYS, LAYERRULE_MATCHERS, MONITORRULE_KEYS, TAGRULE_KEYS, WINDOWRULE_KEYS,
-        WINDOWRULE_MATCHERS,
+        KEYMODERULE_KEYS, LAYERRULE_KEYS, LAYERRULE_MATCHERS, MONITORRULE_KEYS, TAGRULE_KEYS,
+        WINDOWRULE_KEYS, WINDOWRULE_MATCHERS,
     };
     let (kind, keys, matchers): (_, &'static [&'static str], &'static [&'static str]) = match key {
         "windowrule" | "windowrule-once" => ("windowrule", WINDOWRULE_KEYS, WINDOWRULE_MATCHERS),
         "layerrule" => ("layerrule", LAYERRULE_KEYS, LAYERRULE_MATCHERS),
         "tagrule" => ("tagrule", TAGRULE_KEYS, &[]),
         "monitorrule" => ("monitorrule", MONITORRULE_KEYS, &[]),
+        "keymoderule" => ("keymoderule", KEYMODERULE_KEYS, &[]),
         _ => return None,
     };
     Some(RuleTable {
@@ -999,6 +1000,7 @@ const CSV_SHAPED_KEYS: &[&str] = &[
     "tagrule",
     "taglayout",
     "layerrule",
+    "keymoderule",
     "monitor",
     "env",
     "var",
@@ -1744,13 +1746,16 @@ mod tests {
 
     #[test]
     fn every_rule_key_in_the_parser_tables_is_accepted() {
-        use crate::parser::{LAYERRULE_KEYS, MONITORRULE_KEYS, TAGRULE_KEYS, WINDOWRULE_KEYS};
+        use crate::parser::{
+            KEYMODERULE_KEYS, LAYERRULE_KEYS, MONITORRULE_KEYS, TAGRULE_KEYS, WINDOWRULE_KEYS,
+        };
         for (rule, keys, base) in [
             ("windowrule", WINDOWRULE_KEYS, "appid:^x$"),
             ("windowrule-once", WINDOWRULE_KEYS, "appid:^x$"),
             ("layerrule", LAYERRULE_KEYS, "layer_name:^x$"),
             ("tagrule", TAGRULE_KEYS, "id:1"),
             ("monitorrule", MONITORRULE_KEYS, "name:DP-1"),
+            ("keymoderule", KEYMODERULE_KEYS, "name:mpv"),
         ] {
             for k in keys {
                 let r = validate_str(&format!("{rule} = {base}, {k}:1\n"));

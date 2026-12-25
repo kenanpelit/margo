@@ -5,9 +5,8 @@
 // submodule reaches into `MargoState` via `crate::state::MargoState`.
 mod handlers;
 
-// Roadmap Q1 — extracting pure state-internal helpers out of the
-// 6800-line state.rs into siblings under `state/`. Theme is the
-// first step; others follow in the same form.
+// Subsystem code lives in siblings under `state/`; `state.rs` keeps the
+// struct, its constructor and the few methods with no better home.
 mod animation_tick;
 mod arrange;
 mod client_removal;
@@ -29,6 +28,7 @@ mod repaint;
 pub(crate) use groups::GroupLock;
 mod input_timers;
 pub(crate) mod interactive_grab;
+mod keymode;
 pub(crate) mod lock_guard;
 mod lock_screen;
 pub mod mru_switcher;

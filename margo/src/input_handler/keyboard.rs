@@ -12,7 +12,7 @@ use smithay::{
 use tracing::info;
 
 use crate::{
-    input::{find_keybinding, find_lock_binding},
+    input::{find_keybinding_in_modes, find_lock_binding},
     state::{FocusTarget, MargoState},
 };
 
@@ -417,7 +417,6 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                 if key_state == KeyState::Pressed {
                     let keysym = handle.modified_sym();
                     let mods = smithay_mods_to_margo(modifiers);
-                    let mode = state.input_keyboard.mode.clone();
                     // Never log WHICH key (no keysym / keycode / utf8):
                     // with `log_to_file` at debug every typed character,
                     // passwords included, would land in the log file. A
@@ -432,37 +431,25 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                         return swallow_key(state, keycode.raw());
                     }
 
-                    let mut matched = find_keybinding(
-                        &state.config.key_bindings,
-                        mods,
-                        keysym.raw(),
-                        keycode.raw(),
-                        &mode,
-                        false,
-                    );
-
-                    // Fallback to raw unshifted symbols if modified_sym didn't match.
-                    // This fixes bindings like `super+shift,1` where modified_sym is `!` but raw is `1`.
-                    // Then the layout-agnostic latin sym: with a non-latin layout
+                    // The modified sym first. Then the raw unshifted symbols:
+                    // this fixes bindings like `super+shift,1` where
+                    // modified_sym is `!` but raw is `1`. Then the
+                    // layout-agnostic latin sym: with a non-latin layout
                     // active (ru, gr, …) the raw sym is e.g. `й`, so a `super+q`
                     // bind would never fire — resolve the key through the first
                     // configured layout that has a latin keysym for it instead.
-                    if matched.is_none() {
-                        let latin = handle.raw_latin_sym_or_raw_current_sym();
-                        for sym in handle.raw_syms().into_iter().chain(latin) {
-                            matched = find_keybinding(
-                                &state.config.key_bindings,
-                                mods,
-                                sym.raw(),
-                                keycode.raw(),
-                                &mode,
-                                false,
-                            );
-                            if matched.is_some() {
-                                break;
-                            }
-                        }
-                    }
+                    let syms: Vec<u32> = std::iter::once(keysym)
+                        .chain(handle.raw_syms())
+                        .chain(handle.raw_latin_sym_or_raw_current_sym())
+                        .map(|sym| sym.raw())
+                        .collect();
+                    let matched = find_keybinding_in_modes(
+                        &state.config.key_bindings,
+                        mods,
+                        &syms,
+                        keycode.raw(),
+                        &state.keymode_lookup(),
+                    );
 
                     // Virtual keyboards drive normal bindings (that is the
                     // point of smithay routing them as input devices), but
@@ -517,6 +504,7 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                         if matches!(action.as_str(), "mru_next" | "mru_prev" | "mruwindow") {
                             state.mru_open_mask = smithay_mods_to_margo(modifiers);
                         }
+                        state.keymode_bind_used(&kb);
                         crate::dispatch::dispatch_action(state, &action, &arg);
                         // A keyboard keybind means the user is acting on
                         // the focused monitor, so menu opens should target
@@ -579,6 +567,11 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                     // can never shadow a user bind or a modal Esc.
                     if state.global_shortcut_press(mods, keysym.raw(), keycode.raw()) {
                         return FilterResult::Intercept(());
+                    }
+
+                    // A keymode with `swallow` keeps the keys it doesn't bind.
+                    if !is_modifier_keysym(keysym.raw()) && state.keymode_swallows(mods) {
+                        return swallow_key(state, keycode.raw());
                     }
 
                     // Reached here = a pressed key that no keybind or modal

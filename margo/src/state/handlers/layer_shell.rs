@@ -222,7 +222,10 @@ impl WlrLayerShellHandler for MargoState {
             .as_ref()
             .map(|layer| layer.layer())
             .unwrap_or(Layer::Top);
-        let layer_visible = self.layer_renders_on_output(&output, layer_role);
+        let layer_visible = match &layer {
+            Some(layer) => self.layer_surface_renders_on_output(&output, layer),
+            None => self.layer_renders_on_output(&output, layer_role),
+        };
 
         if !layer_no_anim
             && self.config.animations

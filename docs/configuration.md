@@ -291,7 +291,9 @@ tagrule = id:5, wallpaper:/home/kenan/wall/lake.jpg
 ## Layer rules
 
 Match the layer-shell namespace with `layer_name:` (regex) — used by bars, OSDs, launchers.
-Options: `layer_name`, `noanim`, `noblur`, `noshadow`, `animation_type_open`, `animation_type_close`.
+Options: `layer_name`, `noanim`, `noblur`, `noshadow`, `animation_type_open`, `animation_type_close`,
+`over_fullscreen` (keep an Overlay surface visible above a fullscreen window without a bar, which
+otherwise hides every layer surface; it takes no input there).
 
 Animation types: `zoom`, `fade`, `slide` (toward the output's closest edge), `slide_in_<dir>` /
 `slide_out_<dir>` (`up`, `down`, `left`, `right`) and `none`.
@@ -398,6 +400,45 @@ bind = NONE, h, resizewin, -20, 0
 bind = NONE, Escape, setkeymode, default
 keymode = default
 ```
+
+A `keymoderule` line changes how a mode behaves. Without one, only the mode's
+own and the `common` binds are live, every other key reaches the focused
+window, and the mode lasts until a bind leaves it.
+
+| Option | Effect |
+|---|---|
+| `name:NAME` | the mode the rule is for (required) |
+| `fallthrough:1` | keys the mode doesn't bind run the normal binds, so tags and volume keep working; opening a launcher or menu ends the mode |
+| `swallow:1` | plain keys no bind claims are dropped instead of being typed into the window |
+| `once:1` | one bind, then back to `default` |
+| `timeout:MS` | back to `default` after this long without a key of the mode |
+
+The Keymode bar pill, or a strip on screen, lists what the mode's keys do, from
+the `#"description"` of each bind; keys with the same description share an
+entry. Settings → On-screen Displays → Keymode keys picks the place. That makes
+one key enough for a whole family of commands:
+
+```ini
+bindn = super, p, setkeymode, modes   #"modes"
+keymode = modes
+bindn = none, m, setkeymode, media   #"media"
+bindn = none, w, setkeymode, widgets   #"widgets"
+bindn = none, Escape, setkeymode, default   #"exit"
+keymode = media
+bindn = none, p, spawn, mshellctl media toggle   #"play / pause"
+bindn = none, Escape, setkeymode, default   #"exit"
+keymode = widgets
+bindn = none, b, spawn, mshellctl menu bluetooth   #"bluetooth"
+bindn = none, w, spawn, mshellctl menu weather   #"weather"
+keymode = default
+
+keymoderule = name:modes, fallthrough:1, swallow:1, timeout:8000
+keymoderule = name:media, fallthrough:1, swallow:1, timeout:15000
+keymoderule = name:widgets, fallthrough:1, swallow:1, once:1, timeout:15000
+```
+
+Keep modes in a file of their own (`source = modes.conf`): Settings → Keybinds
+rewrites `binds.conf` and knows no modes.
 
 `setkeymode` ignores (and logs) a mode no bind declares, so a typo can't
 strand the keyboard in a mode where no key leads back; a reload that removes

@@ -394,7 +394,10 @@ impl MargoState {
                 mode = %self.input_keyboard.mode,
                 "reload: keymode no longer declared, back to default"
             );
-            self.input_keyboard.mode = "default".to_string();
+            self.set_keymode("default");
+        } else {
+            // Its `keymoderule` may have a new timeout.
+            self.arm_keymode_timeout();
         }
 
         // Re-apply the file-logging knobs live so `mctl config reload`

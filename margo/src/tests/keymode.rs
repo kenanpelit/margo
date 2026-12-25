@@ -9,8 +9,9 @@
 
 use super::fixture::Fixture;
 use crate::dispatch::dispatch_action;
-use crate::input::find_lock_binding;
-use margo_config::{Arg, Modifiers};
+use crate::input::{find_keybinding_in_modes, find_lock_binding};
+use margo_config::{Arg, KeyBinding, Modifiers};
+use std::time::{Duration, Instant};
 
 const BACKSPACE: u32 = 0xff08;
 const VOLUME_UP: u32 = 0x1008_ff13;
@@ -158,4 +159,124 @@ fn a_reload_that_drops_the_current_keymode_returns_to_default() {
         "the keymode pill must update"
     );
     std::fs::remove_dir_all(dir).unwrap();
+}
+
+// ── keymoderule ──────────────────────────────────────────────────────────
+
+const LETTER_P: u32 = 0x70;
+
+const MODES: &str = "\
+bind = super,Return,spawn,terminal
+bind = none,p,spawn,default-p
+keymode = plain
+bind = none,p,spawn,plain-p
+keymode = mpv
+bind = none,p,spawn,toggle
+bind = super,Return,spawn,mpv-return
+keymode = shot
+bind = none,p,spawn,region
+bind = none,Escape,setkeymode,default
+keymode = default
+keymoderule = name:mpv,fallthrough:1,swallow:1,timeout:60
+keymoderule = name:shot,once:1
+";
+
+fn modes_fixture() -> Fixture {
+    Fixture::with_config(margo_config::parse_config_str(MODES, None).expect("test binds parse"))
+}
+
+/// The bind a key press would run in the active mode.
+fn pressed(fx: &Fixture, mods: Modifiers, sym: u32) -> Option<KeyBinding> {
+    let state = &fx.server.state;
+    find_keybinding_in_modes(
+        &state.config.key_bindings,
+        mods,
+        &[sym],
+        0,
+        &state.keymode_lookup(),
+    )
+    .cloned()
+}
+
+fn command(kb: Option<KeyBinding>) -> Option<String> {
+    kb.and_then(|kb| kb.arg.v)
+}
+
+#[test]
+fn a_fallthrough_mode_keeps_the_default_binds_behind_its_own() {
+    let mut fx = modes_fixture();
+    setkeymode(&mut fx, "mpv");
+    let p = command(pressed(&fx, Modifiers::empty(), LETTER_P));
+    assert_eq!(p.as_deref(), Some("toggle"));
+    let ret = command(pressed(&fx, Modifiers::LOGO, RETURN));
+    assert_eq!(ret.as_deref(), Some("mpv-return"), "the mode's own first");
+
+    // Without the rule a mode shows only its own binds, as before.
+    setkeymode(&mut fx, "plain");
+    assert!(pressed(&fx, Modifiers::LOGO, RETURN).is_none());
+}
+
+#[test]
+fn a_swallow_mode_drops_plain_keys_only() {
+    let mut fx = modes_fixture();
+    assert!(!fx.server.state.keymode_swallows(Modifiers::empty()));
+    setkeymode(&mut fx, "mpv");
+    assert!(fx.server.state.keymode_swallows(Modifiers::empty()));
+    assert!(fx.server.state.keymode_swallows(Modifiers::SHIFT));
+    assert!(!fx.server.state.keymode_swallows(Modifiers::CTRL));
+    setkeymode(&mut fx, "plain");
+    assert!(!fx.server.state.keymode_swallows(Modifiers::empty()));
+}
+
+#[test]
+fn a_once_mode_ends_with_its_first_bind() {
+    let mut fx = modes_fixture();
+    setkeymode(&mut fx, "shot");
+    let escape = pressed(&fx, Modifiers::empty(), ESCAPE).unwrap();
+    fx.server.state.keymode_bind_used(&escape);
+    assert_eq!(
+        fx.server.state.input_keyboard.mode, "shot",
+        "setkeymode picks the next mode itself"
+    );
+    let region = pressed(&fx, Modifiers::empty(), LETTER_P).unwrap();
+    fx.server.state.keymode_bind_used(&region);
+    assert_eq!(fx.server.state.input_keyboard.mode, "default");
+}
+
+#[test]
+fn a_mode_with_a_timeout_returns_to_default() {
+    let mut fx = modes_fixture();
+    setkeymode(&mut fx, "mpv");
+    let bind = pressed(&fx, Modifiers::empty(), LETTER_P).unwrap();
+    let start = Instant::now();
+    // Using the mode's binds keeps it open past the timeout.
+    while start.elapsed() < Duration::from_millis(120) {
+        fx.server.state.keymode_bind_used(&bind);
+        fx.dispatch();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(fx.server.state.input_keyboard.mode, "mpv");
+    let idle = Instant::now();
+    while fx.server.state.input_keyboard.mode != "default" {
+        assert!(idle.elapsed() < Duration::from_secs(5), "never timed out");
+        fx.dispatch();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(fx.server.state.input_keyboard.mode_timeout.is_none());
+
+    // No rule, no timer.
+    setkeymode(&mut fx, "plain");
+    assert!(fx.server.state.input_keyboard.mode_timeout.is_none());
+}
+
+#[test]
+fn a_layer_that_takes_the_keyboard_ends_a_fallthrough_mode() {
+    let mut fx = modes_fixture();
+    setkeymode(&mut fx, "mpv");
+    fx.server.state.keymode_yield_to_layer();
+    assert_eq!(fx.server.state.input_keyboard.mode, "default");
+    // A plain mode (a VM's "passthrough") stays until it is left.
+    setkeymode(&mut fx, "plain");
+    fx.server.state.keymode_yield_to_layer();
+    assert_eq!(fx.server.state.input_keyboard.mode, "plain");
 }

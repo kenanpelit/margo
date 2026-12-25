@@ -299,6 +299,7 @@ const KEYS: &[&str] = &[
     "layerrule",
     "tagrule",
     "monitorrule",
+    "keymoderule",
     "env",
     "var",
     "exec",

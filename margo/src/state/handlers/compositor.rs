@@ -390,8 +390,7 @@ impl CompositorHandler for MargoState {
                     animation.output = output.clone();
                     animation.layer = role;
                 }
-                let layer_visible =
-                    layer_role.is_some_and(|role| self.layer_renders_on_output(&output, role));
+                let layer_visible = self.layer_surface_renders_on_output(&output, &layer);
                 let initial_sent = with_states(&root, |states| {
                     states
                         .data_map
@@ -823,7 +822,7 @@ fn repaint_target_for_root(state: &mut MargoState, root: &WlSurface) -> CommitRe
     for output in state.space.outputs() {
         let map = layer_map_for_output(output);
         if let Some(layer) = map.layer_for_surface(target_root, WindowSurfaceType::TOPLEVEL) {
-            if !state.layer_renders_on_output(output, layer.layer()) {
+            if !state.layer_surface_renders_on_output(output, layer) {
                 return CommitRepaint::None;
             }
         }

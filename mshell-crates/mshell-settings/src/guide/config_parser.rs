@@ -38,6 +38,7 @@ const DIRECTIVE_NAMES: &[&str] = &[
     "windowrule",
     "tagrule",
     "layerrule",
+    "keymoderule",
     "monitorrule",
     "source",
     "include",

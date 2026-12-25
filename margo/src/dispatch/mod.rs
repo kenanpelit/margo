@@ -905,14 +905,8 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
                 // No binds of its own: only the `common` binds would stay
                 // live, and no key could get back to `default`.
                 tracing::warn!(mode = %mode, "setkeymode: no binds declare this keymode, ignored");
-            } else if let Some(mode) = &arg.v
-                && state.input_keyboard.mode != *mode
-            {
-                debug!(mode = %mode, "key mode change");
-                state.input_keyboard.mode = mode.clone();
-                // The shell's keymode pill / toast read `keymode` from the
-                // state snapshot, so a change must push a frame.
-                state.mark_state_dirty();
+            } else if let Some(mode) = &arg.v {
+                state.set_keymode(mode);
             }
         }
         "focusmon" => {

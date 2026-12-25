@@ -23,6 +23,9 @@ impl MargoState {
         {
             return;
         }
+        if matches!(target, Some(FocusTarget::LayerSurface(_))) {
+            self.keymode_yield_to_layer();
+        }
         // W3.4: push to per-monitor focus_history when a new client takes
         // focus. Store stable ids, prune closed/moved entries, drop the newly
         // focused id from every old position, and cap the MRU depth.

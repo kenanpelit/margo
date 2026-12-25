@@ -894,6 +894,69 @@ fn suppressed_layers_do_not_drive_callbacks_or_kms() {
     );
 }
 
+/// `layerrule = over_fullscreen:1`: the named Overlay surface keeps drawing
+/// (and its commits keep repainting) above exclusive fullscreen; a surface
+/// without the rule, or on a lower layer, stays hidden.
+#[test]
+fn an_over_fullscreen_rule_keeps_an_overlay_layer_above_exclusive_fullscreen() {
+    use smithay::desktop::layer_map_for_output;
+    use smithay::reexports::wayland_protocols_wlr::layer_shell::v1::client::zwlr_layer_shell_v1::Layer;
+
+    let mut fx = Fixture::with_config(
+        margo_config::parse_config_str(
+            "layerrule = over_fullscreen:1,noanim:1,layer_name:^hints$\n",
+            None,
+        )
+        .expect("test rule parses"),
+    );
+    fx.add_output("DP-1", (1920, 1080));
+    let (_window_id, _window) = map_window(&mut fx);
+    let layer_id = fx.add_client();
+    let mut surfaces = Vec::new();
+    for (namespace, layer) in [
+        ("hints", Layer::Overlay),
+        ("hints", Layer::Top),
+        ("volume", Layer::Overlay),
+    ] {
+        let (role, surface) = fx.client(layer_id).create_layer_surface(namespace, layer);
+        surface.commit();
+        surfaces.push((role, surface));
+    }
+    fx.client(layer_id).flush();
+    fx.roundtrip(layer_id);
+    let output = fx.server.state.monitors[0].output.clone();
+    let shown = |fx: &Fixture| -> Vec<bool> {
+        layer_map_for_output(&output)
+            .layers()
+            .map(|layer| {
+                fx.server
+                    .state
+                    .layer_surface_renders_on_output(&output, layer)
+            })
+            .collect()
+    };
+    assert_eq!(shown(&fx), [true, true, true]);
+    fx.server.state.clients[0].fullscreen_mode = crate::state::FullscreenMode::Exclusive;
+    assert_eq!(shown(&fx), [true, false, false]);
+
+    let mut commit_repaints = |index: usize| {
+        reset_clocks(&mut fx);
+        surfaces[index].1.commit();
+        fx.client(layer_id).flush();
+        fx.roundtrip(layer_id);
+        fx.server
+            .state
+            .per_output_clocks
+            .values()
+            .any(|clock| clock.dirty)
+    };
+    assert!(commit_repaints(0));
+    assert!(!commit_repaints(2));
+
+    fx.server.state.session_locked = true;
+    assert_eq!(shown(&fx), [false, false, false], "never over the lock");
+}
+
 #[test]
 fn exclusive_fullscreen_keeps_normal_space_window_work_consistent() {
     let mut fx = Fixture::new();
