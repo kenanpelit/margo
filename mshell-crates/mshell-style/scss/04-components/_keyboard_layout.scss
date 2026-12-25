@@ -17,3 +17,49 @@
   letter-spacing: 0.02em;
   color: var(--on-surface);
 }
+
+// What the mode's keys do, after its name (keys in bold, from the markup).
+.keymode-bar-hints {
+  font-size: var(--font-bar);
+  color: var(--on-surface);
+  margin-left: var(--space-2);
+}
+
+// The same list on screen (keymode_strip.rs): an opaque overlay card like the
+// toast, so it reads over a film as well as over text. The caps are the shared
+// `.kbd-chip`s, a size up and on the plain surface colour: the letter is what
+// has to be read at a glance, and `--surface-container-highest` can sit close
+// to the text colour.
+.keymode-strip-window {
+  background-color: transparent;
+}
+
+.keymode-strip {
+  background-color: var(--surface-container);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+
+  .kbd-key {
+    font-size: var(--font-md);
+    padding: 2px var(--space-2);
+    background-color: var(--surface);
+    border-color: var(--outline);
+    color: var(--on-surface);
+  }
+
+  .kbd-caption {
+    font-size: var(--font-md);
+    color: var(--on-surface);
+  }
+}
+
+.keymode-strip-mode {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-xs);
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--font-md);
+  font-weight: 700;
+}

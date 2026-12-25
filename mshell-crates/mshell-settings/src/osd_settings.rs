@@ -8,11 +8,14 @@
 //! window border — and isn't a setting (DESIGN.md: surfaces over hardcoded
 //! colours).
 //!
-//! All five knobs persist to `osd.*` on the shared `config_manager` store.
+//! A second section places the active keymode's key list (`setkeymode`): in the
+//! Keymode bar pill, on screen, or both.
+//!
+//! All knobs persist to `osd.*` on the shared `config_manager` store.
 
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
-use mshell_config::schema::config::{ConfigStoreFields, OsdStoreFields};
+use mshell_config::schema::config::{ConfigStoreFields, KeymodeHints, OsdStoreFields};
 use mshell_config::schema::position::OsdPosition;
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
@@ -24,6 +27,9 @@ pub(crate) struct OsdSettingsModel {
     distance: i32,
     radius: i32,
     border_width: i32,
+    keymode_hints: KeymodeHints,
+    keymode_position: OsdPosition,
+    keymode_distance: i32,
     _effects: EffectScope,
 }
 
@@ -33,6 +39,8 @@ reactive_settings! {
     group: osd,
     fields {
         Position => position: OsdPosition => position,
+        KeymodeHints => keymode_hints: KeymodeHints => keymode_hints,
+        KeymodePosition => keymode_position: OsdPosition => keymode_position,
     }
     // The SpinButton ranges are defensive-clamped again on write, matching the
     // hand-rolled arms; the store -> model (`Effect`) path is never clamped.
@@ -41,6 +49,7 @@ reactive_settings! {
         Distance => distance: i32 => distance in 0 ..= 400,
         Radius => radius: i32 => radius in 0 ..= 200,
         BorderWidth => border_width: i32 => border_width in 0 ..= 20,
+        KeymodeDistance => keymode_distance: i32 => keymode_distance in 0 ..= 400,
     }
 }
 
@@ -309,6 +318,135 @@ impl Component for OsdSettingsModel {
                             connect_value_changed[sender] => move |s| {
                                 sender.input(OsdSettingsInput::BorderWidthChanged(s.value() as i32));
                             } @border_handler,
+                        },
+                    },
+                },
+
+                // ── Keymode keys ─────────────────────────────────────────
+                gtk::Label {
+                    add_css_class: "label-large-bold",
+                    set_label: "Keymode keys",
+                    set_halign: gtk::Align::Start,
+                },
+
+                gtk::Box {
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_widget_name: "setting:/osd/keymode_hints",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 20,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Show the keys of the active mode",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Automatic uses the Keymode bar pill and switches to the screen when the list doesn't fit there or the pill can't be seen: no pill in the bar, a hidden bar, a fullscreen window.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+                        gtk::DropDown {
+                            set_width_request: 150,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(&KeymodeHints::display_names())),
+                            #[watch]
+                            #[block_signal(keymode_hints_handler)]
+                            set_selected: model.keymode_hints.to_index(),
+                            connect_selected_notify[sender] => move |dd| {
+                                sender.input(OsdSettingsInput::KeymodeHintsChanged(
+                                    KeymodeHints::from_index(dd.selected())
+                                ));
+                            } @keymode_hints_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_widget_name: "setting:/osd/keymode_position",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 20,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Position on screen",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Which screen edge the key list docks against.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+                        gtk::DropDown {
+                            set_width_request: 150,
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            set_sensitive: model.keymode_hints.on_screen(false),
+                            set_model: Some(&gtk::StringList::new(&OsdPosition::display_names())),
+                            #[watch]
+                            #[block_signal(keymode_position_handler)]
+                            set_selected: model.keymode_position.to_index(),
+                            connect_selected_notify[sender] => move |dd| {
+                                sender.input(OsdSettingsInput::KeymodePositionChanged(
+                                    OsdPosition::from_index(dd.selected())
+                                ));
+                            } @keymode_position_handler,
+                        },
+                    },
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_widget_name: "setting:/osd/keymode_distance",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 20,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Distance on screen (px)",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Margin from the docked edge. Ignored when the position is Center.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+                        gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
+                            #[watch]
+                            set_sensitive: model.keymode_hints.on_screen(false),
+                            set_range: (0.0, 400.0),
+                            set_increments: (2.0, 16.0),
+                            set_digits: 0,
+                            #[watch]
+                            #[block_signal(keymode_distance_handler)]
+                            set_value: model.keymode_distance as f64,
+                            connect_value_changed[sender] => move |s| {
+                                sender.input(OsdSettingsInput::KeymodeDistanceChanged(s.value() as i32));
+                            } @keymode_distance_handler,
                         },
                     },
                 },

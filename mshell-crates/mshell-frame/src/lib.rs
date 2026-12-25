@@ -15,6 +15,8 @@ mod frame_spacer;
 mod github;
 mod keep_awake;
 mod keybinds;
+mod keymode_hints;
+pub mod keymode_strip;
 mod lyrics;
 pub mod mdock_surface;
 mod menus;

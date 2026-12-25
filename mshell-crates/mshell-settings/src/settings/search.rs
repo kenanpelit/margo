@@ -74,8 +74,8 @@ pub(super) const PAGE_KEYWORDS: &[(&str, &str)] = &[
     ),
     ("effects", "shadow shadows drop blur layer floating glow"),
     (
-        "osd",
-        "osd on-screen display volume brightness mic network capsule pill width position radius border size distance",
+        "on-screen displays",
+        "osd on-screen display volume brightness mic network capsule pill width position radius border size distance keymode keys mode shortcuts hints",
     ),
     (
         "behaviour",
@@ -279,6 +279,7 @@ pub(super) const SEARCH_ALIASES: &[(&str, &str)] = &[
     ("appearance", "appearance"),
     ("effects", "effects"),
     ("osd", "osd"),
+    ("on-screen displays", "osd"),
     ("behaviour", "behaviour"),
     ("behavior", "behaviour"),
     ("logging", "logging"),

@@ -82,7 +82,7 @@ impl BarPillKind {
                 "Shows the active xkb keyboard layout (e.g. US, TR). Click cycles to the next configured layout — set multiple via `xkb_rules_layout = tr,us` in config.conf."
             }
             Self::Keymode => {
-                "Shows margo's active keymode (`setkeymode`, e.g. resize) and hides in the default mode. Click returns to the default keymode. Turn on Settings → Toasts → Keymode for a toast on every change."
+                "Shows margo's active keymode (`setkeymode`, e.g. resize) and hides in the default mode. Click returns to the default keymode. Settings → On-screen Displays picks where the mode's keys are listed; Settings → Toasts → Keymode adds a toast on every change."
             }
             Self::Logout => "Logs out of the session. Confirms with a dialog.",
             Self::MargoTags => {

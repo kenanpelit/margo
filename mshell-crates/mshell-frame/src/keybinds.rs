@@ -40,6 +40,19 @@ pub(crate) struct Keybind {
     combo: String,
 }
 
+#[cfg(test)]
+impl Keybind {
+    pub(crate) fn for_test(mods: Vec<&'static str>, key: &str, desc: &str) -> Self {
+        Self {
+            mods,
+            key: key.to_string(),
+            desc: desc.to_string(),
+            search: String::new(),
+            combo: String::new(),
+        }
+    }
+}
+
 /// A titled group of binds.
 #[derive(Debug, Clone)]
 pub(crate) struct Section {
@@ -59,6 +72,7 @@ const CATEGORIES: &[&str] = &[
     "Shell",
     "System",
     "General",
+    "Modes",
 ];
 
 /// `~/.config/margo/config.conf` (or `$XDG_CONFIG_HOME/margo/...`).
@@ -137,10 +151,54 @@ pub(crate) fn load_sections() -> Vec<Section> {
 
 /// [`load_sections`] for the config at `path` (testable seam).
 fn load_sections_from(path: &Path) -> Vec<Section> {
+    let mut by_cat: HashMap<&'static str, Vec<Keybind>> = HashMap::new();
+    for (mode, cat, mut kb) in read_binds(path) {
+        if is_plain_mode(&mode) {
+            by_cat.entry(cat).or_default().push(kb);
+        } else {
+            // A mode's keys work only inside it: list them by mode, or a
+            // bare `P` would read as a global shortcut.
+            kb.desc = format!("{mode}: {}", kb.desc);
+            by_cat.entry("Modes").or_default().push(kb);
+        }
+    }
+
+    CATEGORIES
+        .iter()
+        .filter_map(|&title| {
+            by_cat
+                .remove(title)
+                .filter(|b| !b.is_empty())
+                .map(|binds| Section { title, binds })
+        })
+        .collect()
+}
+
+/// The binds live outside any keymode.
+fn is_plain_mode(mode: &str) -> bool {
+    matches!(mode, "default" | "common")
+}
+
+/// The binds a keymode declares, in config order.
+pub(crate) fn mode_binds(mode: &str) -> Vec<Keybind> {
+    mode_binds_from(&config_path(), mode)
+}
+
+fn mode_binds_from(path: &Path, mode: &str) -> Vec<Keybind> {
+    read_binds(path)
+        .into_iter()
+        .filter(|(m, _, _)| m == mode)
+        .map(|(_, _, kb)| kb)
+        .collect()
+}
+
+/// Every live bind of the config at `path`, in config order, as (keymode,
+/// category, bind).
+fn read_binds(path: &Path) -> Vec<(String, &'static str, Keybind)> {
     let mut lines = Vec::new();
     read_all_lines(path, &mut HashSet::new(), &mut lines);
 
-    let mut by_cat: HashMap<&'static str, Vec<Keybind>> = HashMap::new();
+    let mut binds = Vec::new();
     let mut vars = HashMap::new();
     // `keymode = …` switches the mode later binds belong to, as in margo.
     let mut mode = "default".to_string();
@@ -159,19 +217,10 @@ fn load_sections_from(path: &Path) -> Vec<Section> {
         if let Some((cat, kb)) = parse_bind(&line)
             && taken.insert((mode.clone(), kb.combo.clone()))
         {
-            by_cat.entry(cat).or_default().push(kb);
+            binds.push((mode.clone(), cat, kb));
         }
     }
-
-    CATEGORIES
-        .iter()
-        .filter_map(|&title| {
-            by_cat
-                .remove(title)
-                .filter(|b| !b.is_empty())
-                .map(|binds| Section { title, binds })
-        })
-        .collect()
+    binds
 }
 
 /// The mode a `keymode = NAME` line switches to.
@@ -945,8 +994,16 @@ mod tests {
         // mode's own SUPER+Return is a different bind.
         assert!(descs.contains(&"Terminal".to_string()), "{descs:?}");
         assert!(!descs.contains(&"Foot".to_string()), "{descs:?}");
-        assert!(descs.contains(&"Leave resize".to_string()), "{descs:?}");
+        assert!(
+            descs.contains(&"resize: Leave resize".to_string()),
+            "{descs:?}"
+        );
         assert_eq!(descs.len(), 3, "{descs:?}");
+        let resize: Vec<String> = mode_binds_from(&conf, "resize")
+            .into_iter()
+            .map(|b| b.desc)
+            .collect();
+        assert_eq!(resize, ["Leave resize"]);
     }
 
     #[test]

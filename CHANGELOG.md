@@ -5,6 +5,37 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Keymodes list their keys. While a `setkeymode` mode is active the Keymode
+  bar pill shows what each key does, from the bind's `#"description"`; when
+  the list doesn't fit there, the bar has no such pill, is hidden or is
+  covered by a fullscreen window, a strip on screen shows it instead.
+  Settings → On-screen Displays → Keymode keys (`osd.keymode_hints`,
+  `osd.keymode_position`, `osd.keymode_distance`) picks the place.
+- `keymoderule = name:MODE,…` says how a keymode behaves: `fallthrough:1`
+  keeps the normal binds live behind the mode's own, `swallow:1` drops plain
+  keys the mode doesn't bind, `once:1` ends it after one bind and
+  `timeout:MS` after a while without a key. A mode without a rule works as
+  before.
+- `layerrule = over_fullscreen:1` keeps an Overlay surface visible above
+  exclusive fullscreen, which hides every other layer surface. The default
+  config sets it for the keymode strip.
+
+### Changed
+
+- The keybind cheatsheet lists a keymode's binds in a section of their own,
+  named by mode, instead of among the global shortcuts.
+
+### Fixed
+
+- `mshellctl mtune seek -15` and `volume -0.1` were rejected as unknown
+  options, although the help offers them.
+- Searching Settings for "osd", "volume" or "brightness" finds the On-screen
+  Displays page again.
+
 ## [6.0.1] – 2026-12-18
 
 **The clipboard menu's text is one size larger, and its code, mail and
