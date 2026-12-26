@@ -537,6 +537,9 @@ impl Component for AppLauncherModel {
                     add_css_class: "app-launcher-count",
                     #[watch]
                     set_label: &result_count_label(model.results.len()),
+                    // Takes the free room, which keeps the strip on the right.
+                    set_hexpand: true,
+                    set_xalign: 0.0,
                     set_valign: gtk::Align::Center,
                     set_tooltip_text: Some(
                         "Ctrl+1…9 launch a numbered row · Ctrl+E exact matching · \
@@ -554,8 +557,8 @@ impl Component for AppLauncherModel {
                 set_max_children_per_line: 24,
                 set_min_children_per_line: 1,
                 set_homogeneous: false,
-                set_halign: gtk::Align::End,
-                set_hexpand: true,
+                // No `halign`: a FlowBox that isn't `Fill` measures its
+                // children at width 0 and GTK logs a warning for each.
             },
             },
         }
