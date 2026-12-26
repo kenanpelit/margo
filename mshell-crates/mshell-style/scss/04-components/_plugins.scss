@@ -141,8 +141,8 @@ button.plugin-swatch {
     }
     &.plugin-segment-on {
       background-color: var(--secondary-container);
-      color: var(--on-secondary-container);
-      label { color: var(--on-secondary-container); }
+      color: var(--text-on-tag);
+      label { color: var(--text-on-tag); }
     }
   }
 }

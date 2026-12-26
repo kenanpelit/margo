@@ -7,7 +7,7 @@
 // the --outline-variant hairline so it reads as one unit on palettes
 // where the tiers coincide, --space-1 inset. Active segment: the calm
 // --secondary-container soft-toggle tier. Inactive: transparent, dim
-// text, 14% primary hover wash. The active words are plain --on-surface: a
+// text, 14% primary hover wash. The active words are the neutral --text-on-tag: a
 // palette's secondary can be a second accent (pink on the Margo theme). No font-weight change between states
 // (segment widths would reflow).
 //
@@ -41,7 +41,7 @@ stackswitcher {
     &.active,
     &:checked {
       background-color: var(--secondary-container);
-      color: var(--on-surface);
+      color: var(--text-on-tag);
     }
   }
 }

@@ -54,6 +54,7 @@ pub const TOKENS: &[&str] = &[
     "outline-variant",
     "text-muted",
     "error-text",
+    "text-on-tag",
     "text-muted-raised",
     "error-text-raised",
     "warning",

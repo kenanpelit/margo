@@ -163,6 +163,8 @@ mod theme_invariant_tests {
             ] {
                 check(&format!("on-{fill}"), fill);
             }
+            // Segments, chips and badges.
+            check("text-on-tag", "secondary-container");
         }
         assert!(bad.is_empty(), "below {MIN_TEXT}:\n{}", bad.join("\n"));
     }

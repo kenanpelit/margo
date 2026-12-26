@@ -92,6 +92,9 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     let on_secondary_container = on!(c.on_secondary_container, c.secondary_container);
     let on_tertiary_container = on!(c.on_tertiary_container, c.tertiary_container);
     let on_error_container = on!(c.on_error_container, c.error_container);
+    // Neutral words on the calm tonal fill: a palette's own secondary can be a
+    // second accent (pink on the Margo theme).
+    let text_on_tag = on!(c.on_surface, c.secondary_container);
     let warning = readable(WARNING, &cards);
     let success = readable(SUCCESS, &cards);
 
@@ -130,6 +133,7 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     --outline-variant: {outline_variant};
     --text-muted: {text_muted};
     --error-text: {error_text};
+    --text-on-tag: {text_on_tag};
     --text-muted-raised: {text_muted_raised};
     --error-text-raised: {error_text_raised};
     --warning: {warning};

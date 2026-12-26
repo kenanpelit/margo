@@ -224,7 +224,7 @@
 
       &:selected {
         background-color: var(--secondary-container);
-        color: var(--on-secondary-container);
+        color: var(--text-on-tag);
       }
 
       &.today {

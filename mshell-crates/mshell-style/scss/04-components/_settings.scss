@@ -15,6 +15,11 @@
     background-color: var(--secondary-container);
 }
 
+.settings-page .monitor-chip label,
+.settings-page label.monitor-chip-empty {
+    color: var(--text-on-tag);
+}
+
 // Surfaces over borders (DESIGN.md §0.1): the section reads as a
 // tonal card, not a hard outline ring. --radius-md card shape.
 .settings-bar-widget-section {

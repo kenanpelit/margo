@@ -49,6 +49,9 @@
   --text-muted: #9ba2af;
   --error-text: #ff7777;
 
+  // Neutral words on --secondary-container: segments, chips, badges.
+  --text-on-tag: #b0b7c3;
+
   // The same two on a raised card (@include raised, 02-functions).
   --text-muted-raised: #aab1be;
   --error-text-raised: #ff8f8f;

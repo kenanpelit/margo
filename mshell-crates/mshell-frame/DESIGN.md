@@ -118,6 +118,7 @@ re-themes with the wallpaper.
 | `--outline` / `--outline-variant` | Borders, inset hairlines. Never text. |
 | `--error` / `--error-container` / `--on-error-container` | Danger **fills**. |
 | `--error-text` | Danger **text** and glyphs. |
+| `--text-on-tag` | Neutral words on the calm `--secondary-container` fill: active segment, chip, badge. `--on-secondary-container` is for a colour that means something (a key's modifier). |
 | `--warning` / `--success` | Status hues, the same under every wallpaper. |
 
 ### Text roles
@@ -125,7 +126,7 @@ re-themes with the wallpaper.
 A palette names its colours; it doesn't promise that one can be read on
 another. `mshell-matugen/src/contrast.rs` therefore **measures** the text
 roles when a theme is built and moves a colour only as far as it must:
-`--text-muted`, `--error-text`, `--warning`, `--success` and every `--on-*`
+`--text-muted`, `--error-text`, `--text-on-tag`, `--warning`, `--success` and every `--on-*`
 reach **4.5:1** (WCAG AA) on the page and on a card. A test holds every
 built-in theme to it, and the first-paint baseline (`_colors.scss`) to the
 Margo theme.
@@ -859,7 +860,7 @@ track**, not N separate buttons.
   are too close" case. The 4px inset keeps the active fill clear of the
   ring.
 - **Active segment**: `--secondary-container` fill +
-  plain `--on-surface` text (a palette's secondary can be a second accent); a
+  `--text-on-tag` text (a palette's own secondary can be a second accent); a
   pill, like the track it sits in.
   This is the soft-toggle tier §1 already sanctions — a calm filled
   selection, **not** a `--primary` flood (controlled saturation, no
