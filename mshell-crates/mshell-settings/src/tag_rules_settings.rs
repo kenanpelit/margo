@@ -143,7 +143,6 @@ impl Component for TagRulesModel {
                     #[template_child] title { set_label: "Home monitor (connector name)" },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_hexpand: true,
                         set_placeholder_text: Some("e.g. DP-1 — optional"),
                         connect_changed[sender] => move |e| sender.input(TagRulesInput::SetMonitor(e.text().to_string())),
                     },

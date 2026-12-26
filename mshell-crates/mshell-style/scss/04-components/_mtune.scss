@@ -54,7 +54,7 @@
   min-height: 56px;
   background-color: var(--primary);
   color: var(--on-primary);
-  @include state-layer(var(--primary));
+  @include state-layer-selected;
 }
 .mtune-toggle, .mtune-repeat-count-btn {
   background-color: transparent;

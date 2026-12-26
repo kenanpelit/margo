@@ -54,7 +54,7 @@
 .drop-target {
     box-shadow: inset 0 0 0 2px var(--primary);
     border-radius: var(--radius-sm);
-    background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+    @include wash(hover);
     transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
@@ -99,7 +99,7 @@
     }
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+        @include wash(hover);
     }
 }
 
@@ -188,7 +188,7 @@
 // a 1px rule at ~45% --outline-variant so it reads as a seam, not a bar.
 .settings-sidebar {
     border-right: 1px solid transparent;
-    border-right-color: unquote("color-mix(in srgb, var(--outline-variant) 45%, transparent)");
+    border-right-color: tone(outline-variant, line);
 
     // Fade the scrolled nav list into the sidebar background at both
     // edges so a long list doesn't hard-cut under the search box or at
@@ -256,10 +256,10 @@
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+        @include wash(hover);
     }
     &:active {
-        background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+        @include wash(press);
     }
 }
 .settings-sidebar-section-icon {
@@ -329,14 +329,14 @@
 // a raised device row), so their fill is a tint of the text colour over
 // whatever is below: a fixed tier vanishes on the row that has the same one.
 .settings-page button.ok-button-surface:not(.selected) {
-    background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
+    background-color: tone(on-surface, hover);
     box-shadow: inset 0 0 0 1px var(--field-border);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 24%, transparent)");
+        @include wash(press);
     }
     &:active {
-        background-color: unquote("color-mix(in srgb, var(--primary) 34%, transparent)");
+        @include wash(selected);
     }
     // (A selected one keeps the shared --primary fill.)
 }
@@ -497,7 +497,34 @@
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container))");
+        @include wash(hover, surface-container);
+    }
+
+    // Controls. A field for something short (a time, a colour, a code) carries
+    // `.short` and says its own length in characters.
+    > dropdown,
+    > box > dropdown {
+        min-width: var(--control-list-width);
+    }
+    > entry,
+    > box > entry {
+        min-width: var(--control-field-width);
+
+        &.wide {
+            min-width: var(--control-field-width-wide);
+        }
+        &.short,
+        &.color-hex-entry {
+            min-width: 0;
+        }
+    }
+    > scale {
+        min-width: var(--control-slider-width);
+    }
+    // Room for seven digits: a coordinate used to be cut off.
+    > spinbutton text,
+    > box > spinbutton text {
+        min-width: var(--control-number-width);
     }
 
     .action-row-title {
@@ -605,7 +632,7 @@
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container-high))");
+        @include wash(hover, surface-container-high);
     }
 }
 
@@ -638,13 +665,13 @@
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 18%, var(--surface-container-high))");
+        @include wash(press, surface-container-high);
     }
 
     // Settings → Monitors: the display whose controls are shown below.
     &.selected {
         border-color: var(--primary);
-        background-color: unquote("color-mix(in srgb, var(--primary) 12%, var(--surface-container-high))");
+        @include wash(hover, surface-container-high);
     }
 }
 
@@ -684,7 +711,7 @@
         border-radius: var(--radius-pill);
         background-color: var(--primary);
         margin: calc(var(--space-1) * -1);
-        box-shadow: 0 1px 3px unquote("color-mix(in srgb, var(--on-surface) 30%, transparent)");
+        box-shadow: 0 1px 3px tone(on-surface, selected);
     }
     // Breathing room between the bar and the trailing "NN%" value.
     value {

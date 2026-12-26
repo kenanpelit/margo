@@ -18,7 +18,7 @@
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 10%, transparent)");
+        background-color: tone(primary, tint);
     }
 }
 

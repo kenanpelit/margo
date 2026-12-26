@@ -142,7 +142,6 @@ impl Component for AgentsSettingsModel {
                         #[template_child] desc { set_label: "CLAUDE_CONFIG_DIR of other accounts to always show, comma-separated (e.g. ~/.claude-work). Dirs of running sessions are found on their own." },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 220,
                             set_placeholder_text: Some("~/.claude-work"),
                             set_text: &model.cfg.claude_config_dirs.join(", "),
                             connect_changed[sender] => move |e| {

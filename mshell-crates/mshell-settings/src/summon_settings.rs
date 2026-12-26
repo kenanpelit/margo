@@ -48,11 +48,35 @@ struct TagRow {
     container: gtk::Box,
 }
 
+/// The columns of a small table: the n-th thing in every row is as wide as the
+/// n-th heading. Without this the headings drift off the fields below them.
+struct Columns(Vec<gtk::SizeGroup>);
+
+impl Columns {
+    fn of(head: &gtk::Box) -> Self {
+        let groups = std::iter::successors(head.first_child(), |w| w.next_sibling()).map(|cell| {
+            let group = gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
+            group.add_widget(&cell);
+            group
+        });
+        Self(groups.collect())
+    }
+
+    fn align(&self, row: &gtk::Box) {
+        let cells = std::iter::successors(row.first_child(), |w| w.next_sibling());
+        for (group, cell) in self.0.iter().zip(cells) {
+            group.add_widget(&cell);
+        }
+    }
+}
+
 pub(crate) struct SummonSettingsModel {
     rows: Rc<RefCell<Vec<Row>>>,
     list: gtk::Box,
     tag_rows: Rc<RefCell<Vec<TagRow>>>,
     tag_list: gtk::Box,
+    columns: Columns,
+    tag_columns: Columns,
     /// Debounce guard — coalesces a burst of field edits into one write.
     armed: bool,
 }
@@ -133,15 +157,16 @@ impl Component for SummonSettingsModel {
                     set_wrap: true,
                     set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                 },
+                #[name = "head"]
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
                     set_spacing: 8,
-                    gtk::Label { set_label: "Mod", set_width_request: 80, set_xalign: 0.0, add_css_class: "label-small" },
-                    gtk::Label { set_label: "Key", set_width_request: 60, set_xalign: 0.0, add_css_class: "label-small" },
+                    gtk::Label { set_label: "Mod", set_xalign: 0.0, add_css_class: "label-small" },
+                    gtk::Label { set_label: "Key", set_xalign: 0.0, add_css_class: "label-small" },
                     gtk::Label { set_label: "App ID", set_hexpand: true, set_xalign: 0.0, add_css_class: "label-small" },
-                    gtk::Label { set_label: "Title", set_width_request: 110, set_xalign: 0.0, add_css_class: "label-small" },
+                    gtk::Label { set_label: "Title", set_xalign: 0.0, add_css_class: "label-small" },
                     gtk::Label { set_label: "Launch command", set_hexpand: true, set_xalign: 0.0, add_css_class: "label-small" },
-                    gtk::Label { set_label: "", set_width_request: 36 },
+                    gtk::Label { set_label: "" },
                 },
                 #[name = "list"]
                 gtk::Box {
@@ -171,14 +196,15 @@ impl Component for SummonSettingsModel {
                     set_wrap: true,
                     set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                 },
+                #[name = "tag_head"]
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
                     set_spacing: 8,
-                    gtk::Label { set_label: "Mod", set_width_request: 110, set_xalign: 0.0, add_css_class: "label-small" },
-                    gtk::Label { set_label: "Key", set_width_request: 60, set_xalign: 0.0, add_css_class: "label-small" },
+                    gtk::Label { set_label: "Mod", set_xalign: 0.0, add_css_class: "label-small" },
+                    gtk::Label { set_label: "Key", set_xalign: 0.0, add_css_class: "label-small" },
                     gtk::Label { set_label: "Action", set_hexpand: true, set_xalign: 0.0, add_css_class: "label-small" },
                     gtk::Label { set_label: "Tag", set_hexpand: true, set_xalign: 0.0, add_css_class: "label-small" },
-                    gtk::Label { set_label: "", set_width_request: 36 },
+                    gtk::Label { set_label: "" },
                 },
                 #[name = "tag_list"]
                 gtk::Box {
@@ -201,6 +227,8 @@ impl Component for SummonSettingsModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let widgets = view_output!();
+        let columns = Columns::of(&widgets.head);
+        let tag_columns = Columns::of(&widgets.tag_head);
         let rows: Rc<RefCell<Vec<Row>>> = Rc::new(RefCell::new(Vec::new()));
         let tag_rows: Rc<RefCell<Vec<TagRow>>> = Rc::new(RefCell::new(Vec::new()));
 
@@ -218,6 +246,7 @@ impl Component for SummonSettingsModel {
                 &title,
                 &spawn,
             );
+            columns.align(&row.container);
             widgets.list.append(&row.container);
             rows.borrow_mut().push(row);
         }
@@ -232,6 +261,7 @@ impl Component for SummonSettingsModel {
                 b.action_str(),
                 b.tag_mask(),
             );
+            tag_columns.align(&row.container);
             widgets.tag_list.append(&row.container);
             tag_rows.borrow_mut().push(row);
         }
@@ -241,6 +271,8 @@ impl Component for SummonSettingsModel {
             list: widgets.list.clone(),
             tag_rows,
             tag_list: widgets.tag_list.clone(),
+            columns,
+            tag_columns,
             armed: false,
         };
         ComponentParts { model, widgets }
@@ -250,6 +282,7 @@ impl Component for SummonSettingsModel {
         match message {
             SummonSettingsInput::AddSummon => {
                 let row = build_row(&self.list, &self.rows, &sender, "alt", "", "", "", "");
+                self.columns.align(&row.container);
                 self.list.append(&row.container);
                 self.rows.borrow_mut().push(row);
             }
@@ -263,6 +296,7 @@ impl Component for SummonSettingsModel {
                     "tag",
                     1,
                 );
+                self.tag_columns.align(&row.container);
                 self.tag_list.append(&row.container);
                 self.tag_rows.borrow_mut().push(row);
             }
@@ -375,9 +409,9 @@ fn persisting_entry(
     let e = gtk::Entry::new();
     e.set_text(text);
     e.set_placeholder_text(Some(placeholder));
-    if width > 0 {
-        e.set_width_request(width);
-    }
+    // An entry asks for about 20 characters by itself.
+    e.set_width_chars(1);
+    e.set_width_request(width);
     e.set_hexpand(expand);
     let s = sender.clone();
     let ec = gtk::EventControllerFocus::new();
@@ -424,9 +458,9 @@ fn build_row(
 
     let mods_e = persisting_entry(mods, "alt", 80, false, sender);
     let key_e = persisting_entry(key, "1", 60, false, sender);
-    let appid_e = persisting_entry(appid, "^Spotify$", 0, true, sender);
+    let appid_e = persisting_entry(appid, "^Spotify$", 180, true, sender);
     let title_e = persisting_entry(title, "none", 110, false, sender);
-    let cmd_e = persisting_entry(cmd, "uwsm app -- …", 0, true, sender);
+    let cmd_e = persisting_entry(cmd, "uwsm app -- …", 180, true, sender);
 
     container.append(&mods_e);
     container.append(&key_e);

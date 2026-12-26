@@ -5,6 +5,7 @@
 //! standard `/proc` + `/etc/os-release` files (and a best-effort `lspci`
 //! for the GPU), so the page never needs elevated privileges.
 
+use crate::row::InfoRow;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -315,34 +316,4 @@ fn uptime() -> String {
     }
     parts.push(format!("{m}m"));
     parts.join(" ")
-}
-
-/// An About info row: a left-hand name + a right-aligned, selectable value.
-#[relm4::widget_template(pub)]
-impl relm4::WidgetTemplate for InfoRow {
-    view! {
-        gtk::Box {
-            add_css_class: "action-row",
-            set_orientation: gtk::Orientation::Horizontal,
-            set_spacing: 16,
-            #[name = "name"]
-            gtk::Label {
-                set_valign: gtk::Align::Center,
-                add_css_class: "label-medium-bold",
-                set_halign: gtk::Align::Start,
-                set_hexpand: true,
-                set_xalign: 0.0,
-            },
-            #[name = "value"]
-            gtk::Label {
-                set_valign: gtk::Align::Center,
-                add_css_class: "label-medium",
-                set_halign: gtk::Align::End,
-                set_xalign: 1.0,
-                set_wrap: true,
-                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                set_selectable: true,
-            },
-        }
-    }
 }

@@ -1,3 +1,4 @@
+use crate::row::Row;
 use mshell_cache::wallpaper::{daily_caption, fetch_daily_wallpaper, set_wallpaper};
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
@@ -152,24 +153,14 @@ impl Component for WallpaperSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/wallpaper_dir",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-small",
+                        #[template_child]
+                        title {
                             #[watch]
                             set_label: model.wallpaper_directory.as_str(),
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                         },
-
                         gtk::Button {
                             set_valign: gtk::Align::Center,
                             set_css_classes: &["ok-button-surface"],
@@ -183,36 +174,12 @@ impl Component for WallpaperSettingsModel {
 
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/content_fit",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Content fit",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How the wallpaper should fit into the space.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Content fit" },
+                        #[template_child] desc { set_label: "How the wallpaper should fit into the space." },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
                             #[watch]
@@ -226,34 +193,14 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/apply_theme_filter",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apply a filter to the wallpaper when a static theme is selected. Wallpaper transitions may take longer with this enabled.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Theme filter" },
+                        #[template_child]
+                        desc {
+                            set_label: "Apply a filter to the wallpaper when a static theme is selected. Wallpaper transitions may take longer with this enabled.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -271,34 +218,11 @@ impl Component for WallpaperSettingsModel {
                         set_orientation: gtk::Orientation::Vertical,
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/theme_filter_strength",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter strength",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A higher value will more aggressively apply theme colors.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Theme filter strength" },
+                        #[template_child] desc { set_label: "A higher value will more aggressively apply theme colors." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 1.0),
@@ -324,34 +248,14 @@ impl Component for WallpaperSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/compositor_draws",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Let margo draw the wallpaper",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Frees the GPU memory the wallpaper windows hold (about 100 MiB with two screens). Looks the same; mshell draws it itself when margo can't.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Let margo draw the wallpaper" },
+                        #[template_child]
+                        desc {
+                            set_label: "Frees the GPU memory the wallpaper windows hold (about 100 MiB with two screens). Looks the same; mshell draws it itself when margo can't.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -364,34 +268,11 @@ impl Component for WallpaperSettingsModel {
                         }
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/rotation_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Auto-rotate",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Automatically change the wallpaper on a timer.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Auto-rotate" },
+                        #[template_child] desc { set_label: "Automatically change the wallpaper on a timer." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -404,34 +285,11 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/rotation_interval_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Interval (minutes)",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How long to wait between automatic wallpaper changes.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Interval (minutes)" },
+                        #[template_child] desc { set_label: "How long to wait between automatic wallpaper changes." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 1440.0),
@@ -448,36 +306,15 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/rotation_mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Order",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Walk the directory in order, or pick a random wallpaper each time.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Order" },
+                        #[template_child]
+                        desc {
+                            set_label: "Walk the directory in order, or pick a random wallpaper each time.",
                         },
-
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&WallpaperRotationMode::display_names())),
                             #[watch]
@@ -502,32 +339,14 @@ impl Component for WallpaperSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/daily_wallpaper_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Fetch daily",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Download a fresh Bing or NASA image-of-the-day on login and periodically. Saved under ~/Pictures/Wallpapers; downloads older than 5 days are pruned.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Fetch daily" },
+                        #[template_child]
+                        desc {
+                            set_label: "Download a fresh Bing or NASA image-of-the-day on login and periodically. Saved under ~/Pictures/Wallpapers; downloads older than 5 days are pruned.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -540,34 +359,12 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/daily_wallpaper_source",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Source",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Bing's daily photo or NASA's Astronomy Picture of the Day.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Source" },
+                        #[template_child] desc { set_label: "Bing's daily photo or NASA's Astronomy Picture of the Day." },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&["Bing", "NASA"])),
                             #[watch]
@@ -579,35 +376,16 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/wallpaper/daily_wallpaper_locale",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Bing region",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Market locale for Bing (e.g. en-US, de-DE). Empty = en-US. Unused for NASA.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Bing region" },
+                        #[template_child]
+                        desc {
+                            set_label: "Market locale for Bing (e.g. en-US, de-DE). Empty = en-US. Unused for NASA.",
                         },
-
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 150,
                             set_placeholder_text: Some("en-US"),
                             #[watch]
                             #[block_signal(daily_locale_handler)]
@@ -638,34 +416,12 @@ impl Component for WallpaperSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/wallpaper/left_click",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Click",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "What a left click on the Wallpaper pill does.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Click" },
+                        #[template_child] desc { set_label: "What a left click on the Wallpaper pill does." },
                         gtk::DropDown {
-                            set_width_request: 180,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&pill_action_names())),
                             #[watch]
@@ -680,34 +436,12 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/wallpaper/middle_click",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Middle click",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "What a middle click on the pill does.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Middle click" },
+                        #[template_child] desc { set_label: "What a middle click on the pill does." },
                         gtk::DropDown {
-                            set_width_request: 180,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&pill_action_names())),
                             #[watch]
@@ -722,34 +456,12 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/wallpaper/right_click",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Right click",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "What a right click on the pill does.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Right click" },
+                        #[template_child] desc { set_label: "What a right click on the pill does." },
                         gtk::DropDown {
-                            set_width_request: 180,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&pill_action_names())),
                             #[watch]
@@ -764,32 +476,14 @@ impl Component for WallpaperSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/wallpaper/scroll",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Scroll to switch",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Scroll up over the pill for the next wallpaper, down for the previous one.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Scroll to switch" },
+                        #[template_child]
+                        desc {
+                            set_label: "Scroll up over the pill for the next wallpaper, down for the previous one.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

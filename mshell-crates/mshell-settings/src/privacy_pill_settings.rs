@@ -3,6 +3,7 @@
 //! accent), ignore filters, and how long the access log is kept
 //! (`bars.widgets.privacy`).
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
     BarWidgetsStoreFields, BarsStoreFields, ConfigStoreFields, PrivacyAccent,
@@ -113,28 +114,12 @@ impl Component for PrivacyPillSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                     // Track microphone
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Microphone",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apps recording audio (via PipeWire's capture-stream list — no overhead).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Microphone" },
+                        #[template_child]
+                        desc {
+                            set_label: "Apps recording audio (via PipeWire's capture-stream list — no overhead).",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -149,29 +134,10 @@ impl Component for PrivacyPillSettingsModel {
                     },
 
                     // Track camera
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Camera",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apps holding a /dev/video* capture node open (polled via /proc).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Camera" },
+                        #[template_child] desc { set_label: "Apps holding a /dev/video* capture node open (polled via /proc)." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -185,28 +151,12 @@ impl Component for PrivacyPillSettingsModel {
                     },
 
                     // Track screen sharing
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Screen sharing",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Screencast sessions (polls `pw-dump` every 2 s). The heaviest check — turn it off on weak machines.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Screen sharing" },
+                        #[template_child]
+                        desc {
+                            set_label: "Screencast sessions (polls `pw-dump` every 2 s). The heaviest check — turn it off on weak machines.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -234,28 +184,12 @@ impl Component for PrivacyPillSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                     // Hide when idle
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hide when idle",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hide the pill entirely while nothing is in use. Off keeps it visible but dimmed.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Hide when idle" },
+                        #[template_child]
+                        desc {
+                            set_label: "Hide the pill entirely while nothing is in use. Off keeps it visible but dimmed.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -270,29 +204,10 @@ impl Component for PrivacyPillSettingsModel {
                     },
 
                     // Activation toast
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Activation toast",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Send a notification when a sensor first goes active.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Activation toast" },
+                        #[template_child] desc { set_label: "Send a notification when a sensor first goes active." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -306,29 +221,10 @@ impl Component for PrivacyPillSettingsModel {
                     },
 
                     // Accent
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Active colour",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Themed accent the glyphs light up with when a sensor is in use.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Active colour" },
+                        #[template_child] desc { set_label: "Themed accent the glyphs light up with when a sensor is in use." },
                         #[name = "accent_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -407,28 +303,12 @@ impl Component for PrivacyPillSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Access-log entries",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How many recent started/stopped events to keep (and persist). 0 disables the log.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Access-log entries" },
+                        #[template_child]
+                        desc {
+                            set_label: "How many recent started/stopped events to keep (and persist). 0 disables the log.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,

@@ -533,33 +533,20 @@ fn rebuild_trusted(b: &gtk::Box, ssids: &[String], sender: &ComponentSender<VpnS
         b.remove(&c);
     }
     if ssids.is_empty() {
-        let l = gtk::Label::new(Some(
+        b.append(&crate::row::empty(
             "No trusted networks yet: every Wi-Fi counts as untrusted.",
         ));
-        l.add_css_class("dim-label");
-        l.set_halign(gtk::Align::Start);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("action-row");
-        row.append(&l);
-        b.append(&row);
         return;
     }
     for ssid in ssids {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("action-row");
-        let icon = gtk::Image::from_icon_name("network-wireless-symbolic");
-        let name = gtk::Label::new(Some(ssid));
-        name.set_halign(gtk::Align::Start);
-        name.set_hexpand(true);
+        let row = crate::row::item("network-wireless-symbolic", ssid, "");
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
         remove.add_css_class("ok-icon-button");
         mshell_common::a11y::name(&remove, &format!("Stop trusting {ssid}"));
         let (s, n) = (sender.clone(), ssid.clone());
         remove.connect_clicked(move |_| s.input(VpnSettingsInput::TrustRemove(n.clone())));
-        row.append(&icon);
-        row.append(&name);
         row.append(&remove);
-        b.append(&row);
+        b.append(&*row);
     }
 }
 
@@ -573,25 +560,13 @@ fn rebuild_favs(b: &gtk::Box, favs: &[Fav], sender: &ComponentSender<VpnSettings
         b.remove(&c);
     }
     if favs.is_empty() {
-        let l = gtk::Label::new(Some(
+        b.append(&crate::row::empty(
             "No favourites yet — connect, then “Add current relay”.",
         ));
-        l.add_css_class("dim-label");
-        l.set_halign(gtk::Align::Start);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("action-row");
-        row.append(&l);
-        b.append(&row);
         return;
     }
     for f in favs {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("action-row");
-        let name = gtk::Label::new(Some(&f.relay));
-        name.set_halign(gtk::Align::Start);
-        name.set_hexpand(true);
-        let ping = gtk::Label::new(Some(&f.ping));
-        ping.add_css_class("dim-label");
+        let row = crate::row::item("", &f.relay, &f.ping);
         let connect = gtk::Button::with_label("Connect");
         connect.set_css_classes(&["ok-button-surface", "ok-button-small"]);
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
@@ -605,11 +580,9 @@ fn rebuild_favs(b: &gtk::Box, favs: &[Fav], sender: &ComponentSender<VpnSettings
             let (s, r) = (sender.clone(), f.relay.clone());
             remove.connect_clicked(move |_| s.input(VpnSettingsInput::Remove(r.clone())));
         }
-        row.append(&name);
-        row.append(&ping);
         row.append(&connect);
         row.append(&remove);
-        b.append(&row);
+        b.append(&*row);
     }
 }
 

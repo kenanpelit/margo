@@ -180,7 +180,7 @@ impl Component for AudioOutRevealedContentModel {
                     orientation: gtk::Orientation::Vertical,
                     spacing: 0,
                     transition_type: RevealerTransitionType::SlideDown,
-                    transition_duration_ms: 200,
+                    transition_duration_ms: mshell_common::motion::MEDIUM_MS,
                     reverse: false,
                     retain_entries: false,
                     allow_drag_and_drop: false,

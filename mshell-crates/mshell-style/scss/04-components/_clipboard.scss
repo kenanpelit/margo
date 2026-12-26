@@ -44,7 +44,7 @@
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
 
     image {
       color: var(--on-surface);
@@ -52,7 +52,7 @@
   }
 
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    @include wash(press);
   }
 }
 
@@ -162,7 +162,7 @@
       background: transparent;
 
       .clipboard-item {
-        background-color: unquote("color-mix(in srgb, var(--primary) 18%, transparent)");
+        @include wash(press);
         box-shadow: inset 3px 0 0 var(--primary);
       }
     }
@@ -212,7 +212,7 @@
   }
 
   &.pinned {
-    background-color: unquote("color-mix(in srgb, var(--primary) 20%, transparent)");
+    @include wash(press);
 
     image {
       color: var(--primary);
@@ -272,7 +272,7 @@
 .clipboard-type-badge {
   padding: 1px var(--space-2);
   border-radius: var(--radius-xs);
-  background-color: unquote("color-mix(in srgb, var(--on-surface-variant) 16%, transparent)");
+  background-color: tone(on-surface-variant, hover);
 }
 
 .clipboard-type-badge-label {

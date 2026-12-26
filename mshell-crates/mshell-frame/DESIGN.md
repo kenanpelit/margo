@@ -14,7 +14,7 @@ so a new widget looks like it always belonged.
 ### Contents
 
 - **§0** Design philosophy — the *intent* behind everything below.
-- **§1** Design tokens — colours, surface tiers, radius, spacing, motion, fonts.
+- **§1** Design tokens — colours, tones, surface tiers, radius, spacing, motion, fonts.
 - **§2** Severity ladder — calm / warn / danger.
 - **§3** Active-state tinting — live/on = `--primary`.
 - **§4** Bar pills — the thin status-chip contract.
@@ -119,6 +119,8 @@ re-themes with the wallpaper.
 | `--error` / `--error-container` / `--on-error-container` | Danger **fills**. |
 | `--error-text` | Danger **text** and glyphs. |
 | `--text-on-tag` | Neutral words on the calm `--secondary-container` fill: active segment, chip, badge. `--on-secondary-container` is for a colour that means something (a key's modifier). |
+| `--text-on-tone` / `--text-muted-on-tone` | Words on an accent step (a hovered, pressed or chosen row). `@include wash(…)` puts them in; never set by hand. |
+| `--<fill>-lift` | What `--primary` / `--secondary` / `--tertiary` / `--error` hover with: white under dark words, black under light ones. |
 | `--warning` / `--success` | Status hues, the same under every wallpaper. |
 
 ### Text roles
@@ -126,7 +128,8 @@ re-themes with the wallpaper.
 A palette names its colours; it doesn't promise that one can be read on
 another. `mshell-matugen/src/contrast.rs` therefore **measures** the text
 roles when a theme is built and moves a colour only as far as it must:
-`--text-muted`, `--error-text`, `--text-on-tag`, `--warning`, `--success` and every `--on-*`
+`--text-muted`, `--error-text`, `--text-on-tag`, `--text-on-tone`, `--warning`, `--success`
+and every `--on-*`
 reach **4.5:1** (WCAG AA) on the page and on a card. A test holds every
 built-in theme to it, and the first-paint baseline (`_colors.scss`) to the
 Margo theme.
@@ -139,6 +142,33 @@ Margo theme.
   pair measured for it; don't write the bare background under text.
 - `opacity` stays for what isn't text: disabled controls, a drag, an
   animation, a decorative icon. Say which on the line.
+
+### Tones (`01-tokens/_tones.scss`) — THE only place a percentage stands
+
+A hover, a selection, an outline is a tint of a role over the surface below.
+How strong it may be is a **step with a job**, not a number in a component
+(there used to be 26 different ones):
+
+| Step | | For |
+|---|---|---|
+| `tint` | 8% | a quiet zone; hover on something already filled |
+| `hover` | 14% | the pointer is on it; the calm fill of a badge |
+| `press` | 22% | pressed; the chosen one in a list that also hovers |
+| `selected` | 32% | the chosen one where hover and choice show side by side |
+| `line` | 40% | an outline |
+| `strong` | 65% | a mark: a bar, a ring, a dot |
+| `veil` | 80% | a cover that keeps text readable over a picture |
+
+- `@include wash(hover)` for a row or button that holds text: the accent step
+  **and** the text colours measured for it. Without them a selected row reads
+  at 3.2:1 on the Margo theme. `wash(hover, surface-container)` gives the same
+  tint as an opaque fill.
+- `tone(role, step)` / `tone(role, step, surface)` for everything else.
+- A filled button moves away from its own text: `tone(primary-lift, tint,
+  primary)` (`state-layer-selected` does it).
+- What can't be used is `--disabled-bg` / `--disabled-fg`.
+- `color-mix()` in a component fails L20. If no step fits, the design needs a
+  look, not a new number.
 
 ### Surface elevation (tonal layering, not borders)
 Express depth by stepping up the surface tier, darkest → brightest:
@@ -205,6 +235,7 @@ Tune a component here — never per-widget — and every surface follows:
 | `--card-radius` / `--card-bg` / `--card-padding` | `--radius-md` / surface-container / `--space-4` | cards & tiles |
 | `--entry-radius` / `--entry-min-height` | `--radius-sm` / 34px | entries, spins, dropdowns: as tall as the button beside them |
 | `--field-bg` / `--field-bg-hover` / `--field-border` | tints of `--on-surface` / `--primary` | everything that holds a value, on any tier |
+| `--control-list-width` / `-field-width` (`-wide`) / `-slider-width` / `-number-width` | 180 / 240 (400) / 240 / 72px | the controls of a settings row, so they line up down a page (L22) |
 | `--button-small-height` / `--icon-button-size` | 28px / 32px | in-row actions / in-row icon tools |
 
 **Nesting (concentric corners).** Two boxes are only stepped down a
@@ -283,6 +314,10 @@ Calm, responsive motion only (philosophy §5). CSS transitions use:
   (surface expand/reveal).
 - Easing: `--ease-standard` (most), `--ease-decelerate` (enter/expand),
   `--ease-accelerate` (exit/collapse).
+
+In Rust the same lengths are `mshell_common::motion::{FAST_MS, MEDIUM_MS,
+SLOW_MS}` (a test keeps the two equal), plus `MENU_REVEAL_MS` for a menu and
+`PAGE_MS` for a page of Settings. A literal number fails L21.
 
 Always animate `background-color` / `color` / `border-color` / `opacity`
 on state change — never a hard swap. Heavier choreography (staggered
@@ -437,16 +472,30 @@ children are the rows):
 - Row anatomy = Adwaita ActionRow: SemiBold title `--on-surface`, dim
   subtitle `--on-surface-variant`, control trailing,
   `--row-min-height` 48 (Settings, relaxed) or `.compact` 40 (menus).
-- Hover keeps the canonical 14% primary wash; selected keeps
+- Hover keeps the canonical wash (`wash(hover)`); selected keeps
   `--surface-container-high` + check glyph (above).
 
-A settings page uses its relaxed twin, `boxed-list` + `action-row`: in a
-`view!` block written out (or the `Row` template), in code `row::card()`,
-with `row::empty("…")` for a list that has nothing yet. **Every** setting sits
-in such a card, a lone one too. The name of the setting is the title
-(`label-medium-bold`), one short sentence on what it does is the description
-(`label-small`); never one long dim sentence that hides the name. Controls
-take `set_valign: gtk::Align::Center`, or they stretch with the row.
+**A settings page uses its relaxed twin, and every row comes from
+`mshell-settings/src/row.rs`** (L19: the `action-row` class stands nowhere
+else):
+
+| Part | For |
+|---|---|
+| `#[template] Row { … }` in a `view!` | one setting: `title`, `desc`, optional `icon`, then the control. `text` takes a third line (chips) |
+| `row::with(title, desc, &control)` | the same in code; `row::tagged(…)` when it marks a setting |
+| `row::item(icon, name, status)` | a device, a network, a folder; append its buttons |
+| `#[template] Note`, `row::empty("…")` | a line that is only text; a list that has nothing yet |
+| `row::slider(lo, hi, step)` | a slider for a row |
+| `row::bare()` / `row::stacked()` | a row that lays out several controls itself |
+| `row::card()` | the card around rows built in code |
+
+**Every** setting sits in such a card, a lone one too. The name of the setting
+is the title, one short sentence on what it does is the description; never one
+long dim sentence that hides the name. Controls take `set_valign:
+gtk::Align::Center`, or they stretch with the row. They don't take a width: a
+list, a text field, a slider and a number are as wide as `--control-*` says.
+A field for something short (a time, a code) has the class `short` and its
+length in characters; one for something long (a pattern, a command) is `wide`.
 
 Use it whenever rows form a related group; a free-form tile is not a
 boxed-list. Rows already *inside* a card (a revealer-row's
@@ -1225,6 +1274,10 @@ NOT appear" with the grep that finds it.
 | L16 | hard | Text colours come from the measured roles (§1 "Text roles") | `color: var(--error)` / `var(--outline[-variant])`. Exception: a same-line `// design-lint: allow-role <why>`. |
 | L17 | hard | No GTK button classes (§21) | `"flat"` / `"destructive-action"` / `"suggested-action"` as a CSS class in mshell Rust: they bring GTK's grey look back. |
 | L18 | hard | No class set over an added one | in a `view!` block, `set_css_classes:` after `add_css_class:` on the same widget: it replaces the list, so the added class is lost without a word. |
+| L19 | hard | A settings row comes from `row.rs` (§5) | `"action-row"` in `mshell-settings/src` outside `row.rs`. |
+| L20 | hard | No colour mixed by hand (§1 "Tones") | `color-mix(` outside `01-tokens` / `02-functions`: use `tone()` / `wash()`. |
+| L21 | hard | Animation lengths have a name (§1 "Motion") | a number in `set_transition_duration` / `transition_duration(…)` in mshell Rust. |
+| L22 | hard | Controls of a settings row share their width (§5) | `set_width_request` on a list or text field inside `Row { … }`. |
 
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it
@@ -1303,6 +1356,8 @@ existing part. Reuse keeps the system coherent (§0) and is faster.
 | **RevealerRow** | `common_widgets/revealer_row/` | status row that expands to details/devices (§5) | a plain non-expanding row (use a device row) |
 | **PanelHeader** | `menus/menu_widgets/panel_header.rs` (`PanelHeader::new(..).with_meta().action(..)`, §12) | spacious panel title + circular actions | a compact menu (no hero header); never a hand-written `.panel-header` box |
 | **Segmented control** | `common_widgets/segmented.rs` + `03-primitives/_segmented.scss` (`.ok-segmented` / `.ok-segment`) | `Capsule`: 2–4 mutually exclusive views in a panel (clipboard, agents, GitHub, crashes); `ButtonRow`: a compact value picker (CPU sort / protocol / fan level) | many options (use a list/dropdown); never a per-menu `*-tabs` SCSS copy |
+| **Split button, action list** | `common_widgets/split_button.rs` (`arrow`, `action_list`) | variants of one action (System Update); a popover of plain actions (todo export) | unrelated actions beside a main one |
+| **Settings row** | `mshell-settings/src/row.rs` (§5) | every row of a settings page | a menu row (`.ok-boxed-list`) |
 | **Panel search** | §12 pill search | browse-and-filter panel | a compact menu (use `--radius-xl` search) |
 | **Reorder DnD** | `mshell-settings/src/reorder_dnd.rs` | any user-reorderable list (§5) | non-reorderable list |
 | **Device / list row** | §5 row pattern | selectable item in a list | expandable row (use RevealerRow) |
@@ -1394,6 +1449,7 @@ Every button resolves on three axes — don't invent one-off button styles:
   | `ok-button-flat` | tools in a header or a row, text or icon; no fill until hover |
   | `+ ok-button-small` | an action inside a list row ("Connect") |
   | `ok-icon-button` | an in-row tool with no words; needs an accessible name |
+  | `ok-split` (box) | **Split**: `ok-button-primary` for the usual way, an arrow (`common_widgets/split_button.rs`) with the other ways to do *the same thing*. Different actions are a plain menu button |
 
   Tiles of equal rank side by side (capture targets, power profiles) are
   surface tiles in one even row, not a wall of `primary`.

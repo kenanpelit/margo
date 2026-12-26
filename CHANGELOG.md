@@ -5,6 +5,37 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Settings rows, colour strengths and animation lengths each come from one
+place now.**
+
+### Added
+
+- System Update: an arrow beside Update runs the same update in a terminal or
+  in the background just this once, or copies the command.
+- Settings → Guide → Components shows the colour steps, the settings rows and
+  the split button.
+
+### Changed
+
+- Every settings row is built from the same part: the name, one short line on
+  what it does, the control on the right. Lists, text fields, sliders and
+  numbers line up down a page.
+- Settings → Users shows each account as one card.
+- Hover, pressed and selected look the same everywhere: seven named strengths
+  replace 26 different ones.
+
+### Fixed
+
+- Text on a hovered, pressed or selected row reads at 4.5:1 or better on every
+  built-in theme; on some it was close to 3:1.
+- Settings: coordinates and other long numbers are no longer cut off, and a
+  long startup command no longer widens the window.
+- Settings → Tags: the headings stand above their columns.
+- Colour Picker: an RGB value fits its field.
+- The media menu says that nothing is playing instead of opening empty.
+
 ## [6.2.1] – 2026-12-26
 
 **The Settings window keeps its width on every page, and the Network page is

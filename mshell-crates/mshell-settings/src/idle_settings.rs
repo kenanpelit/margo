@@ -1,3 +1,4 @@
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, IdleStoreFields};
@@ -109,32 +110,11 @@ impl Component for IdleSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/dim_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Dim the screen with a translucent overlay.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Dim the screen with a translucent overlay." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -147,23 +127,10 @@ impl Component for IdleSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/dim_timeout_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timeout (minutes)",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Timeout (minutes)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 1440.0),
@@ -190,32 +157,11 @@ impl Component for IdleSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/lock_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Activate the lock screen.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Activate the lock screen." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -228,23 +174,10 @@ impl Component for IdleSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/lock_timeout_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timeout (minutes)",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Timeout (minutes)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 1440.0),
@@ -271,32 +204,11 @@ impl Component for IdleSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/suspend_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Suspend the system (systemctl suspend).",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Suspend the system (systemctl suspend)." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -309,23 +221,10 @@ impl Component for IdleSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/suspend_timeout_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timeout (minutes)",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Timeout (minutes)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 1440.0),
@@ -350,32 +249,14 @@ impl Component for IdleSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/inhibit_while_media",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Keep awake while media plays",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hold the idle inhibitor while any media player is playing, and restore the previous state when it stops. Overrides the idle / lock / suspend timers above during playback.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Keep awake while media plays" },
+                        #[template_child]
+                        desc {
+                            set_label: "Hold the idle inhibitor while any media player is playing, and restore the previous state when it stops. Overrides the idle / lock / suspend timers above during playback.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -388,32 +269,14 @@ impl Component for IdleSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/inhibit_lid_switch",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Keep running with the lid closed",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "While Keep Awake is on, closing the laptop lid doesn't suspend (e.g. working on an external monitor). Not engaged by the media hold above.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Keep running with the lid closed" },
+                        #[template_child]
+                        desc {
+                            set_label: "While Keep Awake is on, closing the laptop lid doesn't suspend (e.g. working on an external monitor). Not engaged by the media hold above.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

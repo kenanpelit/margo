@@ -204,7 +204,7 @@ impl SimpleComponent for WizardMenuWidgetModel {
             gtk::Stack {
                 set_vexpand: true,
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                set_transition_duration: 180,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                 #[watch]
                 set_visible_child_name: model.cur().child_name(),
 

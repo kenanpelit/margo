@@ -158,13 +158,13 @@
   // background above); 1–2 wash in the accent; 3–4 are the stable
   // warn / danger tiers.
   &.heat-1 {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container-high))");
+    @include wash(hover, surface-container-high);
   }
   &.heat-2 {
-    background-color: unquote("color-mix(in srgb, var(--primary) 32%, var(--surface-container-high))");
+    @include wash(selected, surface-container-high);
   }
   &.heat-3 {
-    background-color: unquote("color-mix(in srgb, var(--warning) 38%, var(--surface-container-high))");
+    background-color: tone(warning, selected, surface-container-high);
   }
   &.heat-4 {
     background-color: var(--error-container);

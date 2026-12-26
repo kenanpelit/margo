@@ -40,27 +40,27 @@ button {
 @mixin state-layers($base, $on) {
   &:hover {
     @if $base == '--primary' {
-      background-color: unquote("color-mix(in srgb, var(#{$on}) 10%, var(#{$base}))");
+      background-color: tone(#{$base}-lift, tint, $base);
     } @else {
-      background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(#{$base}))");
+      @include wash(hover, $base);
     }
   }
   &:active {
     @if $base == '--primary' {
-      background-color: unquote("color-mix(in srgb, var(#{$on}) 16%, var(#{$base}))");
+      background-color: tone(#{$base}-lift, hover, $base);
     } @else {
-      background-color: unquote("color-mix(in srgb, var(--primary) 22%, var(#{$base}))");
+      @include wash(press, $base);
     }
   }
   &:disabled {
-    background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    background-color: var(--disabled-bg);
+    color: var(--disabled-fg);
     // The words may sit deeper than the first child (an icon and a label in a
     // box): they carry their own colour, so they are dimmed by name.
     > *,
     image,
     label {
-      color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+      color: var(--disabled-fg);
       opacity: 1;
       -gtk-icon-filter: none;
     }
@@ -115,7 +115,7 @@ button.ok-button-primary {
   @include button-base('--error-container', '--error-text', '--error-text');
 }
 button.ok-button-error {
-  background-color: unquote("color-mix(in srgb, var(--error) 14%, var(--surface-container-high))");
+  background-color: tone(error, hover, surface-container-high);
 
   &:hover,
   &:active {
@@ -128,14 +128,14 @@ button.ok-button-error {
     }
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--on-error) 14%, var(--error))");
+    background-color: tone(error-lift, tint, error);
   }
   &:disabled {
-    background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
+    background-color: var(--disabled-bg);
     > *,
     image,
     label {
-      color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+      color: var(--disabled-fg);
     }
   }
 }
@@ -158,7 +158,7 @@ button.ok-button-error {
   }
   &:disabled {
     background-color: transparent;
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    color: var(--disabled-fg);
   }
 }
 
@@ -219,7 +219,7 @@ menubutton.ok-icon-button > button {
     -gtk-icon-size: var(--icon-sm);
   }
   &:disabled {
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    color: var(--disabled-fg);
   }
 }
 

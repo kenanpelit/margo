@@ -3,7 +3,7 @@
 //! program starts Discord. Composed with the generic per-menu geometry
 //! page.
 
-use crate::github_settings::row_text;
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, DiscordConfig};
@@ -64,14 +64,13 @@ impl Component for DiscordSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Launch Discord on click",
-                            "While Discord isn't running, clicking the pill starts it instead of opening the menu (the menu always has a Launch Discord button).",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Launch Discord on click" },
+                        #[template_child]
+                        desc {
+                            set_label: "While Discord isn't running, clicking the pill starts it instead of opening the menu (the menu always has a Launch Discord button).",
+                        },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -84,14 +83,10 @@ impl Component for DiscordSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Hide when not in a call",
-                            "Hide the pill while you're not connected to a voice channel.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Hide when not in a call" },
+                        #[template_child] desc { set_label: "Hide the pill while you're not connected to a voice channel." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -104,18 +99,16 @@ impl Component for DiscordSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Discord program",
-                            "A name on $PATH or a full path, started without a shell. Blank = the first installed of discord, discord-canary, discord-ptb.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Discord program" },
+                        #[template_child]
+                        desc {
+                            set_label: "A name on $PATH or a full path, started without a shell. Blank = the first installed of discord, discord-canary, discord-ptb.",
+                        },
                         #[name = "binary_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("discord"),
                             connect_activate[sender] => move |e| {
                                 sender.input(DiscordSettingsInput::BinaryCommitted(e.text().to_string()));

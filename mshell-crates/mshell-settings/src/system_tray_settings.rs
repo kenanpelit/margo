@@ -6,6 +6,7 @@
 //! the tray widget watches the same store and re-applies the reveal state
 //! live.
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, SystemTrayStoreFields};
 use reactive_graph::traits::GetUntracked;
@@ -91,29 +92,13 @@ impl Component for SystemTraySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/system_tray/default_expanded",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Expanded by default",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "On = the tray comes up with its icons revealed. Off = the icons start collapsed behind the tray button (click to reveal). You can still toggle them at runtime either way.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Expanded by default" },
+                        #[template_child]
+                        desc {
+                            set_label: "On = the tray comes up with its icons revealed. Off = the icons start collapsed behind the tray button (click to reveal). You can still toggle them at runtime either way.",
                         },
                         #[name = "default_expanded_switch"]
                         gtk::Switch {

@@ -18,6 +18,7 @@
 
 use crate::layout_settings::{LayoutSettingsInit, LayoutSettingsModel};
 use crate::monitors_settings::{MonitorsInit, MonitorsModel};
+use crate::row::Row;
 use crate::screen_settings::{ScreenSettingsInit, ScreenSettingsModel};
 use margo_config::TwilightMode;
 use relm4::gtk::glib;
@@ -333,7 +334,7 @@ impl Component for DisplaySettingsModel {
             #[name = "sub_stack"]
             gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                set_transition_duration: 50,
+                set_transition_duration: mshell_common::motion::PAGE_MS,
                 set_hexpand: true,
                 set_vexpand: true,
 
@@ -396,30 +397,11 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Master switch. Off ⇒ no gamma writes at all.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Master switch. Off ⇒ no gamma writes at all." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -432,32 +414,15 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Mode",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Geo: derive sunrise / sunset from lat/lng. Manual: explicit clock times. Static: hold one fixed sample 24/7.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Mode" },
+                        #[template_child]
+                        desc {
+                            set_label: "Geo: derive sunrise / sunset from lat/lng. Manual: explicit clock times. Static: hold one fixed sample 24/7.",
                         },
                         gtk::DropDown {
-                            set_width_request: 220,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.mode_model),
                             #[watch]
@@ -485,30 +450,11 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_day_temp",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Day temperature (K)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "6500 K = D65 daylight reference.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Day temperature (K)" },
+                        #[template_child] desc { set_label: "6500 K = D65 daylight reference." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1000.0, 25000.0),
@@ -523,30 +469,11 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_night_temp",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Night temperature (K)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Warm evening; typical 2800–3500 K.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Night temperature (K)" },
+                        #[template_child] desc { set_label: "Warm evening; typical 2800–3500 K." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1000.0, 25000.0),
@@ -561,30 +488,11 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_day_gamma",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Day gamma (%)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "100 = pass-through brightness.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Day gamma (%)" },
+                        #[template_child] desc { set_label: "100 = pass-through brightness." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (10.0, 200.0),
@@ -599,30 +507,11 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_night_gamma",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Night gamma (%)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Slight dim at night reduces eye strain.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Night gamma (%)" },
+                        #[template_child] desc { set_label: "Slight dim at night reduces eye strain." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (10.0, 200.0),
@@ -651,30 +540,11 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_transition_s",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Transition (s)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Total day↔night ramp window. 2700 = 45 min.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Transition (s)" },
+                        #[template_child] desc { set_label: "Total day↔night ramp window. 2700 = 45 min." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (30.0, 7200.0),
@@ -689,29 +559,13 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_update_interval",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Idle update interval (s)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How often to wake at stable Day/Night phases. Transitions tick every 250 ms regardless.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Idle update interval (s)" },
+                        #[template_child]
+                        desc {
+                            set_label: "How often to wake at stable Day/Night phases. Transitions tick every 250 ms regardless.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -741,30 +595,11 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_latitude",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Latitude (°)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "North positive. Used by Geo mode's sun-elevation math.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Latitude (°)" },
+                        #[template_child] desc { set_label: "North positive. Used by Geo mode's sun-elevation math." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (-90.0, 90.0),
@@ -779,30 +614,11 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_longitude",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Longitude (°)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "East positive.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Longitude (°)" },
+                        #[template_child] desc { set_label: "East positive." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (-180.0, 180.0),
@@ -831,34 +647,16 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_sunrise",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sunrise",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "HH:MM, local clock. Manual mode only.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Sunrise" },
+                        #[template_child] desc { set_label: "HH:MM, local clock. Manual mode only." },
                         #[name = "sunrise_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 100,
+                            add_css_class: "short",
+                            set_width_chars: 8,
                             #[watch]
                             #[block_signal(sunrise_handler)]
                             set_text: &hhmm_from_seconds(model.state.sunrise_sec),
@@ -869,34 +667,16 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_sunset",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sunset",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "HH:MM, local clock.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Sunset" },
+                        #[template_child] desc { set_label: "HH:MM, local clock." },
                         #[name = "sunset_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 100,
+                            add_css_class: "short",
+                            set_width_chars: 8,
                             #[watch]
                             #[block_signal(sunset_handler)]
                             set_text: &hhmm_from_seconds(model.state.sunset_sec),
@@ -921,30 +701,11 @@ impl Component for DisplaySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_static_temp",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Static temperature (K)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "One sample held 24/7 in Static mode.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Static temperature (K)" },
+                        #[template_child] desc { set_label: "One sample held 24/7 in Static mode." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1000.0, 25000.0),
@@ -959,21 +720,10 @@ impl Component for DisplaySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:conf:twilight_static_gamma",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Static gamma (%)",
-                                set_hexpand: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Static gamma (%)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (10.0, 200.0),

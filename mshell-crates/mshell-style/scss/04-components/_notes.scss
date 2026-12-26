@@ -30,10 +30,6 @@
   min-height: 34px;
   border-radius: var(--radius-sm);
 }
-.notes-popover-list button {
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-}
 
 // ── Scratchpad TextView ──────────────────────────────────
 // Surfaces over borders (DESIGN.md §0.1): the editing well reads
@@ -117,7 +113,7 @@ $note-colours: (
 );
 @each $name, $token in $note-colours {
   .notes-card.note-color-#{$name} {
-    background-color: unquote("color-mix(in srgb, var(#{$token}) 16%, var(--surface-container-high))");
+    background-color: tone($token, hover, surface-container-high);
     box-shadow: inset 3px 0 0 0 var(#{$token});
   }
   .notes-swatch.note-color-#{$name} {

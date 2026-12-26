@@ -52,7 +52,7 @@
   padding: var(--space-3);
 }
 .ufw-banner.warn {
-  background-color: color-mix(in srgb, var(--warning) 14%, var(--surface-container));
+  background-color: tone(warning, hover, surface-container);
 }
 
 // ── Inline confirm (turn off / remove a rule) ────────────────

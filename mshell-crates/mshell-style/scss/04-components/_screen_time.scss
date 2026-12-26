@@ -30,7 +30,7 @@
 }
 .screen-time-days levelbar block.filled,
 .screen-time-share block.filled {
-  background-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  background-color: tone(primary, strong);
 }
 .screen-time-days levelbar.today block.filled {
   background-color: var(--primary);

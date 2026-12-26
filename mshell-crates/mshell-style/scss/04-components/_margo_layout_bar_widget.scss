@@ -10,8 +10,8 @@ menubutton.ok-bar-widget > button {
     transition: background-color var(--motion-fast) var(--ease-standard);
 }
 menubutton.ok-bar-widget > button:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), transparent)");
+    background-color: tone(primary, bar-hover);
 }
 menubutton.ok-bar-widget > button:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    background-color: tone(primary, press);
 }

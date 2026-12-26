@@ -167,10 +167,9 @@ pub fn build_widget(
     menu_widget: &MenuWidget,
     orientation: gtk::Orientation,
     sender: &ComponentSender<MenuModel>,
-    // Only consulted by `MenuWidget::Weather`: true for the standalone
-    // weather menu (all sections stacked), false for the dashboard embed
-    // (the original compact paged view).
-    weather_all_in_one: bool,
+    // The menu is there for this widget alone (weather, media), not a
+    // dashboard that embeds it.
+    own_menu: bool,
 ) -> Box<dyn GenericWidgetController> {
     match menu_widget {
         MenuWidget::Dashboard(config) => Box::new(
@@ -357,7 +356,7 @@ pub fn build_widget(
         ),
         MenuWidget::MediaPlayer => Box::new(
             MediaPlayersModel::builder()
-                .launch(MediaPlayersInit {})
+                .launch(MediaPlayersInit { own_menu })
                 .detach(),
         ),
         MenuWidget::Mtune => Box::new(
@@ -555,7 +554,7 @@ pub fn build_widget(
         MenuWidget::Weather => Box::new(
             WeatherModel::builder()
                 .launch(WeatherInit {
-                    all_in_one: weather_all_in_one,
+                    all_in_one: own_menu,
                 })
                 .detach(),
         ),

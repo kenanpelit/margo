@@ -1,3 +1,4 @@
+use crate::row::Row;
 use crate::theme_settings::theme_card::{ThemeCardInput, ThemeCardModel, ThemeCardOutput};
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
@@ -158,37 +159,13 @@ impl Component for ThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/shell_icon_theme",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Shell",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The icons used in MShell.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Shell" },
+                        #[template_child] desc { set_label: "The icons used in MShell." },
                         #[name = "shell_icons_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_shell_icon_themes),
                             #[watch]
@@ -205,37 +182,13 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/app_icon_theme",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apps",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The icons used to represent apps.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Apps" },
+                        #[template_child] desc { set_label: "The icons used to represent apps." },
                         #[name = "app_icons_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_app_icon_themes),
                             #[watch]
@@ -252,34 +205,11 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/apply_theme_filter",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apply a filter to app icons when a static theme is selected.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Theme filter" },
+                        #[template_child] desc { set_label: "Apply a filter to app icons when a static theme is selected." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -292,34 +222,11 @@ impl Component for ThemeSettingsModel {
                         }
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/filter_strength",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter strength",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A higher value will more aggressively apply theme colors.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Theme filter strength" },
+                        #[template_child] desc { set_label: "A higher value will more aggressively apply theme colors." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 1.0),
@@ -334,34 +241,11 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/monochrome_strength",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Monochrome filter strength",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A higher value will more aggressively apply a monochrome filter.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Monochrome filter strength" },
+                        #[template_child] desc { set_label: "A higher value will more aggressively apply a monochrome filter." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 1.0),
@@ -376,34 +260,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/icons/contrast_strength",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Contrast adjustment",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A value > 1 will add more contrast. A value < 1 will reduce contrast.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Contrast adjustment" },
+                        #[template_child]
+                        desc {
+                            set_label: "A value > 1 will add more contrast. A value < 1 will reduce contrast.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 2.0),
@@ -431,34 +295,14 @@ impl Component for ThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/radius_widget",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Widget corner radius (px)",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Rounds the bar pills and the screen-frame chrome (token --radius-widget). Live — every bar widget updates as you change it. Default 12.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Widget corner radius (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Rounds the bar pills and the screen-frame chrome (token --radius-widget). Live — every bar widget updates as you change it. Default 12.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 1000.0),
@@ -472,34 +316,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/radius_window",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Window corner radius (px)",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Rounds menus, dialogs, OSDs and the Settings panel itself (token --radius-window). Live. Default 12.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Window corner radius (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Rounds menus, dialogs, OSDs and the Settings panel itself (token --radius-window). Live. Default 12.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 1000.0),
@@ -513,34 +337,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/border_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Border width (px)",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Thickness of window and popover borders (token --border-width). Default 2.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Border width (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Thickness of window and popover borders (token --border-width). Default 2.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 20.0),
@@ -554,34 +358,13 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Reset to defaults",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Restore the house defaults: widget & window radius 12 px, border width 2 px, bar hover 14 %, Settings font scale 1.0.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Reset to defaults" },
+                        #[template_child]
+                        desc {
+                            set_label: "Restore the house defaults: widget & window radius 12 px, border width 2 px, bar hover 14 %, Settings font scale 1.0.",
                         },
-
                         gtk::Button {
                             add_css_class: "ok-button-surface",
                             set_valign: gtk::Align::Center,
@@ -605,36 +388,12 @@ impl Component for ThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/css_file",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "CSS file",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Custom styles sheets go in ~/.config/margo/mshell/styles/",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "CSS file" },
+                        #[template_child] desc { set_label: "Custom styles sheets go in ~/.config/margo/mshell/styles/" },
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_css),
                             #[watch]
@@ -664,34 +423,14 @@ impl Component for ThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/window_opacity",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Opacity",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Value from 0.5 to 1 where 1 is fully opaque. Sent to Matugen as mshell.opacity",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Opacity" },
+                        #[template_child]
+                        desc {
+                            set_label: "Value from 0.5 to 1 where 1 is fully opaque. Sent to Matugen as mshell.opacity",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.5, 1.0),
@@ -706,34 +445,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/surface_opacity",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Surface opacity",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Frost the bar + menu/panel surfaces so the wallpaper shows through. 100 = fully opaque (60–100%).",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Surface opacity" },
+                        #[template_child]
+                        desc {
+                            set_label: "Frost the bar + menu/panel surfaces so the wallpaper shows through. 100 = fully opaque (60–100%).",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (60.0, 100.0),
@@ -771,37 +490,13 @@ impl Component for ThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/matugen/scheme_type",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Type",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sets a custom color scheme type.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Type" },
+                        #[template_child] desc { set_label: "Sets a custom color scheme type." },
                         #[name = "matugen_type_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.matugen_types),
                             #[watch]
@@ -819,37 +514,16 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/matugen/preference",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Preference",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "When multiple colors can be extracted from an image, this will decide which to pick.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Preference" },
+                        #[template_child]
+                        desc {
+                            set_label: "When multiple colors can be extracted from an image, this will decide which to pick.",
                         },
-
                         #[name = "matugen_preference_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.matugen_preferences),
                             #[watch]
@@ -867,37 +541,13 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/matugen/mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Mode",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Light or dark mode.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Mode" },
+                        #[template_child] desc { set_label: "Light or dark mode." },
                         #[name = "matugen_mode_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.matugen_modes),
                             #[watch]
@@ -915,34 +565,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/matugen/auto_polarity",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Auto light/dark from wallpaper",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Pick the Mode automatically from the wallpaper's brightness — a bright wallpaper goes Light, a dark one goes Dark. Overrides the Mode above while on.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Auto light/dark from wallpaper" },
+                        #[template_child]
+                        desc {
+                            set_label: "Pick the Mode automatically from the wallpaper's brightness — a bright wallpaper goes Light, a dark one goes Dark. Overrides the Mode above while on.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -955,34 +585,14 @@ impl Component for ThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/matugen/contrast",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Contrast",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Value from -1 to 1. -1 represents minimum contrast, 0 represents standard (i.e. the design as spec'd), and 1 represents maximum contrast.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Contrast" },
+                        #[template_child]
+                        desc {
+                            set_label: "Value from -1 to 1. -1 represents minimum contrast, 0 represents standard (i.e. the design as spec'd), and 1 represents maximum contrast.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (-1.0, 1.0),

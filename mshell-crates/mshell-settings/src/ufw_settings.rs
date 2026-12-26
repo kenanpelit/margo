@@ -2,7 +2,7 @@
 //! (`bars.widgets.ufw`). Composed with the generic per-menu geometry
 //! page.
 
-use crate::github_settings::row_text;
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -62,15 +62,14 @@ impl Component for UfwSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/ufw/show_count",
-                        append: &row_text(
-                            "Show the rule count",
-                            "While the firewall is on, show how many rules allow incoming traffic (allow and limit) next to the shield.",
-                        ),
+                        #[template_child] title { set_label: "Show the rule count" },
+                        #[template_child]
+                        desc {
+                            set_label: "While the firewall is on, show how many rules allow incoming traffic (allow and limit) next to the shield.",
+                        },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

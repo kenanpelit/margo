@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Alarm Clock — bar pill + tabbed Alarms / Stopwatch panel
 // (DMS alarmClock port). DESIGN.md: surface cards, radius tokens,
 // radius-pill chips, tabular numerals, matugen severity for the
@@ -46,7 +47,7 @@
     color: var(--on-error-container);
   }
   &:hover {
-    background-color: color-mix(in srgb, var(--error) 24%, var(--error-container));
+    background-color: tone(error, press, error-container);
   }
 }
 
@@ -108,7 +109,7 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background-color: color-mix(in srgb, var(--primary) 14%, var(--surface-container-high));
+    @include wash(hover, surface-container-high);
   }
   &:checked {
     background-color: var(--primary);

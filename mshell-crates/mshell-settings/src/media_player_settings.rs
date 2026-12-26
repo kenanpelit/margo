@@ -4,6 +4,7 @@
 //! `general.media_large_album_art`; the media-player menu reads them when a
 //! player component is built.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
@@ -88,31 +89,11 @@ impl Component for MediaPlayerSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                     // Seek step (seconds)
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/media_seek_step_seconds",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Seek step (seconds)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How far the − / + buttons in the media-player menu jump.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Seek step (seconds)" },
+                        #[template_child] desc { set_label: "How far the − / + buttons in the media-player menu jump." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 120.0),
@@ -128,31 +109,11 @@ impl Component for MediaPlayerSettingsModel {
                     },
 
                     // Large album art
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/media_large_album_art",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Large album art",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show a bigger album cover in the media-player menu.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Large album art" },
+                        #[template_child] desc { set_label: "Show a bigger album cover in the media-player menu." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

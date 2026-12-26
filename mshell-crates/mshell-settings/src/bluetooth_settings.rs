@@ -1,3 +1,4 @@
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{BluetoothConfig, BluetoothDevice, ConfigStoreFields};
 use mshell_services::bluetooth_service;
@@ -156,31 +157,10 @@ impl Component for BluetoothSettingsModel {
                     #[watch]
                     set_visible: model.available,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Power the Bluetooth adapter on or off.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Power the Bluetooth adapter on or off." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -222,18 +202,10 @@ impl Component for BluetoothSettingsModel {
                         set_orientation: gtk::Orientation::Vertical,
 
                         // Master switch
-                        gtk::Box {
-                            add_css_class: "action-row",
+                        #[template]
+                        Row {
                             set_widget_name: "setting:/bluetooth/autoconnect_enabled",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Label {
-                                set_valign: gtk::Align::Center,
-                                add_css_class: "label-medium-bold",
-                                set_label: "Auto-connect at login",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
+                            #[template_child] title { set_label: "Auto-connect at login" },
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 set_active: model.ac.autoconnect_enabled,
@@ -244,18 +216,10 @@ impl Component for BluetoothSettingsModel {
                         },
 
                         // Delay
-                        gtk::Box {
-                            add_css_class: "action-row",
+                        #[template]
+                        Row {
                             set_widget_name: "setting:/bluetooth/autoconnect_delay_secs",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Label {
-                                set_valign: gtk::Align::Center,
-                                add_css_class: "label-medium-bold",
-                                set_label: "Delay after login (seconds)",
-                                set_halign: gtk::Align::Start,
-                                set_hexpand: true,
-                            },
+                            #[template_child] title { set_label: "Delay after login (seconds)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_digits: 0,
@@ -270,29 +234,11 @@ impl Component for BluetoothSettingsModel {
                         },
 
                         // Route audio output
-                        gtk::Box {
-                            add_css_class: "action-row",
+                        #[template]
+                        Row {
                             set_widget_name: "setting:/bluetooth/route_audio_output",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_label: "Use as audio output",
-                                    set_halign: gtk::Align::Start,
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_label: "Make it the default speaker when it connects.",
-                                    set_halign: gtk::Align::Start,
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                },
-                            },
+                            #[template_child] title { set_label: "Use as audio output" },
+                            #[template_child] desc { set_label: "Make it the default speaker when it connects." },
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 set_active: model.ac.route_audio_output,
@@ -303,30 +249,15 @@ impl Component for BluetoothSettingsModel {
                         },
 
                         // Route audio input (mic)
-                        gtk::Box {
-                            add_css_class: "action-row",
+                        #[template]
+                        Row {
                             set_widget_name: "setting:/bluetooth/route_audio_input",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_label: "Use as microphone",
-                                    set_halign: gtk::Align::Start,
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_label: "Also set it as the default mic. Off by default: a \
-                                                headset mic forces the low-quality HSP/HFP codec and \
-                                                degrades playback.",
-                                    set_halign: gtk::Align::Start,
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                },
+                            #[template_child] title { set_label: "Use as microphone" },
+                            #[template_child]
+                            desc {
+                                set_label: "Also set it as the default mic. Off by default: a \
+                                            headset mic forces the low-quality HSP/HFP codec and \
+                                            degrades playback.",
                             },
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
@@ -732,11 +663,7 @@ impl BluetoothSettingsModel {
         }
 
         for dev in devices {
-            let row = gtk::Box::builder()
-                .orientation(gtk::Orientation::Horizontal)
-                .spacing(8)
-                .build();
-            row.add_css_class("action-row");
+            let row = crate::row::bare();
 
             let grip = gtk::Image::from_icon_name("list-drag-handle-symbolic");
             grip.add_css_class("reorder-grip");
@@ -799,24 +726,6 @@ impl BluetoothSettingsModel {
         let battery = device.battery_percentage.get();
         let icon_name = get_bluetooth_device_icon(device.clone());
 
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        // Device icon
-        let icon = gtk::Image::from_icon_name(&icon_name);
-        icon.set_valign(gtk::Align::Center);
-        row.append(&icon);
-
-        // Device info (alias + status)
-        let info_box = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        info_box.set_hexpand(true);
-        info_box.set_valign(gtk::Align::Center);
-
-        let name_label = gtk::Label::new(Some(&alias));
-        name_label.add_css_class("label-medium-bold");
-        name_label.set_halign(gtk::Align::Start);
-        info_box.append(&name_label);
-
         // Status string
         let status_parts: Vec<&str> = [
             if connected { Some("Connected") } else { None },
@@ -832,20 +741,11 @@ impl BluetoothSettingsModel {
             status_parts.join(" · ")
         };
 
-        let status_label = gtk::Label::new(Some(&status));
-        status_label.add_css_class("label-small");
-        status_label.set_halign(gtk::Align::Start);
-        info_box.append(&status_label);
-
-        // Battery percentage (if available)
-        if let Some(pct) = battery {
-            let bat_label = gtk::Label::new(Some(&format!("{}%", pct)));
-            bat_label.add_css_class("label-small");
-            bat_label.set_halign(gtk::Align::Start);
-            info_box.append(&bat_label);
-        }
-
-        row.append(&info_box);
+        let status = match battery {
+            Some(pct) => format!("{status} · {pct}%"),
+            None => status,
+        };
+        let row = crate::row::item(icon_name.as_ref(), &alias, &status);
 
         // Action buttons
         let actions_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -908,7 +808,7 @@ impl BluetoothSettingsModel {
 
         row.append(&actions_box);
 
-        row
+        row.as_ref().clone()
     }
 }
 

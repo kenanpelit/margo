@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Compositor-state bar indicators (scroller ribbon, scratchpad chips,
 // XWayland badge, tag window icons). DESIGN.md §4: plain bar-pill
 // surfaces, tokens only; the selected/focused element carries the one
@@ -25,7 +26,7 @@
 }
 
 .scroller-ribbon-segment:not(.focused):hover {
-  background-color: unquote("color-mix(in srgb, var(--primary) 50%, var(--outline))");
+  background-color: tone(primary, strong, outline);
 }
 
 .bar-left  .scroller-ribbon-segment,

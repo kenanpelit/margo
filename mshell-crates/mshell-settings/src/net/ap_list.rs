@@ -187,26 +187,7 @@ impl ApList {
         asking: bool,
         sender: &ComponentSender<NetworkSettingsModel>,
     ) -> (gtk::Box, Option<gtk::Entry>) {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        let icon = gtk::Image::from_icon_name(ap.icon());
-        icon.set_valign(gtk::Align::Center);
-        row.append(&icon);
-
-        let info = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        info.set_hexpand(true);
-        info.set_valign(gtk::Align::Center);
-        let name = gtk::Label::new(Some(&ap.ssid));
-        name.add_css_class("label-medium-bold");
-        name.set_halign(gtk::Align::Start);
-        name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        info.append(&name);
-        let status = gtk::Label::new(Some(&ap.status()));
-        status.add_css_class("label-small");
-        status.set_halign(gtk::Align::Start);
-        info.append(&status);
-        row.append(&info);
+        let row = crate::row::item(ap.icon(), &ap.ssid, &ap.status());
 
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         actions.set_valign(gtk::Align::Center);
@@ -214,7 +195,7 @@ impl ApList {
 
         if asking && ap.needs_password() {
             let field = self.password_field(ap, &actions, sender);
-            return (row, Some(field));
+            return (row.as_ref().clone(), Some(field));
         }
 
         if ap.active {
@@ -241,7 +222,7 @@ impl ApList {
                 sender.input(NetworkSettingsInput::ForgetConn(ssid.clone()));
             }));
         }
-        (row, None)
+        (row.as_ref().clone(), None)
     }
 
     /// Password field, Connect and Cancel. Enter connects.

@@ -106,7 +106,6 @@ impl Component for RegionSettingsModel {
                         #[name = "locale_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 260,
                             set_enable_search: true,
                             set_model: Some(&model.locales),
                             #[watch]

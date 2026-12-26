@@ -129,7 +129,6 @@ impl Component for AiSettingsModel {
                             set_valign: gtk::Align::Center,
                             #[name="model_drop"]
                             gtk::DropDown {
-                                set_width_request: 240,
                                 set_model: Some(&model.model_list),
                                 connect_selected_notify[sender] => move |d| {
                                     sender.input(AiSettingsInput::ModelPicked(d.selected()));
@@ -168,7 +167,6 @@ impl Component for AiSettingsModel {
                         #[name="key_entry"]
                         gtk::PasswordEntry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_show_peek_icon: true,
                             connect_changed[sender] => move |e| {
                                 sender.input(AiSettingsInput::KeyChanged(e.text().to_string()));
@@ -183,7 +181,6 @@ impl Component for AiSettingsModel {
                         #[name="endpoint_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             #[watch]
                             set_text: &model.settings.endpoint,
                             connect_changed[sender] => move |e| {
@@ -233,7 +230,6 @@ impl Component for AiSettingsModel {
                         #[name="prompt_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             #[watch]
                             set_text: &model.settings.system_prompt,
                             connect_changed[sender] => move |e| {
@@ -280,7 +276,6 @@ impl Component for AiSettingsModel {
                         #[template_child] desc { set_label: "Font for the AI transcript; “Inherit” uses the shell font." },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_enable_search: true,
                             set_model: Some(&model.font_list),
                             #[watch]

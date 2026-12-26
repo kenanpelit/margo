@@ -196,7 +196,7 @@ impl Component for PopupNotificationsModel {
                 orientation: gtk::Orientation::Vertical,
                 spacing: 10,
                 transition_type: RevealerTransitionType::SlideDown,
-                transition_duration_ms: 200,
+                transition_duration_ms: mshell_common::motion::MEDIUM_MS,
                 reverse: false,
                 retain_entries: false,
                 allow_drag_and_drop: false,

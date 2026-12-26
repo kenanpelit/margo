@@ -5,6 +5,7 @@
 
 use crate::bar_settings::bar_widget_factory::BarListLocation;
 use crate::bar_settings::bar_widget_section::{BarSection, WidgetSectionInit, WidgetSectionModel};
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::bar_widgets::BarWidget;
@@ -109,28 +110,12 @@ impl Component for HiddenBarSettingsModel {
                 set_orientation: gtk::Orientation::Vertical,
 
                 // Reveal on hover
-                gtk::Box {
-                    add_css_class: "action-row",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reveal on hover",
-                            set_hexpand: true,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Expand the drawer when the pointer hovers the trigger (in addition to clicking).",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
+                #[template]
+                Row {
+                    #[template_child] title { set_label: "Reveal on hover" },
+                    #[template_child]
+                    desc {
+                        set_label: "Expand the drawer when the pointer hovers the trigger (in addition to clicking).",
                     },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
@@ -145,21 +130,9 @@ impl Component for HiddenBarSettingsModel {
                 },
 
                 // Hover delay
-                gtk::Box {
-                    add_css_class: "action-row",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Hover delay (ms)",
-                            set_hexpand: true,
-                        },
-                    },
+                #[template]
+                Row {
+                    #[template_child] title { set_label: "Hover delay (ms)" },
                     gtk::SpinButton {
                         set_valign: gtk::Align::Center,
                         set_range: (0.0, 5000.0),
@@ -175,28 +148,12 @@ impl Component for HiddenBarSettingsModel {
                 },
 
                 // Auto-collapse
-                gtk::Box {
-                    add_css_class: "action-row",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Auto-collapse",
-                            set_hexpand: true,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Collapse again after the pointer leaves (unless pinned with right-click).",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
+                #[template]
+                Row {
+                    #[template_child] title { set_label: "Auto-collapse" },
+                    #[template_child]
+                    desc {
+                        set_label: "Collapse again after the pointer leaves (unless pinned with right-click).",
                     },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
@@ -211,21 +168,9 @@ impl Component for HiddenBarSettingsModel {
                 },
 
                 // Collapse delay
-                gtk::Box {
-                    add_css_class: "action-row",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Collapse delay (ms)",
-                            set_hexpand: true,
-                        },
-                    },
+                #[template]
+                Row {
+                    #[template_child] title { set_label: "Collapse delay (ms)" },
                     gtk::SpinButton {
                         set_valign: gtk::Align::Center,
                         set_range: (0.0, 10000.0),
@@ -241,21 +186,9 @@ impl Component for HiddenBarSettingsModel {
                 },
 
                 // Start expanded
-                gtk::Box {
-                    add_css_class: "action-row",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Start expanded",
-                            set_hexpand: true,
-                        },
-                    },
+                #[template]
+                Row {
+                    #[template_child] title { set_label: "Start expanded" },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         #[watch]
@@ -522,8 +455,7 @@ impl HiddenBarSettingsModel {
             card.add_css_class("boxed-list");
 
             // Header: name entry + remove.
-            let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            header.add_css_class("action-row");
+            let header = crate::row::bare();
 
             let entry = gtk::Entry::new();
             entry.set_hexpand(true);

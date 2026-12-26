@@ -3,6 +3,7 @@
 //! Composed with the generic per-menu geometry page (position / width /
 //! height), the same way Lyrics is.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, NotesConfigStoreFields};
@@ -37,24 +38,6 @@ pub(crate) enum NotesSettingsOutput {}
 
 pub(crate) struct NotesSettingsInit {}
 
-fn row_text(title: &str, help: &str) -> gtk::Box {
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    b.set_valign(gtk::Align::Center);
-    b.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    b.append(&t);
-    let h = gtk::Label::new(Some(help));
-    h.add_css_class("label-small");
-    h.set_halign(gtk::Align::Start);
-    h.set_xalign(0.0);
-    h.set_wrap(true);
-    h.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    b.append(&h);
-    b
-}
-
 #[relm4::component(pub)]
 impl Component for NotesSettingsModel {
     type CommandOutput = ();
@@ -88,18 +71,16 @@ impl Component for NotesSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Notes folder",
-                            "A folder of .md files (one note per file, the first # heading is its title; captures go to Inbox.md). Blank turns the Files tab off. Press Enter to apply.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Notes folder" },
+                        #[template_child]
+                        desc {
+                            set_label: "A folder of .md files (one note per file, the first # heading is its title; captures go to Inbox.md). Blank turns the Files tab off. Press Enter to apply.",
+                        },
                         #[name = "folder_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_chars: 22,
                             set_placeholder_text: Some("~/notes"),
                             #[watch]
                             #[block_signal(folder_handler)]
@@ -110,14 +91,13 @@ impl Component for NotesSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Git history",
-                            "Commit the folder a few seconds after each change (git init on first use; never pushes, never signs). Refused for the home folder itself.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Git history" },
+                        #[template_child]
+                        desc {
+                            set_label: "Commit the folder a few seconds after each change (git init on first use; never pushes, never signs). Refused for the home folder itself.",
+                        },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -134,14 +114,13 @@ impl Component for NotesSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "AI capture",
-                            "Let the AI provider (Settings → AI) tidy a capture into one todo line before it lands in Inbox.md. If the AI fails, the raw text is kept.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "AI capture" },
+                        #[template_child]
+                        desc {
+                            set_label: "Let the AI provider (Settings → AI) tidy a capture into one todo line before it lands in Inbox.md. If the AI fails, the raw text is kept.",
+                        },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -154,14 +133,13 @@ impl Component for NotesSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Notes sent with a question",
-                            "How many of the best-matching notes \"Ask your notes\" sends to the AI provider. Only those notes leave the machine.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Notes sent with a question" },
+                        #[template_child]
+                        desc {
+                            set_label: "How many of the best-matching notes \"Ask your notes\" sends to the AI provider. Only those notes leave the machine.",
+                        },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_numeric: true,

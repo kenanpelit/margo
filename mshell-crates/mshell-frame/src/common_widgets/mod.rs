@@ -5,3 +5,4 @@ pub(crate) mod qr_view;
 pub(crate) mod revealer_button;
 pub(crate) mod revealer_row;
 pub(crate) mod segmented;
+pub(crate) mod split_button;

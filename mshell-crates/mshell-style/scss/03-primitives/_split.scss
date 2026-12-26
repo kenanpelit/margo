@@ -1,0 +1,27 @@
+@use "../02-functions/index" as *;
+@use "buttons";
+
+// Split button (DESIGN.md §21): the main action and, behind an arrow, other
+// ways to do the same thing. Two halves of one button: the outer corners stay
+// round, a 1px gap (the box spacing) is the seam.
+.ok-split {
+  > button {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  > menubutton > button {
+    @include buttons.button-base('--primary', '--on-primary');
+    @include buttons.state-layers('--primary', '--on-primary');
+    box-shadow: none;
+    border-radius: 0 var(--button-radius) var(--button-radius) 0;
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+  }
+}
+
+// The actions of a popover, one per line.
+.ok-action-list button {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+}

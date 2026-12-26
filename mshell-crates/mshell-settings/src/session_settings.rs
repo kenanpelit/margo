@@ -11,6 +11,7 @@
 //! right-to-left; the entry is the sole editor here, so a
 //! one-shot seed is both correct and bug-free.
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, SessionStoreFields};
 use mshell_config::schema::position::Position;
@@ -120,12 +121,10 @@ impl Component for SessionSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/session_menu/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Position" },
                         #[name = "pos_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -136,12 +135,10 @@ impl Component for SessionSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/session_menu/minimum_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Width (px)" },
                         #[name = "width_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -153,12 +150,10 @@ impl Component for SessionSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/session_menu/maximum_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Max height (px, 0 = no cap)" },
                         #[name = "height_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -193,30 +188,13 @@ impl Component for SessionSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                 // ── Lock ────────────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/session/lock_command",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Lock",
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_label: "Empty = built-in session lock.",
-                        },
-                    },
+                    #[template_child] title { set_label: "Lock" },
+                    #[template_child] desc { set_label: "Empty = built-in session lock." },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_width_request: 240,
                         set_placeholder_text: Some("built-in"),
                         set_text: &model.lock_command,
                         connect_changed[sender] => move |e| {
@@ -226,30 +204,13 @@ impl Component for SessionSettingsModel {
                 },
 
                 // ── Logout ──────────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/session/logout_command",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Logout",
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_label: "Empty = margo closes every window, then logs out.",
-                        },
-                    },
+                    #[template_child] title { set_label: "Logout" },
+                    #[template_child] desc { set_label: "Empty = margo closes every window, then logs out." },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_width_request: 240,
                         set_placeholder_text: Some("systemctl --user exit"),
                         set_text: &model.logout_command,
                         connect_changed[sender] => move |e| {
@@ -259,30 +220,13 @@ impl Component for SessionSettingsModel {
                 },
 
                 // ── Suspend ─────────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/session/suspend_command",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Suspend",
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_label: "Empty = systemctl suspend.",
-                        },
-                    },
+                    #[template_child] title { set_label: "Suspend" },
+                    #[template_child] desc { set_label: "Empty = systemctl suspend." },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_width_request: 240,
                         set_placeholder_text: Some("systemctl suspend"),
                         set_text: &model.suspend_command,
                         connect_changed[sender] => move |e| {
@@ -292,30 +236,13 @@ impl Component for SessionSettingsModel {
                 },
 
                 // ── Reboot ──────────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/session/reboot_command",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Reboot",
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_label: "Empty = margo closes every window cleanly, then reboots.",
-                        },
-                    },
+                    #[template_child] title { set_label: "Reboot" },
+                    #[template_child] desc { set_label: "Empty = margo closes every window cleanly, then reboots." },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_width_request: 240,
                         set_placeholder_text: Some("systemctl reboot"),
                         set_text: &model.reboot_command,
                         connect_changed[sender] => move |e| {
@@ -325,30 +252,13 @@ impl Component for SessionSettingsModel {
                 },
 
                 // ── Shutdown ────────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/session/shutdown_command",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Shutdown",
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_label: "Empty = margo closes every window cleanly, then powers off.",
-                        },
-                    },
+                    #[template_child] title { set_label: "Shutdown" },
+                    #[template_child] desc { set_label: "Empty = margo closes every window cleanly, then powers off." },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_width_request: 240,
                         set_placeholder_text: Some("systemctl poweroff"),
                         set_text: &model.shutdown_command,
                         connect_changed[sender] => move |e| {
@@ -381,28 +291,11 @@ impl Component for SessionSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/session/reboot_into",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show “Reboot into…”",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "The boot-entry list under the session buttons.",
-                            },
-                        },
+                        #[template_child] title { set_label: "Show “Reboot into…”" },
+                        #[template_child] desc { set_label: "The boot-entry list under the session buttons." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.reboot_into,
@@ -413,27 +306,13 @@ impl Component for SessionSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/session/reboot_into_all",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Every firmware entry",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Off = only entries that boot a loader from a disk (installed systems, fwupd). On = also the firmware's device shortcuts (USB HDD, network boot, …).",
-                            },
+                        #[template_child] title { set_label: "Every firmware entry" },
+                        #[template_child]
+                        desc {
+                            set_label: "Off = only entries that boot a loader from a disk (installed systems, fwupd). On = also the firmware's device shortcuts (USB HDD, network boot, …).",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -445,31 +324,13 @@ impl Component for SessionSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/session/reboot_into_hidden",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hide entries containing",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Comma-separated words, any case.",
-                            },
-                        },
+                        #[template_child] title { set_label: "Hide entries containing" },
+                        #[template_child] desc { set_label: "Comma-separated words, any case." },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_placeholder_text: Some("pxe, shell, setup"),
                             set_text: &model.reboot_into_hidden,
                             connect_changed[sender] => move |e| {

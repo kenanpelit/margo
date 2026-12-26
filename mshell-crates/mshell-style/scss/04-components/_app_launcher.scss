@@ -44,8 +44,8 @@
 
   &:focus-within {
     background-color: var(--surface-container-high);
-    box-shadow: inset 0 0 0 1px unquote("color-mix(in srgb, var(--primary) 70%, transparent)"),
-                0 0 0 3px unquote("color-mix(in srgb, var(--primary) 18%, transparent)");
+    box-shadow: inset 0 0 0 1px tone(primary, strong),
+                0 0 0 3px tone(primary, press);
 
     .app-launcher-search-icon {
       color: var(--primary);
@@ -96,13 +96,13 @@
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
     color: var(--on-surface);
     opacity: 1;
   }
 
   &.active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 28%, transparent)");
+    @include wash(selected);
     color: var(--on-surface);
     opacity: 1;
   }
@@ -170,7 +170,7 @@
   // Hover = primary state-layer wash (not a solid fill) so idle and
   // hovered chips stay low-contrast.
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
     color: var(--on-surface);
   }
 
@@ -179,7 +179,7 @@
     // --primary flood — the accent hue reads on every theme at
     // chip-appropriate contrast (unlike the theme-dependent
     // --primary-container). No font-weight change (width stability, above).
-    background-color: unquote("color-mix(in srgb, var(--primary) 32%, transparent)");
+    @include wash(selected);
     color: var(--on-surface);
 
     .app-launcher-category-pill-icon,
@@ -188,7 +188,7 @@
     }
 
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--primary) 32%, transparent)");
+      @include wash(selected);
     }
   }
 }
@@ -276,7 +276,7 @@ scrolledwindow.app-launcher-list {
 
   // Hover = primary state-layer wash, not a solid surface fill.
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
 
   // Selected row uses a controlled 32% tint of the dominant --primary —
@@ -285,7 +285,7 @@ scrolledwindow.app-launcher-list {
   // theme (DESIGN.md §14 restraint: a controlled accent, not a full
   // --primary flood).
   &.selected {
-    background-color: unquote("color-mix(in srgb, var(--primary) 32%, transparent)");
+    @include wash(selected);
     color: var(--on-surface);
     // Tonal elevation: a soft primary-tinted shadow lifts the selected
     // row off the well so the keyboard cursor reads as "raised", not
@@ -320,8 +320,8 @@ scrolledwindow.app-launcher-list {
     // tint without shouting over the (now high-contrast) title.
     .app-launcher-source-badge {
       color: var(--on-surface);
-      background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
-      border-color: unquote("color-mix(in srgb, var(--on-surface) 24%, transparent)");
+      background-color: tone(on-surface, hover);
+      border-color: tone(on-surface, press);
     }
   }
 }
@@ -334,7 +334,7 @@ scrolledwindow.app-launcher-list {
   background-color: transparent;
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 12%, transparent)");
+    @include wash(hover);
   }
 }
 
@@ -352,7 +352,7 @@ scrolledwindow.app-launcher-list {
   min-width: 16px;
   padding: 1px var(--space-1);
   border-radius: var(--radius-xs);
-  background-color: unquote("color-mix(in srgb, var(--on-surface) 7%, transparent)");
+  background-color: tone(on-surface, tint);
 }
 
 // ── Pin marker ──────────────────────────────────────────────────
@@ -373,7 +373,7 @@ scrolledwindow.app-launcher-list {
 // competing with the row title. Sits just left of the ★ pin marker.
 .app-launcher-source-badge {
   color: var(--text-muted);
-  background-color: unquote("color-mix(in srgb, var(--on-surface) 6%, transparent)");
+  background-color: tone(on-surface, tint);
   border: none;
   border-radius: var(--radius-pill);
   padding: 1px var(--space-2);
@@ -526,7 +526,7 @@ scrolledwindow.app-launcher-list {
   // give it shape + a faint inset edge so light swatches still read.
   .app-launcher-preview-swatch {
     border-radius: var(--radius-sm);
-    box-shadow: inset 0 0 0 1px unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
+    box-shadow: inset 0 0 0 1px tone(on-surface, hover);
   }
 }
 

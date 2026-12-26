@@ -32,9 +32,16 @@
   // belong to focus (07-focus).
   --entry-radius: var(--radius-sm);
   --entry-min-height: 34px;
-  --field-bg: color-mix(in srgb, var(--on-surface) 7%, transparent);
-  --field-bg-hover: color-mix(in srgb, var(--primary) 14%, transparent);
-  --field-border: color-mix(in srgb, var(--on-surface) 16%, transparent);
+  --field-bg: color-mix(in srgb, var(--on-surface) var(--tone-tint), transparent);
+  --field-bg-hover: color-mix(in srgb, var(--primary) var(--tone-hover), transparent);
+  --field-border: color-mix(in srgb, var(--on-surface) var(--tone-hover), transparent);
+
+  // ── Controls of a settings row: one width per kind, so they line up ──
+  --control-list-width: 180px;            // dropdowns
+  --control-field-width: 240px;           // text fields
+  --control-field-width-wide: 400px;      // a pattern, a command, addresses
+  --control-slider-width: 240px;
+  --control-number-width: 72px;           // the digits, without the steps
 
   // ── In-row actions ─────────────────────────────────────────
   --button-small-height: 28px;            // "Use", "Connect", "Forget" in a row

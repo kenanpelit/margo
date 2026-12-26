@@ -9,6 +9,7 @@
 //! (keyboard layout, monitor arrangement) are left to the full wizard,
 //! reachable from the button at the top.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -137,26 +138,12 @@ impl Component for SetupSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Guided setup",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Walk the five steps — theme, fonts, keyboard, wallpaper — in a menu.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Guided setup" },
+                        #[template_child]
+                        desc {
+                            set_label: "Walk the five steps — theme, fonts, keyboard, wallpaper — in a menu.",
                         },
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],
@@ -203,29 +190,13 @@ impl Component for SetupSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Keep current setup",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Snapshot the live configuration into a named \"active\" profile and switch to it — carry your current setup forward as an editable base, no wizard needed.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Keep current setup" },
+                        #[template_child]
+                        desc {
+                            set_label: "Snapshot the live configuration into a named \"active\" profile and switch to it — carry your current setup forward as an editable base, no wizard needed.",
                         },
-
                         gtk::Button {
                             set_css_classes: &["ok-button-primary"],
                             set_label: "Save as \"active\"",
@@ -250,19 +221,11 @@ impl Component for SetupSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 16,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Theme",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Theme" },
                         #[name = "theme_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 220,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(
                                 &SETUP_THEMES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
@@ -280,19 +243,11 @@ impl Component for SetupSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 16,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Color mode",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Color mode" },
                         #[name = "mode_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 220,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&["Dark", "Light"])),
                             #[watch]
@@ -311,19 +266,11 @@ impl Component for SetupSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 16,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Font size",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Font size" },
                         #[name = "font_scale_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 220,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(
                                 &SETUP_FONT_SCALES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
@@ -355,16 +302,9 @@ impl Component for SetupSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 16,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "24-hour clock",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "24-hour clock" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -377,27 +317,13 @@ impl Component for SetupSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Wallpaper directory",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                #[watch]
-                                set_label: &model.wallpaper_dir,
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Wallpaper directory" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: &model.wallpaper_dir,
                         },
                         gtk::Button {
                             add_css_class: "ok-button-surface",

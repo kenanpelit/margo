@@ -4,7 +4,6 @@
 //! `notification-mute-row` per feed with a trash button, then the
 //! interval / notification options as a boxed list.
 
-use crate::github_settings::row_text;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, RssConfig, RssConfigStoreFields, RssFeed};
@@ -128,21 +127,21 @@ pub(crate) fn build_rss_section() -> (gtk::Box, EffectScope) {
     options.add_css_class("boxed-list");
     let notify = gtk::Switch::new();
     notify.set_valign(gtk::Align::Center);
-    options.append(&option_row(
+    options.append(&crate::row::with(
         "Notify about new items",
         "Off = feeds are still tracked, nothing pops up.",
         &notify,
     ));
     let interval = gtk::SpinButton::with_range(5.0, 1440.0, 5.0);
     interval.set_valign(gtk::Align::Center);
-    options.append(&option_row(
+    options.append(&crate::row::with(
         "Check every (minutes)",
         "How often each feed is fetched (5 – 1440).",
         &interval,
     ));
     let max = gtk::SpinButton::with_range(1.0, 50.0, 1.0);
     max.set_valign(gtk::Align::Center);
-    options.append(&option_row(
+    options.append(&crate::row::with(
         "Notifications per check",
         "More new items than this are summed up in one notification.",
         &max,
@@ -197,14 +196,6 @@ pub(crate) fn build_rss_section() -> (gtk::Box, EffectScope) {
     let mut effects = EffectScope::new();
     effects.push(move |_| sync(&config_manager().config().rss().get()));
     (section, effects)
-}
-
-fn option_row(title: &str, help: &str, control: &impl gtk::prelude::IsA<gtk::Widget>) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.append(&row_text(title, help));
-    row.append(control);
-    row
 }
 
 fn rebuild_rows(list: &gtk::Box, feeds: &[RssFeed]) {

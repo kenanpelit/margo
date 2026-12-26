@@ -24,6 +24,7 @@ use crate::net::connection_editor::{
     ConnectionEditorInput, ConnectionEditorModel, ConnectionEditorOutput,
 };
 use crate::net::nmcli::{self, ConnRow};
+use crate::row::{Note, Row};
 
 // ── Model ─────────────────────────────────────────────────────────────────────
 
@@ -172,7 +173,7 @@ impl Component for NetworkSettingsModel {
                 set_hhomogeneous: false,
                 set_vhomogeneous: false,
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                set_transition_duration: 150,
+                set_transition_duration: mshell_common::motion::FAST_MS,
 
                 // ── List view ─────────────────────────────────────────────
                 add_named[Some("list")] = &gtk::ScrolledWindow {
@@ -234,33 +235,12 @@ impl Component for NetworkSettingsModel {
                     #[watch]
                     set_visible: model.wifi_available,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         #[watch]
                         set_visible: model.wifi_available,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Turn Wi-Fi hardware on or off.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Turn Wi-Fi hardware on or off." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -335,37 +315,15 @@ impl Component for NetworkSettingsModel {
                     #[watch]
                     set_visible: model.wired_available,
 
-                    #[name = "wired_row"]
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        add_css_class: "action-row",
-                        gtk::Image {
-                            set_icon_name: Some("network-wired-symbolic"),
-                            set_valign: gtk::Align::Center,
+                    #[template]
+                    Row {
+                        #[template_child] icon { set_icon_name: Some("network-wired-symbolic") },
+                        #[template_child] title { set_label: "Ethernet" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: net_status_str(model.wired_status),
                         },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 2,
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Ethernet",
-                                set_halign: gtk::Align::Start,
-                            },
-
-                            #[name = "wired_status_label"]
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                #[watch]
-                                set_label: net_status_str(model.wired_status),
-                            },
-                        },
-
                         gtk::Button {
                             add_css_class: "ok-button-surface",
                             set_icon_name: "emblem-system-symbolic",
@@ -425,32 +383,14 @@ impl Component for NetworkSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/network/proxy_mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Mode",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Manual sets host:port environment variables, Automatic keeps a PAC URL for reference. Apps that are already running keep their proxy.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Mode" },
+                        #[template_child]
+                        desc {
+                            set_label: "Manual sets host:port environment variables, Automatic keeps a PAC URL for reference. Apps that are already running keep their proxy.",
                         },
-
                         #[name = "proxy_mode_dropdown"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -468,7 +408,7 @@ impl Component for NetworkSettingsModel {
                 #[name = "proxy_manual_revealer"]
                 gtk::Revealer {
                     set_transition_type: gtk::RevealerTransitionType::SlideDown,
-                    set_transition_duration: 150,
+                    set_transition_duration: mshell_common::motion::FAST_MS,
                     #[watch]
                     set_reveal_child: model.proxy_mode == ProxyMode::Manual,
                     // Folded away it would still take the page's spacing.
@@ -484,22 +424,13 @@ impl Component for NetworkSettingsModel {
                             add_css_class: "boxed-list",
                             set_orientation: gtk::Orientation::Vertical,
 
-                            gtk::Box {
-                                add_css_class: "action-row",
+                            #[template]
+                            Row {
                                 set_widget_name: "setting:/network/proxy_http",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "HTTP proxy (host:port)",
-                                    set_hexpand: true,
-                                },
+                                #[template_child] title { set_label: "HTTP proxy (host:port)" },
                                 #[name = "proxy_http_entry"]
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
-                                    add_css_class: "ok-entry-with-border",
-                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:3128"),
                                     #[watch]
                                     set_text: &model.proxy_http,
@@ -512,22 +443,13 @@ impl Component for NetworkSettingsModel {
                             },
 
                             // HTTPS proxy
-                            gtk::Box {
-                                add_css_class: "action-row",
+                            #[template]
+                            Row {
                                 set_widget_name: "setting:/network/proxy_https",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "HTTPS proxy (host:port)",
-                                    set_hexpand: true,
-                                },
+                                #[template_child] title { set_label: "HTTPS proxy (host:port)" },
                                 #[name = "proxy_https_entry"]
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
-                                    add_css_class: "ok-entry-with-border",
-                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:3128"),
                                     #[watch]
                                     set_text: &model.proxy_https,
@@ -540,22 +462,13 @@ impl Component for NetworkSettingsModel {
                             },
 
                             // SOCKS proxy
-                            gtk::Box {
-                                add_css_class: "action-row",
+                            #[template]
+                            Row {
                                 set_widget_name: "setting:/network/proxy_socks",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "SOCKS5 proxy (host:port)",
-                                    set_hexpand: true,
-                                },
+                                #[template_child] title { set_label: "SOCKS5 proxy (host:port)" },
                                 #[name = "proxy_socks_entry"]
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
-                                    add_css_class: "ok-entry-with-border",
-                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:1080"),
                                     #[watch]
                                     set_text: &model.proxy_socks,
@@ -568,22 +481,13 @@ impl Component for NetworkSettingsModel {
                             },
 
                             // Ignore hosts
-                            gtk::Box {
-                                add_css_class: "action-row",
+                            #[template]
+                            Row {
                                 set_widget_name: "setting:/network/proxy_ignore",
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 20,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Bypass (comma-separated)",
-                                    set_hexpand: true,
-                                },
+                                #[template_child] title { set_label: "Bypass (comma-separated)" },
                                 #[name = "proxy_ignore_entry"]
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
-                                    add_css_class: "ok-entry-with-border",
-                                    set_width_chars: 28,
                                     set_placeholder_text: Some("localhost,127.0.0.1,.internal"),
                                     #[watch]
                                     set_text: &model.proxy_ignore,
@@ -602,7 +506,7 @@ impl Component for NetworkSettingsModel {
                 #[name = "proxy_pac_revealer"]
                 gtk::Revealer {
                     set_transition_type: gtk::RevealerTransitionType::SlideDown,
-                    set_transition_duration: 150,
+                    set_transition_duration: mshell_common::motion::FAST_MS,
                     #[watch]
                     set_reveal_child: model.proxy_mode == ProxyMode::Automatic,
                     // Folded away it would still take the page's spacing.
@@ -613,22 +517,13 @@ impl Component for NetworkSettingsModel {
                         add_css_class: "boxed-list",
                         set_orientation: gtk::Orientation::Vertical,
 
-                        gtk::Box {
-                            add_css_class: "action-row",
+                        #[template]
+                        Row {
                             set_widget_name: "setting:/network/proxy_pac_url",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "PAC URL",
-                                set_hexpand: true,
-                            },
+                            #[template_child] title { set_label: "PAC URL" },
                             #[name = "proxy_pac_entry"]
                             gtk::Entry {
                                 set_valign: gtk::Align::Center,
-                                add_css_class: "ok-entry-with-border",
-                                set_width_chars: 28,
                                 set_placeholder_text: Some("http://wpad.example.com/proxy.pac"),
                                 #[watch]
                                 set_text: &model.proxy_pac_url,
@@ -661,21 +556,12 @@ impl Component for NetworkSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/network/hotspot_ssid",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Network name",
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Network name" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            add_css_class: "ok-entry-with-border",
-                            set_width_chars: 28,
                             set_placeholder_text: Some("<hostname>-hotspot"),
                             #[watch]
                             set_text: &model.hotspot_ssid,
@@ -684,21 +570,12 @@ impl Component for NetworkSettingsModel {
                             },
                         },
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "hotspot-password-editor",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Password",
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Password" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            add_css_class: "ok-entry-with-border",
-                            set_width_chars: 28,
                             set_placeholder_text: Some("Kept in NetworkManager"),
                             set_visibility: false,
                             set_input_purpose: gtk::InputPurpose::Password,
@@ -718,33 +595,19 @@ impl Component for NetworkSettingsModel {
                             connect_clicked => NetworkSettingsInput::HotspotPasswordSave,
                         },
                     },
-                    gtk::Label {
-                        add_css_class: "action-row",
-                        add_css_class: "label-small",
+                    #[template]
+                    Note {
                         #[watch]
                         set_label: &model.hotspot_password_status,
                         #[watch]
                         set_visible: !model.hotspot_password_status.is_empty(),
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/network/hotspot_interface",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Interface",
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Interface" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            add_css_class: "ok-entry-with-border",
-                            set_width_chars: 28,
                             set_placeholder_text: Some("Auto (first Wi-Fi device)"),
                             #[watch]
                             set_text: &model.hotspot_interface,
@@ -775,18 +638,10 @@ impl Component for NetworkSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/login_network/enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Enable at login",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Enable at login" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.login_enabled,
@@ -797,21 +652,12 @@ impl Component for NetworkSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/login_network/wifi_connection",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Wi-Fi connection",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Wi-Fi connection" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_chars: 28,
                             set_text: model.login_wifi.as_str(),
                             set_placeholder_text: Some("NetworkManager name, e.g. Ken_5"),
                             connect_changed[sender] => move |e| {
@@ -820,18 +666,10 @@ impl Component for NetworkSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/login_network/connect_vpn",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Connect Mullvad",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Connect Mullvad" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.login_connect_vpn,
@@ -842,29 +680,11 @@ impl Component for NetworkSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/login_network/couple_blocky",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Couple Blocky",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Stops it while the VPN is up; without the VPN it answers DNS.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Couple Blocky" },
+                        #[template_child] desc { set_label: "Stops it while the VPN is up; without the VPN it answers DNS." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.login_couple_blocky,
@@ -875,18 +695,10 @@ impl Component for NetworkSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/login_network/delay_secs",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Delay after login (seconds)",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Delay after login (seconds)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 120.0),
@@ -921,28 +733,13 @@ impl Component for NetworkSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/network_osd_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show OSD on connection change",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A two-second popup when the main connection changes. NetworkManager often shows the same as a notification.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Show OSD on connection change" },
+                        #[template_child]
+                        desc {
+                            set_label: "A two-second popup when the main connection changes. NetworkManager often shows the same as a notification.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -1578,28 +1375,8 @@ impl NetworkSettingsModel {
     fn build_vpn_row(conn: &ConnRow, sender: &ComponentSender<NetworkSettingsModel>) -> gtk::Box {
         use relm4::gtk::prelude::*;
 
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        let icon = gtk::Image::from_icon_name("network-vpn-symbolic");
-        icon.set_valign(gtk::Align::Center);
-        row.append(&icon);
-
-        let info = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        info.set_hexpand(true);
-        info.set_valign(gtk::Align::Center);
-
-        let name_lbl = gtk::Label::new(Some(&conn.name));
-        name_lbl.add_css_class("label-medium-bold");
-        name_lbl.set_halign(gtk::Align::Start);
-        info.append(&name_lbl);
-
-        let state_lbl = gtk::Label::new(Some(if conn.active { "Active" } else { "Inactive" }));
-        state_lbl.add_css_class("label-small");
-        state_lbl.set_halign(gtk::Align::Start);
-        info.append(&state_lbl);
-
-        row.append(&info);
+        let status = if conn.active { "Active" } else { "Inactive" };
+        let row = crate::row::item("network-vpn-symbolic", &conn.name, status);
 
         let btns = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         btns.set_valign(gtk::Align::Center);
@@ -1634,7 +1411,7 @@ impl NetworkSettingsModel {
         btns.append(&del_btn);
 
         row.append(&btns);
-        row
+        row.as_ref().clone()
     }
 }
 

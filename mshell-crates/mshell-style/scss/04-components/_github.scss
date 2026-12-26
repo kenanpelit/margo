@@ -37,7 +37,7 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
 }
 
@@ -96,9 +96,9 @@
   border-radius: 2px;
   background-color: var(--surface-container-high);
 
-  &.l1 { background-color: unquote("color-mix(in srgb, var(--primary) 30%, var(--surface-container-high))"); }
-  &.l2 { background-color: unquote("color-mix(in srgb, var(--primary) 55%, var(--surface-container-high))"); }
-  &.l3 { background-color: unquote("color-mix(in srgb, var(--primary) 78%, var(--surface-container-high))"); }
+  &.l1 { @include wash(selected, surface-container-high); }
+  &.l2 { background-color: tone(primary, strong, surface-container-high); }
+  &.l3 { background-color: tone(primary, veil, surface-container-high); }
   &.l4 { background-color: var(--primary); }
 }
 

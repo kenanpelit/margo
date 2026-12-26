@@ -4,6 +4,7 @@
 //! height), the same way Lyrics is. The Tune *application* itself (library
 //! folders, playback, behaviour) is a separate page — see `mtune_settings`.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -102,29 +103,12 @@ impl Component for TuneBarSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Cover art",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The album/track artwork thumbnail (a play/pause glyph when there's none).",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Cover art" },
+                        #[template_child]
+                        desc {
+                            set_label: "The album/track artwork thumbnail (a play/pause glyph when there's none).",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -138,30 +122,10 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Title — Artist",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The current track's title and artist.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Title — Artist" },
+                        #[template_child] desc { set_label: "The current track's title and artist." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -174,30 +138,10 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Queue position",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The 1-based position in the queue, e.g. \"3\".",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Queue position" },
+                        #[template_child] desc { set_label: "The 1-based position in the queue, e.g. \"3\"." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -210,30 +154,10 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Elapsed / total time",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Playback position and track length.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Elapsed / total time" },
+                        #[template_child] desc { set_label: "Playback position and track length." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -246,29 +170,12 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Transport buttons",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Previous / play-pause / next, right in the pill. Right-click anywhere on the pill still toggles play/pause either way.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Transport buttons" },
+                        #[template_child]
+                        desc {
+                            set_label: "Previous / play-pause / next, right in the pill. Right-click anywhere on the pill still toggles play/pause either way.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -282,30 +189,10 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Repeat-each badge",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The \"2/3\"-style play count while repeat-each is active.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Repeat-each badge" },
+                        #[template_child] desc { set_label: "The \"2/3\"-style play count while repeat-each is active." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -318,30 +205,10 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Progress line",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A thin playback-position line under the pill.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Progress line" },
+                        #[template_child] desc { set_label: "A thin playback-position line under the pill." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -354,29 +221,12 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Queue remaining",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Time left across the whole queue, e.g. \"-12:34\" — not just this track. Hidden on the last track, where it would just repeat the time above.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Queue remaining" },
+                        #[template_child]
+                        desc {
+                            set_label: "Time left across the whole queue, e.g. \"-12:34\" — not just this track. Hidden on the last track, where it would just repeat the time above.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -400,29 +250,12 @@ impl Component for TuneBarSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Scroll to skip",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Scroll up over the pill for the next track, down for the previous one — one skip per scroll. With radio stations playing (Tune → Radio & Podcasts), this flips through your stations.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Scroll to skip" },
+                        #[template_child]
+                        desc {
+                            set_label: "Scroll up over the pill for the next track, down for the previous one — one skip per scroll. With radio stations playing (Tune → Radio & Podcasts), this flips through your stations.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -446,30 +279,10 @@ impl Component for TuneBarSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Cover art size",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "In pixels.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Cover art size" },
+                        #[template_child] desc { set_label: "In pixels." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_numeric: true,
@@ -483,29 +296,12 @@ impl Component for TuneBarSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Title width",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How many characters of \"Title — Artist\" fit before it ellipsizes.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Title width" },
+                        #[template_child]
+                        desc {
+                            set_label: "How many characters of \"Title — Artist\" fit before it ellipsizes.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,

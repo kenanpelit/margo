@@ -105,10 +105,10 @@ button.plugin-swatch {
     }
 
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+      @include wash(hover);
     }
     &:active {
-      background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+      @include wash(press);
     }
   }
 }
@@ -137,7 +137,7 @@ button.plugin-swatch {
       color: inherit;
     }
     &:hover:not(.plugin-segment-on) {
-      background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+      @include wash(hover);
     }
     &.plugin-segment-on {
       background-color: var(--secondary-container);
@@ -192,7 +192,7 @@ button.plugin-swatch {
     min-height: 6px;
   }
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 8%, transparent)");
+    background-color: tone(primary, tint);
   }
 }
 
@@ -210,7 +210,7 @@ button.plugin-swatch {
     color: var(--on-primary-container);
   }
   &.plugin-status-warn {
-    background-color: unquote("color-mix(in srgb, var(--warning, var(--primary)) 35%, transparent)");
+    background-color: tone(warning, line);
     color: var(--on-surface);
   }
   &.plugin-status-error {
@@ -276,7 +276,7 @@ button.plugins-update-btn {
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--on-primary) 10%, var(--primary))");
+    background-color: tone(primary-lift, tint, primary);
   }
 }
 
@@ -289,13 +289,8 @@ button.plugins-update-btn {
 // the row above it.
 .plugins-settings-form {
   margin: 0 var(--space-2) var(--space-1) var(--space-4);
-  padding: var(--space-3);
   border-radius: var(--radius-md);
   @include raised;
-
-  .plugins-setting-row {
-    min-height: 32px;
-  }
 }
 
 // ── WASM plugin panel (mplugins WASM tier) ──────────────────────────────────
@@ -330,7 +325,7 @@ button.plugin-bubble-copy {
   min-width: 0;
   min-height: 0;
   border-radius: var(--radius-sm);
-  background-color: unquote("color-mix(in srgb, var(--surface-container-highest) 70%, transparent)");
+  background-color: tone(surface-container-highest, veil);
   opacity: 0.55; // design-lint: allow-opacity icon button, full on hover
   transition:
     opacity var(--motion-fast) var(--ease-standard),
@@ -373,10 +368,10 @@ button.plugin-bubble-copy {
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    @include wash(press);
   }
 }
 
@@ -388,10 +383,10 @@ button.plugin-bubble-copy {
     color: var(--error-text);
   }
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--error) 14%, transparent)");
+    background-color: tone(error, hover);
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--error) 22%, transparent)");
+    background-color: tone(error, press);
   }
 }
 
@@ -440,7 +435,7 @@ button.plugin-bubble-copy {
       color: var(--on-primary);
     }
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--on-primary) 10%, var(--primary))");
+      background-color: tone(primary-lift, tint, primary);
     }
   }
 
@@ -453,7 +448,7 @@ button.plugin-bubble-copy {
       color: var(--on-error);
     }
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--on-error) 10%, var(--error))");
+      background-color: tone(error-lift, tint, error);
     }
   }
 }
@@ -481,7 +476,7 @@ button.plugin-bubble-copy {
       color: var(--on-primary);
     }
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--on-primary) 10%, var(--primary))");
+      background-color: tone(primary-lift, tint, primary);
     }
   }
 }
@@ -508,10 +503,10 @@ button.plugin-bubble-copy {
     color: var(--on-surface);
   }
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    @include wash(press);
   }
 }
 

@@ -67,6 +67,18 @@ pub fn contrast(a: &str, b: &str) -> f64 {
     }
 }
 
+/// The accent steps that hold text, `hover` / `press` / `selected` of
+/// `01-tokens/_tones.scss`.
+pub(crate) const TEXT_TONES: [f64; 3] = [0.14, 0.22, 0.32];
+
+/// `strength` (0..=1) of `colour` over `surface`: what `tone()` paints.
+pub(crate) fn tint(colour: &str, surface: &str, strength: f64) -> String {
+    match (parse(colour), parse(surface)) {
+        (Some(colour), Some(surface)) => hex(mix(surface, colour, strength)),
+        _ => surface.to_string(),
+    }
+}
+
 /// `text` itself when it reads on all `surfaces`, else the nearest tint
 /// (towards white on dark surfaces, black on light ones) that does.
 pub fn readable(text: &str, surfaces: &[&str]) -> String {
@@ -86,6 +98,15 @@ pub fn readable(text: &str, surfaces: &[&str]) -> String {
         .map(|i| rounded(mix(colour, end, f64::from(i) / 100.0)))
         .find(|c| worst(*c, &under) >= MIN_TEXT)
         .map_or_else(|| hex(end), hex)
+}
+
+/// What a filled button hovers with: white under dark words, black under light
+/// ones. The fill moves away from its text, so it only gets easier to read.
+pub(crate) fn lift(text: &str) -> &'static str {
+    match parse(text) {
+        Some(c) if luminance(c) < 0.18 => "#ffffff",
+        _ => "#000000",
+    }
 }
 
 /// `text` pulled towards `surface` as far as it still reads on all

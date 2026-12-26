@@ -95,8 +95,7 @@ struct TileRow {
 }
 
 fn build_tile_row(tile_id: &str, sender: &ComponentSender<CcTilesSettingsModel>) -> TileRow {
-    let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    container.add_css_class("action-row");
+    let container = crate::row::bare();
     container.set_hexpand(true);
 
     let name_label = gtk::Label::new(Some(tile_display_name(tile_id)));
@@ -198,28 +197,11 @@ fn build_section_toggle(
     initial: bool,
     on_toggle: fn(bool),
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    col.set_valign(gtk::Align::Center);
-    col.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    col.append(&t);
-    col.append(&s);
-    row.append(&col);
     let sw = gtk::Switch::new();
     sw.set_valign(gtk::Align::Center);
     sw.set_active(initial);
     sw.connect_active_notify(move |sw| on_toggle(sw.is_active()));
-    row.append(&sw);
-    row
+    crate::row::with(title, subtitle, &sw)
 }
 
 /// One labelled entry row of the Custom tile section, seeded once (the
@@ -231,25 +213,8 @@ fn custom_tile_entry(
     initial: &str,
     on_change: fn(&mut mshell_config::schema::config::CustomShortcutTile, String),
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    col.set_valign(gtk::Align::Center);
-    col.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    col.append(&t);
-    col.append(&s);
-    row.append(&col);
     let entry = gtk::Entry::new();
     entry.set_valign(gtk::Align::Center);
-    entry.set_width_request(260);
     entry.set_placeholder_text(Some(placeholder));
     entry.set_text(initial);
     entry.connect_changed(move |e| {
@@ -257,8 +222,7 @@ fn custom_tile_entry(
         config_manager()
             .update_config(move |c| on_change(&mut c.control_center.custom_shortcut_tile, v));
     });
-    row.append(&entry);
-    row
+    crate::row::with(title, subtitle, &entry)
 }
 
 /// The "Custom tile" section: what the `custom_shortcut` tile shows and

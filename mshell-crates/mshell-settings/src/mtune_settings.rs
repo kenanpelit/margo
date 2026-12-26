@@ -6,6 +6,7 @@
 //! so it rescans immediately; the other knobs take effect on mtune's next
 //! launch.
 
+use crate::row::Row;
 use margo_fs::side_file::{self, SaveError, SideLoad};
 use mshell_services::mtune::mtune_service;
 use mshell_services::tokio_rt_spawn;
@@ -228,16 +229,9 @@ impl Component for MtuneSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_hexpand: true,
-                            set_halign: gtk::Align::Start,
-                            set_label: "On launch",
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "On launch" },
                         #[name = "on_start_drop"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -255,51 +249,22 @@ impl Component for MtuneSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Keep playing when the window is closed",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Closing the window hides Tune to the tray instead of quitting.",
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Keep playing when the window is closed" },
+                        #[template_child] desc { set_label: "Closing the window hides Tune to the tray instead of quitting." },
                         #[name = "tray_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Start hidden in the system tray",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Launch with no window — just the tray icon. Click it (or bind `mshellctl mtune toggle-window`) to open the player.",
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Start hidden in the system tray" },
+                        #[template_child]
+                        desc {
+                            set_label: "Launch with no window — just the tray icon. Click it (or bind `mshellctl mtune toggle-window`) to open the player.",
                         },
                         #[name = "start_hidden_switch"]
                         gtk::Switch {
@@ -434,29 +399,11 @@ fn rebuild_roots(list: &gtk::Box, roots: &[String], sender: &ComponentSender<Mtu
         list.remove(&child);
     }
     if roots.is_empty() {
-        let row = gtk::Label::builder()
-            .label("No folders yet — add one below.")
-            .css_classes(["label-small"])
-            .halign(gtk::Align::Start)
-            .build();
-        row.set_margin_top(8);
-        row.set_margin_bottom(8);
-        row.set_margin_start(12);
-        list.append(&row);
+        list.append(&crate::row::empty("No folders yet. Add one below."));
         return;
     }
     for (i, path) in roots.iter().enumerate() {
-        let row = gtk::Box::builder()
-            .css_classes(["action-row"])
-            .spacing(12)
-            .build();
-        let label = gtk::Label::builder()
-            .label(path)
-            .hexpand(true)
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .ellipsize(relm4::gtk::pango::EllipsizeMode::Middle)
-            .build();
+        let row = crate::row::item("", path, "");
         let remove = gtk::Button::builder()
             .icon_name("user-trash-symbolic")
             .css_classes(["ok-button-flat", "circular"])
@@ -465,9 +412,8 @@ fn rebuild_roots(list: &gtk::Box, roots: &[String], sender: &ComponentSender<Mtu
             .build();
         let s = sender.clone();
         remove.connect_clicked(move |_| s.input(MtuneSettingsInput::RemoveRoot(i)));
-        row.append(&label);
         row.append(&remove);
-        list.append(&row);
+        list.append(&*row);
     }
 }
 

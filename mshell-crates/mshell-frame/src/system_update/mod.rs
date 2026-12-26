@@ -637,11 +637,23 @@ pub(crate) fn effective_mode(
 
 /// The configured mode after [`effective_mode`].
 pub(crate) fn configured_mode() -> mshell_config::schema::config::SystemUpdateMode {
-    let su = || config_manager().config().bars().widgets().system_update();
-    effective_mode(
-        su().update_mode().get_untracked(),
-        su().upgrade_backend().get_untracked(),
-    )
+    mode_for(None)
+}
+
+/// `once` when the user picked a place for this run, else the configured one.
+pub(crate) fn mode_for(
+    once: Option<mshell_config::schema::config::SystemUpdateMode>,
+) -> mshell_config::schema::config::SystemUpdateMode {
+    let configured = || {
+        let su = config_manager().config().bars().widgets().system_update();
+        su.update_mode().get_untracked()
+    };
+    effective_mode(once.unwrap_or_else(configured), configured_backend())
+}
+
+/// topgrade always needs a terminal.
+pub(crate) fn can_run_in_background() -> bool {
+    configured_backend() == mshell_config::schema::config::SystemUpdateBackend::Native
 }
 
 fn configured_backend() -> mshell_config::schema::config::SystemUpdateBackend {
@@ -654,16 +666,17 @@ fn configured_backend() -> mshell_config::schema::config::SystemUpdateBackend {
         .get_untracked()
 }
 
-/// Run the upgrade the configured way, leaving the `left_out` sources out
+/// Run the upgrade in `mode` ([`mode_for`]), leaving the `left_out` sources out
 /// of this run ([`round`]). `expected` (the pending count) sizes the
 /// background progress bar.
 pub(crate) async fn launch_upgrade(
     cfg: ProbeConfig,
+    mode: mshell_config::schema::config::SystemUpdateMode,
     left_out: Vec<Source>,
     expected: usize,
 ) -> Result<(), String> {
     use mshell_config::schema::config::SystemUpdateMode;
-    match configured_mode() {
+    match mode {
         SystemUpdateMode::Terminal => launch_terminal_upgrade(cfg, &left_out).await,
         SystemUpdateMode::Background => {
             if !on_path("pkexec") {

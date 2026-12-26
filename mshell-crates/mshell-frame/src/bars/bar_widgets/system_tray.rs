@@ -139,7 +139,7 @@ impl Component for SystemTrayModel {
                     orientation: params.orientation,
                     spacing: 0,
                     transition_type,
-                    transition_duration_ms: 200,
+                    transition_duration_ms: mshell_common::motion::MEDIUM_MS,
                     reverse: false,
                     retain_entries: false,
                     allow_drag_and_drop: false,

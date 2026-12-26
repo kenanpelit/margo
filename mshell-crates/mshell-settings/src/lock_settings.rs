@@ -7,6 +7,7 @@
 //! `~/.config/margo/mlock.conf`, that mlock hand-parses (see
 //! `mlock/src/background.rs`). This page reads / writes that file directly.
 
+use crate::row::Row;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::path::PathBuf;
@@ -219,33 +220,16 @@ impl Component for LockSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Mode",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Desktop wallpaper, a flat colour, or a fixed image. Images are blurred, dimmed and vignetted so the clock and prompt stay legible; a flat colour is drawn exactly as picked.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Mode" },
+                        #[template_child]
+                        desc {
+                            set_label: "Desktop wallpaper, a flat colour, or a fixed image. Images are blurred, dimmed and vignetted so the clock and prompt stay legible; a flat colour is drawn exactly as picked.",
                         },
                         #[name = "mode_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.mode_model),
                             #[block_signal(mode_handler)]
                             set_selected: model.mode,
@@ -255,33 +239,16 @@ impl Component for LockSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Solid colour",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hex colour for the “Solid colour” mode. Drawn as picked — no dim, no vignette.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Solid colour" },
+                        #[template_child]
+                        desc {
+                            set_label: "Hex colour for the “Solid colour” mode. Drawn as picked — no dim, no vignette.",
                         },
                         #[name = "color_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("#1e1e2e"), // design-lint: allow-colour mlock.conf value hint, not a UI colour
                             #[block_signal(color_handler)]
                             set_text: &model.color,
@@ -291,33 +258,16 @@ impl Component for LockSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Custom image",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Image path for the “Custom image” mode. Falls back to the desktop wallpaper if missing.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Custom image" },
+                        #[template_child]
+                        desc {
+                            set_label: "Image path for the “Custom image” mode. Falls back to the desktop wallpaper if missing.",
                         },
                         #[name = "image_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("~/Pictures/lock.jpg"),
                             #[block_signal(image_handler)]
                             set_text: &model.image,
@@ -429,23 +379,6 @@ fn toggle_row(
     toggle: Toggle,
     sender: &ComponentSender<LockSettingsModel>,
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_hexpand(true);
-    text.set_valign(gtk::Align::Center);
-    let title = gtk::Label::new(Some(label));
-    title.add_css_class("label-medium-bold");
-    title.set_halign(gtk::Align::Start);
-    let sub = gtk::Label::new(Some(desc));
-    sub.add_css_class("label-small");
-    sub.set_halign(gtk::Align::Start);
-    sub.set_xalign(0.0);
-    sub.set_wrap(true);
-    text.append(&title);
-    text.append(&sub);
-    row.append(&text);
-
     let sw = gtk::Switch::new();
     sw.set_valign(gtk::Align::Center);
     sw.set_active(initial);
@@ -454,8 +387,7 @@ fn toggle_row(
         s.input(LockSettingsInput::SetToggle(toggle, v));
         gtk::glib::Propagation::Proceed
     });
-    row.append(&sw);
-    row
+    crate::row::with(label, desc, &sw)
 }
 
 /// `~/.config/margo/mlock.conf` — the locker's own background config

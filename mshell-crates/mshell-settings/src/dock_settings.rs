@@ -7,6 +7,7 @@
 //! re-apply live. Pins live in the `pinned_apps_store` cache (pin from the
 //! dock's right-click menu), not here.
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, DockBehavior, DockPosition, DockStyle};
 use reactive_graph::traits::GetUntracked;
@@ -160,7 +161,7 @@ impl Component for DockSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/in_bar",
                         #[template_child] title { set_label: "Show in the bar" },
                         #[template_child] desc { set_label: "The classic dock pill inside an mshell bar." },
@@ -171,7 +172,7 @@ impl Component for DockSettingsModel {
                             connect_active_notify[sender] => move |s| sender.input(DockSettingsInput::SetInBar(s.is_active())) @in_bar_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/standalone",
                         #[template_child] title { set_label: "Standalone dock surface" },
                         #[template_child] desc { set_label: "A floating dock window on its own (independent of the bar)." },
@@ -182,7 +183,7 @@ impl Component for DockSettingsModel {
                             connect_active_notify[sender] => move |s| sender.input(DockSettingsInput::SetStandalone(s.is_active())) @standalone_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/style",
                         #[template_child] title { set_label: "Standalone style" },
                         #[template_child] desc { set_label: "Layer-shell = bar-attached, opens inside the bar like the session menu. Popup = its own floating window pinned to a screen edge (Always / Auto-hide / Toggle)." },
@@ -195,7 +196,7 @@ impl Component for DockSettingsModel {
                             connect_selected_notify[sender] => move |d| sender.input(DockSettingsInput::SetStyle(d.selected())) @style_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/behavior",
                         #[template_child] title { set_label: "Standalone behaviour (layer-shell)" },
                         #[template_child] desc { set_label: "Always visible, auto-hide on the edge, or toggle on demand (mshellctl dock toggle)." },
@@ -208,7 +209,7 @@ impl Component for DockSettingsModel {
                             connect_selected_notify[sender] => move |d| sender.input(DockSettingsInput::SetBehavior(d.selected())) @behavior_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/position",
                         #[template_child] title { set_label: "Standalone position" },
                         #[template_child] desc { set_label: "Which screen edge the standalone dock anchors to." },
@@ -230,7 +231,7 @@ impl Component for DockSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/show_running",
                         #[template_child] title { set_label: "Show running apps" },
                         #[template_child] desc { set_label: "Include running apps that aren't pinned. Off = a pinned-only launcher dock." },
@@ -241,7 +242,7 @@ impl Component for DockSettingsModel {
                             connect_active_notify[sender] => move |s| sender.input(DockSettingsInput::SetShowRunning(s.is_active())) @show_running_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/launcher_enabled",
                         #[template_child] title { set_label: "App-launcher button" },
                         #[template_child] desc { set_label: "A launcher button at the end of the dock." },
@@ -252,7 +253,7 @@ impl Component for DockSettingsModel {
                             connect_active_notify[sender] => move |s| sender.input(DockSettingsInput::SetLauncherEnabled(s.is_active())) @launcher_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/separator",
                         #[template_child] title { set_label: "Separator" },
                         #[template_child] desc { set_label: "A divider between the apps and the launcher button." },
@@ -272,7 +273,7 @@ impl Component for DockSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/icon_size",
                         #[template_child] title { set_label: "Icon size" },
                         #[template_child] desc { set_label: "App-icon pixel size in the dock." },
@@ -286,7 +287,7 @@ impl Component for DockSettingsModel {
                             connect_value_changed[sender] => move |s| sender.input(DockSettingsInput::SetIconSize(s.value() as i32)) @icon_size_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/spacing",
                         #[template_child] title { set_label: "Item spacing" },
                         #[template_child] desc { set_label: "Pixels between dock items." },
@@ -300,7 +301,7 @@ impl Component for DockSettingsModel {
                             connect_value_changed[sender] => move |s| sender.input(DockSettingsInput::SetSpacing(s.value() as i32)) @spacing_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/hover_preview",
                         #[template_child] title { set_label: "Hover preview" },
                         #[template_child] desc { set_label: "A rich hover card: app name + its open window titles." },
@@ -311,7 +312,7 @@ impl Component for DockSettingsModel {
                             connect_active_notify[sender] => move |s| sender.input(DockSettingsInput::SetHoverPreview(s.is_active())) @hover_h,
                         },
                     },
-                    #[template] DockRow {
+                    #[template] Row {
                         set_widget_name: "setting:/dock/show_tooltips",
                         #[template_child] title { set_label: "Window tooltips" },
                         #[template_child] desc { set_label: "Plain hover tooltip listing window titles (used when Hover preview is off)." },
@@ -433,37 +434,6 @@ impl Component for DockSettingsModel {
                 let p = position_from_index(i);
                 config_manager().update_config(move |c| c.dock.position = p);
             }
-        }
-    }
-}
-
-/// A settings row: a left-hand title + description, with a trailing control.
-#[relm4::widget_template(pub)]
-impl relm4::WidgetTemplate for DockRow {
-    view! {
-        gtk::Box {
-            add_css_class: "action-row",
-            set_orientation: gtk::Orientation::Horizontal,
-            set_spacing: 20,
-            gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                set_valign: gtk::Align::Center,
-                set_hexpand: true,
-                #[name = "title"]
-                gtk::Label {
-                    add_css_class: "label-medium-bold",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-                #[name = "desc"]
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_halign: gtk::Align::Start,
-                    set_xalign: 0.0,
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                },
-            },
         }
     }
 }

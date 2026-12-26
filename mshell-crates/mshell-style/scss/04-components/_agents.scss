@@ -199,15 +199,15 @@
   // The wash lifts the card about one tier: take the text measured for it.
   --text-muted: var(--text-muted-raised);
   --error-text: var(--error-text-raised);
-  background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, transparent), color-mix(in srgb, var(--primary) 3%, transparent))");
-  border-color: unquote("color-mix(in srgb, var(--primary) 35%, transparent)");
+  background-color: tone(primary, tint);
+  border-color: tone(primary, line);
   &.warn {
-    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--warning) 8%, transparent), color-mix(in srgb, var(--warning) 3%, transparent))");
-    border-color: unquote("color-mix(in srgb, var(--warning) 40%, transparent)");
+    background-color: tone(warning, tint);
+    border-color: tone(warning, line);
   }
   &.danger {
-    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--error) 8%, transparent), color-mix(in srgb, var(--error) 3%, transparent))");
-    border-color: unquote("color-mix(in srgb, var(--error) 40%, transparent)");
+    background-color: tone(error, tint);
+    border-color: tone(error, line);
   }
 }
 
@@ -254,7 +254,7 @@
   padding: var(--space-2);
   border-radius: var(--radius-md);
   // A well, darker than the card: a brighter tile left its captions at 2.6:1.
-  background-color: unquote("color-mix(in srgb, var(--surface) 55%, transparent)");
+  background-color: tone(surface, veil);
 }
 
 .agents-tile-icon {
@@ -262,14 +262,14 @@
   min-width: 28px;
   min-height: 28px;
   border-radius: var(--radius-sm);
-  background-color: unquote("color-mix(in srgb, var(--primary) 16%, transparent)");
+  @include wash(hover);
   color: var(--primary);
   &.warn {
-    background-color: unquote("color-mix(in srgb, var(--warning) 18%, transparent)");
+    background-color: tone(warning, hover);
     color: var(--warning);
   }
   &.danger {
-    background-color: unquote("color-mix(in srgb, var(--error) 18%, transparent)");
+    background-color: tone(error, hover);
     color: var(--error-text);
   }
 }
@@ -316,7 +316,7 @@
   progress {
     min-width: 6px;
     border-radius: var(--radius-pill);
-    background-color: unquote("color-mix(in srgb, var(--primary) 65%, transparent)");
+    background-color: tone(primary, strong);
     border: none;
   }
   // Today, picked out as AiOverviewControl's chart does.

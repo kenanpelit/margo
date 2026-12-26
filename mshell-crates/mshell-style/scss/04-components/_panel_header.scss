@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // ── §12 panel header (DESIGN.md §12 "Header region") ────────────
 // Reusable header for the panel archetype: a leading glyph, a SemiBold
 // display title, a dim live date, and a circular settings gear. Used
@@ -50,7 +51,7 @@
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
 
     image {
       color: var(--on-surface);
@@ -58,6 +59,6 @@
   }
 
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    @include wash(press);
   }
 }

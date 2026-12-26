@@ -50,7 +50,7 @@ pub(crate) fn build_host_monitor_section() -> (gtk::Box, EffectScope) {
         let v = s.value() as u32;
         save(|c| c.interval_seconds != v, move |c| c.interval_seconds = v);
     });
-    let r = row(
+    let r = crate::row::tagged(
         "setting:/network/host_monitor/interval_seconds",
         "Check every (seconds)",
         "How often each host is pinged while the Host Monitor pill or menu is shown.",
@@ -63,7 +63,7 @@ pub(crate) fn build_host_monitor_section() -> (gtk::Box, EffectScope) {
         let v = s.value() as u32;
         save(|c| c.timeout_seconds != v, move |c| c.timeout_seconds = v);
     });
-    let r = row(
+    let r = crate::row::tagged(
         "setting:/network/host_monitor/timeout_seconds",
         "Reply timeout (seconds)",
         "How long to wait for an answer. Each check sends three pings, so one lost packet is not an outage.",
@@ -76,7 +76,7 @@ pub(crate) fn build_host_monitor_section() -> (gtk::Box, EffectScope) {
         let v = s.is_active();
         save(|c| c.notify_down != v, move |c| c.notify_down = v);
     });
-    let r = row(
+    let r = crate::row::tagged(
         "setting:/network/host_monitor/notify_down",
         "Notify when a host goes down",
         "A notification when a host stops answering (also for one that is down when the shell starts).",
@@ -89,7 +89,7 @@ pub(crate) fn build_host_monitor_section() -> (gtk::Box, EffectScope) {
         let v = s.is_active();
         save(|c| c.notify_recovery != v, move |c| c.notify_recovery = v);
     });
-    let r = row(
+    let r = crate::row::tagged(
         "setting:/network/host_monitor/notify_recovery",
         "Notify when a host is back",
         "Replaces the host's down notification when it answers again.",
@@ -137,28 +137,4 @@ fn switch(on: bool) -> gtk::Switch {
     s.set_valign(gtk::Align::Center);
     s.set_active(on);
     s
-}
-
-/// An Adwaita action row: title + subtitle on the left; the caller appends
-/// the control.
-fn row(tag: &str, title: &str, subtitle: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.set_widget_name(tag);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    s.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&s);
-    row.append(&text);
-    row
 }

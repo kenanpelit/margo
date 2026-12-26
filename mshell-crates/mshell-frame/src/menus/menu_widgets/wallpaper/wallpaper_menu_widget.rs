@@ -268,7 +268,6 @@ impl Component for WallpaperMenuWidgetModel {
                     #[name = "search_entry"]
                     gtk::Entry {
                         add_css_class: mshell_common::autofocus::CLASS,
-                        add_css_class: "ok-entry-with-border",
                         set_placeholder_text: Some("Search"),
                         set_hexpand: true,
                         connect_changed[sender] => move |entry| {

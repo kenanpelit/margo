@@ -154,7 +154,7 @@ impl Component for LockScreenModel {
 
                     gtk::Stack {
                         set_transition_type: gtk::StackTransitionType::Crossfade,
-                        set_transition_duration: 300,
+                        set_transition_duration: mshell_common::motion::SLOW_MS,
                         set_vhomogeneous: true,
                         #[watch]
                         set_visible_child_name: match model.stack_state {

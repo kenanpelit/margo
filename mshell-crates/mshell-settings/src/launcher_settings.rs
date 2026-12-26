@@ -9,6 +9,7 @@
 //! Layout follows the Apple-style hero + section-heading pattern
 //! the rest of Settings already uses (idle / theme / wallpaper).
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -156,31 +157,12 @@ impl Component for LauncherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/app_launcher_menu/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Position",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Screen edge where the launcher panel opens.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Position" },
+                        #[template_child] desc { set_label: "Screen edge where the launcher panel opens." },
                         gtk::DropDown {
-                            set_width_request: 180,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.position_model),
                             #[watch]
@@ -192,29 +174,11 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/app_launcher_menu/minimum_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Minimum width",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Panel width in pixels.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Minimum width" },
+                        #[template_child] desc { set_label: "Panel width in pixels." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (300.0, 2000.0),
@@ -229,29 +193,11 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/app_launcher_menu/maximum_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Height",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Visible panel height in pixels. 0 lets GTK choose.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Height" },
+                        #[template_child] desc { set_label: "Visible panel height in pixels. 0 lets GTK choose." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 2000.0),
@@ -278,28 +224,11 @@ impl Component for LauncherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/show_preview",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Preview pane",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Show a detail pane beside the results for the selected item.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Preview pane" },
+                        #[template_child] desc { set_label: "Show a detail pane beside the results for the selected item." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: config_manager().config().launcher().show_preview().get_untracked(),
@@ -310,28 +239,11 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/compact_rows",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Compact rows",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Tighter row spacing to fit more results on screen.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Compact rows" },
+                        #[template_child] desc { set_label: "Tighter row spacing to fit more results on screen." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: config_manager().config().launcher().compact_rows().get_untracked(),
@@ -342,28 +254,11 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/large_app_icons",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Large app icons",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Lead app and window rows with a bigger icon.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Large app icons" },
+                        #[template_child] desc { set_label: "Lead app and window rows with a bigger icon." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: config_manager().config().launcher().large_app_icons().get_untracked(),
@@ -395,27 +290,13 @@ impl Component for LauncherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/web_site_favicons",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Site icons",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Fetch the favicon of each site and new web app once (the domain is sent to Google's favicon service) and cache it.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
+                        #[template_child] title { set_label: "Site icons" },
+                        #[template_child]
+                        desc {
+                            set_label: "Fetch the favicon of each site and new web app once (the domain is sent to Google's favicon service) and cache it.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -473,31 +354,15 @@ impl Component for LauncherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/file_search/scope",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Search in",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Home only, your home plus the folders below, or the whole system (without /proc, /sys, /dev, /run, /tmp, network, FUSE and snapshot mounts).",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Search in" },
+                        #[template_child]
+                        desc {
+                            set_label: "Home only, your home plus the folders below, or the whole system (without /proc, /sys, /dev, /run, /tmp, network, FUSE and snapshot mounts).",
                         },
                         gtk::DropDown {
-                            set_width_request: 180,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&["Home only", "Home + folders", "Whole system"])),
                             #[watch]
@@ -509,28 +374,13 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/file_search/include_usb",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Include USB disks",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Also search mounted USB and removable disks. They are walked only when you run Rebuild search index from `fs` — never on plug-in; until then the launcher says the index is out of date.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Include USB disks" },
+                        #[template_child]
+                        desc {
+                            set_label: "Also search mounted USB and removable disks. They are walked only when you run Rebuild search index from `fs` — never on plug-in; until then the launcher says the index is out of date.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -543,28 +393,13 @@ impl Component for LauncherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/launcher/file_search/content_editor",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Content search editor",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "`fc <text>` searches inside the files of these folders; Enter opens a match in this editor at its line (nvim, hx, nano… in your terminal; code, zed… in a window). Blank: $VISUAL / $EDITOR, else the first installed of nvim, vim, hx, nano, code.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Content search editor" },
+                        #[template_child]
+                        desc {
+                            set_label: "`fc <text>` searches inside the files of these folders; Enter opens a match in this editor at its line (nvim, hx, nano… in your terminal; code, zed… in a window). Blank: $VISUAL / $EDITOR, else the first installed of nvim, vim, hx, nano, code.",
                         },
                         #[name = "fs_editor_entry"]
                         gtk::Entry {
@@ -711,28 +546,13 @@ impl Component for LauncherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/pass/clip_timeout_secs",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Clear clipboard after",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Seconds a copied password or field stays on the clipboard (if nothing else was copied since).",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Clear clipboard after" },
+                        #[template_child]
+                        desc {
+                            set_label: "Seconds a copied password or field stays on the clipboard (if nothing else was copied since).",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -746,28 +566,13 @@ impl Component for LauncherSettingsModel {
                             },
                         },
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/pass/type_delay_ms",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Typing delay",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Milliseconds to wait after the launcher closes before typing, so focus is back in your field.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Typing delay" },
+                        #[template_child]
+                        desc {
+                            set_label: "Milliseconds to wait after the launcher closes before typing, so focus is back in your field.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -781,28 +586,13 @@ impl Component for LauncherSettingsModel {
                             },
                         },
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/pass/key_delay_ms",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Keystroke delay",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Milliseconds between typed keys. Raise it if an app drops characters; 0 types as fast as possible.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Keystroke delay" },
+                        #[template_child]
+                        desc {
+                            set_label: "Milliseconds between typed keys. Raise it if an app drops characters; 0 types as fast as possible.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -816,31 +606,15 @@ impl Component for LauncherSettingsModel {
                             },
                         },
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/pass/autotype_separator",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Autotype separator",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Key pressed between the username and the password. Enter suits two-step logins that ask for the password on a second page.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Autotype separator" },
+                        #[template_child]
+                        desc {
+                            set_label: "Key pressed between the username and the password. Enter suits two-step logins that ask for the password on a second page.",
                         },
                         gtk::DropDown {
-                            set_width_request: 140,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&["Tab", "Enter"])),
                             set_selected: match config_manager().config().pass().autotype_separator().get_untracked() {
@@ -857,28 +631,13 @@ impl Component for LauncherSettingsModel {
                             },
                         },
                     },
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/pass/autotype_submit",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Autotype submits",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Press Enter after the last value (the password, or the OTP code when the entry has one).",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Autotype submits" },
+                        #[template_child]
+                        desc {
+                            set_label: "Press Enter after the last value (the password, or the OTP code when the entry has one).",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -1329,20 +1088,7 @@ fn rebuild_folder_rows(
     }
     list.set_visible(!folders.is_empty());
     for (idx, folder) in folders.iter().enumerate() {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        let icon = gtk::Image::from_icon_name("folder-symbolic");
-        icon.set_valign(gtk::Align::Center);
-        row.append(&icon);
-
-        let name = gtk::Label::new(Some(folder));
-        name.add_css_class("label-medium-bold");
-        name.set_halign(gtk::Align::Start);
-        name.set_hexpand(true);
-        name.set_xalign(0.0);
-        name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        row.append(&name);
+        let row = crate::row::item("folder-symbolic", folder, "");
 
         let remove = gtk::Button::new();
         remove.add_css_class("ok-button-surface");
@@ -1355,7 +1101,7 @@ fn rebuild_folder_rows(
         });
         row.append(&remove);
 
-        list.append(&row);
+        list.append(&*row);
     }
 }
 
@@ -1376,24 +1122,7 @@ fn rebuild_web_site_rows(
             Some(site) => (site.name, site.url),
             None => (line.clone(), "Invalid — not an http(s) URL".to_string()),
         };
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        text.set_valign(gtk::Align::Center);
-        text.set_hexpand(true);
-        let name = gtk::Label::new(Some(&title));
-        name.add_css_class("label-medium-bold");
-        name.set_halign(gtk::Align::Start);
-        name.set_xalign(0.0);
-        let url = gtk::Label::new(Some(&subtitle));
-        url.add_css_class("label-small");
-        url.set_halign(gtk::Align::Start);
-        url.set_xalign(0.0);
-        url.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        text.append(&name);
-        text.append(&url);
-        row.append(&text);
+        let row = crate::row::item("", &title, &subtitle);
 
         let remove = gtk::Button::new();
         remove.add_css_class("ok-button-surface");
@@ -1406,6 +1135,6 @@ fn rebuild_web_site_rows(
         });
         row.append(&remove);
 
-        list.append(&row);
+        list.append(&*row);
     }
 }

@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // A field (01-tokens/_components.scss "Fields") with its two steps inside.
 spinbutton {
   background: var(--field-bg);
@@ -14,7 +15,7 @@ spinbutton text {
   font-variant-numeric: tabular-nums;
 
   &:disabled {
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    color: var(--disabled-fg);
   }
 }
 
@@ -29,6 +30,6 @@ spinbutton button {
     background-color: var(--field-bg-hover);
   }
   &:disabled {
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    color: var(--disabled-fg);
   }
 }

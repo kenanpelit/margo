@@ -22,6 +22,7 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, OrientableEx
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 use crate::net::nmcli;
+use crate::row::Row;
 use mshell_utils::net_rollback::{self, IpSettings};
 
 // ── EditorFields ─────────────────────────────────────────────────────────────
@@ -423,29 +424,10 @@ impl Component for ConnectionEditorModel {
                         add_css_class: "boxed-list",
                         set_orientation: gtk::Orientation::Vertical,
 
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Autoconnect",
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Automatically connect when available.",
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                },
-                            },
-
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Autoconnect" },
+                            #[template_child] desc { set_label: "Automatically connect when available." },
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 #[watch]
@@ -459,29 +441,10 @@ impl Component for ConnectionEditorModel {
                         },
 
                         // Metered row
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Metered",
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Whether this connection counts against a data cap.",
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                },
-                            },
-
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Metered" },
+                            #[template_child] desc { set_label: "Whether this connection counts against a data cap." },
                             gtk::DropDown {
                                 set_valign: gtk::Align::Center,
                                 set_model: Some(&gtk::StringList::new(METERED_OPTIONS)),
@@ -495,29 +458,13 @@ impl Component for ConnectionEditorModel {
                         },
 
                         // Confirm-window row (`network.ip_confirm_seconds`).
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Confirm IP changes",
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "After an IP, gateway or DNS change to a connection in use, roll back to the saved settings unless you press Keep in time. Applies to every connection.",
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Confirm IP changes" },
+                            #[template_child]
+                            desc {
+                                set_label: "After an IP, gateway or DNS change to a connection in use, roll back to the saved settings unless you press Keep in time. Applies to every connection.",
                             },
-
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 #[watch]
@@ -546,19 +493,9 @@ impl Component for ConnectionEditorModel {
                         add_css_class: "boxed-list",
                         set_orientation: gtk::Orientation::Vertical,
 
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_hexpand: true,
-                                set_halign: gtk::Align::Start,
-                                set_valign: gtk::Align::Center,
-                                set_label: "Method",
-                            },
-
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Method" },
                             gtk::DropDown {
                                 set_valign: gtk::Align::Center,
                                 set_model: Some(&gtk::StringList::new(IPV4_METHODS)),
@@ -588,21 +525,12 @@ impl Component for ConnectionEditorModel {
                                 add_css_class: "boxed-list",
                                 set_orientation: gtk::Orientation::Vertical,
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Addresses",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Addresses" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 192.168.1.50/24"),
                                         #[watch]
                                         #[block_signal(ipv4_addr_handler)]
@@ -615,21 +543,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Gateway",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Gateway" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 192.168.1.1"),
                                         #[watch]
                                         #[block_signal(ipv4_gw_handler)]
@@ -642,21 +561,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "DNS",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "DNS" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 1.1.1.1 8.8.8.8"),
                                         #[watch]
                                         #[block_signal(ipv4_dns_handler)]
@@ -669,21 +579,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "DNS Search",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "DNS Search" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. example.com"),
                                         #[watch]
                                         #[block_signal(ipv4_dns_search_handler)]
@@ -696,21 +597,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Routes",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Routes" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 10.0.0.0/8 192.168.1.1"),
                                         #[watch]
                                         #[block_signal(ipv4_routes_handler)]
@@ -740,19 +632,9 @@ impl Component for ConnectionEditorModel {
                         add_css_class: "boxed-list",
                         set_orientation: gtk::Orientation::Vertical,
 
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_hexpand: true,
-                                set_halign: gtk::Align::Start,
-                                set_valign: gtk::Align::Center,
-                                set_label: "Method",
-                            },
-
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Method" },
                             gtk::DropDown {
                                 set_valign: gtk::Align::Center,
                                 set_model: Some(&gtk::StringList::new(IPV6_METHODS)),
@@ -781,21 +663,12 @@ impl Component for ConnectionEditorModel {
                                 add_css_class: "boxed-list",
                                 set_orientation: gtk::Orientation::Vertical,
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Addresses",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Addresses" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 2001:db8::1/64"),
                                         #[watch]
                                         #[block_signal(ipv6_addr_handler)]
@@ -808,21 +681,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Gateway",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Gateway" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 2001:db8::1"),
                                         #[watch]
                                         #[block_signal(ipv6_gw_handler)]
@@ -835,21 +699,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "DNS",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "DNS" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. 2606:4700:4700::1111"),
                                         #[watch]
                                         #[block_signal(ipv6_dns_handler)]
@@ -862,21 +717,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "DNS Search",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "DNS Search" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. example.com"),
                                         #[watch]
                                         #[block_signal(ipv6_dns_search_handler)]
@@ -889,21 +735,12 @@ impl Component for ConnectionEditorModel {
                                     },
                                 },
 
-                                gtk::Box {
-                                    add_css_class: "action-row",
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 12,
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_width_chars: 12,
-                                        set_xalign: 0.0,
-                                        set_halign: gtk::Align::Start,
-                                        set_valign: gtk::Align::Center,
-                                        set_label: "Routes",
-                                    },
+                                #[template]
+                                Row {
+                                    #[template_child] title { set_label: "Routes" },
                                     gtk::Entry {
                                         set_valign: gtk::Align::Center,
-                                        set_hexpand: true,
+                                        add_css_class: "wide",
                                         set_placeholder_text: Some("e.g. ::/0 2001:db8::1"),
                                         #[watch]
                                         #[block_signal(ipv6_routes_handler)]
@@ -935,33 +772,16 @@ impl Component for ConnectionEditorModel {
                         add_css_class: "boxed-list",
                         set_orientation: gtk::Orientation::Vertical,
 
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Wi-Fi password",
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                    set_label: "Leave empty to keep the current one. WPA2/WPA3 Personal only; \
-                                        enterprise networks (EAP) are set up with nmcli.",
-                                },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Wi-Fi password" },
+                            #[template_child]
+                            desc {
+                                set_label: "Leave empty to keep the current one. WPA2/WPA3 Personal only; \
+                                    enterprise networks (EAP) are set up with nmcli.",
                             },
-
                             gtk::Entry {
                                 set_valign: gtk::Align::Center,
-                                set_width_chars: 28,
                                 set_visibility: false,
                                 set_placeholder_text: Some("New password (optional)"),
                                 #[watch]

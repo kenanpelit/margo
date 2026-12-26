@@ -243,9 +243,10 @@ impl Component for ColorPickerMenuWidgetModel {
             label.add_css_class("color-picker-field-label");
             label.set_xalign(0.0);
             let entry = gtk::Entry::new();
-            entry.add_css_class("ok-entry-with-border");
             entry.add_css_class("color-picker-field");
             entry.set_hexpand(true);
+            // The longest value without alpha: "255, 255, 255".
+            entry.set_width_chars(14);
             mshell_common::a11y::name(&entry, &format!("{} value", form.label()));
             let s = sender.clone();
             entry.connect_activate(move |_| {

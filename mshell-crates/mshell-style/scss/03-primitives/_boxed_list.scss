@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Boxed-list (Adwaita .boxed-list, DESIGN.md §5): related rows grouped
 // in ONE --card-bg card at --list-radius, separated by hairlines;
 // first/last row inherit the card corners, middle rows are square.
@@ -32,7 +33,7 @@
   // The canonical 14% primary wash on interactive rows (§5).
   > button:hover,
   > row:hover {
-    background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+    @include wash(hover);
   }
 }
 

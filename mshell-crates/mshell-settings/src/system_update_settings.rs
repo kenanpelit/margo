@@ -9,6 +9,7 @@
 //! hours (the widget only re-probes once per interval, persisting the
 //! last check across restarts).
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -121,12 +122,10 @@ impl Component for SystemUpdateSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/system_update_menu/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Position" },
                         #[name = "pos_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -137,12 +136,10 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/system_update_menu/minimum_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Width (px)" },
                         #[name = "width_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -154,12 +151,10 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/system_update_menu/maximum_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Max height (px, 0 = no cap)" },
                         #[name = "height_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -203,11 +198,9 @@ impl Component for SystemUpdateSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Check every (hours)", set_hexpand: true, set_halign: gtk::Align::Start },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Check every (hours)" },
                         #[name = "interval_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -219,11 +212,9 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Official repo updates", set_hexpand: true, set_halign: gtk::Align::Start },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Official repo updates" },
                         #[name = "su_repo"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -234,11 +225,9 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "AUR updates (paru / yay)", set_hexpand: true, set_halign: gtk::Align::Start },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "AUR updates (paru / yay)" },
                         #[name = "su_aur"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -249,11 +238,9 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Flatpak updates", set_hexpand: true, set_halign: gtk::Align::Start },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Flatpak updates" },
                         #[name = "su_flatpak"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -264,12 +251,10 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/system_update/check_news",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Arch news heads-up before upgrading", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Arch news heads-up before upgrading" },
                         #[name = "su_news"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -280,12 +265,10 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/system_update/check_audit",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Security advisories (arch-audit)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Security advisories (arch-audit)" },
                         #[name = "su_audit"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -296,24 +279,13 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/system_update/upgrade_backend",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_valign: gtk::Align::Center,
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            gtk::Label { set_label: "Upgrade with", set_halign: gtk::Align::Start },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                add_css_class: "dim-label",
-                                set_label: "topgrade (package topgrade) also updates cargo, pipx, firmware… per your topgrade.toml. It always runs in a terminal.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
+                        #[template_child] title { set_label: "Upgrade with" },
+                        #[template_child]
+                        desc {
+                            set_label: "topgrade (package topgrade) also updates cargo, pipx, firmware… per your topgrade.toml. It always runs in a terminal.",
                         },
                         #[name = "backend_dd"]
                         gtk::DropDown {
@@ -325,24 +297,13 @@ impl Component for SystemUpdateSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/system_update/update_mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Box {
-                            set_valign: gtk::Align::Center,
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            gtk::Label { set_label: "Run upgrades", set_halign: gtk::Align::Start },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                add_css_class: "dim-label",
-                                set_label: "Background: polkit asks for the password, the panel shows the live log, a notification reports the result. It upgrades the official repos and Flatpak only: AUR packages are never built unattended, the panel's Review in terminal runs paru / yay with the PKGBUILD diffs.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
+                        #[template_child] title { set_label: "Run upgrades" },
+                        #[template_child]
+                        desc {
+                            set_label: "Background: polkit asks for the password, the panel shows the live log, a notification reports the result. It upgrades the official repos and Flatpak only: AUR packages are never built unattended, the panel's Review in terminal runs paru / yay with the PKGBUILD diffs.",
                         },
                         #[name = "mode_dd"]
                         gtk::DropDown {
@@ -516,28 +477,19 @@ fn rebuild_hidden(
         list.remove(&child);
     }
     if names.is_empty() {
-        let label = gtk::Label::new(Some("No packages hidden."));
-        label.add_css_class("action-row");
-        label.add_css_class("dim-label");
-        list.append(&label);
+        list.append(&crate::row::empty("No packages hidden."));
     }
     let mut names = names.to_vec();
     names.sort();
     names.dedup();
     for name in names {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-        let label = gtk::Label::new(Some(&name));
-        label.set_xalign(0.0);
-        label.set_hexpand(true);
-        label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        row.append(&label);
+        let row = crate::row::item("", &name, "");
         let button = gtk::Button::with_label("Unhide");
         button.add_css_class("ok-button-surface");
         button.set_valign(gtk::Align::Center);
         let sc = sender.clone();
         button.connect_clicked(move |_| sc.input(SystemUpdateSettingsInput::Unhide(name.clone())));
         row.append(&button);
-        list.append(&row);
+        list.append(&*row);
     }
 }

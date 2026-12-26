@@ -8,6 +8,7 @@
 //! pick the change up via their effect subscriptions and rewrite
 //! the CSS variables that drive every label across the shell.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -130,36 +131,15 @@ impl Component for FontsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/font/primary",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Primary font",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The primary font in mshell. Sent to matugen as mshell.font.primary.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Primary font" },
+                        #[template_child]
+                        desc {
+                            set_label: "The primary font in mshell. Sent to matugen as mshell.font.primary.",
                         },
-
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_fonts),
                             #[watch]
@@ -200,36 +180,12 @@ impl Component for FontsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/font/secondary",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Secondary font",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sent to matugen as mshell.font.secondary.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Secondary font" },
+                        #[template_child] desc { set_label: "Sent to matugen as mshell.font.secondary." },
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_fonts),
                             #[watch]
@@ -270,36 +226,12 @@ impl Component for FontsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/font/tertiary",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Tertiary font",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sent to matugen as mshell.font.tertiary.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Tertiary font" },
+                        #[template_child] desc { set_label: "Sent to matugen as mshell.font.tertiary." },
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_fonts),
                             #[watch]
@@ -340,36 +272,15 @@ impl Component for FontsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/font/monospace",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Monospace font",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Fixed-width family for clipboard entries, detected codes and other tabular text. Empty = the system monospace.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Monospace font" },
+                        #[template_child]
+                        desc {
+                            set_label: "Fixed-width family for clipboard entries, detected codes and other tabular text. Empty = the system monospace.",
                         },
-
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.available_fonts),
                             #[watch]
@@ -410,34 +321,14 @@ impl Component for FontsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/font_scale",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Global UI font size",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Multiplier on every font across the shell — bar, menus, dashboard. 1.0 = the designed sizes; raise it on hi-DPI displays. (The Settings panel has its own scale below.)",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Global UI font size" },
+                        #[template_child]
+                        desc {
+                            set_label: "Multiplier on every font across the shell — bar, menus, dashboard. 1.0 = the designed sizes; raise it on hi-DPI displays. (The Settings panel has its own scale below.)",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.5, 2.0),
@@ -452,34 +343,14 @@ impl Component for FontsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/bar_font_scale",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Bar pill font size",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Multiplier on the bar pill labels (clock, battery, media, network) on top of the global scale. Useful to nudge just the bar without resizing menus.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Bar pill font size" },
+                        #[template_child]
+                        desc {
+                            set_label: "Multiplier on the bar pill labels (clock, battery, media, network) on top of the global scale. Useful to nudge just the bar without resizing menus.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.5, 2.0),
@@ -494,34 +365,14 @@ impl Component for FontsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/attributes/sizing/settings_font_scale",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Settings panel font scale",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Multiplier applied to every font-size inside the Settings panel only (this window). 1.0 keeps the +1pt-bumped defaults (~15.5 px); 1.1 for ~17 px on hi-DPI, 0.9 to shrink for tight screens.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Settings panel font scale" },
+                        #[template_child]
+                        desc {
+                            set_label: "Multiplier applied to every font-size inside the Settings panel only (this window). 1.0 keeps the +1pt-bumped defaults (~15.5 px); 1.1 for ~17 px on hi-DPI, 0.9 to shrink for tight screens.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.5, 2.0),

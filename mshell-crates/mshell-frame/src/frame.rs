@@ -210,7 +210,7 @@ impl Component for Frame {
                                         #[name = "left_stack"]
                                         gtk::Stack {
                                             set_transition_type: gtk::StackTransitionType::Crossfade,
-                                            set_transition_duration: 200,
+                                            set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                             set_vhomogeneous: false,
                                             set_hhomogeneous: false,
                                         },
@@ -255,7 +255,7 @@ impl Component for Frame {
                                             #[name = "top_left_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -288,7 +288,7 @@ impl Component for Frame {
                                             #[name = "bottom_left_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -329,7 +329,7 @@ impl Component for Frame {
                                             #[name = "top_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -366,7 +366,7 @@ impl Component for Frame {
                                             #[name = "bottom_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -407,7 +407,7 @@ impl Component for Frame {
                                             #[name = "top_right_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -440,7 +440,7 @@ impl Component for Frame {
                                             #[name = "bottom_right_stack"]
                                             set_child = &gtk::Stack {
                                                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                                                set_transition_duration: 200,
+                                                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                                 set_vhomogeneous: false,
                                                 set_hhomogeneous: false,
                                             },
@@ -483,7 +483,7 @@ impl Component for Frame {
                                         #[name = "right_stack"]
                                         gtk::Stack {
                                             set_transition_type: gtk::StackTransitionType::Crossfade,
-                                            set_transition_duration: 200,
+                                            set_transition_duration: mshell_common::motion::MEDIUM_MS,
                                             set_vhomogeneous: false,
                                             set_hhomogeneous: false,
                                         },

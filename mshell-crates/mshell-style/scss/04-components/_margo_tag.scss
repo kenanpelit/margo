@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // MargoTag — one pill per tag in the bar's workspace row.
 //
 // Material-3 "active indicator" idiom, digit-only (no dot). State
@@ -84,7 +85,7 @@ $tag-accent-roles: primary, secondary, tertiary, error;
   // of doubling the accent (state-layer-selected).
   .margo-tag.tag-active.tag-accent-#{$role}:hover,
   .margo-tag.tag-urgent.tag-accent-#{$role}:hover {
-    background-color: unquote("color-mix(in srgb, var(--on-#{$role}) 10%, var(--#{$role}))");
+    background-color: tone("#{$role}-lift", tint, "#{$role}");
   }
 
   // The on-<role> digit wins over the occupied tint (the capsule already
@@ -97,7 +98,7 @@ $tag-accent-roles: primary, secondary, tertiary, error;
 
   .margo-tag.tag-active.tag-accent-#{$role} .margo-tag-mini-win,
   .margo-tag.tag-urgent.tag-accent-#{$role} .margo-tag-mini-win {
-    background-color: unquote("color-mix(in srgb, var(--on-#{$role}) 45%, transparent)");
+    background-color: tone("on-#{$role}", line);
   }
 
   .margo-tag.tag-active.tag-accent-#{$role} .margo-tag-mini-win.focused {
@@ -113,7 +114,7 @@ $tag-accent-roles: primary, secondary, tertiary, error;
 // Same 14 % primary wash every bar pill and menu row uses, so the
 // workspace tags hover with one shared identity (DESIGN.md §7).
 .margo-tag:not(.tag-active):not(.tag-urgent):hover {
-  background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), transparent)");
+  background-color: tone(primary, bar-hover);
 }
 
 // ── Minimap (bars.widgets.margo_tags.minimap) ───────────────
@@ -139,7 +140,7 @@ $tag-accent-roles: primary, secondary, tertiary, error;
 }
 
 .margo-tag-mini-win {
-  background-color: unquote("color-mix(in srgb, var(--on-surface) 40%, transparent)");
+  background-color: tone(on-surface, line);
 
   &.floating {
     background-color: var(--tertiary);
@@ -155,7 +156,7 @@ $tag-accent-roles: primary, secondary, tertiary, error;
 }
 
 .margo-tag-mini-viewport {
-  border: 1px solid unquote("color-mix(in srgb, var(--on-surface) 70%, transparent)");
+  border: 1px solid tone(on-surface, strong);
 }
 
 // `active_layout_glyph`: the focused tag's layout icon. It carries

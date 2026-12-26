@@ -21,19 +21,6 @@ fn adj(value: f64, lo: f64, hi: f64, step: f64) -> gtk::Adjustment {
     gtk::Adjustment::new(value, lo, hi, step, step * 4.0, 0.0)
 }
 
-/// Shared chrome for the two sliders — fixed width, right-aligned value, the
-/// `.settings-slider` fill (see sound_settings for the same idiom).
-fn slider(lo: f64, hi: f64, step: f64) -> gtk::Scale {
-    let s = gtk::Scale::with_range(gtk::Orientation::Horizontal, lo, hi, step);
-    s.set_width_request(240);
-    s.set_halign(gtk::Align::End);
-    s.set_valign(gtk::Align::Center);
-    s.set_draw_value(true);
-    s.set_value_pos(gtk::PositionType::Right);
-    s.add_css_class("settings-slider");
-    s
-}
-
 fn scope_idx(v: &str) -> u32 {
     match v.trim().to_ascii_lowercase().as_str() {
         "output" => 1,
@@ -268,7 +255,7 @@ impl Component for WindowSwitcherModel {
         // The two sliders are built here (range + chrome) and mounted via
         // `#[local_ref]`; the initial value is set *before* the change handler
         // is connected so priming the control never fires a spurious write.
-        let thumb_scale = slider(60.0, 600.0, 10.0);
+        let thumb_scale = crate::row::slider(60.0, 600.0, 10.0);
         thumb_scale.set_format_value_func(|_, v| format!("{v:.0}"));
         thumb_scale.set_value(cfg.mru_thumb_height as f64);
         {
@@ -279,7 +266,7 @@ impl Component for WindowSwitcherModel {
             });
         }
 
-        let dim_scale = slider(0.0, 90.0, 1.0);
+        let dim_scale = crate::row::slider(0.0, 90.0, 1.0);
         dim_scale.set_format_value_func(|_, v| format!("{v:.0}%"));
         dim_scale.set_value((cfg.mru_dim_alpha as f64) * 100.0);
         {

@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // ── §12 segmented control — the one capsule track ─────────────────
 // DESIGN.md §12 "Segmented control" / §18. Built by
 // `common_widgets::segmented` (Capsule style): `.ok-segmented` box,
@@ -35,7 +36,7 @@ stackswitcher {
     }
 
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+      @include wash(hover);
     }
 
     &.active,

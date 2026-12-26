@@ -5,6 +5,7 @@
 //! (no schema change — this page just reads/writes them in one focused
 //! place instead of being buried in the General page).
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
@@ -117,35 +118,13 @@ impl Component for WeatherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/weather_location_query",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Location Query Type",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How to determine the location.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Location Query Type" },
+                        #[template_child] desc { set_label: "How to determine the location." },
                         #[name = "location_query_type_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.location_query_types),
                             #[watch]
@@ -163,34 +142,16 @@ impl Component for WeatherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         #[watch]
                         set_visible: model.active_location_query_type == LocationQueryType::Coordinates,
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Lat Lon",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                #[watch]
-                                set_label: model.location_lat_lon.as_str(),
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Lat Lon" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: model.location_lat_lon.as_str(),
                         },
-
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],
                             set_label: "Change Coordinates",
@@ -203,34 +164,16 @@ impl Component for WeatherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         #[watch]
                         set_visible: model.active_location_query_type == LocationQueryType::City,
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "City / district, Country",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                #[watch]
-                                set_label: model.location_city.as_str(),
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "City / district, Country" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: model.location_city.as_str(),
                         },
-
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],
                             set_label: "Change Location",
@@ -243,35 +186,13 @@ impl Component for WeatherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/temperature_unit",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Weather units",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Units in which weather information should be displayed.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Weather units" },
+                        #[template_child] desc { set_label: "Units in which weather information should be displayed." },
                         #[name = "weather_unit_type_dropdown"]
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.weather_unit_types),
                             #[watch]
@@ -289,32 +210,14 @@ impl Component for WeatherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/weather_poll_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Update interval",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Minutes between weather refreshes. On a failed fetch the shell retries faster until it recovers.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Update interval" },
+                        #[template_child]
+                        desc {
+                            set_label: "Minutes between weather refreshes. On a failed fetch the shell retries faster until it recovers.",
                         },
-
                         #[name = "poll_minutes_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -328,32 +231,14 @@ impl Component for WeatherSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/weather_retry_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Backoff on failure",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Minutes to wait before retrying while fetches keep failing (rate-limit / offline). Set it high — e.g. 720 = 12 h — so it stops hammering. Returns to the normal interval once it recovers.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Backoff on failure" },
+                        #[template_child]
+                        desc {
+                            set_label: "Minutes to wait before retrying while fetches keep failing (rate-limit / offline). Set it high — e.g. 720 = 12 h — so it stops hammering. Returns to the normal interval once it recovers.",
                         },
-
                         #[name = "retry_minutes_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -374,30 +259,13 @@ impl Component for WeatherSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Saved Locations",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Bookmark the current location, then switch between bookmarks from the weather menu.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Saved Locations" },
+                        #[template_child]
+                        desc {
+                            set_label: "Bookmark the current location, then switch between bookmarks from the weather menu.",
                         },
-
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],
                             set_label: "Save current as…",
@@ -701,28 +569,7 @@ impl WeatherSettingsModel {
         }
 
         for (idx, loc) in self.saved_locations.iter().enumerate() {
-            let row = gtk::Box::builder()
-                .orientation(gtk::Orientation::Horizontal)
-                .spacing(20)
-                .css_classes(["action-row"])
-                .build();
-
-            let text = gtk::Box::builder()
-                .orientation(gtk::Orientation::Vertical)
-                .hexpand(true)
-                .build();
-            let name = gtk::Label::builder()
-                .label(&loc.name)
-                .css_classes(["label-medium-bold"])
-                .halign(gtk::Align::Start)
-                .build();
-            let summary = gtk::Label::builder()
-                .label(loc.query.summary())
-                .css_classes(["label-small"])
-                .halign(gtk::Align::Start)
-                .build();
-            text.append(&name);
-            text.append(&summary);
+            let row = crate::row::item("", &loc.name, &loc.query.summary());
 
             let remove = gtk::Button::builder()
                 .label("Remove")
@@ -734,9 +581,8 @@ impl WeatherSettingsModel {
                 sender.input(WeatherSettingsInput::RemoveLocation(idx));
             });
 
-            row.append(&text);
             row.append(&remove);
-            container.append(&row);
+            container.append(&*row);
         }
     }
 }

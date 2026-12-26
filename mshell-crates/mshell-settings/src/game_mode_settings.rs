@@ -6,6 +6,7 @@
 //! shape copied from `toast_settings.rs` (DESIGN.md §8b); the session +
 //! hooks section is `game_mode_extras.rs`.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GameModeStoreFields};
@@ -106,30 +107,10 @@ impl Component for GameModeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Game Mode active",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Engage now. Applies live and survives a shell restart.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Game Mode active" },
+                        #[template_child] desc { set_label: "Engage now. Applies live and survives a shell restart." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -153,22 +134,10 @@ impl Component for GameModeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/disable_animations",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Disable animations",
-                                set_hexpand: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Disable animations" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -181,22 +150,10 @@ impl Component for GameModeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/disable_blur",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Disable blur",
-                                set_hexpand: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Disable blur" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -209,22 +166,10 @@ impl Component for GameModeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/disable_shadows",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Disable shadows",
-                                set_hexpand: true,
-                            },
-                        },
+                        #[template_child] title { set_label: "Disable shadows" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -237,31 +182,11 @@ impl Component for GameModeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/inhibit_idle",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Keep awake",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hold the idle inhibitor — no dim, lock, or suspend.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Keep awake" },
+                        #[template_child] desc { set_label: "Hold the idle inhibitor — no dim, lock, or suspend." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -274,31 +199,11 @@ impl Component for GameModeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/enable_dnd",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Do Not Disturb",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Suppress notification pop-ups while active.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Do Not Disturb" },
+                        #[template_child] desc { set_label: "Suppress notification pop-ups while active." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -311,31 +216,11 @@ impl Component for GameModeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/game_mode/allow_tearing",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Allow screen tearing",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Lower latency for fullscreen games. Off by default.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Allow screen tearing" },
+                        #[template_child] desc { set_label: "Lower latency for fullscreen games. Off by default." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

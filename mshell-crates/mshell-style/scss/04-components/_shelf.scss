@@ -37,7 +37,7 @@
 }
 .shelf-menu-widget:drop(active) .shelf-drop-zone {
   border-color: var(--primary);
-  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
+  background-color: tone(primary, tint);
 }
 
 .shelf-row {
@@ -60,6 +60,6 @@
   border-radius: var(--button-radius);
 
   &:hover {
-    background-color: color-mix(in srgb, var(--on-surface) 6%, transparent);
+    background-color: tone(on-surface, tint);
   }
 }

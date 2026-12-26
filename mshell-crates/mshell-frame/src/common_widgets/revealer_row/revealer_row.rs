@@ -122,7 +122,7 @@ where
                 // and left a dead band at the bottom. Inside the revealer
                 // the margin collapses with the child, so a closed row is
                 // perfectly centred and an open one still gets its spacing.
-                set_transition_duration: 200,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                 set_transition_type: gtk::RevealerTransitionType::SlideDown,
                 #[watch]
                 set_reveal_child: model.revealed,

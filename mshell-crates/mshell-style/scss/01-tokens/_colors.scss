@@ -26,18 +26,22 @@
   --surface-tint-color: #BD93F9;
   --primary: #BD93F9;
   --on-primary: #282A36;
+  --primary-lift: #ffffff;
   --primary-container: #44475A;
   --on-primary-container: #caa8fa;
   --secondary: #FF79C6;
   --on-secondary: #282A36;
+  --secondary-lift: #ffffff;
   --secondary-container: #44475A;
   --on-secondary-container: #ff94d1;
   --tertiary: #8BE9FD;
   --on-tertiary: #282A36;
+  --tertiary-lift: #ffffff;
   --tertiary-container: #44475A;
   --on-tertiary-container: #8BE9FD;
   --error: #FF5555;
   --on-error: #282A36;
+  --error-lift: #ffffff;
   --error-container: #44475A;
   --on-error-container: #ff9b9b;
   --outline: #6272A4;
@@ -51,6 +55,9 @@
 
   // Neutral words on --secondary-container: segments, chips, badges.
   --text-on-tag: #b0b7c3;
+  // Words on an accent step (hover, pressed, selected); `wash()` puts them in.
+  --text-on-tone: #dcdfe4;
+  --text-muted-on-tone: #dcdfe4;
 
   // The same two on a raised card (@include raised, 02-functions).
   --text-muted-raised: #aab1be;

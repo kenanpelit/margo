@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // ── gtk::Calendar global base ────────────────────────────────
 //
 // Fallback rules for any `calendar` widget that is NOT nested
@@ -54,7 +55,7 @@ calendar > grid > label {
 // Hover — gentle primary tint (14 % opacity) so the cell lifts
 // without competing with the today / selected fills.
 calendar > grid > label:hover {
-  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  @include wash(hover);
 }
 
 // Days carrying ≥1 event. GTK4's `mark_day` sets GTK_STATE_FLAG_CHECKED

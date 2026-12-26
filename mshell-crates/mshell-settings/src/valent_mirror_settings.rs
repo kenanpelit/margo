@@ -25,7 +25,7 @@ pub(crate) fn build_valent_mirror_section() -> (gtk::Box, EffectScope) {
     section.append(&list);
 
     // ── Screen off ──
-    let off_row = row(
+    let off_row = crate::row::tagged(
         "setting:/valent/scrcpy_screen_off",
         "Turn the phone screen off",
         "Keep the phone's own display dark while its screen is mirrored (scrcpy --turn-screen-off).",
@@ -55,14 +55,13 @@ pub(crate) fn build_valent_mirror_section() -> (gtk::Box, EffectScope) {
     list.append(&off_row);
 
     // ── Extra arguments ──
-    let args_row = row(
+    let args_row = crate::row::tagged(
         "setting:/valent/scrcpy_args",
         "Extra scrcpy arguments",
         "Added to every mirror window, separated by spaces (no shell), e.g. --max-size=1280 --stay-awake. Press Enter to apply.",
     );
     let args = gtk::Entry::new();
     args.set_valign(gtk::Align::Center);
-    args.set_width_chars(24);
     args.set_placeholder_text(Some("--max-size=1280"));
     args.set_text(
         &config_manager()
@@ -117,30 +116,6 @@ fn save_args(text: &str) {
 /// spaces, no leading / trailing space (scrcpy splits on whitespace anyway).
 fn normalise_args(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// An Adwaita action row: title + subtitle on the left; the caller appends
-/// the control.
-fn row(tag: &str, title: &str, subtitle: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.set_widget_name(tag);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    s.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&s);
-    row.append(&text);
-    row
 }
 
 #[cfg(test)]

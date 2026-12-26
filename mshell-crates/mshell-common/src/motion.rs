@@ -1,4 +1,5 @@
-//! Shared motion timings for the shell frame's menu surfaces.
+//! Every duration the shell animates with from Rust (design-lint L21 keeps
+//! literal numbers out of the widgets).
 //!
 //! These are the Rust-side counterparts to the CSS `--motion-*` tokens in
 //! `mshell-frame/DESIGN.md` §1. GTK widgets (revealers, the custom
@@ -19,3 +20,35 @@
 /// so all menu reveals share one timing. Symmetric: reveal and unreveal
 /// run for the same duration.
 pub const MENU_REVEAL_MS: u32 = 220;
+
+/// Hover, a small swap inside a card. `--motion-fast`.
+pub const FAST_MS: u32 = 120;
+/// A selection, a row that opens, a tab. `--motion-medium`.
+pub const MEDIUM_MS: u32 = 200;
+/// A large surface that opens. `--motion-slow`.
+pub const SLOW_MS: u32 = 320;
+/// Another page of the Settings window: only enough to not flash. The pages
+/// are heavy, and a longer fade draws two of them.
+pub const PAGE_MS: u32 = 50;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rust_and_css_move_at_the_same_speed() {
+        let scss = include_str!("../../mshell-style/scss/01-tokens/_sizing.scss");
+        let token = |name: &str| {
+            let (_, rest) = scss.split_once(&format!("--{name}:")).unwrap();
+            rest.split("ms")
+                .next()
+                .unwrap()
+                .trim()
+                .parse::<u32>()
+                .unwrap()
+        };
+        assert_eq!(token("motion-fast"), FAST_MS);
+        assert_eq!(token("motion-medium"), MEDIUM_MS);
+        assert_eq!(token("motion-slow"), SLOW_MS);
+    }
+}

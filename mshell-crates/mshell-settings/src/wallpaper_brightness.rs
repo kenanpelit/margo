@@ -35,39 +35,24 @@ pub fn percent_of(value: f64) -> u32 {
 /// swaps the title + description for a leading icon so the row reads like
 /// the Control Center's volume / brightness rows.
 pub fn brightness_row(compact: bool) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, if compact { 8 } else { 12 });
-    row.add_css_class("wallpaper-brightness-row");
-    if compact {
+    let row = if compact {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         row.add_css_class("compact");
-    } else {
-        row.add_css_class("action-row");
-    }
-    row.set_widget_name("setting:/wallpaper/brightness_percent");
-
-    if compact {
         let icon = gtk::Image::from_icon_name("display-brightness-symbolic");
         icon.add_css_class("wallpaper-brightness-icon");
         icon.set_valign(gtk::Align::Center);
         icon.set_tooltip_text(Some("Wallpaper brightness"));
         row.append(&icon);
+        row
     } else {
-        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        text.set_valign(gtk::Align::Center);
-        text.set_hexpand(true);
-        let title = gtk::Label::new(Some("Brightness"));
-        title.add_css_class("label-medium-bold");
-        title.set_halign(gtk::Align::Start);
-        text.append(&title);
-        let desc = gtk::Label::new(Some(
+        crate::row::tagged(
+            "",
+            "Brightness",
             "Dim (or brighten) the wallpaper; kept across wallpaper changes. The image files are not changed.",
-        ));
-        desc.add_css_class("label-small");
-        desc.set_halign(gtk::Align::Start);
-        desc.set_xalign(0.0);
-        desc.set_wrap(true);
-        text.append(&desc);
-        row.append(&text);
-    }
+        )
+    };
+    row.add_css_class("wallpaper-brightness-row");
+    row.set_widget_name("setting:/wallpaper/brightness_percent");
 
     let current = config_manager()
         .config()
@@ -81,9 +66,6 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
     scale.set_value(f64::from(current));
     scale.set_draw_value(false);
     scale.set_hexpand(compact);
-    if !compact {
-        scale.set_width_request(200);
-    }
     scale.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&scale, "Wallpaper brightness");
     let value = gtk::Label::new(Some(&format_percent(current)));

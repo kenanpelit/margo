@@ -408,7 +408,6 @@ impl Component for InputSettingsModel {
                         #[name = "layout_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("us"),
                             set_text: &model.xkb_layout,
                             connect_activate[sender] => move |e| {
@@ -426,7 +425,6 @@ impl Component for InputSettingsModel {
                         #[name = "variant_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("(none)"),
                             set_text: &model.xkb_variant,
                             connect_activate[sender] => move |e| {
@@ -444,7 +442,6 @@ impl Component for InputSettingsModel {
                         #[name = "options_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("ctrl:nocaps"),
                             set_text: &model.xkb_options,
                             connect_activate[sender] => move |e| {
@@ -643,7 +640,6 @@ impl Component for InputSettingsModel {
                         #[name = "click_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.click_model),
                             #[block_signal(click_handler)]
                             set_selected: model.click_method,
@@ -660,7 +656,6 @@ impl Component for InputSettingsModel {
                         #[name = "scroll_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.scroll_model),
                             #[block_signal(scroll_handler)]
                             set_selected: model.scroll_method,
@@ -695,7 +690,6 @@ impl Component for InputSettingsModel {
                         #[name = "sendevents_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.sendevents_model),
                             #[block_signal(sendevents_handler)]
                             set_selected: model.send_events,
@@ -740,7 +734,6 @@ impl Component for InputSettingsModel {
                         #[name = "accel_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.accel_model),
                             #[block_signal(accel_handler)]
                             set_selected: model.accel_profile,
@@ -839,7 +832,6 @@ impl Component for InputSettingsModel {
                         #[name = "motion_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.motion_model),
                             #[block_signal(motion_handler)]
                             set_selected: model.b_motion,
@@ -856,7 +848,6 @@ impl Component for InputSettingsModel {
                         #[name = "fingers_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_model: Some(&model.fingers_model),
                             #[block_signal(fingers_handler)]
                             set_selected: model.b_fingers,
@@ -873,7 +864,6 @@ impl Component for InputSettingsModel {
                         #[name = "action_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("focusstack"),
                             connect_changed[sender] => move |e| {
                                 sender.input(InputSettingsInput::SetBAction(e.text().to_string()));
@@ -888,7 +878,6 @@ impl Component for InputSettingsModel {
                         #[name = "arg_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_placeholder_text: Some("(optional)"),
                             connect_changed[sender] => move |e| {
                                 sender.input(InputSettingsInput::SetBArg(e.text().to_string()));
@@ -903,7 +892,6 @@ impl Component for InputSettingsModel {
                         #[name = "modifiers_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
                             set_text: "none",
                             connect_changed[sender] => move |e| {
                                 sender.input(InputSettingsInput::SetBModifiers(e.text().to_string()));

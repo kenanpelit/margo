@@ -9,6 +9,7 @@
 //! `taglayout = <tag>, <name>` override lines, and a `taglayout_force` flag.
 //! mshell ensures `config.conf` `source`s the file and asks margo to reload.
 
+use crate::row::Row;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -367,27 +368,10 @@ impl Component for TagLayoutSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Default layout",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Used by every tag without an override below.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Default layout" },
+                        #[template_child] desc { set_label: "Used by every tag without an override below." },
                         #[name = "default_dd_slot"]
                         gtk::Box {
                             set_valign: gtk::Align::Center,
@@ -423,27 +407,10 @@ impl Component for TagLayoutSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Force on startup",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Re-apply these layouts on every start, overriding live changes.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Force on startup" },
+                        #[template_child] desc { set_label: "Re-apply these layouts on every start, overriding live changes." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

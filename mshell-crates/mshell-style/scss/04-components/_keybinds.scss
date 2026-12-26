@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Keybinds — bar pill + searchable cheatsheet panel. Shortcuts are
 // parsed live from margo's config.conf. DESIGN.md: §3 bar pill on the
 // shared surface (icon-only, no active tint — it's a launcher, not a
@@ -98,8 +99,8 @@
 .keybinds-conflict-banner {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
-  background-color: unquote("color-mix(in srgb, var(--warning) 20%, var(--surface-container-high))");
-  border: 1px solid unquote("color-mix(in srgb, var(--warning) 45%, transparent)");
+  background-color: tone(warning, press, surface-container-high);
+  border: 1px solid tone(warning, line);
 
   image {
     color: var(--warning);

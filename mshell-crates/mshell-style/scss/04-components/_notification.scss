@@ -43,7 +43,7 @@
 
   trough {
     min-height: 3px;
-    background-color: unquote("color-mix(in srgb, var(--on-surface) 10%, transparent)");
+    background-color: tone(on-surface, tint);
     border: none;
     border-radius: var(--radius-full);
   }
@@ -274,7 +274,7 @@
 
   trough {
     min-height: var(--space-1);
-    background-color: unquote("color-mix(in srgb, var(--on-surface) 10%, transparent)");
+    background-color: tone(on-surface, tint);
     border: none;
     border-radius: var(--radius-pill);
   }

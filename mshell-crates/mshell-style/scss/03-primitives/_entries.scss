@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 .ok-entry {
   all: unset;
   padding: var(--space-1) var(--space-2);
@@ -19,8 +20,7 @@
 
 // The field. Every entry is one, class or not; what sits in a search capsule
 // of its own takes .ok-entry instead.
-entry,
-.ok-entry-with-border {
+entry {
   all: unset;
   padding: var(--space-1) var(--space-2);
   // The token is the whole height, padding included.
@@ -41,7 +41,7 @@ entry,
 
   &:disabled,
   &:disabled image {
-    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    color: var(--disabled-fg);
   }
 
   // A gtk::Entry names its icons .left / .right, a gtk::SearchEntry only

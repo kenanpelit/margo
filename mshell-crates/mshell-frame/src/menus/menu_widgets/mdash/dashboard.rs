@@ -45,9 +45,6 @@ use std::time::Duration;
 use wayle_media::core::player::Player;
 use wayle_media::types::PlaybackState;
 
-/// The tab switch: crossfade + height interpolation (`--motion-medium`).
-const TAB_TRANSITION_MS: u32 = 200;
-
 pub(crate) struct DashboardInit {
     pub(crate) config: DashboardConfig,
     /// `false` only in render fixtures: no service is touched.
@@ -590,7 +587,8 @@ impl Component for DashboardModel {
         stack.set_vhomogeneous(false);
         stack.set_interpolate_size(true);
         stack.set_transition_type(gtk::StackTransitionType::Crossfade);
-        stack.set_transition_duration(TAB_TRANSITION_MS);
+        // Crossfade + height interpolation.
+        stack.set_transition_duration(mshell_common::motion::MEDIUM_MS);
 
         let open = {
             let s = sender.clone();

@@ -45,26 +45,8 @@ pub(crate) enum MargoTagsSettingsInput {
 
 /// One boxed-list row: title, description and a trailing control.
 fn row(name: &str, title: &str, desc: &str, control: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
+    let row = crate::row::with(title, desc, control);
     row.set_widget_name(name);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let d = gtk::Label::new(Some(desc));
-    d.add_css_class("label-small");
-    d.set_halign(gtk::Align::Start);
-    d.set_xalign(0.0);
-    d.set_wrap(true);
-    d.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&d);
-    row.append(&text);
-    control.set_valign(gtk::Align::Center);
-    row.append(control);
     row
 }
 
@@ -145,6 +127,7 @@ impl SimpleComponent for MargoTagsSettingsModel {
             let entry = gtk::Entry::new();
             entry.set_text(field(&mut current));
             entry.set_placeholder_text(Some("number"));
+            entry.add_css_class("short");
             entry.set_max_width_chars(8);
             let s = sender.clone();
             entry.connect_changed(move |e| {

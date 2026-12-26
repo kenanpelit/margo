@@ -25,6 +25,7 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, RecentManagerExt, Wi
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::time::Duration;
 
+use crate::row::Row;
 use crate::sys;
 
 const CAMERA_POLL_INTERVAL: Duration = Duration::from_secs(3);
@@ -179,34 +180,12 @@ impl Component for PrivacySettingsModel {
                     #[watch]
                     set_visible: model.location_installed,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         #[watch]
                         set_visible: model.location_installed,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Controls the system geoclue location provider.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Controls the system geoclue location provider." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -234,64 +213,26 @@ impl Component for PrivacySettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                     // Microphone row
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-
-                        gtk::Image {
-                            set_icon_name: Some("microphone-sensitivity-high-symbolic"),
-                            set_valign: gtk::Align::Center,
-                        },
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Microphone",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                #[watch]
-                                set_label: &mic_status_label(&model.mic_apps),
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] icon { set_icon_name: Some("microphone-sensitivity-high-symbolic") },
+                        #[template_child] title { set_label: "Microphone" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: &mic_status_label(&model.mic_apps),
                         },
                     },
 
                     // Camera row
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-
-                        gtk::Image {
-                            set_icon_name: Some("camera-video-symbolic"),
-                            set_valign: gtk::Align::Center,
-                        },
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_label: "Camera",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                #[watch]
-                                set_label: if model.camera_in_use { "In use" } else { "Not in use" },
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] icon { set_icon_name: Some("camera-video-symbolic") },
+                        #[template_child] title { set_label: "Camera" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: if model.camera_in_use { "In use" } else { "Not in use" },
                         },
                     },
                 },
@@ -307,31 +248,14 @@ impl Component for PrivacySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Automatic lock",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                #[watch]
-                                set_label: &lock_summary(model.lock_enabled, model.lock_timeout),
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Automatic lock" },
+                        #[template_child]
+                        desc {
+                            #[watch]
+                            set_label: &lock_summary(model.lock_enabled, model.lock_timeout),
                         },
-
                         gtk::Button {
                             add_css_class: "ok-button-surface",
                             set_label: "Open Lock settings",
@@ -356,24 +280,10 @@ impl Component for PrivacySettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/privacy/remember_recent",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Remember recently-used files",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Remember recently-used files" },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -386,30 +296,13 @@ impl Component for PrivacySettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Clear the list",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Applies at once. Apps that ignore the setting above may still add entries.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Clear the list" },
+                        #[template_child]
+                        desc {
+                            set_label: "Applies at once. Apps that ignore the setting above may still add entries.",
                         },
-
                         gtk::Button {
                             add_css_class: "ok-button-error",
                             set_label: "Clear History",
@@ -756,35 +649,16 @@ fn rebuild_perms_box(
 
     for entry in perms {
         // Row: horizontal box with text labels on the left, Revoke button on the right.
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("action-row");
-
-        // Text column
-        let text_col = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        text_col.set_hexpand(true);
-        text_col.set_valign(gtk::Align::Center);
-
         // The portal has no name for a program that isn't a Flatpak.
-        let app_label = gtk::Label::new(Some(if entry.app.is_empty() {
+        let app = if entry.app.is_empty() {
             "Apps outside Flatpak"
         } else {
             &entry.app
-        }));
-        app_label.add_css_class("label-medium-bold");
-        app_label.set_halign(gtk::Align::Start);
-
-        let detail_label = gtk::Label::new(Some(&format!(
-            "{} · {} · {}",
-            entry.table, entry.object, entry.perms
-        )));
-        detail_label.add_css_class("label-small");
-        detail_label.set_halign(gtk::Align::Start);
-        detail_label.set_xalign(0.0);
-        detail_label.set_wrap(true);
-
-        text_col.append(&app_label);
-        text_col.append(&detail_label);
-        row.append(&text_col);
+        };
+        let row = crate::row::row(
+            app,
+            &format!("{} · {} · {}", entry.table, entry.object, entry.perms),
+        );
 
         // Revoke button
         let revoke_btn = gtk::Button::with_label("Revoke");
@@ -804,7 +678,7 @@ fn rebuild_perms_box(
         });
 
         row.append(&revoke_btn);
-        perms_box.append(&row);
+        perms_box.append(&*row);
     }
 }
 

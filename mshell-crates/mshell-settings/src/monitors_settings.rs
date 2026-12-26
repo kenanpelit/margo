@@ -305,34 +305,13 @@ fn control_row(title: &str, desc: &str, control: &impl IsA<gtk::Widget>) -> gtk:
     let row = gtk::ListBoxRow::new();
     row.set_selectable(false);
     row.set_activatable(false);
-    let hbox = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    hbox.add_css_class("action-row");
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    text.append(&t);
-    if !desc.is_empty() {
-        let d = gtk::Label::new(Some(desc));
-        d.add_css_class("label-small");
-        d.set_halign(gtk::Align::Start);
-        d.set_xalign(0.0);
-        d.set_wrap(true);
-        d.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-        text.append(&d);
-    }
-    hbox.append(&text);
-    control.set_valign(gtk::Align::Center);
-    hbox.append(control);
-    row.set_child(Some(&hbox));
+    row.set_child(Some(&crate::row::with(title, desc, control)));
     row
 }
 
 fn dropdown(items: &[String], selected: usize) -> gtk::DropDown {
     let strs: Vec<&str> = items.iter().map(String::as_str).collect();
     let dd = gtk::DropDown::from_strings(&strs);
-    dd.set_width_request(220);
     dd.set_selected(selected.min(items.len().saturating_sub(1)) as u32);
     dd
 }

@@ -23,6 +23,7 @@ use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
 use crate::margo_tags_settings::MargoTagsSettingsModel;
+use crate::row::Row;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BarPillKind {
@@ -199,30 +200,13 @@ impl Component for BarPillSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
                     set_visible: model.kind == BarPillKind::MargoTags,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/bars/widgets/margo_tags/window_icons",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Window icons",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show the active tag's windows as app icons after the tags. Click an icon to focus that window.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Window icons" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show the active tag's windows as app icons after the tags. Click an icon to focus that window.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,

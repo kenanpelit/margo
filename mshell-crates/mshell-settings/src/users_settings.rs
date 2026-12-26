@@ -12,6 +12,7 @@
 //! login (mlogind has no autologin setting) and fingerprint enrolment (no
 //! fprintd on this build).
 
+use crate::row::{self, Row};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -133,18 +134,23 @@ impl Component for UsersSettingsModel {
                     set_margin_top: 8,
                 },
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
-                    #[local_ref]
-                    add_entry_widget -> gtk::Entry {
-                        set_hexpand: true,
-                        set_placeholder_text: Some("username (lowercase, no spaces)"),
-                    },
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Create",
-                        connect_clicked[sender] => move |_| {
-                            sender.input(UsersSettingsInput::AddUser);
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "User name" },
+                        #[template_child] desc { set_label: "Lowercase letters, digits, - and _." },
+                        #[local_ref]
+                        add_entry_widget -> gtk::Entry {
+                            set_valign: gtk::Align::Center,
+                        },
+                        gtk::Button {
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "ok-button-surface",
+                            set_label: "Create",
+                            connect_clicked[sender] => move |_| {
+                                sender.input(UsersSettingsInput::AddUser);
+                            },
                         },
                     },
                 },
@@ -404,182 +410,132 @@ fn rebuild(list: &gtk::Box, sender: &ComponentSender<UsersSettingsModel>) {
     }
 }
 
+/// One account, one card: who it is, then its settings. Your own is open, the
+/// others open with the arrow.
 fn user_card(u: &UserInfo, sender: &ComponentSender<UsersSettingsModel>) -> gtk::Box {
-    let card = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    card.add_css_class("ok-button-surface");
-    card.add_css_class("ok-button-cell");
-
-    // ── Header row (avatar + name + "You" chip) ──
-    let expander = gtk::Expander::new(None);
-    expander.set_expanded(u.is_current);
-
-    let header = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    let avatar = match u.avatar.as_deref().filter(|p| p.exists()) {
-        Some(path) => gtk::Image::from_file(path),
-        None => gtk::Image::from_icon_name("avatar-default-symbolic"),
-    };
-    avatar.set_pixel_size(40);
-    avatar.set_valign(gtk::Align::Center);
-    header.append(&avatar);
-
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_hexpand(true);
-    text.set_valign(gtk::Align::Center);
-    let title = if u.full_name.is_empty() || u.full_name == u.name {
+    let card = row::card();
+    let name = if u.full_name.is_empty() || u.full_name == u.name {
         u.name.clone()
     } else {
         format!("{} ({})", u.full_name, u.name)
     };
-    let name = gtk::Label::new(Some(&title));
-    name.add_css_class("label-medium-bold");
-    name.set_halign(gtk::Align::Start);
-    name.set_xalign(0.0);
-    text.append(&name);
-    let role = gtk::Label::new(Some(if u.admin {
-        "Administrator"
-    } else {
-        "Standard user"
-    }));
-    role.add_css_class("label-small");
-    role.set_halign(gtk::Align::Start);
-    role.set_xalign(0.0);
-    text.append(&role);
-    header.append(&text);
-    if u.is_current {
-        let chip = gtk::Label::new(Some("You"));
-        chip.add_css_class("label-small-bold");
-        chip.set_valign(gtk::Align::Center);
-        header.append(&chip);
+    let role = match (u.admin, u.is_current) {
+        (true, true) => "Administrator · you",
+        (true, false) => "Administrator",
+        (false, true) => "Standard user · you",
+        (false, false) => "Standard user",
+    };
+    let header = row::item("avatar-default-symbolic", &name, role);
+    if let Some(path) = u.avatar.as_deref().filter(|p| p.exists()) {
+        header.icon.set_from_file(Some(path));
+        header.icon.set_visible(true);
     }
-    expander.set_label_widget(Some(&header));
-    card.append(&expander);
+    header.icon.set_pixel_size(40);
 
-    // ── Detail controls (inside the expander) ──
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 12);
-    body.set_margin_top(12);
-    body.set_margin_start(4);
-    body.set_margin_end(4);
+    let picture = action_button("Change picture…", {
+        let (s, user, is_current) = (sender.clone(), u.name.clone(), u.is_current);
+        move || s.input(UsersSettingsInput::PickAvatar(user.clone(), is_current))
+    });
+    header.append(&picture);
 
-    // Change picture
-    {
-        let btn = gtk::Button::with_label("Change picture…");
-        btn.add_css_class("ok-button-surface");
-        btn.set_halign(gtk::Align::Start);
-        let s = sender.clone();
-        let user = u.name.clone();
-        let is_current = u.is_current;
-        btn.connect_clicked(move |_| {
-            s.input(UsersSettingsInput::PickAvatar(user.clone(), is_current));
-        });
-        body.append(&btn);
+    let more = gtk::ToggleButton::new();
+    more.set_icon_name("pan-down-symbolic");
+    more.add_css_class("ok-icon-button");
+    more.set_valign(gtk::Align::Center);
+    more.set_active(u.is_current);
+    mshell_common::a11y::name(&more, &format!("Settings of {}", u.name));
+    header.append(&more);
+    card.append(header.as_ref());
+
+    for setting in user_rows(u, sender) {
+        more.bind_property("active", &setting, "visible")
+            .sync_create()
+            .build();
+        card.append(&setting);
     }
-
-    // Full name
-    {
-        let row = labeled_row("Full name");
-        let entry = gtk::Entry::new();
-        entry.set_text(&u.full_name);
-        entry.set_hexpand(true);
-        let save = gtk::Button::with_label("Save");
-        save.add_css_class("ok-button-surface");
-        let s = sender.clone();
-        let user = u.name.clone();
-        let entry_c = entry.clone();
-        save.connect_clicked(move |_| {
-            s.input(UsersSettingsInput::SaveFullName(
-                user.clone(),
-                entry_c.text().trim().to_string(),
-            ));
-        });
-        row.append(&entry);
-        row.append(&save);
-        body.append(&row);
-    }
-
-    // Account type (Administrator switch)
-    {
-        let row = labeled_row("Administrator");
-        let sw = gtk::Switch::new();
-        sw.set_valign(gtk::Align::Center);
-        sw.set_halign(gtk::Align::End);
-        sw.set_hexpand(true);
-        sw.set_active(u.admin); // set before connecting → no spurious signal
-        let s = sender.clone();
-        let user = u.name.clone();
-        sw.connect_state_set(move |_, state| {
-            s.input(UsersSettingsInput::SetAdmin(user.clone(), state));
-            glib::Propagation::Proceed
-        });
-        row.append(&sw);
-        body.append(&row);
-    }
-
-    // Change password
-    {
-        let new = gtk::PasswordEntry::new();
-        new.set_show_peek_icon(true);
-        new.set_hexpand(true);
-        let confirm = gtk::PasswordEntry::new();
-        confirm.set_show_peek_icon(true);
-        confirm.set_hexpand(true);
-        let set = gtk::Button::with_label("Set password");
-        set.add_css_class("ok-button-surface");
-        let s = sender.clone();
-        let user = u.name.clone();
-        let new_c = new.clone();
-        let confirm_c = confirm.clone();
-        set.connect_clicked(move |_| {
-            s.input(UsersSettingsInput::ChangePassword(
-                user.clone(),
-                new_c.text().to_string(),
-                confirm_c.text().to_string(),
-            ));
-            new_c.set_text("");
-            confirm_c.set_text("");
-        });
-
-        let new_row = labeled_row("New password");
-        new_row.append(&new);
-        body.append(&new_row);
-
-        let confirm_row = labeled_row("Confirm");
-        confirm_row.append(&confirm);
-        confirm_row.append(&set);
-        body.append(&confirm_row);
-    }
-
-    // Remove user (two-click confirm; never for the current user)
-    if !u.is_current {
-        let btn = gtk::Button::with_label("Remove user…");
-        btn.add_css_class("ok-button-error");
-        btn.set_halign(gtk::Align::Start);
-        let s = sender.clone();
-        let user = u.name.clone();
-        let armed = std::rc::Rc::new(std::cell::Cell::new(false));
-        btn.connect_clicked(move |b| {
-            if armed.get() {
-                s.input(UsersSettingsInput::RemoveUser(user.clone()));
-            } else {
-                armed.set(true);
-                b.set_label("Click again to remove");
-            }
-        });
-        body.append(&btn);
-    }
-
-    expander.set_child(Some(&body));
     card
 }
 
-/// A `[label][…]` horizontal row with a fixed-width caption.
-fn labeled_row(caption: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    let label = gtk::Label::new(Some(caption));
-    label.add_css_class("label-small");
-    label.set_width_chars(12);
-    label.set_xalign(0.0);
-    row.append(&label);
-    row
+fn user_rows(u: &UserInfo, sender: &ComponentSender<UsersSettingsModel>) -> Vec<gtk::Box> {
+    let mut rows = Vec::new();
+
+    let entry = gtk::Entry::new();
+    entry.set_text(&u.full_name);
+    entry.set_valign(gtk::Align::Center);
+    let full_name = row::with("Full name", "Shown on the login and lock screens.", &entry);
+    full_name.append(&action_button("Save", {
+        let (s, user) = (sender.clone(), u.name.clone());
+        move || {
+            s.input(UsersSettingsInput::SaveFullName(
+                user.clone(),
+                entry.text().trim().to_string(),
+            ));
+        }
+    }));
+    rows.push(full_name);
+
+    let admin = gtk::Switch::new();
+    admin.set_active(u.admin); // set before connecting → no spurious signal
+    admin.connect_state_set({
+        let (s, user) = (sender.clone(), u.name.clone());
+        move |_, state| {
+            s.input(UsersSettingsInput::SetAdmin(user.clone(), state));
+            glib::Propagation::Proceed
+        }
+    });
+    rows.push(row::with(
+        "Administrator",
+        "May change the system with their own password.",
+        &admin,
+    ));
+
+    let [new, confirm] = [(); 2].map(|()| {
+        let entry = gtk::PasswordEntry::new();
+        entry.set_show_peek_icon(true);
+        entry
+    });
+    rows.push(row::with("New password", "", &new));
+    let repeat = row::with("Repeat the password", "", &confirm);
+    repeat.append(&action_button("Set password", {
+        let (s, user) = (sender.clone(), u.name.clone());
+        move || {
+            s.input(UsersSettingsInput::ChangePassword(
+                user.clone(),
+                new.text().to_string(),
+                confirm.text().to_string(),
+            ));
+            new.set_text("");
+            confirm.set_text("");
+        }
+    }));
+    rows.push(repeat);
+
+    // Two clicks, and never for the current user.
+    if !u.is_current {
+        let remove = gtk::Button::with_label("Remove user…");
+        remove.add_css_class("ok-button-error");
+        remove.connect_clicked({
+            let (s, user) = (sender.clone(), u.name.clone());
+            let armed = std::cell::Cell::new(false);
+            move |button| {
+                if armed.replace(true) {
+                    s.input(UsersSettingsInput::RemoveUser(user.clone()));
+                } else {
+                    button.set_label("Click again to remove");
+                }
+            }
+        });
+        rows.push(row::with("Remove this account", "", &remove));
+    }
+    rows
+}
+
+fn action_button(label: &str, run: impl Fn() + 'static) -> gtk::Button {
+    let button = gtk::Button::with_label(label);
+    button.add_css_class("ok-button-surface");
+    button.set_valign(gtk::Align::Center);
+    button.connect_clicked(move |_| run());
+    button
 }
 
 // ── System reads ─────────────────────────────────────────────────────────────

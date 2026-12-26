@@ -1,11 +1,65 @@
+// ── Tones ───────────────────────────────────────────────────────────
+//
+// `tone(role, step)` is a tint of the role over whatever lies below;
+// `tone(role, step, surface)` is the same tint as an opaque colour on that
+// surface. The steps and what each one is for: 01-tokens/_tones.scss.
+//
+//   background-color: tone(primary, hover);
+//   background-color: tone(error, press, surface-container-high);
+//
+// Two more steps read a setting of the user: `bar-hover` (Settings → Bar) and
+// `window` (surface opacity, Settings → Window Style).
+$tone-steps: (
+  tint: --tone-tint,
+  hover: --tone-hover,
+  press: --tone-press,
+  selected: --tone-selected,
+  line: --tone-line,
+  strong: --tone-strong,
+  veil: --tone-veil,
+  bar-hover: --bar-hover-strength,
+  window: --surface-opacity,
+);
+
+// A role with or without its leading dashes, or a ready colour value.
+@function tone-colour($role) {
+  $name: "#{$role}";
+  @if $name == "transparent" or str-index($name, "(") {
+    @return $name;
+  }
+  @if str-slice($name, 1, 2) == "--" {
+    @return "var(#{$name})";
+  }
+  @return "var(--#{$name})";
+}
+
+@function tone($role, $step, $base: transparent) {
+  @if not map-has-key($tone-steps, $step) {
+    @error "tone(): no step `#{$step}`; the steps are #{map-keys($tone-steps)}";
+  }
+  @return unquote(
+    "color-mix(in srgb, #{tone-colour($role)} var(#{map-get($tone-steps, $step)}), #{tone-colour($base)})"
+  );
+}
+
+// The accent step of a row or a button, with the text that reads on it: the
+// everyday text colours fall to 3:1 on a selected row of some palettes. What
+// lies inside takes them through the usual names, so nothing else changes.
+@mixin wash($step, $base: transparent) {
+  background-color: tone(primary, $step, $base);
+  --on-surface: var(--text-on-tone);
+  --on-surface-variant: var(--text-muted-on-tone);
+  --text-muted: var(--text-muted-on-tone);
+}
+
 // ── Interaction state-layer (the one canonical hover / press wash) ──
 //
 // DESIGN.md §1 Motion + §7 state-on-interactive: EVERY hoverable
 // surface in the shell — bar pills, menu rows, action buttons,
 // device rows, workspace tags — shares one interaction identity:
 // a Material-3 "state layer" of --primary tinted into the element's
-// resting background, fading in over --motion-fast. 14% on hover,
-// 22% on press.
+// resting background, fading in over --motion-fast: the `hover` step,
+// then `press`.
 //
 // Pass the element's resting background as $base so the wash
 // composites over it (solid tiles stay opaque). Leave it
@@ -17,10 +71,10 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, #{$base})");
+    @include wash(hover, $base);
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, #{$base})");
+    @include wash(press, $base);
   }
 }
 
@@ -31,7 +85,10 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--on-primary) 10%, var(--primary))");
+    background-color: tone(primary-lift, tint, primary);
+  }
+  &:active {
+    background-color: tone(primary-lift, hover, primary);
   }
 }
 
@@ -49,8 +106,8 @@
 // surface whose accent fill is already spent on its main choice (§13.2: one
 // accent region). A tint and a hairline instead of the fill.
 @mixin choice-selected {
-  background-color: unquote("color-mix(in srgb, var(--primary) 20%, var(--surface-container))");
-  box-shadow: inset 0 0 0 1px unquote("color-mix(in srgb, var(--primary) 65%, transparent)");
+  @include wash(press, surface-container);
+  box-shadow: inset 0 0 0 1px tone(primary, strong);
   color: var(--on-surface);
   --focus-ring: var(--primary);
   --focus-offset: -2px;
@@ -60,6 +117,6 @@
     color: var(--on-surface);
   }
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 28%, var(--surface-container))");
+    @include wash(selected, surface-container);
   }
 }

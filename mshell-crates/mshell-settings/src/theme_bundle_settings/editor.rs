@@ -44,43 +44,6 @@ impl Draft {
 
 type Sender = ComponentSender<ThemeBundleSettingsModel>;
 
-/// A boxed-list row: bold title + small description on the left, `control`
-/// on the right (the `Row` template, built in code).
-fn row(title: &str, desc: &str, control: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let row = gtk::Box::builder()
-        .css_classes(["action-row"])
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(20)
-        .build();
-    let text = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .hexpand(true)
-        .valign(gtk::Align::Center)
-        .build();
-    text.append(
-        &gtk::Label::builder()
-            .css_classes(["label-medium-bold"])
-            .label(title)
-            .halign(gtk::Align::Start)
-            .build(),
-    );
-    if !desc.is_empty() {
-        text.append(
-            &gtk::Label::builder()
-                .css_classes(["label-small"])
-                .label(desc)
-                .halign(gtk::Align::Start)
-                .xalign(0.0)
-                .wrap(true)
-                .build(),
-        );
-    }
-    row.append(&text);
-    control.set_valign(gtk::Align::Center);
-    row.append(control);
-    row
-}
-
 fn dropdown(
     labels: &[&str],
     selected: usize,
@@ -133,12 +96,12 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
         .css_classes(["boxed-list"])
         .orientation(gtk::Orientation::Vertical)
         .build();
-    let name = gtk::Entry::builder().text(&b.name).width_chars(24).build();
+    let name = gtk::Entry::builder().text(&b.name).build();
     {
         let sender = sender.clone();
         name.connect_changed(move |e| sender.input(Input::DraftName(e.text().to_string())));
     }
-    look.append(&row(
+    look.append(&crate::row::with(
         "Title",
         "Shown on the card; unique among bundles.",
         &name,
@@ -148,7 +111,7 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
         .iter()
         .position(|t| *t == b.theme)
         .unwrap_or(0);
-    look.append(&row(
+    look.append(&crate::row::with(
         "Colour scheme",
         "A built-in palette, or Wallpaper to generate one from the bundle's wallpaper.",
         &dropdown(&themes, theme_idx, Input::DraftTheme, sender),
@@ -158,7 +121,7 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
         .iter()
         .position(|t| *t == b.scheme_type)
         .unwrap_or(0);
-    look.append(&row(
+    look.append(&crate::row::with(
         "Generator scheme",
         "How the Wallpaper scheme builds its palette.",
         &dropdown(&schemes, scheme_idx, Input::DraftScheme, sender),
@@ -168,7 +131,7 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
         .iter()
         .position(|m| *m == b.mode)
         .unwrap_or(0);
-    look.append(&row(
+    look.append(&crate::row::with(
         "Light or dark",
         "Polarity of the Wallpaper scheme.",
         &dropdown(&modes, mode_idx, Input::DraftMode, sender),
@@ -188,22 +151,12 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
         .orientation(gtk::Orientation::Vertical)
         .build();
     if b.wallpapers.is_empty() {
-        let empty = gtk::Box::builder().css_classes(["action-row"]).build();
-        empty.append(
-            &gtk::Label::builder()
-                .css_classes(["label-small"])
-                .label("No wallpapers: applying keeps the current one.")
-                .halign(gtk::Align::Start)
-                .build(),
-        );
-        walls.append(&empty);
+        walls.append(&crate::row::empty(
+            "No wallpapers: applying keeps the current one.",
+        ));
     }
     for (i, path) in b.wallpapers.iter().enumerate() {
-        let r = gtk::Box::builder()
-            .css_classes(["action-row"])
-            .orientation(gtk::Orientation::Horizontal)
-            .spacing(16)
-            .build();
+        let r = crate::row::bare();
         r.append(&thumbnail_picture(Some(PathBuf::from(path)), 64, 36));
         let label = gtk::Label::builder()
             .css_classes(["label-small"])

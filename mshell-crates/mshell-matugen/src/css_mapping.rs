@@ -1,4 +1,4 @@
-use crate::contrast::{muted, readable};
+use crate::contrast::{TEXT_TONES, lift, muted, readable, tint};
 use crate::json_struct::MatugenTheme;
 
 /// Emit the colour roles `mlogind` (margo's TUI login manager) reads as
@@ -95,6 +95,18 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     // Neutral words on the calm tonal fill: a palette's own secondary can be a
     // second accent (pink on the Margo theme).
     let text_on_tag = on!(c.on_surface, c.secondary_container);
+    // Rows under the pointer and chosen rows: the accent steps of `tone()` over
+    // every card tier. The usual text colour may not read there.
+    let tones: Vec<String> = cards
+        .iter()
+        .chain(&raised)
+        .flat_map(|card| TEXT_TONES.map(|step| tint(col!(c.primary), card, step)))
+        .collect();
+    let tones: Vec<&str> = tones.iter().map(String::as_str).collect();
+    let text_on_tone = readable(col!(c.on_surface), &tones);
+    let text_muted_on_tone = readable(&text_muted_raised, &tones);
+    let [primary_lift, secondary_lift, tertiary_lift, error_lift] =
+        [&on_primary, &on_secondary, &on_tertiary, &on_error].map(|text| lift(text));
     let warning = readable(WARNING, &cards);
     let success = readable(SUCCESS, &cards);
 
@@ -115,18 +127,22 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     --surface-tint-color: {surface_tint};
     --primary: {primary};
     --on-primary: {on_primary};
+    --primary-lift: {primary_lift};
     --primary-container: {primary_container};
     --on-primary-container: {on_primary_container};
     --secondary: {secondary};
     --on-secondary: {on_secondary};
+    --secondary-lift: {secondary_lift};
     --secondary-container: {secondary_container};
     --on-secondary-container: {on_secondary_container};
     --tertiary: {tertiary};
     --on-tertiary: {on_tertiary};
+    --tertiary-lift: {tertiary_lift};
     --tertiary-container: {tertiary_container};
     --on-tertiary-container: {on_tertiary_container};
     --error: {error};
     --on-error: {on_error};
+    --error-lift: {error_lift};
     --error-container: {error_container};
     --on-error-container: {on_error_container};
     --outline: {outline};
@@ -134,6 +150,8 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     --text-muted: {text_muted};
     --error-text: {error_text};
     --text-on-tag: {text_on_tag};
+    --text-on-tone: {text_on_tone};
+    --text-muted-on-tone: {text_muted_on_tone};
     --text-muted-raised: {text_muted_raised};
     --error-text-raised: {error_text_raised};
     --warning: {warning};

@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // SSH Sessions — bar pill + searchable host panel. Hosts are parsed
 // from ~/.ssh/config; active `ssh` clients are detected via pgrep.
 // DESIGN.md: §3 active = primary tint; §1 chips/labels; §5 menu rows.
@@ -53,7 +54,7 @@
 
   // The currently-connected host: soft primary wash + accent name.
   &.active {
-    background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+    @include wash(hover);
 
     .ssh-host-name {
       color: var(--primary);

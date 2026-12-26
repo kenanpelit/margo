@@ -114,7 +114,8 @@ impl Component for TranslateSettingsModel {
                         #[template_child] desc { set_label: "Language code to translate into (e.g. tr, en, es, de)." },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 100,
+                            add_css_class: "short",
+                            set_width_chars: 8,
                             set_placeholder_text: Some("tr"),
                             #[watch]
                             set_text: &model.settings.target_lang,
@@ -130,7 +131,8 @@ impl Component for TranslateSettingsModel {
                         #[template_child] desc { set_label: "If the selected text is already in the target language, translate to this instead. Blank disables the flip." },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 100,
+                            add_css_class: "short",
+                            set_width_chars: 8,
                             set_placeholder_text: Some("en"),
                             #[watch]
                             set_text: &model.settings.secondary_lang,
@@ -146,7 +148,8 @@ impl Component for TranslateSettingsModel {
                         #[template_child] desc { set_label: "Force a source language instead of auto-detecting. Leave blank for auto-detect." },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 100,
+                            add_css_class: "short",
+                            set_width_chars: 8,
                             set_placeholder_text: Some("auto"),
                             #[watch]
                             set_text: &model.settings.source_lang,
@@ -205,7 +208,6 @@ impl Component for TranslateSettingsModel {
                         #[name = "key_entry"]
                         gtk::PasswordEntry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_show_peek_icon: true,
                             connect_changed[sender] => move |e| {
                                 sender.input(TranslateSettingsInput::DeepLKeyChanged(e.text().to_string()));

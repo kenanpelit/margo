@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Base sizing for every `.ok-bar-widget` (icon-only pills, mostly).
 //
 // These rules used to set min-height 36 / 48 with 10 px padding,
@@ -75,7 +76,7 @@
 .ok-bar-widget.ok-button-flat:hover,
 .ok-bar-widget > button.ok-button-flat:hover,
 .ok-bar-widget > button.ok-button-surface:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), transparent)");
+    background-color: tone(primary, bar-hover);
     border-radius: var(--radius-widget);
 }
 
@@ -85,7 +86,7 @@
 .ok-bar-widget.ok-button-flat:active,
 .ok-bar-widget > button.ok-button-flat:active,
 .ok-bar-widget > button.ok-button-surface:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    background-color: tone(primary, press);
     border-radius: var(--radius-widget);
 }
 
@@ -137,14 +138,14 @@
 .bar.islands .ok-bar-widget.ok-button-flat:hover,
 .bar.islands .ok-bar-widget > button.ok-button-flat:hover,
 .bar.islands .ok-bar-widget > button.ok-button-surface:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), var(--surface-container))");
+    background-color: tone(primary, bar-hover, surface-container);
 }
 
 .bar.islands .ok-bar-widget.ok-button-surface:active,
 .bar.islands .ok-bar-widget.ok-button-flat:active,
 .bar.islands .ok-bar-widget > button.ok-button-flat:active,
 .bar.islands .ok-bar-widget > button.ok-button-surface:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, var(--surface-container))");
+    background-color: tone(primary, press, surface-container);
 }
 
 // ── Islands: uniform pill geometry + icon size ──────────────────────────
@@ -244,11 +245,11 @@
 }
 
 .bar .bar-pill-std:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), transparent)");
+    background-color: tone(primary, bar-hover);
 }
 
 .bar .bar-pill-std:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    background-color: tone(primary, press);
 }
 
 // Islands: the pill root is an opaque themed surface; the hover composites the
@@ -258,11 +259,11 @@
 }
 
 .bar.islands .bar-pill-std:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) var(--bar-hover-strength), var(--surface-container))");
+    background-color: tone(primary, bar-hover, surface-container);
 }
 
 .bar.islands .bar-pill-std:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, var(--surface-container))");
+    background-color: tone(primary, press, surface-container);
 }
 
 // Neutralise every inner wash/surface so `.bar-pill-std` is the single, uniform

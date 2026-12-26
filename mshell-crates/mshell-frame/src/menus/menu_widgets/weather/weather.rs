@@ -138,7 +138,7 @@ impl Component for WeatherModel {
                 set_hexpand: true,
                 set_vexpand: true,
                 set_transition_type: gtk::StackTransitionType::Crossfade,
-            set_transition_duration: 250,
+            set_transition_duration: mshell_common::motion::MEDIUM_MS,
             set_vhomogeneous: false,
             #[watch]
             set_visible_child_name: match model.loading_state {
@@ -274,7 +274,7 @@ impl Component for WeatherModel {
                 #[name = "stack"]
                 gtk::Stack {
                     set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                    set_transition_duration: 200,
+                    set_transition_duration: mshell_common::motion::MEDIUM_MS,
                     set_hexpand: true,
                     set_vexpand: false,
                     #[watch]

@@ -466,7 +466,7 @@ pub(super) fn build_section_group(
 
     let revealer = gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideDown)
-        .transition_duration(180)
+        .transition_duration(mshell_common::motion::MEDIUM_MS)
         .reveal_child(expanded)
         .build();
     let pages = gtk::Box::new(gtk::Orientation::Vertical, 2);

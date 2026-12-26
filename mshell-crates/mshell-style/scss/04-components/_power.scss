@@ -74,7 +74,7 @@
               color var(--motion-medium) var(--ease-standard);
 }
 .power-profile-button:not(.selected):hover {
-  background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+  @include wash(hover);
 }
 
 // ── Power-control buttons (Cycle / Lock Auto / Idle) ─────
@@ -122,7 +122,7 @@
   }
 }
 .power-control-button:not(.selected):hover {
-  background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+  @include wash(hover);
 }
 // Active button: tinted backdrop per profile. The `.selected`
 // class is always paired with one `.profile-*` class by

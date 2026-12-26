@@ -228,10 +228,10 @@ pub(crate) struct MenuModel {
     /// because `vscrollbar_policy` is Automatic.
     maximum_height: i32,
     css_class: String,
-    /// `true` only for the standalone weather menu (`MenuType::Weather`);
-    /// passed to `build_widget` so weather stacks all sections there and
-    /// stays paged everywhere else (notably mdash).
-    weather_all_in_one: bool,
+    /// The menu is there for one widget (weather, media); passed to
+    /// `build_widget`. Weather then stacks all its sections, and media says
+    /// that nothing plays instead of leaving an empty panel.
+    own_menu: bool,
     /// `false` until the content widget tree has been built. Building is
     /// deferred to the first reveal (the menu's `map`), so menus the user
     /// never opens never construct their GTK trees — otherwise ~30 menus
@@ -810,7 +810,7 @@ impl Component for MenuModel {
             minimum_width,
             maximum_height,
             css_class,
-            weather_all_in_one: matches!(params.menu_type, MenuType::Weather),
+            own_menu: matches!(params.menu_type, MenuType::Weather | MenuType::MediaPlayer),
             built: false,
             pending_mdash_tab: None,
             lazy_wizard: matches!(params.menu_type, MenuType::Wizard),
@@ -1386,7 +1386,7 @@ impl MenuModel {
     fn build_content(&mut self, container: &gtk::Box, sender: &ComponentSender<Self>) {
         clear_box(container);
         self.widget_controllers.clear();
-        let weather_all_in_one = self.weather_all_in_one;
+        let own_menu = self.own_menu;
         // Move the kinds out so the build loop isn't holding an immutable
         // borrow of `self` while it pushes into `widget_controllers`.
         let kinds = std::mem::take(&mut self.widget_kinds);
@@ -1394,10 +1394,7 @@ impl MenuModel {
         // Register the list scrollers the widgets mark while they build.
         self.menu_lists = MenuLists::collect(|| {
             for item in &kinds {
-                // The standalone weather menu stacks all sections; every other
-                // host (notably mdash) keeps the compact paged weather view.
-                let controller =
-                    build_widget(item, gtk::Orientation::Vertical, sender, weather_all_in_one);
+                let controller = build_widget(item, gtk::Orientation::Vertical, sender, own_menu);
                 container.append(&controller.root_widget());
                 controllers.push(controller);
             }

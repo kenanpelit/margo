@@ -969,25 +969,10 @@ fn build_settings_form(
     state: &PluginsState,
     sender: &ComponentSender<PluginsSettingsModel>,
 ) -> gtk::Box {
-    let form = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    let form = gtk::Box::new(gtk::Orientation::Vertical, 0);
     form.add_css_class("plugins-settings-form");
 
     for s in &p.manifest.settings {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("plugins-setting-row");
-
-        let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        col.set_hexpand(true);
-        col.set_valign(gtk::Align::Center);
-        let label = gtk::Label::new(Some(if s.label.is_empty() { &s.key } else { &s.label }));
-        label.add_css_class("label-medium-bold");
-        label.set_halign(gtk::Align::Start);
-        col.append(&label);
-        if !s.description.trim().is_empty() {
-            col.append(&dim_line(s.description.trim()));
-        }
-        row.append(&col);
-
         let current = if s.is_secret() {
             // Usually cached by the shell's background prefetch; only a
             // secret it never needed costs a keyring read here.
@@ -1010,15 +995,16 @@ fn build_settings_form(
             plugin_key,
             setting_key,
         );
-        row.append(&control);
-
-        form.append(&row);
+        let title = if s.label.is_empty() { &s.key } else { &s.label };
+        form.append(&crate::row::with(title, s.description.trim(), &control));
     }
 
     // A plugin that ships a panel/menu carries its own surface size here — its
     // settings, not the global Menus page (keeps a plugin self-contained).
     if plugin_has_panel(&p.manifest) {
-        form.append(&panel_size_section(&p.key, &state.panel(&p.key), sender));
+        for row in panel_size_rows(&p.key, &state.panel(&p.key), sender) {
+            form.append(&row);
+        }
     }
     form
 }
@@ -1044,23 +1030,13 @@ const PANEL_POSITIONS: [(&str, &str); 8] = [
     ("bottom-left", "Bottom Left"),
 ];
 
-/// The "Panel Size & Position" controls for a plugin's surface, pre-filled from
-/// its stored layout and emitting `SetPanelSize` (the full layout) on change.
-fn panel_size_section(
+/// Where a plugin's surface opens and how big: pre-filled from its stored
+/// layout, emitting `SetPanelSize` (the full layout) on change.
+fn panel_size_rows(
     plugin: &str,
     layout: &PanelLayout,
     sender: &ComponentSender<PluginsSettingsModel>,
-) -> gtk::Box {
-    let section = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    section.add_css_class("plugins-setting-row");
-    let title = gtk::Label::new(Some("Panel Size & Position"));
-    title.add_css_class("label-medium-bold");
-    title.set_halign(gtk::Align::Start);
-    section.append(&title);
-    section.append(&dim_line(
-        "Where + how big this plugin's in-shell surface opens.",
-    ));
-
+) -> [gtk::Box; 3] {
     let displays: Vec<&str> = PANEL_POSITIONS.iter().map(|(_, d)| *d).collect();
     let pos_dd = gtk::DropDown::from_strings(&displays);
     pos_dd.set_valign(gtk::Align::Center);
@@ -1110,22 +1086,16 @@ fn panel_size_section(
         max_spin.connect_value_changed(move |_| e());
     }
 
-    section.append(&labeled_row("Position", &pos_dd));
-    section.append(&labeled_row("Min width", &min_spin));
-    section.append(&labeled_row("Max height (0 = no cap)", &max_spin));
-    section
-}
-
-/// A label + a trailing control, on one row.
-fn labeled_row(label: &str, control: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    let lbl = gtk::Label::new(Some(label));
-    lbl.set_halign(gtk::Align::Start);
-    lbl.set_hexpand(true);
-    row.append(&lbl);
-    control.set_valign(gtk::Align::Center);
-    row.append(control);
-    row
+    use crate::row::with;
+    [
+        with("Panel position", "Where the plugin's panel opens.", &pos_dd),
+        with("Panel width", "At least this many pixels.", &min_spin),
+        with(
+            "Panel height",
+            "At most this many pixels; 0 is no limit.",
+            &max_spin,
+        ),
+    ]
 }
 
 /// Build the right-hand control for one setting, wired to emit `SetSetting`.
@@ -1175,8 +1145,6 @@ fn setting_control(
         other => {
             let entry = gtk::Entry::new();
             entry.set_valign(gtk::Align::Center);
-            entry.set_hexpand(false);
-            entry.set_width_chars(22);
             entry.set_text(current);
             if other == "secret" {
                 entry.set_visibility(false);

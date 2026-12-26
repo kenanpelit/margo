@@ -179,7 +179,7 @@ button.podman-port-chip {
   color: var(--on-surface-variant);
 }
 .podman-action-row.danger:hover {
-  background-color: unquote("color-mix(in srgb, var(--error) 14%, transparent)");
+  background-color: tone(error, hover);
   color: var(--error-text);
 }
 .podman-action-row.danger:hover image {

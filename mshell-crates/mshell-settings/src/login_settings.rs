@@ -21,6 +21,7 @@ use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, OrientableEx
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 use crate::mlogind_conf::{self, Edit, LoginConf, Value};
+use crate::row::{Note, Row};
 
 const HOSTS: [&str; 3] = ["gui", "cage", "tty"];
 
@@ -130,33 +131,15 @@ impl Component for LoginSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Background directory",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "A folder of images; every login screen draws one at random, and the compositor wallpaper matches it. Empty shows a blurred copy of your desktop wallpaper.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Background directory" },
+                        #[template_child]
+                        desc {
+                            set_label: "A folder of images; every login screen draws one at random, and the compositor wallpaper matches it. Empty shows a blurred copy of your desktop wallpaper.",
                         },
-
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_chars: 22,
                             set_placeholder_text: Some("/path/to/photos"),
                             set_text: &model.conf.background_dir,
                             connect_changed[sender] => move |e| {
@@ -165,33 +148,15 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme CSS",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Absolute path to a CSS file layered over the greeter's palette (e.g. :root { --primary: #ff5555; }). Wins over the wallpaper theme.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Theme CSS" },
+                        #[template_child]
+                        desc {
+                            set_label: "Absolute path to a CSS file layered over the greeter's palette (e.g. :root { --primary: #ff5555; }). Wins over the wallpaper theme.",
                         },
-
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_chars: 22,
                             set_placeholder_text: Some("/etc/mlogind/theme.css"),
                             set_text: &model.conf.greeter_css,
                             connect_changed[sender] => move |e| {
@@ -200,30 +165,13 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Blank after (seconds)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Idle time before the login screen goes black and forgets a half-typed password. 0 never blanks.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Blank after (seconds)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Idle time before the login screen goes black and forgets a half-typed password. 0 never blanks.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 3600.0),
@@ -236,30 +184,13 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "On-screen keyboard",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Float the mkeys virtual keyboard over the login card, for touch login.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "On-screen keyboard" },
+                        #[template_child]
+                        desc {
+                            set_label: "Float the mkeys virtual keyboard over the login card, for touch login.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.conf.osk,
@@ -270,30 +201,13 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Greeter host",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "gui — a login card on every monitor (recommended). cage — a kiosk terminal. tty — the plain console form. A broken host falls back to the next one on its own.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Greeter host" },
+                        #[template_child]
+                        desc {
+                            set_label: "gui — a login card on every monitor (recommended). cage — a kiosk terminal. tty — the plain console form. A broken host falls back to the next one on its own.",
                         },
-
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.hosts_list),
@@ -316,30 +230,13 @@ impl Component for LoginSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Log this user in once per boot, with no login screen. Logging out still shows the greeter — it never loops back in.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child]
+                        desc {
+                            set_label: "Log this user in once per boot, with no login screen. Logging out still shows the greeter — it never loops back in.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             set_active: model.autologin_enabled,
@@ -350,21 +247,11 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         #[watch]
                         set_sensitive: model.autologin_enabled,
-
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                            set_label: "User",
-                        },
-
+                        #[template_child] title { set_label: "User" },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.users_list),
@@ -375,21 +262,11 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         #[watch]
                         set_sensitive: model.autologin_enabled,
-
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                            set_label: "Session",
-                        },
-
+                        #[template_child] title { set_label: "Session" },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.sessions_list),
@@ -400,19 +277,10 @@ impl Component for LoginSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
+                    #[template]
+                    Note {
                         set_visible: !model.pam_ok,
-
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_label: "⚠ /etc/pam.d/mlogind-autologin is missing — autologin will fail (safely, to the login screen) until the margo package reinstalls it.",
-                        },
+                        set_label: "⚠ /etc/pam.d/mlogind-autologin is missing — autologin will fail (safely, to the login screen) until the margo package reinstalls it.",
                     },
                 },
 

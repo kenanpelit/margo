@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Custom (user-defined) bar pill — icon/image + optional label. Matches
 // the other pills' label weight; tabular figures so `exec`-driven numeric
 // readouts (clocks, counters) don't jitter the pill width.
@@ -85,10 +86,10 @@
     }
 
     &:hover {
-      background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+      @include wash(hover);
     }
     &:active {
-      background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+      @include wash(press);
     }
   }
 }

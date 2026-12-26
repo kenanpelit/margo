@@ -4,6 +4,7 @@
 //! translation line, and which MPRIS players may drive the lyrics. Composed in `settings.rs` with the generic per-menu geometry page
 //! (position / width / height), the same way Media Player is.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -87,29 +88,12 @@ impl Component for LyricsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show current line in the bar",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "On: the active synced line scrolls in the bar pill. Off: the pill is just an icon and the lyrics show only in the menu.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Show current line in the bar" },
+                        #[template_child]
+                        desc {
+                            set_label: "On: the active synced line scrolls in the bar pill. Off: the pill is just an icon and the lyrics show only in the menu.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -123,29 +107,12 @@ impl Component for LyricsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Line width in the bar",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How many characters of the line fit before it ellipsizes, so a long lyric can't stretch the bar.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Line width in the bar" },
+                        #[template_child]
+                        desc {
+                            set_label: "How many characters of the line fit before it ellipsizes, so a long lyric can't stretch the bar.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -171,29 +138,12 @@ impl Component for LyricsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timing offset (ms)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Shift every synced line. Positive shows lines earlier, negative later; 0 keeps the published timing.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Timing offset (ms)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Shift every synced line. Positive shows lines earlier, negative later; 0 keeps the published timing.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -219,29 +169,12 @@ impl Component for LyricsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "NetEase fallback",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Ask NetEase Cloud Music (music.163.com) when lrclib.net has no synced lyrics. Strong for Asian releases and often word-synced. Off: lrclib.net is the only online source.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "NetEase fallback" },
+                        #[template_child]
+                        desc {
+                            set_label: "Ask NetEase Cloud Music (music.163.com) when lrclib.net has no synced lyrics. Strong for Asian releases and often word-synced. Off: lrclib.net is the only online source.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -255,29 +188,12 @@ impl Component for LyricsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show translation",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "When a source ships a translation or romanization, show it as a dim line under each lyric in the menu.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Show translation" },
+                        #[template_child]
+                        desc {
+                            set_label: "When a source ships a translation or romanization, show it as a dim line under each lyric in the menu.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -291,33 +207,15 @@ impl Component for LyricsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Local lyrics folder",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Your own .lrc files, checked before the cache and the network: Artist - Title.lrc, Artist/Title.lrc or Title.lrc (.txt for plain text). Empty = off.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Local lyrics folder" },
+                        #[template_child]
+                        desc {
+                            set_label: "Your own .lrc files, checked before the cache and the network: Artist - Title.lrc, Artist/Title.lrc or Title.lrc (.txt for plain text). Empty = off.",
                         },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_placeholder_text: Some("~/Music/Lyrics"),
                             #[watch]
                             #[block_signal(local_dir_handler)]
@@ -339,33 +237,15 @@ impl Component for LyricsSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Only these players",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Comma-separated names or bus names (spotify, mpv). Only matching players drive the lyrics. Empty = every player.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Only these players" },
+                        #[template_child]
+                        desc {
+                            set_label: "Comma-separated names or bus names (spotify, mpv). Only matching players drive the lyrics. Empty = every player.",
                         },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_placeholder_text: Some("spotify, mpv"),
                             #[watch]
                             #[block_signal(allowlist_handler)]
@@ -376,33 +256,15 @@ impl Component for LyricsSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Never these players",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Comma-separated names that never drive the lyrics, e.g. firefox so a video tab doesn't take over.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Never these players" },
+                        #[template_child]
+                        desc {
+                            set_label: "Comma-separated names that never drive the lyrics, e.g. firefox so a video tab doesn't take over.",
                         },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_placeholder_text: Some("firefox"),
                             #[watch]
                             #[block_signal(blocklist_handler)]

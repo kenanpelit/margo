@@ -146,7 +146,7 @@ impl Component for WindowRulesModel {
                     #[template_child] title { set_label: "Match app-id (regex)" },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_hexpand: true,
+                        add_css_class: "wide",
                         set_placeholder_text: Some("^(firefox|kitty)$"),
                         connect_changed[sender] => move |e| sender.input(WindowRulesInput::SetAppid(e.text().to_string())),
                     },
@@ -155,7 +155,7 @@ impl Component for WindowRulesModel {
                     #[template_child] title { set_label: "Match title (regex)" },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_hexpand: true,
+                        add_css_class: "wide",
                         set_placeholder_text: Some("optional"),
                         connect_changed[sender] => move |e| sender.input(WindowRulesInput::SetTitle(e.text().to_string())),
                     },

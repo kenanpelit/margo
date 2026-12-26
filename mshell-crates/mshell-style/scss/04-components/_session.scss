@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Session menu widget — the power menu (Lock / Logout / Suspend
 // / Reboot / Shutdown). Reboot and Shutdown carry a warning tint
 // so the destructive actions read at a glance.
@@ -83,7 +84,7 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
 
 

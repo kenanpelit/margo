@@ -124,29 +124,6 @@ fn save_hook(exit: bool, text: &str) {
     }
 }
 
-/// An Adwaita action row: title + subtitle; the caller appends the control.
-fn row(tag: &str, title: &str, subtitle: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.set_widget_name(tag);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    s.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&s);
-    row.append(&text);
-    row
-}
-
 fn heading(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
     l.add_css_class("label-large-bold");
@@ -163,7 +140,6 @@ fn boxed_list() -> gtk::Box {
 fn hook_entry(exit: bool, value: &str, placeholder: &str) -> gtk::Entry {
     let entry = gtk::Entry::new();
     entry.set_valign(gtk::Align::Center);
-    entry.set_width_chars(24);
     entry.set_placeholder_text(Some(placeholder));
     entry.set_text(value);
     entry.connect_activate(move |e| save_hook(exit, &e.text()));
@@ -184,14 +160,13 @@ pub(crate) fn section(effects: &mut EffectScope) -> gtk::Box {
     section.append(&heading("Session"));
     let session = boxed_list();
 
-    let profile_row = row(
+    let profile_row = crate::row::tagged(
         "setting:/game_mode/power_profile",
         "Power profile",
         "Switch to this profile while game mode is on and put the previous one back afterwards (power-profiles-daemon). Kept if you pick another profile by hand meanwhile.",
     );
     let labels: Vec<&str> = PROFILES.iter().map(|(_, l)| *l).collect();
     let profile = gtk::DropDown::new(Some(gtk::StringList::new(&labels)), None::<gtk::Expression>);
-    profile.set_width_request(150);
     profile.set_valign(gtk::Align::Center);
     profile.set_selected(profile_index(&cfg.power_profile));
     let profile_handler = profile.connect_selected_notify(|dd| {
@@ -206,7 +181,7 @@ pub(crate) fn section(effects: &mut EffectScope) -> gtk::Box {
 
     let mut switches = Vec::new();
     for (key, tag, title, desc) in SWITCHES {
-        let r = row(tag, title, desc);
+        let r = crate::row::tagged(tag, title, desc);
         let sw = gtk::Switch::new();
         sw.set_valign(gtk::Align::Center);
         sw.set_active(read(&cfg, *key));
@@ -223,7 +198,7 @@ pub(crate) fn section(effects: &mut EffectScope) -> gtk::Box {
 
     section.append(&heading("Hooks"));
     let hooks = boxed_list();
-    let enter_row = row(
+    let enter_row = crate::row::tagged(
         "setting:/game_mode/on_enter",
         "When game mode starts",
         "A command run through sh -c, e.g. a script that stops a sync daemon. Press Enter to apply; blank runs nothing.",
@@ -231,7 +206,7 @@ pub(crate) fn section(effects: &mut EffectScope) -> gtk::Box {
     let enter = hook_entry(false, &cfg.on_enter, "systemctl --user stop syncthing");
     enter_row.append(&enter);
     hooks.append(&enter_row);
-    let exit_row = row(
+    let exit_row = crate::row::tagged(
         "setting:/game_mode/on_exit",
         "When game mode ends",
         "Run when game mode turns off. Press Enter to apply; blank runs nothing.",

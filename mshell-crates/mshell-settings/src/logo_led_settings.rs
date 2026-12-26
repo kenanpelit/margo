@@ -46,22 +46,6 @@ fn toggle(
     initial: bool,
     set: fn(&mut LogoLedAutomation, bool),
 ) -> (gtk::Box, gtk::Switch) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    col.set_valign(gtk::Align::Center);
-    col.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    col.append(&t);
-    col.append(&s);
-    row.append(&col);
     let sw = gtk::Switch::new();
     sw.set_valign(gtk::Align::Center);
     sw.set_active(initial);
@@ -69,8 +53,7 @@ fn toggle(
         let v = sw.is_active();
         config_manager().update_config(move |c| set(&mut c.control_center.logo_led, v));
     });
-    row.append(&sw);
-    (row, sw)
+    (crate::row::with(title, subtitle, &sw), sw)
 }
 
 /// The status line under the switches.

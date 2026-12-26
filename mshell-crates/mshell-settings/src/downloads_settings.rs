@@ -4,7 +4,6 @@
 //! geometry page. Rows are built in code: every one is a label pair and
 //! one control writing its key on change (entries on Enter / focus out).
 
-use crate::github_settings::row_text;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
     AUDIO_FORMATS, ConfigStoreFields, DownloadsConfig, VIDEO_QUALITIES,
@@ -28,15 +27,6 @@ fn cfg() -> DownloadsConfig {
     config_manager().config().downloads().get_untracked()
 }
 
-fn action_row(title: &str, desc: &str, control: &impl glib::object::IsA<gtk::Widget>) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.append(&row_text(title, desc));
-    control.set_valign(gtk::Align::Center);
-    row.append(control);
-    row
-}
-
 fn entry_row(
     title: &str,
     desc: &str,
@@ -45,7 +35,6 @@ fn entry_row(
     write: fn(&mut DownloadsConfig, String),
 ) -> gtk::Box {
     let e = gtk::Entry::new();
-    e.set_width_request(220);
     e.set_placeholder_text(Some(placeholder));
     e.set_text(&value);
     mshell_common::a11y::name(&e, title);
@@ -58,7 +47,7 @@ fn entry_row(
     let e2 = e.clone();
     focus.connect_leave(move |_| commit(&e2));
     e.add_controller(focus);
-    action_row(title, desc, &e)
+    crate::row::with(title, desc, &e)
 }
 
 fn choice_row(
@@ -75,7 +64,7 @@ fn choice_row(
             config_manager().update_config(move |c| write(&mut c.downloads, v.to_string()));
         }
     });
-    action_row(title, desc, &d)
+    crate::row::with(title, desc, &d)
 }
 
 fn switch_row(
@@ -90,7 +79,7 @@ fn switch_row(
         config_manager().update_config(move |c| write(&mut c.downloads, v));
         glib::Propagation::Proceed
     });
-    action_row(title, desc, &s)
+    crate::row::with(title, desc, &s)
 }
 
 #[relm4::component(pub)]

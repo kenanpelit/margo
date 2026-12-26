@@ -250,7 +250,7 @@ impl Component for PodmanMenuWidgetModel {
             #[name = "stack"]
             gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                set_transition_duration: 200,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
 
                 #[name = "fill_list"]
                 add_titled[Some("containers"), "Containers"] = &gtk::ScrolledWindow {
@@ -612,7 +612,7 @@ fn make_container_row(
     // ── Revealer with detail ─────────────────────────────────────
     let revealer = gtk::Revealer::builder()
         .transition_type(gtk::RevealerTransitionType::SlideDown)
-        .transition_duration(200)
+        .transition_duration(mshell_common::motion::MEDIUM_MS)
         .reveal_child(is_expanded)
         .build();
 

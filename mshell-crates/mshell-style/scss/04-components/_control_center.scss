@@ -100,7 +100,7 @@
     &.active {
       background: var(--primary);
       color: var(--on-primary);
-      @include state-layer(var(--primary));
+      @include state-layer-selected;
     }
   }
 }
@@ -180,7 +180,7 @@
     margin: calc(var(--space-1) * -1);
     // Tonal lift so the knob reads off the track — theme-aware token mix,
     // not a hardcoded rgba black (DESIGN.md §0).
-    box-shadow: 0 1px 3px unquote("color-mix(in srgb, var(--on-surface) 30%, transparent)");
+    box-shadow: 0 1px 3px tone(on-surface, selected);
   }
 }
 

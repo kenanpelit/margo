@@ -220,7 +220,7 @@ impl Component for NotesMenuWidgetModel {
             #[local_ref]
             stack_widget -> gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::Crossfade,
-                set_transition_duration: 120,
+                set_transition_duration: mshell_common::motion::FAST_MS,
                 set_vhomogeneous: false,
                 set_interpolate_size: true,
 

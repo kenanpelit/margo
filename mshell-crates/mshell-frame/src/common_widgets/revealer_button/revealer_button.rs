@@ -67,7 +67,7 @@ where
             #[name = "revealer"]
             gtk::Revealer {
                 set_margin_top: 10,
-                set_transition_duration: 200,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                 set_transition_type: gtk::RevealerTransitionType::SlideDown,
                 #[watch]
                 set_reveal_child: model.revealed,

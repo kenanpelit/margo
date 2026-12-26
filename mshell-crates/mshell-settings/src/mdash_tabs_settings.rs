@@ -91,7 +91,7 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
     let Some(cfg) = cfg else {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         list.add_css_class("boxed-list");
-        let row = row(
+        let row = crate::row::tagged(
             "setting:/mdash/use_dashboard",
             "Your own mdash layout is in use",
             "Switch to the tabbed dashboard (Today, Controls, System, Tools). Your layout is replaced.",
@@ -113,7 +113,7 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         list.add_css_class("boxed-list");
 
-        let head = row(
+        let head = crate::row::tagged(
             &format!("setting:/mdash/tab/{}", tab.token()),
             tab.label(),
             tab_blurb(tab),
@@ -152,7 +152,6 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
         // Per-card checks (a tab with one card has nothing to pick).
         if tab.cards().len() > 1 && entry.visible {
             let cards = gtk::FlowBox::new();
-            cards.add_css_class("action-row");
             cards.set_selection_mode(gtk::SelectionMode::None);
             cards.set_column_spacing(12);
             cards.set_max_children_per_line(5);
@@ -167,7 +166,9 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
                 });
                 cards.append(&check);
             }
-            list.append(&cards);
+            let holder = crate::row::stacked();
+            holder.append(&cards);
+            list.append(&holder);
         }
         body.append(&list);
     }
@@ -182,30 +183,6 @@ fn tab_blurb(tab: DashboardTab) -> &'static str {
         }
         DashboardTab::Tools => "Shortcuts to the shell's menus.",
     }
-}
-
-/// An Adwaita action row: title + subtitle on the left; the caller appends
-/// the controls.
-fn row(tag: &str, title: &str, subtitle: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    row.add_css_class("action-row");
-    row.set_widget_name(tag);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    s.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&s);
-    row.append(&text);
-    row
 }
 
 #[cfg(test)]

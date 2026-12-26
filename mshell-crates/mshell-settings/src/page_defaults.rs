@@ -569,7 +569,9 @@ pub(crate) fn highlight_search(route: &str, query: &str) {
         };
         let mut hits: Vec<gtk::Widget> = all
             .iter()
-            .filter(|w| w.has_css_class("action-row") && w.is_drawable() && text_of(w).contains(&q))
+            .filter(|w| {
+                w.has_css_class(crate::row::CLASS) && w.is_drawable() && text_of(w).contains(&q)
+            })
             .cloned()
             .collect();
         if hits.is_empty() {

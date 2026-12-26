@@ -119,6 +119,12 @@ const TIERS: &[(&str, &str, &str)] = &[
     ("Raised", "gallery-raised", RAISED),
 ];
 
+/// The steps of `01-tokens/_tones.scss`; `wash()` puts text on the second list.
+const TONES: &[&str] = &[
+    "tint", "hover", "press", "selected", "line", "strong", "veil",
+];
+const WASHES: &[&str] = &["hover", "press", "selected"];
+
 const RADII: &[&str] = &["xs", "sm", "md", "lg", "xl", "pill"];
 
 pub fn build() -> gtk::Widget {
@@ -128,6 +134,8 @@ pub fn build() -> gtk::Widget {
     page.set_margin_end(4);
 
     section(&page, "Buttons", &buttons());
+    section(&page, "Split button", &split());
+    section(&page, "Tones", &tones());
     section(&page, "Fields", &fields());
     section(&page, "Views", &segmented());
     section(&page, "Rows", &rows());
@@ -245,7 +253,6 @@ fn fields() -> gtk::Grid {
         grid.attach(&name, 0, row, 1, 1);
 
         let entry = gtk::Entry::builder().text("Text").width_chars(12).build();
-        entry.add_css_class("ok-entry-with-border");
         let spin = gtk::SpinButton::with_range(0.0, 100.0, 1.0);
         spin.set_value(42.0);
         let list = gtk::DropDown::from_strings(&["One", "Two"]);
@@ -306,39 +313,86 @@ fn segmented() -> gtk::Box {
     card
 }
 
+/// The rows of a settings page (`crate::row`), then the denser card of a menu.
 fn rows() -> gtk::Box {
-    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    list.add_css_class("ok-boxed-list");
-    for (title, about) in [
-        ("A title alone", None),
-        (
-            "A title with a line below",
-            Some("What the setting changes."),
-        ),
-    ] {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-        let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        words.set_valign(gtk::Align::Center);
-        words.set_hexpand(true);
-        words.append(&label(title, "label-medium-bold"));
-        if let Some(about) = about {
-            words.append(&label(about, "label-small"));
-        }
-        let on = gtk::Switch::builder().active(about.is_some()).build();
-        hold(&on, gtk::StateFlags::NORMAL);
-        row.append(&words);
-        row.append(&on);
-        list.append(&row);
-    }
+    let switch = |on| {
+        let switch = gtk::Switch::builder().active(on).build();
+        hold(&switch, gtk::StateFlags::NORMAL);
+        switch
+    };
+    let settings = crate::row::card();
+    settings.append(&crate::row::with("A title alone", "", &switch(false)));
+    settings.append(&crate::row::with(
+        "A title with a line below",
+        "What the setting changes.",
+        &switch(true),
+    ));
+    let item = crate::row::item("folder-symbolic", "A thing", "Its status");
+    let remove = gtk::Button::from_icon_name("user-trash-symbolic");
+    remove.add_css_class("ok-icon-button");
+    mshell_common::a11y::name(&remove, "Remove");
+    hold(&remove, gtk::StateFlags::NORMAL);
+    item.append(&remove);
+    settings.append(&*item);
+    settings.append(&crate::row::empty("A line that is only text."));
+
+    let menu = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    menu.set_css_classes(&["ok-boxed-list", "compact"]);
     let progress = gtk::ProgressBar::builder().fraction(0.6).build();
     progress.add_css_class("ok-progress-bar");
     progress.set_valign(gtk::Align::Center);
     progress.set_hexpand(true);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.append(&label("Progress", "label-medium-bold"));
+    row.append(&label("A row in a menu", "label-medium-bold"));
     row.append(&progress);
-    list.append(&row);
-    list
+    menu.append(&row);
+
+    let both = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    both.append(&settings);
+    both.append(&menu);
+    both
+}
+
+/// One action, and the other ways to do it behind the arrow.
+fn split() -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    card.add_css_class("gallery-card");
+    for enabled in [true, false] {
+        let split = gtk::Box::new(gtk::Orientation::Horizontal, 1);
+        split.add_css_class("ok-split");
+        let main = gtk::Button::with_label("Usual way");
+        main.add_css_class("ok-button-primary");
+        let arrow = gtk::MenuButton::new();
+        arrow.set_icon_name("pan-down-symbolic");
+        mshell_common::a11y::name(&arrow, "Other ways");
+        let list = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        list.add_css_class("ok-action-list");
+        arrow.set_popover(Some(&gtk::Popover::builder().child(&list).build()));
+        split.append(&main);
+        split.append(&arrow);
+        hold(&split, gtk::StateFlags::NORMAL);
+        split.set_sensitive(enabled);
+        card.append(&split);
+    }
+    card
+}
+
+/// The ladder of `tone()`. The three that hold text show their text.
+fn tones() -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    card.add_css_class("gallery-card");
+    card.set_homogeneous(true);
+    for step in TONES {
+        let cell = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let swatch = gtk::Label::new(Some(if WASHES.contains(step) { "Text" } else { "" }));
+        swatch.set_css_classes(&["gallery-tone", &format!("gallery-tone-{step}")]);
+        cell.append(&swatch);
+        let name = label(step, "dim-label");
+        name.set_xalign(0.5);
+        cell.append(&name);
+        card.append(&cell);
+    }
+    card
 }
 
 /// Every text role on every tier it may sit on, with the contrast it has.
@@ -453,6 +507,16 @@ mod tests {
             .filter(|c| !gallery.contains(&format!("\"{c}\"")))
             .collect();
         assert!(missing.is_empty(), "not in the gallery: {missing:?}");
+    }
+
+    #[test]
+    fn every_tone_is_in_the_gallery() {
+        let scss = include_str!("../../../mshell-style/scss/01-tokens/_tones.scss");
+        let steps: Vec<_> = scss
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix("--tone-")?.split(':').next())
+            .collect();
+        assert_eq!(steps, TONES);
     }
 
     #[test]

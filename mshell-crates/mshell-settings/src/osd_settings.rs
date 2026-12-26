@@ -13,6 +13,7 @@
 //!
 //! All knobs persist to `osd.*` on the shared `config_manager` store.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, KeymodeHints, OsdStoreFields};
@@ -123,31 +124,12 @@ impl Component for OsdSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Position",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Which screen edge the capsule docks against.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Position" },
+                        #[template_child] desc { set_label: "Which screen edge the capsule docks against." },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&OsdPosition::display_names())),
                             #[watch]
@@ -161,29 +143,11 @@ impl Component for OsdSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/distance",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Distance (px)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Margin from the docked edge. Ignored when Position is Center.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Distance (px)" },
+                        #[template_child] desc { set_label: "Margin from the docked edge. Ignored when Position is Center." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 400.0),
@@ -210,28 +174,13 @@ impl Component for OsdSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Width (px)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Capsule width (its minimum — height follows the content). Updates live.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Width (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Capsule width (its minimum — height follows the content). Updates live.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -247,28 +196,13 @@ impl Component for OsdSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/radius",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Corner radius (px)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Rounding of the capsule corners. A large value gives a full pill. Updates live.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Corner radius (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Rounding of the capsule corners. A large value gives a full pill. Updates live.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -284,28 +218,13 @@ impl Component for OsdSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/border_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Border thickness (px)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Outline ring around the capsule, in the matugen outline colour. 0 hides it. Updates live.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Border thickness (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Outline ring around the capsule, in the matugen outline colour. 0 hides it. Updates live.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -333,31 +252,15 @@ impl Component for OsdSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/keymode_hints",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show the keys of the active mode",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Automatic uses the Keymode bar pill and switches to the screen when the list doesn't fit there or the pill can't be seen: no pill in the bar, a hidden bar, a fullscreen window.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Show the keys of the active mode" },
+                        #[template_child]
+                        desc {
+                            set_label: "Automatic uses the Keymode bar pill and switches to the screen when the list doesn't fit there or the pill can't be seen: no pill in the bar, a hidden bar, a fullscreen window.",
                         },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&KeymodeHints::display_names())),
                             #[watch]
@@ -371,31 +274,12 @@ impl Component for OsdSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/keymode_position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Position on screen",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Which screen edge the key list docks against.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                        #[template_child] title { set_label: "Position on screen" },
+                        #[template_child] desc { set_label: "Which screen edge the key list docks against." },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             #[watch]
                             set_sensitive: model.keymode_hints.on_screen(false),
@@ -411,28 +295,13 @@ impl Component for OsdSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/osd/keymode_distance",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Distance on screen (px)",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Margin from the docked edge. Ignored when the position is Center.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Distance on screen (px)" },
+                        #[template_child]
+                        desc {
+                            set_label: "Margin from the docked edge. Ignored when the position is Center.",
                         },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,

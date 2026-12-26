@@ -54,7 +54,7 @@ pub(super) fn add_widgets_group(
 
     let widgets_sub_stack = gtk::Stack::builder()
         .transition_type(gtk::StackTransitionType::Crossfade)
-        .transition_duration(50)
+        .transition_duration(mshell_common::motion::PAGE_MS)
         .hexpand(true)
         .vexpand(true)
         .build();

@@ -46,6 +46,9 @@ pub(crate) struct MediaPlayersModel {
     previous_button_sensitive: bool,
     next_button_sensitive: bool,
     players_visible: bool,
+    /// In its own menu the widget stays when nothing plays, and says so; in a
+    /// dashboard it goes away.
+    own_menu: bool,
     /// Whether the media menu is currently revealed. New child players
     /// added while open inherit this so their marquees start straight
     /// away instead of waiting for the next reveal toggle.
@@ -71,7 +74,9 @@ pub(crate) enum MediaPlayersInput {
 #[derive(Debug)]
 pub(crate) enum MediaPlayersOutput {}
 
-pub(crate) struct MediaPlayersInit {}
+pub(crate) struct MediaPlayersInit {
+    pub own_menu: bool,
+}
 
 #[derive(Debug)]
 pub(crate) enum MediaPlayersCommandOutput {
@@ -94,7 +99,7 @@ impl Component for MediaPlayersModel {
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
             #[watch]
-            set_visible: model.players_visible,
+            set_visible: model.players_visible || model.own_menu,
 
             // ── §12 panel header ──
             gtk::Box {
@@ -111,7 +116,11 @@ impl Component for MediaPlayersModel {
                 gtk::Label {
                     add_css_class: "panel-title",
                     #[watch]
-                    set_label: model.active_player_name.as_str(),
+                    set_label: if model.players_visible {
+                        model.active_player_name.as_str()
+                    } else {
+                        "Nothing is playing"
+                    },
                     set_hexpand: true,
                     set_xalign: 0.0,
                     // Truncate long player names so the title doesn't
@@ -127,6 +136,8 @@ impl Component for MediaPlayersModel {
                     add_css_class: "ok-button-surface",
                     set_hexpand: false,
                     set_vexpand: false,
+                    #[watch]
+                    set_visible: model.players_visible,
                     #[watch]
                     set_sensitive: model.previous_button_sensitive,
                     connect_clicked[sender] => move |_| {
@@ -149,6 +160,8 @@ impl Component for MediaPlayersModel {
                     set_hexpand: false,
                     set_vexpand: false,
                     #[watch]
+                    set_visible: model.players_visible,
+                    #[watch]
                     set_sensitive: model.next_button_sensitive,
                     connect_clicked[sender] => move |_| {
                         sender.input(MediaPlayersInput::NextClicked);
@@ -166,8 +179,10 @@ impl Component for MediaPlayersModel {
 
             #[name = "player_container"]
             gtk::Stack {
+                #[watch]
+                set_visible: model.players_visible,
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                set_transition_duration: 200,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                 set_hexpand: true,
                 // Fill the media root's height. The dashboard's right column
                 // gives this widget vexpand+Fill (last child, `fill: true`);
@@ -180,7 +195,7 @@ impl Component for MediaPlayersModel {
     }
 
     fn init(
-        _params: Self::Init,
+        params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -212,6 +227,7 @@ impl Component for MediaPlayersModel {
             previous_button_sensitive: false,
             next_button_sensitive: false,
             players_visible: !players.is_empty() || mpd_playing,
+            own_menu: params.own_menu,
             revealed: false,
             manual_selection: None,
         };

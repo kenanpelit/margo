@@ -232,7 +232,40 @@ hits=$(find mshell-crates -name '*.rs' -path '*/src/*' 2>/dev/null \
         /^ *}/ { delete seen[ind] }' || true)
 report "L18" "set_css_classes after add_css_class drops the added class" "$hits"
 
+# L19 — a settings row is built by mshell-settings/src/row.rs (the `Row`
+# template, `row::with`, `row::item`, …), never by hand.
+hits=$(grep -rn '"action-row"' mshell-crates/mshell-settings/src --include='*.rs' 2>/dev/null \
+    | grep -v 'mshell-settings/src/row\.rs:' \
+    | strip_comments | grep '"action-row"' || true)
+report "L19" "a hand-built settings row (use crate::row)" "$hits"
+
+# L20 — no percentages in the components: `tone(role, step)` or `@include
+# wash(step)`. The steps live in 01-tokens/_tones.scss.
+hits=$(grep -rn 'color-mix(' mshell-crates/mshell-style/scss 2>/dev/null \
+    | grep -vE 'scss/(01-tokens|02-functions)/' \
+    | strip_comments | grep 'color-mix(' || true)
+report "L20" "a colour mixed by hand (use tone() / wash())" "$hits"
+
+# L21 — animation lengths come from mshell_common::motion.
+hits=$(grep -rnE 'transition_duration(_ms)?(: |\()[1-9][0-9]*' mshell-crates/*/src --include='*.rs' 2>/dev/null \
+    | strip_comments | grep -E 'transition_duration(_ms)?(: |\()[1-9][0-9]*' || true)
+report "L21" "a literal animation length (use mshell_common::motion)" "$hits"
+
+# L22 — inside a settings `Row` a list or a text field takes its width from the
+# stylesheet (--control-*); a field for something short says `short`.
+hits=$(find mshell-crates/mshell-settings/src -name '*.rs' 2>/dev/null \
+    | xargs awk '
+        FNR == 1 { row = -1; ctl = -1 }
+        /^[[:space:]]*$/ { next }
+        { match($0, /^ */); ind = RLENGTH }
+        row >= 0 && ind <= row && !/^ *Row \{/ { row = -1 }
+        ctl >= 0 && ind <= ctl { ctl = -1 }
+        /^ *Row \{$/ { row = ind; next }
+        row >= 0 && /gtk::(DropDown|Entry|PasswordEntry) \{/ { ctl = ind }
+        ctl >= 0 && /set_width_request:/ { print FILENAME ":" FNR ":" $0 }' || true)
+report "L22" "a control width in a settings row (see --control-* in _components.scss)" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L18 clean."
+echo "design-lint OK: L1–L7, L10–L22 clean."

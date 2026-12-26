@@ -83,7 +83,7 @@
   }
 }
 .dns-action:not(.selected):hover {
-  background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+  @include wash(hover);
 }
 .dns-action.selected {
   background-color: var(--primary);

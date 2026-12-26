@@ -51,7 +51,7 @@ use tracing::{info, warn};
 
 /// GtkStack's crossfade in the windows (`wallpaper.rs`), reproduced by
 /// margo when it draws.
-pub const TRANSITION_DURATION_MS: u32 = 200;
+pub const TRANSITION_DURATION_MS: u32 = mshell_common::motion::MEDIUM_MS;
 
 /// How long the windows stay after they come back, before margo's copy is
 /// cleared: long enough for them to map and paint first, so the change

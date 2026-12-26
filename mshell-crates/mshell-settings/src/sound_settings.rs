@@ -205,33 +205,11 @@ impl Component for SoundSettingsModel {
                 },
 
                 // ── Output filter ────────────────────────────────
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/audio/hide_hdmi_outputs",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Hide HDMI / DisplayPort outputs",
-                            set_hexpand: true,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Hide HDMI/DisplayPort audio sinks from the output list and switcher.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-
+                    #[template_child] title { set_label: "Hide HDMI / DisplayPort outputs" },
+                    #[template_child] desc { set_label: "Hide HDMI/DisplayPort audio sinks from the output list and switcher." },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         #[watch]
@@ -245,33 +223,14 @@ impl Component for SoundSettingsModel {
                 },
 
                 // ── Follow the mic when the output moves to a headset ──
-                gtk::Box {
-                    add_css_class: "action-row",
+                #[template]
+                Row {
                     set_widget_name: "setting:/audio/route_switch_microphone",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Also switch the microphone",
-                            set_hexpand: true,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "When the output moves to a headset, move the default mic to it too. Turn off to keep your current capture device (e.g. a good USB mic).",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
+                    #[template_child] title { set_label: "Also switch the microphone" },
+                    #[template_child]
+                    desc {
+                        set_label: "When the output moves to a headset, move the default mic to it too. Turn off to keep your current capture device (e.g. a good USB mic).",
                     },
-
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         #[watch]
@@ -406,7 +365,6 @@ impl Component for SoundSettingsModel {
                 .map(|d| label_or_name(d.description.get(), d.name.get())),
         );
         let out_dd = gtk::DropDown::builder().model(&out_model).build();
-        out_dd.set_width_request(240);
         out_dd.set_valign(gtk::Align::Center);
         if let Some(i) = default_out
             .as_ref()
@@ -445,7 +403,6 @@ impl Component for SoundSettingsModel {
                 .map(|d| label_or_name(d.description.get(), d.name.get())),
         );
         let in_dd = gtk::DropDown::builder().model(&in_model).build();
-        in_dd.set_width_request(240);
         in_dd.set_valign(gtk::Align::Center);
         if let Some(i) = default_in
             .as_ref()
@@ -484,7 +441,6 @@ impl Component for SoundSettingsModel {
             .unwrap_or_default();
         let out_port_model = string_list(out_ports.iter().map(port_label));
         let out_port_dd = gtk::DropDown::builder().model(&out_port_model).build();
-        out_port_dd.set_width_request(240);
         out_port_dd.set_valign(gtk::Align::Center);
         if let Some(i) = active_port_index(
             &out_ports,
@@ -504,7 +460,6 @@ impl Component for SoundSettingsModel {
             .unwrap_or_default();
         let in_port_model = string_list(in_ports.iter().map(port_label));
         let in_port_dd = gtk::DropDown::builder().model(&in_port_model).build();
-        in_port_dd.set_width_request(240);
         in_port_dd.set_valign(gtk::Align::Center);
         if let Some(i) = active_port_index(
             &in_ports,
@@ -956,38 +911,16 @@ fn splice(model: &gtk::StringList, names: impl Iterator<Item = String>) {
 }
 
 fn volume_scale() -> gtk::Scale {
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 1.0, 0.01);
-    // Fixed width (NOT hexpand): the row's title/desc column already hexpands,
-    // so an hexpand slider would split the leftover space with it — and since
-    // each row's description is a different length, the sliders would come out
-    // different widths. A fixed 240 px keeps all four sound sliders identical.
-    scale.set_width_request(240);
-    scale.set_halign(gtk::Align::End);
-    scale.set_valign(gtk::Align::Center);
-    scale.set_draw_value(true);
-    scale.set_value_pos(gtk::PositionType::Right);
+    let scale = crate::row::slider(0.0, 1.0, 0.01);
     scale.set_format_value_func(|_, v| format!("{:.0}%", v * 100.0));
-    // Colours the trough + the filled portion (--primary) so it reads as a
-    // proper volume bar, not a faint line. See `.settings-slider` in SCSS.
-    scale.add_css_class("settings-slider");
     scale
 }
 
 /// A 0–100 percent slider for the startup-default levels (config-only, so it
 /// works in whole percents rather than the live 0..1 device volume).
 fn percent_scale() -> gtk::Scale {
-    let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
-    // Fixed width (NOT hexpand): the row's title/desc column already hexpands,
-    // so an hexpand slider would split the leftover space with it — and since
-    // each row's description is a different length, the sliders would come out
-    // different widths. A fixed 240 px keeps all four sound sliders identical.
-    scale.set_width_request(240);
-    scale.set_halign(gtk::Align::End);
-    scale.set_valign(gtk::Align::Center);
-    scale.set_draw_value(true);
-    scale.set_value_pos(gtk::PositionType::Right);
+    let scale = crate::row::slider(0.0, 100.0, 1.0);
     scale.set_format_value_func(|_, v| format!("{v:.0}%"));
-    scale.add_css_class("settings-slider");
     scale
 }
 

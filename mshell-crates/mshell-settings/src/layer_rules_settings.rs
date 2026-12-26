@@ -132,7 +132,7 @@ impl Component for LayerRulesModel {
                     #[template_child] title { set_label: "Match namespace (regex)" },
                     gtk::Entry {
                         set_valign: gtk::Align::Center,
-                        set_hexpand: true,
+                        add_css_class: "wide",
                         set_placeholder_text: Some("^(notifications|toast|osd).*"),
                         connect_changed[sender] => move |e| sender.input(LayerRulesInput::SetName(e.text().to_string())),
                     },

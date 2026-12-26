@@ -491,56 +491,23 @@ fn render_list(
         container.remove(&child);
     }
     if bundles.is_empty() {
-        let row = gtk::Box::builder().css_classes(["action-row"]).build();
-        row.append(
-            &gtk::Label::builder()
-                .css_classes(["label-small"])
-                .label("No bundles yet. Set up a look, then “New bundle from current look”.")
-                .halign(gtk::Align::Start)
-                .xalign(0.0)
-                .wrap(true)
-                .build(),
-        );
-        container.append(&row);
+        container.append(&crate::row::empty(
+            "No bundles yet. Set up a look, then “New bundle from current look”.",
+        ));
         return;
     }
     for bundle in bundles {
-        let row = gtk::Box::builder()
-            .css_classes(["action-row"])
-            .orientation(gtk::Orientation::Horizontal)
-            .spacing(16)
-            .build();
-        row.append(&thumbnail_picture(preview_image(bundle), 96, 54));
-
-        let text = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .valign(gtk::Align::Center)
-            .hexpand(true)
-            .build();
         let title = if bundle.name == active {
             format!("{} (active)", bundle.name)
         } else {
             bundle.name.clone()
         };
-        text.append(
-            &gtk::Label::builder()
-                .css_classes(["label-medium-bold"])
-                .label(title)
-                .halign(gtk::Align::Start)
-                .xalign(0.0)
-                .ellipsize(gtk::pango::EllipsizeMode::End)
-                .build(),
+        let row = crate::row::item(
+            "",
+            &title,
+            &bundle_summary(bundle, existing_wallpapers(bundle).len()),
         );
-        text.append(
-            &gtk::Label::builder()
-                .css_classes(["label-small"])
-                .label(bundle_summary(bundle, existing_wallpapers(bundle).len()))
-                .halign(gtk::Align::Start)
-                .xalign(0.0)
-                .wrap(true)
-                .build(),
-        );
-        row.append(&text);
+        row.prepend(&thumbnail_picture(preview_image(bundle), 96, 54));
 
         let apply = gtk::Button::with_label("Apply");
         apply.add_css_class("ok-button-surface");
@@ -565,7 +532,7 @@ fn render_list(
             button.connect_clicked(move |_| sender.input(make(name.clone())));
             row.append(button);
         }
-        container.append(&row);
+        container.append(&*row);
     }
 }
 

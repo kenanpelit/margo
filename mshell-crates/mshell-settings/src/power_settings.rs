@@ -31,6 +31,7 @@ use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::row::Row;
 use crate::sys;
 use wayle_battery::types::DeviceState;
 use wayle_power_profiles::types::profile::PowerProfile;
@@ -308,34 +309,12 @@ impl Component for PowerSettingsModel {
                     #[watch]
                     set_visible: model.profile.is_some(),
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
+                    #[template]
+                    Row {
                         #[watch]
                         set_visible: model.profile.is_some(),
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Active profile",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Managed by power-profiles-daemon over D-Bus.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Active profile" },
+                        #[template_child] desc { set_label: "Managed by power-profiles-daemon over D-Bus." },
                         #[name = "profile_dropdown"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -393,32 +372,13 @@ impl Component for PowerSettingsModel {
                         set_orientation: gtk::Orientation::Vertical,
 
                         // Enable
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Enabled",
-                                    set_hexpand: true,
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Let mpower choose the profile from CPU load and power source. On AC it ramps to performance under load and falls back to balanced when idle; on battery it stays balanced (power-saver when low). A profile you pick by hand is kept until you next plug or unplug.",
-                                    set_hexpand: true,
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Enabled" },
+                            #[template_child]
+                            desc {
+                                set_label: "Let mpower choose the profile from CPU load and power source. On AC it ramps to performance under load and falls back to balanced when idle; on battery it stays balanced (power-saver when low). A profile you pick by hand is kept until you next plug or unplug.",
                             },
-
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 #[watch]
@@ -432,21 +392,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Sample interval
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Sample interval (seconds)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Sample interval (seconds)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (1.0, 60.0),
@@ -462,21 +410,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Performance: average load %
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Performance: average load (%)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Performance: average load (%)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (1.0, 100.0),
@@ -492,21 +428,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Performance: hottest core %
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Performance: hottest core (%)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Performance: hottest core (%)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (1.0, 100.0),
@@ -522,21 +446,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Balanced: average load %
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Balanced: average load (%)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Balanced: average load (%)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (0.0, 100.0),
@@ -552,21 +464,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Balanced: hottest core %
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Balanced: hottest core (%)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Balanced: hottest core (%)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (0.0, 100.0),
@@ -582,21 +482,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Performance streak
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Performance streak (samples)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Performance streak (samples)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (1.0, 10.0),
@@ -612,21 +500,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Balanced streak
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Balanced streak (samples)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Balanced streak (samples)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (1.0, 10.0),
@@ -642,21 +518,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Cooldown
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Cooldown between changes (seconds)",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Cooldown between changes (seconds)" },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
                                 set_range: (0.0, 300.0),
@@ -672,29 +536,12 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Battery power-saver floor
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Battery power-saver below (%)",
-                                    set_hexpand: true,
-                                },
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "On battery, drop to power-saver at or below this charge. 0 disables it (battery stays on balanced).",
-                                    set_hexpand: true,
-                                    set_xalign: 0.0,
-                                    set_wrap: true,
-                                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                                },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Battery power-saver below (%)" },
+                            #[template_child]
+                            desc {
+                                set_label: "On battery, drop to power-saver at or below this charge. 0 disables it (battery stays on balanced).",
                             },
                             gtk::SpinButton {
                                 set_valign: gtk::Align::Center,
@@ -711,21 +558,9 @@ impl Component for PowerSettingsModel {
                         },
 
                         // Notify on change
-                        gtk::Box {
-                            add_css_class: "action-row",
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 20,
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_valign: gtk::Align::Center,
-                                set_hexpand: true,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_halign: gtk::Align::Start,
-                                    set_label: "Notify on profile change",
-                                    set_hexpand: true,
-                                },
-                            },
+                        #[template]
+                        Row {
+                            #[template_child] title { set_label: "Notify on profile change" },
                             gtk::Switch {
                                 set_valign: gtk::Align::Center,
                                 #[watch]
@@ -759,32 +594,11 @@ impl Component for PowerSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/suspend_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Suspend the system (systemctl suspend) when idle.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child] desc { set_label: "Suspend the system (systemctl suspend) when idle." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -797,23 +611,10 @@ impl Component for PowerSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/idle/suspend_timeout_minutes",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timeout (minutes)",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Timeout (minutes)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 1440.0),
@@ -848,32 +649,14 @@ impl Component for PowerSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/power/low_battery_warning",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Enabled",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show a notification when battery falls to or below the threshold.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Enabled" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show a notification when battery falls to or below the threshold.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -886,23 +669,10 @@ impl Component for PowerSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/power/low_battery_threshold",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Threshold (%)",
-                                set_hexpand: true,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Threshold (%)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 100.0),
@@ -929,32 +699,10 @@ impl Component for PowerSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Power button",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Action when the power button is pressed.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Power button" },
+                        #[template_child] desc { set_label: "Action when the power button is pressed." },
                         #[name = "power_key_dropdown"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -968,32 +716,10 @@ impl Component for PowerSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Lid close (on battery)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Action when the laptop lid is closed while on battery.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Lid close (on battery)" },
+                        #[template_child] desc { set_label: "Action when the laptop lid is closed while on battery." },
                         #[name = "lid_dropdown"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -1007,32 +733,10 @@ impl Component for PowerSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Lid close (on AC)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Action when the laptop lid is closed while plugged in.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Lid close (on AC)" },
+                        #[template_child] desc { set_label: "Action when the laptop lid is closed while plugged in." },
                         #[name = "lid_external_dropdown"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,

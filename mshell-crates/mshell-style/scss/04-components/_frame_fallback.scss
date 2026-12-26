@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Standalone (frameless) bar + menu surfaces.
 //
 // The bars and menus normally borrow their background from the single
@@ -20,7 +21,7 @@
   .bar:not(.islands) {
     // --surface-opacity (Settings → Appearance) frosts the surface so the
     // wallpaper shows through; 100% = fully opaque.
-    background-color: color-mix(in srgb, var(--surface-container) var(--surface-opacity), transparent);
+    background-color: tone(surface-container, window);
     border: 1px solid var(--outline-variant);
     border-radius: var(--radius-lg);
     padding: var(--space-1);
@@ -47,7 +48,7 @@
   // Menu surfaces (clipboard, dashboard, control-center, …) get the same
   // rounded treatment so they're legible without the frame behind.
   .menu-scroll-window {
-    background-color: color-mix(in srgb, var(--surface-container) var(--surface-opacity), transparent);
+    background-color: tone(surface-container, window);
     border: 1px solid var(--outline-variant);
     border-radius: var(--radius-lg);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);

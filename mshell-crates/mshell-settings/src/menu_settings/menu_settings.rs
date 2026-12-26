@@ -14,6 +14,7 @@
 //! lines!) are gone.
 
 use crate::menu_settings::menu_config_panel::{MenuConfigPanelInit, MenuConfigPanelModel};
+use crate::row::Row;
 use crate::widget_menu_settings::MenuKind;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
@@ -116,34 +117,15 @@ impl Component for MenuSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/left_menu_expansion_type",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Left Menu Expansion",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How left-anchored menus expand vertically — always full-height or only as tall as their contents.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Left Menu Expansion" },
+                        #[template_child]
+                        desc {
+                            set_label: "How left-anchored menus expand vertically — always full-height or only as tall as their contents.",
                         },
-
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&VerticalMenuExpansion::display_names())),
                             #[watch]
@@ -157,34 +139,12 @@ impl Component for MenuSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/right_menu_expansion_type",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Right Menu Expansion",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How right-anchored menus expand vertically.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Right Menu Expansion" },
+                        #[template_child] desc { set_label: "How right-anchored menus expand vertically." },
                         gtk::DropDown {
-                            set_width_request: 200,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&VerticalMenuExpansion::display_names())),
                             #[watch]
@@ -356,41 +316,14 @@ fn build_screenshare_section(
         .build();
     section.append(&boxed_list);
 
-    let row = gtk::Box::builder()
-        .css_classes(["action-row"])
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(20)
-        .build();
-    row.set_widget_name("setting:/menus/screenshare_menu/position");
+    let row = crate::row::tagged(
+        "setting:/menus/screenshare_menu/position",
+        "Position",
+        "Where this menu should be positioned.",
+    );
     boxed_list.append(&row);
 
-    let labels = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .valign(gtk::Align::Center)
-        .build();
-    row.append(&labels);
-
-    let label_title = gtk::Label::builder()
-        .css_classes(["label-medium-bold"])
-        .halign(gtk::Align::Start)
-        .label("Position")
-        .hexpand(true)
-        .build();
-    labels.append(&label_title);
-
-    let label_sub = gtk::Label::builder()
-        .css_classes(["label-small"])
-        .halign(gtk::Align::Start)
-        .label("Where this menu should be positioned.")
-        .hexpand(true)
-        .xalign(0.0)
-        .wrap(true)
-        .natural_wrap_mode(gtk::NaturalWrapMode::None)
-        .build();
-    labels.append(&label_sub);
-
     let dd = gtk::DropDown::builder()
-        .width_request(150)
         .valign(gtk::Align::Center)
         .model(&gtk::StringList::new(&Position::display_names()))
         .selected(model.screenshare_position.to_index())

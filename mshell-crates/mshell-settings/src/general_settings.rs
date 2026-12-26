@@ -1,3 +1,4 @@
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_common::text_entry_dialog::{
     TextEntryDialogInit, TextEntryDialogModel, TextEntryDialogOutput,
@@ -234,18 +235,10 @@ impl Component for GeneralSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/settings_menu/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Position",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Position" },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.position_model),
@@ -258,18 +251,10 @@ impl Component for GeneralSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/settings_panel_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Width (px, 0 = auto)",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Width (px, 0 = auto)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(0.0, 0.0, 7680.0, 10.0, 100.0, 0.0),
@@ -283,18 +268,10 @@ impl Component for GeneralSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/general/settings_panel_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Height (px, 0 = auto)",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                        },
+                        #[template_child] title { set_label: "Height (px, 0 = auto)" },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(0.0, 0.0, 4320.0, 10.0, 100.0, 0.0),

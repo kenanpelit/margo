@@ -255,7 +255,7 @@ impl Component for ControlCenterMenuWidgetModel {
         // ── Build gtk::Stack ─────────────────────────────────────────────────
         let stack = gtk::Stack::new();
         stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
-        stack.set_transition_duration(250);
+        stack.set_transition_duration(mshell_common::motion::MEDIUM_MS);
         stack.set_hexpand(true);
 
         // Main page: power-profile (optional) + sliders + grid.

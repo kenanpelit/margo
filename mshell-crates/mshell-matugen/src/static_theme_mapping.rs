@@ -170,6 +170,47 @@ mod theme_invariant_tests {
     }
 
     #[test]
+    fn text_reads_on_every_tone_of_every_static_theme() {
+        // The steps components paint with `tone(role, step)`, at the strength
+        // the stylesheet gives them.
+        use crate::contrast::{MIN_TEXT, TEXT_TONES, contrast, tint};
+        let scss = include_str!("../../mshell-style/scss/01-tokens/_tones.scss");
+        let step = |name: &str| {
+            let (_, rest) = scss.split_once(&format!("--tone-{name}:")).unwrap();
+            let pct = rest.split('%').next().unwrap().trim();
+            pct.parse::<f64>().unwrap() / 100.0
+        };
+        assert_eq!(["hover", "press", "selected"].map(step), TEXT_TONES);
+        let mut bad = Vec::new();
+        for theme in Themes::all() {
+            let Some(built) = static_theme(theme, None) else {
+                continue;
+            };
+            let css = crate::css_mapping::to_css(&built);
+            let mut check = |text: &str, role: &str, on: &str, base: &str| {
+                let fill = tint(&token(&css, role), &token(&css, base), step(on));
+                let c = contrast(&token(&css, text), &fill);
+                if c < MIN_TEXT {
+                    let theme = theme.ident();
+                    bad.push(format!("{theme}: {text} on {role} {on} over {base} {c:.1}"));
+                }
+            };
+            for base in ["surface", "surface-container", "surface-container-high"] {
+                for on in ["hover", "press", "selected"] {
+                    check("text-on-tone", "primary", on, base);
+                    check("text-muted-on-tone", "primary", on, base);
+                }
+            }
+            for fill in ["primary", "secondary", "tertiary", "error"] {
+                for on in ["tint", "hover"] {
+                    check(&format!("on-{fill}"), &format!("{fill}-lift"), on, fill);
+                }
+            }
+        }
+        assert!(bad.is_empty(), "below {MIN_TEXT}:\n{}", bad.join("\n"));
+    }
+
+    #[test]
     fn the_first_paint_baseline_is_the_margo_theme() {
         // `_colors.scss` paints until the style manager has loaded a palette.
         // A token that drifts from the default theme is a flash at login.

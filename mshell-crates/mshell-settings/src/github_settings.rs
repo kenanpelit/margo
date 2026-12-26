@@ -2,6 +2,7 @@
 //! hides at zero), and the PR tab's search rules + excluded repositories.
 //! Composed with the generic per-menu geometry page.
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GithubConfigStoreFields, GithubPillMetric};
@@ -50,9 +51,9 @@ fn list_editor(
     buffer: &gtk::TextBuffer,
     sender: &ComponentSender<GithubSettingsModel>,
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    row.add_css_class("action-row");
-    row.append(&row_text(title, help));
+    // The lists are long: the field goes under the text, not beside it.
+    let row = crate::row::tagged("", title, help);
+    row.set_orientation(gtk::Orientation::Vertical);
     let view = gtk::TextView::with_buffer(buffer);
     view.add_css_class("settings-textview");
     view.set_monospace(true);
@@ -74,24 +75,6 @@ fn list_editor(
 pub(crate) enum GithubSettingsOutput {}
 
 pub(crate) struct GithubSettingsInit {}
-
-pub(crate) fn row_text(title: &str, help: &str) -> gtk::Box {
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    b.set_valign(gtk::Align::Center);
-    b.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    b.append(&t);
-    let h = gtk::Label::new(Some(help));
-    h.add_css_class("label-small");
-    h.set_halign(gtk::Align::Start);
-    h.set_xalign(0.0);
-    h.set_wrap(true);
-    h.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    b.append(&h);
-    b
-}
 
 fn metric_index(m: GithubPillMetric) -> u32 {
     GithubPillMetric::all()
@@ -135,14 +118,13 @@ impl Component for GithubSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Pill shows",
-                            "Unread notifications (the default), or a figure from your contribution calendar. The calendar is fetched with `gh api graphql` every 30 minutes, only while it is shown.",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Pill shows" },
+                        #[template_child]
+                        desc {
+                            set_label: "Unread notifications (the default), or a figure from your contribution calendar. The calendar is fetched with `gh api graphql` every 30 minutes, only while it is shown.",
+                        },
                         #[name = "metric_drop"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -155,14 +137,13 @@ impl Component for GithubSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        append: &row_text(
-                            "Hide when zero",
-                            "Hide the pill while its count is 0 (never while it is loading or gh reports an error).",
-                        ),
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Hide when zero" },
+                        #[template_child]
+                        desc {
+                            set_label: "Hide the pill while its count is 0 (never while it is loading or gh reports an error).",
+                        },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

@@ -6,6 +6,7 @@
 //! targets from `Local State` plus real `Preferences` files instead of
 //! hard-coding `Kenp/Default`.
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{HeliumProfileTarget, HeliumTargetMode, HeliumTheme};
 use mshell_style::app_theme::{
@@ -107,26 +108,13 @@ impl Component for HeliumThemeSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/apps/helium/enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Follow matugen",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Write Helium's Chromium theme seed when the shell palette changes.",
-                            },
+                        #[template_child] title { set_label: "Follow matugen" },
+                        #[template_child]
+                        desc {
+                            set_label: "Write Helium's Chromium theme seed when the shell palette changes.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -139,26 +127,13 @@ impl Component for HeliumThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/apps/helium/apply_on_theme_change",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Apply after theme changes",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Runs automatically after matugen finishes. Helium may need a restart to show the new colour.",
-                            },
+                        #[template_child] title { set_label: "Apply after theme changes" },
+                        #[template_child]
+                        desc {
+                            set_label: "Runs automatically after matugen finishes. Helium may need a restart to show the new colour.",
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -171,31 +146,14 @@ impl Component for HeliumThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/apps/helium/isolated_root",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Isolated root",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Directory that contains Helium isolated browser roots.",
-                            },
-                        },
+                        #[template_child] title { set_label: "Isolated root" },
+                        #[template_child] desc { set_label: "Directory that contains Helium isolated browser roots." },
                         #[name = "root_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 260,
                             set_text: &model.config.isolated_root,
                             connect_changed[sender] => move |e| {
                                 sender.input(HeliumThemeSettingsInput::RootChanged(e.text().to_string()));
@@ -203,29 +161,15 @@ impl Component for HeliumThemeSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/theme/apps/helium/target_mode",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Targets",
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_label: "Last-used is safest with multiple isolated roots; selected lets you pin exact profiles like Kenp/Default.",
-                            },
+                        #[template_child] title { set_label: "Targets" },
+                        #[template_child]
+                        desc {
+                            set_label: "Last-used is safest with multiple isolated roots; selected lets you pin exact profiles like Kenp/Default.",
                         },
                         gtk::DropDown {
-                            set_width_request: 210,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.target_modes),
                             #[watch]
@@ -445,40 +389,15 @@ fn populate_profiles(
     }
 
     for profile in profiles {
-        let row = gtk::Box::builder()
-            .css_classes(["action-row"])
-            .orientation(gtk::Orientation::Horizontal)
-            .spacing(20)
-            .build();
-
-        let text = gtk::Box::builder()
-            .orientation(gtk::Orientation::Vertical)
-            .valign(gtk::Align::Center)
-            .build();
         let title = format!(
             "{} / {} ({})",
             profile.instance, profile.display_name, profile.profile
         );
-        let title_label = gtk::Label::builder()
-            .css_classes(["label-medium-bold"])
-            .label(title)
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .build();
         let mut detail = profile.preferences_path.display().to_string();
         if profile.last_used {
             detail.push_str(" · last used");
         }
-        let detail_label = gtk::Label::builder()
-            .css_classes(["label-small"])
-            .label(detail)
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        text.append(&title_label);
-        text.append(&detail_label);
-        row.append(&text);
+        let row = crate::row::item("", &title, &detail);
 
         let sw = gtk::Switch::builder()
             .valign(gtk::Align::Center)
@@ -495,6 +414,6 @@ fn populate_profiles(
             });
         });
         row.append(&sw);
-        container.append(&row);
+        container.append(&*row);
     }
 }

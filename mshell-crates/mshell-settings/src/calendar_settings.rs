@@ -72,11 +72,7 @@ fn rebuild_accounts(
         return;
     }
     for account in accounts {
-        let row = gtk::Box::builder()
-            .orientation(gtk::Orientation::Horizontal)
-            .spacing(8)
-            .css_classes(["action-row"])
-            .build();
+        let row = crate::row::bare();
 
         let kind = gtk::Label::builder()
             .label(&account.kind)
@@ -145,8 +141,7 @@ fn rebuild_subs(
     }
 
     for (i, sub) in subs.iter().enumerate() {
-        let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        card.add_css_class("action-row");
+        let card = crate::row::stacked();
 
         // ── Line 1: name · colour · remove ──
         let line1 = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -166,7 +161,8 @@ fn rebuild_subs(
 
         let color = gtk::Entry::new();
         color.set_valign(gtk::Align::Center);
-        color.set_width_request(120);
+        color.add_css_class("short");
+        color.set_width_chars(8);
         color.set_max_length(7);
         color.set_placeholder_text(Some("#RRGGBB"));
         color.set_tooltip_text(Some(

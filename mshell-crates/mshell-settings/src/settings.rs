@@ -315,7 +315,7 @@ impl Component for SettingsWindowModel {
                     gtk::Stack {
                         add_css_class: "settings-stack",
                         set_transition_type: gtk::StackTransitionType::Crossfade,
-                        set_transition_duration: 50,
+                        set_transition_duration: mshell_common::motion::PAGE_MS,
                         set_hexpand: true,
                         set_vexpand: true,
                         // GtkStack defaults to hhomogeneous = true, which forces

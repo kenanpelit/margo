@@ -56,10 +56,10 @@
   }
 
   &:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+    @include wash(hover);
   }
   &:active {
-    background-color: unquote("color-mix(in srgb, var(--primary) 22%, transparent)");
+    @include wash(press);
   }
 }
 
@@ -113,7 +113,7 @@
 // Synced lines are clickable (seek there): the canonical hover wash, no
 // colour swap; the active line keeps its own accent container.
 .lyrics-line-seekable:hover:not(.lyrics-line-active) {
-  background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+  @include wash(hover);
 }
 
 // Player footer under the lines (seek bar + transport + timing stepper).

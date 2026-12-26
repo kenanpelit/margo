@@ -1,3 +1,4 @@
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -183,36 +184,12 @@ impl Component for NotificationSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/notification_position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Position",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Where popup notifications should be positioned.",
-                                set_hexpand: true,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Position" },
+                        #[template_child] desc { set_label: "Where popup notifications should be positioned." },
                         gtk::DropDown {
-                            set_width_request: 150,
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&NotificationPosition::display_names())),
                             #[watch]
@@ -237,32 +214,14 @@ impl Component for NotificationSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/show_close_button",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Close button",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show the small ✕ button on each notification (swipe also dismisses).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Close button" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show the small ✕ button on each notification (swipe also dismisses).",
                         },
-
                         #[name = "show_close_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -275,32 +234,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/show_action_buttons",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Action buttons",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show app-provided buttons (View / Open / Reply / …). Off keeps toasts clean.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Action buttons" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show app-provided buttons (View / Open / Reply / …). Off keeps toasts clean.",
                         },
-
                         #[name = "show_actions_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -313,32 +254,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/popup_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Popup width",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Width (px) of the corner popup toasts. Separate from the history menu width in Widgets → Notifications.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Popup width" },
+                        #[template_child]
+                        desc {
+                            set_label: "Width (px) of the corner popup toasts. Separate from the history menu width in Widgets → Notifications.",
                         },
-
                         #[name = "popup_width_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -354,32 +277,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/show_timeout_bar",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Timeout bar",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show a shrinking bar across the top of each popup counting down its on-screen time.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Timeout bar" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show a shrinking bar across the top of each popup counting down its on-screen time.",
                         },
-
                         #[name = "timeout_bar_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -392,32 +297,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/popup_duration_ms",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Popup duration",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How long (ms) a popup stays on screen. A shorter app-supplied timeout still wins.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Popup duration" },
+                        #[template_child]
+                        desc {
+                            set_label: "How long (ms) a popup stays on screen. A shorter app-supplied timeout still wins.",
                         },
-
                         #[name = "popup_duration_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -444,32 +331,14 @@ impl Component for NotificationSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/inline_reply",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Inline reply",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show a reply box on notifications that support it (chat apps, Valent SMS). Sending answers straight from the toast.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Inline reply" },
+                        #[template_child]
+                        desc {
+                            set_label: "Show a reply box on notifications that support it (chat apps, Valent SMS). Sending answers straight from the toast.",
                         },
-
                         #[name = "inline_reply_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -482,32 +351,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/show_progress",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Progress bars",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Render a progress bar on notifications that report one (downloads, file transfers, backups).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Progress bars" },
+                        #[template_child]
+                        desc {
+                            set_label: "Render a progress bar on notifications that report one (downloads, file transfers, backups).",
                         },
-
                         #[name = "show_progress_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -520,32 +371,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/auto_dnd_screen_share",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Do not disturb while sharing",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Turn do-not-disturb on while any screencast or screen share runs, and restore it afterwards.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Do not disturb while sharing" },
+                        #[template_child]
+                        desc {
+                            set_label: "Turn do-not-disturb on while any screencast or screen share runs, and restore it afterwards.",
                         },
-
                         #[name = "auto_dnd_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -558,34 +391,16 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/auto_dnd_release_ms",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
                         #[watch]
                         set_sensitive: model.auto_dnd,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Restore delay (ms)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How long sharing must stay stopped before do-not-disturb is restored, so switching the shared window doesn't flicker it. Default 1000.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Restore delay (ms)" },
+                        #[template_child]
+                        desc {
+                            set_label: "How long sharing must stay stopped before do-not-disturb is restored, so switching the shared window doesn't flicker it. Default 1000.",
                         },
-
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (0.0, 60000.0),
@@ -600,32 +415,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/crashes/notify",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Crash notifications",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Notify when one of your programs crashes (systemd-coredump). The Crashes menu lists them and mutes single programs.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Crash notifications" },
+                        #[template_child]
+                        desc {
+                            set_label: "Notify when one of your programs crashes (systemd-coredump). The Crashes menu lists them and mutes single programs.",
                         },
-
                         #[name = "crash_notify_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -638,32 +435,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/crashes/journal_priority",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Journal errors shown",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The lowest journal priority the Crashes menu's Errors tab lists (this boot).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Journal errors shown" },
+                        #[template_child]
+                        desc {
+                            set_label: "The lowest journal priority the Crashes menu's Errors tab lists (this boot).",
                         },
-
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.journal_priority_model),
@@ -676,32 +455,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/crashes/agent_order",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Crash diagnosis agent",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "The AI agent the Crashes menu's diagnose button opens in a terminal on a crash or journal error.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Crash diagnosis agent" },
+                        #[template_child]
+                        desc {
+                            set_label: "The AI agent the Crashes menu's diagnose button opens in a terminal on a crash or journal error.",
                         },
-
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&model.agent_order_model),
@@ -714,32 +475,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/crashes/agent_probe",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Skip an agent that can't answer",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Ask each agent a one-word question first and move on to the next when it is out of quota, logged out or offline.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Skip an agent that can't answer" },
+                        #[template_child]
+                        desc {
+                            set_label: "Ask each agent a one-word question first and move on to the next when it is out of quota, logged out or offline.",
                         },
-
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]
@@ -751,35 +494,16 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/crashes/agent_instructions",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Diagnosis instructions",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Appended to every diagnosis prompt, e.g. the language to answer in.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Diagnosis instructions" },
+                        #[template_child]
+                        desc {
+                            set_label: "Appended to every diagnosis prompt, e.g. the language to answer in.",
                         },
-
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 240,
                             set_placeholder_text: Some("none"),
                             set_text: &model.agent_instructions,
                             connect_changed[sender] => move |e| {
@@ -788,32 +512,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/sound_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Notification sounds",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Play a chime when a popup appears. Do Not Disturb always silences (it suppresses the popups themselves).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Notification sounds" },
+                        #[template_child]
+                        desc {
+                            set_label: "Play a chime when a popup appears. Do Not Disturb always silences (it suppresses the popups themselves).",
                         },
-
                         #[name = "sound_enabled_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -826,32 +532,11 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/sound_low",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Low urgency",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sound for low-urgency notifications.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Low urgency" },
+                        #[template_child] desc { set_label: "Sound for low-urgency notifications." },
                         #[name = "sound_low_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -866,32 +551,11 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/sound_normal",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Normal urgency",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sound for normal-urgency notifications.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Normal urgency" },
+                        #[template_child] desc { set_label: "Sound for normal-urgency notifications." },
                         #[name = "sound_normal_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -906,32 +570,11 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/sound_critical",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Critical urgency",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sound for critical notifications (a brighter, rising tone).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
-
+                        #[template_child] title { set_label: "Critical urgency" },
+                        #[template_child] desc { set_label: "Sound for critical notifications (a brighter, rising tone)." },
                         #[name = "sound_critical_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -946,32 +589,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/sound_from_client",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "App-provided sounds",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "When an app supplies its own sound file, play that instead of the built-in chime.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "App-provided sounds" },
+                        #[template_child]
+                        desc {
+                            set_label: "When an app supplies its own sound file, play that instead of the built-in chime.",
                         },
-
                         #[name = "sound_client_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -986,32 +611,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/quiet_hours_enabled",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Quiet hours",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Mute notification sounds inside the window below (popups still show). An end before the start wraps past midnight.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Quiet hours" },
+                        #[template_child]
+                        desc {
+                            set_label: "Mute notification sounds inside the window below (popups still show). An end before the start wraps past midnight.",
                         },
-
                         #[name = "quiet_enabled_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -1031,23 +638,15 @@ impl Component for NotificationSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
+                    #[template]
+                    Row {
                         #[watch]
                         set_sensitive: model.sound_enabled && model.quiet_enabled,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_hexpand: true,
-                            set_label: "Quiet from",
-                        },
+                        #[template_child] title { set_label: "Quiet from" },
                         #[name = "quiet_start_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            add_css_class: "ok-entry-with-border",
+                            add_css_class: "short",
                             set_width_chars: 6,
                             set_max_length: 5,
                             set_placeholder_text: Some("22:00"),
@@ -1063,7 +662,7 @@ impl Component for NotificationSettingsModel {
                         #[name = "quiet_end_entry"]
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            add_css_class: "ok-entry-with-border",
+                            add_css_class: "short",
                             set_width_chars: 6,
                             set_max_length: 5,
                             set_placeholder_text: Some("08:00"),
@@ -1086,32 +685,14 @@ impl Component for NotificationSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/notification_menu/minimum_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Width",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Width (px) of the notification history menu — the panel that opens when you click the bar pill. Separate from the popup toast width above.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Width" },
+                        #[template_child]
+                        desc {
+                            set_label: "Width (px) of the notification history menu — the panel that opens when you click the bar pill. Separate from the popup toast width above.",
                         },
-
                         #[name = "menu_width_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -1127,32 +708,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/notification_menu/maximum_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Max height",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Maximum height (px) before the history scrolls. 0 = grow to fit (no cap).",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Max height" },
+                        #[template_child]
+                        desc {
+                            set_label: "Maximum height (px) before the history scrolls. 0 = grow to fit (no cap).",
                         },
-
                         #[name = "menu_height_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -1168,32 +731,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/history_limit",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "History limit",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_label: "Max number of recent notifications the history renders. A large persisted history slows the first open; lower this if it lags. 0 = unlimited.",
-                                set_halign: gtk::Align::Start,
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "History limit" },
+                        #[template_child]
+                        desc {
+                            set_label: "Max number of recent notifications the history renders. A large persisted history slows the first open; lower this if it lags. 0 = unlimited.",
                         },
-
                         #[name = "history_limit_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -1209,32 +754,14 @@ impl Component for NotificationSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/notifications/group_notifications",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Group by app",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Collapse 2+ notifications from the same app into an expandable group in the history. Off = flat list.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                        #[template_child] title { set_label: "Group by app" },
+                        #[template_child]
+                        desc {
+                            set_label: "Collapse 2+ notifications from the same app into an expandable group in the history. Off = flat list.",
                         },
-
                         #[name = "group_switch"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,

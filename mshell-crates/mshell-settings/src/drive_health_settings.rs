@@ -23,30 +23,6 @@ fn update(f: impl Fn(&mut DriveHealthConfig)) {
     }
 }
 
-/// An Adwaita action row: title + subtitle on the left; the caller appends
-/// the control.
-fn row(tag: &str, title: &str, subtitle: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
-    row.add_css_class("action-row");
-    row.set_widget_name(tag);
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_valign(gtk::Align::Center);
-    text.set_hexpand(true);
-    let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
-    t.set_halign(gtk::Align::Start);
-    let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("label-small");
-    s.set_halign(gtk::Align::Start);
-    s.set_xalign(0.0);
-    s.set_wrap(true);
-    s.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-    text.append(&t);
-    text.append(&s);
-    row.append(&text);
-    row
-}
-
 fn switch(
     list: &gtk::Box,
     tag: &str,
@@ -55,7 +31,7 @@ fn switch(
     get: fn(&DriveHealthConfig) -> bool,
     set: fn(&mut DriveHealthConfig, bool),
 ) -> gtk::Switch {
-    let r = row(tag, title, subtitle);
+    let r = crate::row::tagged(tag, title, subtitle);
     let sw = gtk::Switch::new();
     sw.set_valign(gtk::Align::Center);
     sw.set_active(get(&current()));
@@ -77,7 +53,7 @@ fn spin(
     get: fn(&DriveHealthConfig) -> u32,
     set: fn(&mut DriveHealthConfig, u32),
 ) -> gtk::SpinButton {
-    let r = row(tag, title, subtitle);
+    let r = crate::row::tagged(tag, title, subtitle);
     let sp = gtk::SpinButton::with_range(range.0, range.1, 1.0);
     sp.set_valign(gtk::Align::Center);
     sp.set_digits(0);

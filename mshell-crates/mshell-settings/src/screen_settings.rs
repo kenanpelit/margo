@@ -4,6 +4,7 @@
 //! and its radius. Both persist to `general.*` on the shared `config_manager`
 //! store and apply live (the shell rebuilds the corner overlays).
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
@@ -95,18 +96,16 @@ impl Component for ScreenSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Rounded screen corners",
-                            set_hexpand: true,
+                    #[template]
+                    Row {
+                        #[template_child]
+                        title {
+                                    set_label: "Rounded screen corners",
+                            },
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                gtk::Label {
+                                    set_label: "Rounded screen corners",
                         },
                         gtk::Box {
                             set_orientation: gtk::Orientation::Vertical,
@@ -139,18 +138,16 @@ impl Component for ScreenSettingsModel {
                     },
                 },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Corner radius (px)",
-                            set_hexpand: true,
+                    #[template]
+                    Row {
+                        #[template_child]
+                        title {
+                                    set_label: "Corner radius (px)",
+                            },
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                gtk::Label {
+                                    set_label: "Corner radius (px)",
                         },
                         gtk::Box {
                             set_orientation: gtk::Orientation::Vertical,

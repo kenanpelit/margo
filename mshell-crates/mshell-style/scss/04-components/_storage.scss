@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Storage — free-space pill + the Storage menu (filesystems, cleanup
 // items, largest cache entries). DESIGN.md: boxed rows, tabular numerals,
 // warning / error tints only for low space.
@@ -31,7 +32,7 @@
   margin-top: var(--space-1);
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  background-color: color-mix(in srgb, var(--error) 10%, var(--surface-container));
+  background-color: tone(error, tint, surface-container);
 }
 progressbar.storage-bar.warn > trough > progress {
   background-color: var(--warning);

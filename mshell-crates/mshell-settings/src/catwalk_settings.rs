@@ -2,6 +2,7 @@
 //! threshold + poll cadence, and the background toggle for the animated-cat
 //! pill (`bars.widgets.catwalk`).
 
+use crate::row::Row;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
@@ -128,32 +129,15 @@ impl Component for CatwalkSettingsModel {
                     set_orientation: gtk::Orientation::Vertical,
 
                     // Cat style
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Cat style",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Noctalia (4 walk + 4 idle frames) or RunCat — the classic macOS running cat (5 run frames + a sleeping pose).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Cat style" },
+                        #[template_child]
+                        desc {
+                            set_label: "Noctalia (4 walk + 4 idle frames) or RunCat — the classic macOS running cat (5 run frames + a sleeping pose).",
                         },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 160,
                             set_model: Some(&model.styles),
                             #[block_signal(style_h)]
                             set_selected: model.style_idx,
@@ -162,32 +146,12 @@ impl Component for CatwalkSettingsModel {
                     },
 
                     // Display mode
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Display",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Show the cat, the CPU percentage (severity-coloured), or both.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Display" },
+                        #[template_child] desc { set_label: "Show the cat, the CPU percentage (severity-coloured), or both." },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 160,
                             set_model: Some(&model.displays),
                             #[block_signal(display_h)]
                             set_selected: model.display_idx,
@@ -196,29 +160,10 @@ impl Component for CatwalkSettingsModel {
                     },
 
                     // Sprite size
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Cat size (px)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Sprite size in the bar (12–48).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Cat size (px)" },
+                        #[template_child] desc { set_label: "Sprite size in the bar (12–48)." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (12.0, 48.0),
@@ -234,29 +179,10 @@ impl Component for CatwalkSettingsModel {
                     },
 
                     // CPU threshold
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Run threshold (CPU %)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Below this the cat idles; above it walks, speeding up with load.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Run threshold (CPU %)" },
+                        #[template_child] desc { set_label: "Below this the cat idles; above it walks, speeding up with load." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 90.0),
@@ -272,29 +198,10 @@ impl Component for CatwalkSettingsModel {
                     },
 
                     // CPU poll interval
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "CPU poll interval (sec)",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "How often to re-sample CPU load (1–10).",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "CPU poll interval (sec)" },
+                        #[template_child] desc { set_label: "How often to re-sample CPU load (1–10)." },
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
                             set_range: (1.0, 10.0),
@@ -310,29 +217,10 @@ impl Component for CatwalkSettingsModel {
                     },
 
                     // Hide background
-                    gtk::Box {
-                        add_css_class: "action-row",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 20,
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_valign: gtk::Align::Center,
-                            set_hexpand: true,
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Hide background",
-                                set_hexpand: true,
-                            },
-                            gtk::Label {
-                                add_css_class: "label-small",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Drop the pill background so the cat floats on the bar.",
-                                set_xalign: 0.0,
-                                set_wrap: true,
-                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            },
-                        },
+                    #[template]
+                    Row {
+                        #[template_child] title { set_label: "Hide background" },
+                        #[template_child] desc { set_label: "Drop the pill background so the cat floats on the bar." },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
                             #[watch]

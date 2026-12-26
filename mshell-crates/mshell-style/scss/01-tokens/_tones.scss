@@ -1,0 +1,27 @@
+// Tone steps: how much of a colour goes into the surface under it.
+//
+// One ladder for the whole shell, named by the job, like the steps of Radix
+// Colors. Components never mix a percentage of their own (design-lint L20);
+// they write `tone(primary, hover)`, see 02-functions. Change a value here and
+// every hover, every selection and every outline follows.
+//
+//   tint      a quiet zone; hover on something already filled
+//   hover     the pointer is on it; the calm fill of a badge
+//   press     pressed; the chosen one in a list that also hovers
+//   selected  the chosen one where hover and choice show side by side
+//   line      an outline
+//   strong    a mark: a bar, a ring, a dot
+//   veil      a cover that keeps text readable over a picture
+:root {
+  --tone-tint: 8%;
+  --tone-hover: 14%;
+  --tone-press: 22%;
+  --tone-selected: 32%;
+  --tone-line: 40%;
+  --tone-strong: 65%;
+  --tone-veil: 80%;
+
+  // What can't be used right now, on any surface.
+  --disabled-bg: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  --disabled-fg: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}

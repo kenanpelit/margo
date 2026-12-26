@@ -221,7 +221,7 @@ impl Component for FilesTabModel {
     ) -> ComponentParts<Self> {
         let pages = gtk::Stack::new();
         pages.set_transition_type(gtk::StackTransitionType::Crossfade);
-        pages.set_transition_duration(120);
+        pages.set_transition_duration(mshell_common::motion::FAST_MS);
         pages.set_vhomogeneous(false);
         pages.set_interpolate_size(true);
 

@@ -210,8 +210,7 @@ fn rebuild_scripts(
     for (i, entry) in scripts.iter().enumerate() {
         let name = entry.name.clone();
 
-        let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        card.add_css_class("action-row");
+        let card = crate::row::stacked();
 
         // ── Line 1: grip · name · status · run · enable · remove ──
         let line1 = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -222,9 +221,11 @@ fn rebuild_scripts(
 
         let label = gtk::Label::builder()
             .label(&name)
-            .halign(gtk::Align::Start)
+            .tooltip_text(&name)
             .hexpand(true)
             .xalign(0.0)
+            // A whole command may stand here; it must not widen the page.
+            .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
         label.add_css_class("label-medium");
         line1.append(&label);
@@ -329,6 +330,9 @@ fn rebuild_scripts(
 
         let args = gtk::Entry::new();
         args.set_hexpand(true);
+        // They share what the rest of the line leaves over.
+        args.add_css_class("short");
+        args.set_width_chars(8);
         args.set_valign(gtk::Align::Center);
         args.set_placeholder_text(Some("arguments (optional)"));
         args.set_text(&entry.args);
@@ -343,6 +347,8 @@ fn rebuild_scripts(
 
         let cwd = gtk::Entry::new();
         cwd.set_hexpand(true);
+        cwd.add_css_class("short");
+        cwd.set_width_chars(8);
         cwd.set_valign(gtk::Align::Center);
         cwd.set_placeholder_text(Some("working dir, e.g. ~/projects (optional)"));
         cwd.set_text(&entry.working_dir);
@@ -534,7 +540,7 @@ impl Component for StartupEnvModel {
                         #[template_child] title { set_label: "Command" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_hexpand: true,
+                            add_css_class: "wide",
                             set_placeholder_text: Some("e.g. wl-paste --watch cliphist store"),
                             connect_changed[sender] => move |e| sender.input(StartupEnvInput::SetExec(e.text().to_string())),
                         },
@@ -571,7 +577,7 @@ impl Component for StartupEnvModel {
                         #[template_child] title { set_label: "Value" },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_hexpand: true,
+                            add_css_class: "wide",
                             set_placeholder_text: Some("e.g. wayland,x11"),
                             connect_changed[sender] => move |e| sender.input(StartupEnvInput::SetEnvVal(e.text().to_string())),
                         },

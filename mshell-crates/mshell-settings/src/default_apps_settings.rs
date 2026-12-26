@@ -199,20 +199,9 @@ impl Component for DefaultAppsSettingsModel {
             });
 
             // Build the row: label on the left, dropdown on the right.
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-            row.add_css_class("action-row");
-            row.set_hexpand(true);
-
-            let label = gtk::Label::new(Some(category.label));
-            label.add_css_class("label-medium-bold");
-            label.set_halign(gtk::Align::Start);
-            label.set_hexpand(true);
-            label.set_valign(gtk::Align::Center);
-
-            row.append(&label);
-            row.append(&dd);
-
-            widgets.rows_box.append(&row);
+            widgets
+                .rows_box
+                .append(&crate::row::with(category.label, "", &dd));
         }
 
         ComponentParts { model, widgets }

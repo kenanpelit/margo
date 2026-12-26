@@ -265,7 +265,7 @@ impl Component for CpuDashboardMenuWidgetModel {
             #[name = "stack"]
             gtk::Stack {
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                set_transition_duration: 200,
+                set_transition_duration: mshell_common::motion::MEDIUM_MS,
                 // Each tab keeps its own height: the Overview must not be
                 // padded out to the process list's scroll height.
                 set_vhomogeneous: false,

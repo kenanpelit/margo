@@ -149,7 +149,7 @@
 // ── Favourites: the currently-connected relay's row ─────────
 row.active.ok-button-surface,
 .vpn-menu-widget .active.ok-button-surface {
-  background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
+  @include wash(hover);
 }
 .vpn-menu-widget button.ok-button-cell.active {
   background-color: var(--primary);
@@ -169,7 +169,7 @@ row.active.ok-button-surface,
     transition: background-color var(--motion-fast) var(--ease-standard);
   }
   > title:hover {
-    background-color: unquote("color-mix(in srgb, var(--primary) 12%, transparent)");
+    @include wash(hover);
   }
   > title:hover .vpn-section-icon {
     color: var(--primary);
@@ -230,7 +230,7 @@ row.active.ok-button-surface,
   color: var(--on-surface-variant);
 }
 .vpn-problem.warn {
-  background-color: unquote("color-mix(in srgb, var(--warning) 16%, var(--surface-container))");
+  background-color: tone(warning, hover, surface-container);
   color: var(--on-surface);
 }
 .vpn-problem.warn .vpn-problem-icon {

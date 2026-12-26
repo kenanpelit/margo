@@ -7,6 +7,7 @@
 //! and `config.clipboard` (behaviour), and behaviour changes are
 //! live-applied to the running watcher.
 
+use crate::row::Row;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::clipboard::{ClipboardClearPolicy, ClipboardDensity, ClipboardPersist};
 use mshell_config::schema::position::Position;
@@ -136,12 +137,10 @@ impl Component for ClipboardSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/clipboard_menu/position",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Position" },
                         #[name = "pos_dd"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -152,12 +151,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/clipboard_menu/minimum_width",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Width (px)" },
                         #[name = "width_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -169,12 +166,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/menus/clipboard_menu/maximum_height",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Max height (px, 0 = no cap)" },
                         #[name = "height_spin"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -199,12 +194,10 @@ impl Component for ClipboardSettingsModel {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/max_entries",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "History size", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "History size" },
                         #[name = "cb_max"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -216,12 +209,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/persist",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Persist to disk", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Persist to disk" },
                         #[name = "cb_persist"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -231,12 +222,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/density",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Panel density", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Panel density" },
                         #[name = "cb_density"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -246,12 +235,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/clear_policy",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Auto-clear", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Auto-clear" },
                         #[name = "cb_clear"]
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
@@ -261,12 +248,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/clear_after_hours",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Clear after (hours)", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Clear after (hours)" },
                         #[name = "cb_hours"]
                         gtk::SpinButton {
                             set_valign: gtk::Align::Center,
@@ -278,12 +263,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/skip_sensitive",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Skip password-manager copies", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Skip password-manager copies" },
                         #[name = "cb_sensitive"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -294,12 +277,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/image_history",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label { set_label: "Keep image copies", set_hexpand: true, set_halign: gtk::Align::Start },
+                        #[template_child] title { set_label: "Keep image copies" },
                         #[name = "cb_images"]
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -310,17 +291,10 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
 
-                    gtk::Box {
-                        add_css_class: "action-row",
+                    #[template]
+                    Row {
                         set_widget_name: "setting:/clipboard/image_max_kb",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 12,
-                        gtk::Label {
-                            set_valign: gtk::Align::Center,
-                            set_label: "Max image size (KiB, 0 = no limit)",
-                            set_hexpand: true,
-                            set_halign: gtk::Align::Start,
-                        },
+                        #[template_child] title { set_label: "Max image size (KiB, 0 = no limit)" },
                         #[name = "cb_image_max"]
                         gtk::SpinButton {
                             set_adjustment: &gtk::Adjustment::new(0.0, 0.0, 102_400.0, 64.0, 512.0, 0.0),

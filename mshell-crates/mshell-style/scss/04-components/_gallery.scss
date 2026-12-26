@@ -41,3 +41,19 @@
     border-radius: var(--radius-#{$name});
   }
 }
+
+.gallery-tone {
+  min-height: 34px;
+  border-radius: var(--radius-sm);
+  color: var(--on-surface);
+}
+@each $step in (tint, line, strong, veil) {
+  .gallery-tone-#{$step} {
+    background-color: tone(primary, $step);
+  }
+}
+@each $step in (hover, press, selected) {
+  .gallery-tone-#{$step} {
+    @include wash($step);
+  }
+}

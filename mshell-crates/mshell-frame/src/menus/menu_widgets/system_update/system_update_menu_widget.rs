@@ -37,6 +37,8 @@ pub(crate) struct SystemUpdateMenuWidgetModel {
     /// Update was pressed while news was unread: the news card is
     /// raised and the button now reads "Upgrade anyway".
     news_confirm: bool,
+    /// Where the next update runs when it isn't the configured place.
+    once: Option<SystemUpdateMode>,
     /// Background upgrade state (shared by every panel instance).
     run: RunStatus,
     /// Why the last background start failed (no pkexec, …).
@@ -118,6 +120,8 @@ pub(crate) enum SystemUpdateMenuWidgetInput {
     ReviewAur,
     /// A section switch: include `Source` in this update round or not.
     LeaveOut(Source, bool),
+    /// Update this once in another place than Settings says.
+    UpdateIn(SystemUpdateMode),
     /// Copy the command Update would run to the clipboard.
     CopyCommand,
 }
@@ -562,10 +566,12 @@ impl Component for SystemUpdateMenuWidgetModel {
             },
 
             gtk::Box {
+            add_css_class: "ok-split",
             set_orientation: gtk::Orientation::Horizontal,
-            set_spacing: 8,
+            set_spacing: 1,
 
-            // Update button — terminal or background, per update_mode.
+            // Update button — terminal or background, per update_mode; the
+            // arrow holds the other ways to run it, this once.
             gtk::Button {
                 add_css_class: "ok-button-primary",
                 set_hexpand: true,
@@ -587,17 +593,7 @@ impl Component for SystemUpdateMenuWidgetModel {
                 },
             },
 
-            // Copy the exact command Update runs (with this round's
-            // switches) to paste in a terminal.
-            gtk::Button {
-                add_css_class: "ok-button-surface",
-                set_icon_name: "edit-copy-symbolic",
-                set_tooltip_text: Some("Copy the update command"),
-                update_property: &[gtk::accessible::Property::Label("Copy the update command")],
-                connect_clicked[sender] => move |_| {
-                    sender.input(SystemUpdateMenuWidgetInput::CopyCommand);
-                },
-            },
+            append: &update_variants(&sender),
             },
         }
     }
@@ -632,6 +628,7 @@ impl Component for SystemUpdateMenuWidgetModel {
             sources: ProbeConfig::from_config(),
             news: Vec::new(),
             news_confirm: false,
+            once: None,
             run: run::status(),
             run_error: None,
             history: None,
@@ -732,12 +729,18 @@ impl Component for SystemUpdateMenuWidgetModel {
                     }
                 } else {
                     self.news_confirm = false;
+                    self.once = None;
                 }
             }
             SystemUpdateMenuWidgetInput::Update if !self.news.is_empty() && !self.news_confirm => {
                 // Heads-up: the first press with unread news only
                 // raises the card; the second press upgrades.
                 self.news_confirm = true;
+            }
+            SystemUpdateMenuWidgetInput::UpdateIn(mode) => {
+                // Kept over the unread-news card: "Upgrade anyway" means this.
+                self.once = Some(mode);
+                sender.input(SystemUpdateMenuWidgetInput::Update);
             }
             SystemUpdateMenuWidgetInput::MarkNewsRead => {
                 news::mark_read(chrono::Utc::now().timestamp());
@@ -899,7 +902,7 @@ impl Component for SystemUpdateMenuWidgetModel {
             SystemUpdateMenuWidgetInput::Update => {
                 self.news_confirm = false;
                 self.run_error = None;
-                let mode = system_update::configured_mode();
+                let mode = system_update::mode_for(self.once.take());
                 let expected = self.report.as_ref().map_or(0, |r| {
                     let left_out: usize = self.left_out.iter().map(|s| r.count(*s)).sum();
                     system_update::upgrade_expected(r, mode).saturating_sub(left_out)
@@ -909,6 +912,7 @@ impl Component for SystemUpdateMenuWidgetModel {
                 sender.oneshot_command(async move {
                     match system_update::launch_upgrade(
                         ProbeConfig::from_config(),
+                        mode,
                         left_out,
                         expected,
                     )
@@ -1154,6 +1158,33 @@ fn news_title(n: usize, confirm: bool) -> String {
     } else {
         format!("{n} Arch news {posts} since your last upgrade")
     }
+}
+
+/// The arrow beside Update: the same update, run another way.
+fn update_variants(sender: &ComponentSender<SystemUpdateMenuWidgetModel>) -> gtk::MenuButton {
+    use crate::common_widgets::split_button::{Variant, arrow};
+    let send = |input: fn() -> SystemUpdateMenuWidgetInput| {
+        let sender = sender.clone();
+        move || sender.input(input())
+    };
+    arrow(
+        "Other ways to update",
+        vec![
+            Variant::new(
+                "Update in a terminal",
+                send(|| SystemUpdateMenuWidgetInput::UpdateIn(SystemUpdateMode::Terminal)),
+            ),
+            Variant::new(
+                "Update in the background",
+                send(|| SystemUpdateMenuWidgetInput::UpdateIn(SystemUpdateMode::Background)),
+            )
+            .when(system_update::can_run_in_background),
+            Variant::new(
+                "Copy the command",
+                send(|| SystemUpdateMenuWidgetInput::CopyCommand),
+            ),
+        ],
+    )
 }
 
 fn update_label(confirm: bool, aur_left_out: bool) -> &'static str {

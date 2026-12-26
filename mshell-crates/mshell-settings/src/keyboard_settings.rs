@@ -225,7 +225,6 @@ impl Component for KeyboardSettingsModel {
                         #[template_child] desc { set_label: "Turkish-Q needs margo's xkb layout set to tr." },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 180,
                             set_model: Some(&model.layouts),
                             #[block_signal(layout_handler)]
                             set_selected: model.layout_index,
@@ -241,7 +240,6 @@ impl Component for KeyboardSettingsModel {
                         #[template_child] desc { set_label: "Which screen edge the keyboard docks to. Ignored while floating." },
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 180,
                             set_model: Some(&model.positions),
                             #[block_signal(position_handler)]
                             set_selected: model.position_index,

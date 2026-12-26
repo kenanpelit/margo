@@ -388,36 +388,25 @@ impl TodosTab {
 
 /// The ⤓ menu: copy the current page or save every page to a file.
 fn export_menu(sender: &Sender) -> gtk::MenuButton {
-    let pop_box = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    pop_box.add_css_class("notes-popover-list");
-    let popover = gtk::Popover::new();
-    let item = |label: &str, input: fn() -> NotesMenuWidgetInput| {
-        let b = gtk::Button::with_label(label);
-        b.add_css_class("ok-button-flat");
-        if let Some(l) = b.child().and_downcast::<gtk::Label>() {
-            l.set_xalign(0.0);
-        }
+    use crate::common_widgets::split_button::{Variant, action_list};
+    let item = |label: &'static str, input: fn() -> NotesMenuWidgetInput| {
         let s = sender.clone();
-        let pop = popover.clone();
-        b.connect_clicked(move |_| {
-            pop.popdown();
-            s.input(input());
-        });
-        pop_box.append(&b);
+        Variant::new(label, move || s.input(input()))
     };
-    item("Copy page as Markdown", || {
-        NotesMenuWidgetInput::CopyTodos(ExportFormat::Markdown)
-    });
-    item("Copy page as plain text", || {
-        NotesMenuWidgetInput::CopyTodos(ExportFormat::Text)
-    });
-    item("Save all pages to Documents (.md)", || {
-        NotesMenuWidgetInput::ExportTodos(ExportFormat::Markdown)
-    });
-    item("Save all pages to Documents (.txt)", || {
-        NotesMenuWidgetInput::ExportTodos(ExportFormat::Text)
-    });
-    popover.set_child(Some(&pop_box));
+    let popover = action_list(vec![
+        item("Copy page as Markdown", || {
+            NotesMenuWidgetInput::CopyTodos(ExportFormat::Markdown)
+        }),
+        item("Copy page as plain text", || {
+            NotesMenuWidgetInput::CopyTodos(ExportFormat::Text)
+        }),
+        item("Save all pages to Documents (.md)", || {
+            NotesMenuWidgetInput::ExportTodos(ExportFormat::Markdown)
+        }),
+        item("Save all pages to Documents (.txt)", || {
+            NotesMenuWidgetInput::ExportTodos(ExportFormat::Text)
+        }),
+    ]);
     let button = gtk::MenuButton::new();
     button.set_icon_name("document-send-symbolic");
     button.add_css_class("ok-button-flat");

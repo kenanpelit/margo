@@ -50,7 +50,6 @@ impl Component for AvailableNetworkRevealedContentModel {
 
             #[name = "password_entry"]
             gtk::Entry {
-                add_css_class: "ok-entry-with-border",
                 set_placeholder_text: Some("Password"),
                 #[watch]
                 set_visible: model.show_password_entry,
