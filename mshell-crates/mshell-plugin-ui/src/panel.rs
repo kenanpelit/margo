@@ -195,6 +195,12 @@ fn apply_node_properties(widget: &gtk::Widget, props: &HashMap<String, String>) 
     }
     if let Some(align) = props.get("halign").and_then(|s| parse_align(s)) {
         widget.set_halign(align);
+        if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+            label.set_xalign(label_xalign(align));
+            if align == gtk::Align::Center {
+                label.set_justify(gtk::Justification::Center);
+            }
+        }
     }
     if let Some(align) = props.get("valign").and_then(|s| parse_align(s)) {
         widget.set_valign(align);
@@ -223,6 +229,15 @@ fn apply_node_properties(widget: &gtk::Widget, props: &HashMap<String, String>) 
 /// the unit range; bogus input → opaque black so the swatch still renders.
 fn parse_hex_rgba(input: &str) -> (f64, f64, f64, f64) {
     mshell_common::color::parse_hex_rgba(input).unwrap_or((0.0, 0.0, 0.0, 1.0))
+}
+
+/// Where a label's lines sit inside it, to match where the label itself sits.
+fn label_xalign(align: gtk::Align) -> f32 {
+    match align {
+        gtk::Align::Center => 0.5,
+        gtk::Align::End => 1.0,
+        _ => 0.0,
+    }
 }
 
 fn parse_align(s: &str) -> Option<gtk::Align> {
@@ -343,6 +358,8 @@ fn build(
         UiKind::Label => {
             let label = gtk::Label::new(Some(&node.text));
             label.set_halign(gtk::Align::Start);
+            // A wrapped label is wider than its lines; GTK centres them in it.
+            label.set_xalign(0.0);
             label.set_wrap(true);
             label.set_selectable(true);
             label.upcast()
