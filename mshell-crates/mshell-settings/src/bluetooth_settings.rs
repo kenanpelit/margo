@@ -686,9 +686,11 @@ impl BluetoothSettingsModel {
             section_label.set_halign(gtk::Align::Start);
             list_box.append(&section_label);
 
+            let card = crate::row::card();
             for device in &paired {
-                list_box.append(&Self::build_device_row(device, sender));
+                card.append(&Self::build_device_row(device, sender));
             }
+            list_box.append(&card);
         }
 
         if !unpaired.is_empty() {
@@ -697,9 +699,11 @@ impl BluetoothSettingsModel {
             section_label.set_halign(gtk::Align::Start);
             list_box.append(&section_label);
 
+            let card = crate::row::card();
             for device in &unpaired {
-                list_box.append(&Self::build_device_row(device, sender));
+                card.append(&Self::build_device_row(device, sender));
             }
+            list_box.append(&card);
         }
     }
 
@@ -796,7 +800,7 @@ impl BluetoothSettingsModel {
         let icon_name = get_bluetooth_device_icon(device.clone());
 
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("bt-device-row");
+        row.add_css_class("action-row");
 
         // Device icon
         let icon = gtk::Image::from_icon_name(&icon_name);
@@ -844,7 +848,7 @@ impl BluetoothSettingsModel {
         row.append(&info_box);
 
         // Action buttons
-        let actions_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let actions_box = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         actions_box.set_valign(gtk::Align::Center);
 
         if paired && !connected {

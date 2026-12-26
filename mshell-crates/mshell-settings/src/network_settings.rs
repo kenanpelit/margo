@@ -5,8 +5,8 @@ use mshell_config::schema::config::{
 };
 use mshell_services::network_service;
 use mshell_utils::network::{
-    get_wifi_icon_for_strength, spawn_available_wifi_networks_watcher, spawn_network_watcher,
-    spawn_wifi_watcher, spawn_wired_watcher,
+    spawn_available_wifi_networks_watcher, spawn_network_watcher, spawn_wifi_watcher,
+    spawn_wired_watcher,
 };
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::glib;
@@ -16,9 +16,10 @@ use relm4::gtk::prelude::{
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::ops::Not;
 use std::sync::Arc;
-use wayle_network::core::access_point::{AccessPoint, SecurityType, Ssid};
+use wayle_network::core::access_point::{AccessPoint, Ssid};
 use wayle_network::types::states::NetworkStatus;
 
+use crate::net::ap_list::{self, ApList};
 use crate::net::connection_editor::{
     ConnectionEditorInput, ConnectionEditorModel, ConnectionEditorOutput,
 };
@@ -31,6 +32,7 @@ pub(crate) struct NetworkSettingsModel {
     wifi_enabled: bool,
     wifi_ssid: Option<String>,
     access_points: Vec<Arc<AccessPoint>>,
+    ap_list: ApList,
     wired_available: bool,
     wired_status: NetworkStatus,
     vpn_connections: Vec<ConnRow>,
@@ -82,6 +84,9 @@ impl std::fmt::Debug for NetworkSettingsModel {
 pub(crate) enum NetworkSettingsInput {
     SetWifiEnabled(bool),
     ConnectAp(String),
+    /// Open the password field of a network that isn't saved yet.
+    AskApPassword(String),
+    CancelApPassword,
     ConnectApWithPassword(String, String),
     /// Forget saved connections for an SSID (delete via wayle settings).
     ForgetConn(String),
@@ -163,6 +168,9 @@ impl Component for NetworkSettingsModel {
             gtk::Stack {
                 set_hexpand: true,
                 set_vexpand: true,
+                // The list isn't as tall and wide as the hidden editor.
+                set_hhomogeneous: false,
+                set_vhomogeneous: false,
                 set_transition_type: gtk::StackTransitionType::SlideLeftRight,
                 set_transition_duration: 150,
 
@@ -301,11 +309,11 @@ impl Component for NetworkSettingsModel {
                         && model.access_points.is_empty(),
                 },
 
-                // AP list box (rebuilt in update_with_view)
+                // AP list box (filled by net::ap_list)
                 #[name = "ap_list_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
                     #[watch]
                     set_visible: model.wifi_available
                         && model.wifi_enabled
@@ -321,47 +329,51 @@ impl Component for NetworkSettingsModel {
                     set_visible: model.wired_available,
                 },
 
-                #[name = "wired_row"]
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-                    add_css_class: "wired-row",
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
                     #[watch]
                     set_visible: model.wired_available,
 
-                    gtk::Image {
-                        set_icon_name: Some("network-wired-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
-
+                    #[name = "wired_row"]
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 2,
-                        set_hexpand: true,
-                        set_valign: gtk::Align::Center,
-
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Ethernet",
-                            set_halign: gtk::Align::Start,
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
+                        add_css_class: "action-row",
+                        gtk::Image {
+                            set_icon_name: Some("network-wired-symbolic"),
+                            set_valign: gtk::Align::Center,
                         },
 
-                        #[name = "wired_status_label"]
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            #[watch]
-                            set_label: net_status_str(model.wired_status),
-                        },
-                    },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_spacing: 2,
+                            set_hexpand: true,
+                            set_valign: gtk::Align::Center,
 
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_icon_name: "emblem-system-symbolic",
-                        set_valign: gtk::Align::Center,
-                        set_tooltip_text: Some("Edit wired connection"),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(NetworkSettingsInput::OpenWiredEditor);
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Ethernet",
+                                set_halign: gtk::Align::Start,
+                            },
+
+                            #[name = "wired_status_label"]
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                #[watch]
+                                set_label: net_status_str(model.wired_status),
+                            },
+                        },
+
+                        gtk::Button {
+                            add_css_class: "ok-button-surface",
+                            set_icon_name: "emblem-system-symbolic",
+                            set_valign: gtk::Align::Center,
+                            set_tooltip_text: Some("Edit wired connection"),
+                            connect_clicked[sender] => move |_| {
+                                sender.input(NetworkSettingsInput::OpenWiredEditor);
+                            },
                         },
                     },
                 },
@@ -386,8 +398,8 @@ impl Component for NetworkSettingsModel {
                 // VPN list box (rebuilt in update_with_view)
                 #[name = "vpn_list_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
                     #[watch]
                     set_visible: !model.vpn_connections.is_empty(),
                 },
@@ -431,7 +443,7 @@ impl Component for NetworkSettingsModel {
                             gtk::Label {
                                 add_css_class: "label-small",
                                 set_halign: gtk::Align::Start,
-                                set_label: "None disables the proxy. Manual writes host:port env vars. Automatic stores a PAC URL for reference.",
+                                set_label: "Manual sets host:port environment variables, Automatic keeps a PAC URL for reference. Apps that are already running keep their proxy.",
                                 set_hexpand: true,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -459,6 +471,9 @@ impl Component for NetworkSettingsModel {
                     set_transition_duration: 150,
                     #[watch]
                     set_reveal_child: model.proxy_mode == ProxyMode::Manual,
+                    // Folded away it would still take the page's spacing.
+                    #[watch]
+                    set_visible: model.proxy_mode == ProxyMode::Manual,
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Vertical,
@@ -484,6 +499,7 @@ impl Component for NetworkSettingsModel {
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
                                     add_css_class: "ok-entry-with-border",
+                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:3128"),
                                     #[watch]
                                     set_text: &model.proxy_http,
@@ -511,6 +527,7 @@ impl Component for NetworkSettingsModel {
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
                                     add_css_class: "ok-entry-with-border",
+                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:3128"),
                                     #[watch]
                                     set_text: &model.proxy_https,
@@ -538,6 +555,7 @@ impl Component for NetworkSettingsModel {
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
                                     add_css_class: "ok-entry-with-border",
+                                    set_width_chars: 28,
                                     set_placeholder_text: Some("proxy.example.com:1080"),
                                     #[watch]
                                     set_text: &model.proxy_socks,
@@ -565,6 +583,7 @@ impl Component for NetworkSettingsModel {
                                 gtk::Entry {
                                     set_valign: gtk::Align::Center,
                                     add_css_class: "ok-entry-with-border",
+                                    set_width_chars: 28,
                                     set_placeholder_text: Some("localhost,127.0.0.1,.internal"),
                                     #[watch]
                                     set_text: &model.proxy_ignore,
@@ -586,6 +605,9 @@ impl Component for NetworkSettingsModel {
                     set_transition_duration: 150,
                     #[watch]
                     set_reveal_child: model.proxy_mode == ProxyMode::Automatic,
+                    // Folded away it would still take the page's spacing.
+                    #[watch]
+                    set_visible: model.proxy_mode == ProxyMode::Automatic,
 
                     gtk::Box {
                         add_css_class: "boxed-list",
@@ -606,6 +628,7 @@ impl Component for NetworkSettingsModel {
                             gtk::Entry {
                                 set_valign: gtk::Align::Center,
                                 add_css_class: "ok-entry-with-border",
+                                set_width_chars: 28,
                                 set_placeholder_text: Some("http://wpad.example.com/proxy.pac"),
                                 #[watch]
                                 set_text: &model.proxy_pac_url,
@@ -619,16 +642,6 @@ impl Component for NetworkSettingsModel {
                     },
                 },
 
-                // Best-effort note
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Applies to apps launched after this — margo has no runtime proxy applier; existing apps keep their current proxy.",
-                    set_halign: gtk::Align::Start,
-                    set_xalign: 0.0,
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                },
-
                 // ════════ Wi-Fi hotspot ════════
                 gtk::Label {
                     add_css_class: "label-large-bold",
@@ -638,7 +651,7 @@ impl Component for NetworkSettingsModel {
                 },
                 gtk::Label {
                     add_css_class: "label-small",
-                    set_label: "Started from the Network menu or the Control Center Hotspot tile (NetworkManager). Starting it may drop the current Wi-Fi connection while the access point runs.",
+                    set_label: "Start it from the Network menu or the Hotspot tile of the Control Center. The current Wi-Fi connection may drop while it runs.",
                     set_halign: gtk::Align::Start,
                     set_xalign: 0.0,
                     set_wrap: true,
@@ -662,6 +675,7 @@ impl Component for NetworkSettingsModel {
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
                             add_css_class: "ok-entry-with-border",
+                            set_width_chars: 28,
                             set_placeholder_text: Some("<hostname>-hotspot"),
                             #[watch]
                             set_text: &model.hotspot_ssid,
@@ -684,6 +698,7 @@ impl Component for NetworkSettingsModel {
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
                             add_css_class: "ok-entry-with-border",
+                            set_width_chars: 28,
                             set_placeholder_text: Some("Kept in NetworkManager"),
                             set_visibility: false,
                             set_input_purpose: gtk::InputPurpose::Password,
@@ -729,6 +744,7 @@ impl Component for NetworkSettingsModel {
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
                             add_css_class: "ok-entry-with-border",
+                            set_width_chars: 28,
                             set_placeholder_text: Some("Auto (first Wi-Fi device)"),
                             #[watch]
                             set_text: &model.hotspot_interface,
@@ -748,7 +764,7 @@ impl Component for NetworkSettingsModel {
                 },
                 gtk::Label {
                     add_css_class: "label-small",
-                    set_label: "At login: bring up a saved Wi-Fi connection, then connect Mullvad (Blocky coupled as the no-VPN DNS fallback). Native replacement for home-net-vpn.",
+                    set_label: "At login, bring up a saved Wi-Fi connection, then connect Mullvad.",
                     set_halign: gtk::Align::Start,
                     set_xalign: 0.0,
                     set_wrap: true,
@@ -795,7 +811,7 @@ impl Component for NetworkSettingsModel {
                         },
                         gtk::Entry {
                             set_valign: gtk::Align::Center,
-                            set_width_request: 200,
+                            set_width_chars: 28,
                             set_text: model.login_wifi.as_str(),
                             set_placeholder_text: Some("NetworkManager name, e.g. Ken_5"),
                             connect_changed[sender] => move |e| {
@@ -831,12 +847,23 @@ impl Component for NetworkSettingsModel {
                         set_widget_name: "setting:/login_network/couple_blocky",
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
-                        gtk::Label {
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
                             set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Couple Blocky (stop while VPN up)",
-                            set_halign: gtk::Align::Start,
                             set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Couple Blocky",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Stops it while the VPN is up; without the VPN it answers DNS.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -890,15 +917,6 @@ impl Component for NetworkSettingsModel {
                     set_halign: gtk::Align::Start,
                     set_margin_top: 8,
                 },
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Flash a 2-second popup at the bottom of the screen whenever the primary connection changes — \"Connected: <SSID>\", \"Ethernet connected\", \"Disconnected\". Fires only on transitions. Off by default because NetworkManager often shows the same information as a desktop notification — turn this on if you don't have NM notifications, or just prefer the in-shell OSD.",
-                    set_halign: gtk::Align::Start,
-                    set_xalign: 0.0,
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                },
-
                 gtk::Box {
                     add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
@@ -908,12 +926,23 @@ impl Component for NetworkSettingsModel {
                         set_widget_name: "setting:/general/network_osd_enabled",
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
-                        gtk::Label {
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
                             set_valign: gtk::Align::Center,
-                            add_css_class: "label-medium-bold",
-                            set_label: "Show OSD on connection change",
-                            set_halign: gtk::Align::Start,
                             set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Show OSD on connection change",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "A two-second popup when the main connection changes. NetworkManager often shows the same as a notification.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
                         gtk::Switch {
                             set_valign: gtk::Align::Center,
@@ -929,7 +958,14 @@ impl Component for NetworkSettingsModel {
         },
 
             // ── Editor view (embedded — no separate toplevel) ─────────
-            add_named[Some("editor")] = model.editor_controller.widget(),
+            // Scrolls on its own: the static-address fields of both IP
+            // versions are taller than the panel.
+            add_named[Some("editor")] = &gtk::ScrolledWindow {
+                set_hscrollbar_policy: gtk::PolicyType::Never,
+                set_vscrollbar_policy: gtk::PolicyType::Automatic,
+                set_propagate_natural_width: false,
+                set_child: Some(model.editor_controller.widget()),
+            },
             }
         }
     }
@@ -1005,6 +1041,7 @@ impl Component for NetworkSettingsModel {
                 .as_ref()
                 .map(|w| w.access_points.get())
                 .unwrap_or_default(),
+            ap_list: ApList::default(),
             wired_available: wired_opt.is_some(),
             wired_status: wired_opt
                 .as_ref()
@@ -1158,10 +1195,7 @@ impl Component for NetworkSettingsModel {
                         // Re-resolve the live AP path at action time so the
                         // message enum stays a plain String — no zbus type
                         // leaks into the input API (mirrors network_toggle).
-                        if let Some(ap_path) = self
-                            .access_points
-                            .iter()
-                            .find(|a| a.ssid.get().to_string() == ssid)
+                        if let Some(ap_path) = ap_list::strongest(&self.access_points, &ssid)
                             .map(|a| a.object_path().clone())
                         {
                             tokio::spawn(async move {
@@ -1179,13 +1213,14 @@ impl Component for NetworkSettingsModel {
                 }
             }
 
+            NetworkSettingsInput::AskApPassword(ssid) => self.ap_list.ask_password(ssid),
+            NetworkSettingsInput::CancelApPassword => self.ap_list.close_prompt(),
+
             // ── Connect to secured AP with password ───────────────────────
             NetworkSettingsInput::ConnectApWithPassword(ssid, password) => {
+                self.ap_list.close_prompt();
                 if let Some(wifi) = network_service().and_then(|n| n.wifi.get())
-                    && let Some(ap_path) = self
-                        .access_points
-                        .iter()
-                        .find(|a| a.ssid.get().to_string() == ssid)
+                    && let Some(ap_path) = ap_list::strongest(&self.access_points, &ssid)
                         .map(|a| a.object_path().clone())
                 {
                     let sender_c = sender.clone();
@@ -1500,10 +1535,10 @@ impl Component for NetworkSettingsModel {
         }
 
         // Rebuild dynamic lists after every input
-        Self::rebuild_ap_list(
+        self.ap_list.refresh(
             &widgets.ap_list_box,
             &self.access_points,
-            &self.wifi_ssid,
+            self.wifi_ssid.as_deref(),
             &sender,
         );
         Self::rebuild_vpn_list(&widgets.vpn_list_box, &self.vpn_connections, &sender);
@@ -1523,180 +1558,6 @@ async fn reload_vpn_list(sender: &ComponentSender<NetworkSettingsModel>) {
 }
 
 impl NetworkSettingsModel {
-    /// Rebuild the Wi-Fi access-point list box from the current model.
-    ///
-    /// The AP list in the Settings page is expected to be short (< ~30 entries),
-    /// so a full rebuild on each change is acceptable — no virtualization needed.
-    fn rebuild_ap_list(
-        list_box: &gtk::Box,
-        aps: &[Arc<AccessPoint>],
-        active_ssid: &Option<String>,
-        sender: &ComponentSender<NetworkSettingsModel>,
-    ) {
-        use relm4::gtk::prelude::*;
-
-        while let Some(child) = list_box.first_child() {
-            list_box.remove(&child);
-        }
-
-        // Sort: connected AP first, then descending signal
-        let mut sorted: Vec<&Arc<AccessPoint>> =
-            aps.iter().filter(|a| !a.is_hidden.get()).collect();
-        sorted.sort_by(|a, b| {
-            let a_active = active_ssid
-                .as_deref()
-                .map(|s| s == a.ssid.get().to_string())
-                .unwrap_or(false);
-            let b_active = active_ssid
-                .as_deref()
-                .map(|s| s == b.ssid.get().to_string())
-                .unwrap_or(false);
-            b_active
-                .cmp(&a_active)
-                .then_with(|| b.strength.get().cmp(&a.strength.get()))
-        });
-
-        for ap in sorted {
-            list_box.append(&Self::build_ap_row(ap, active_ssid, sender));
-        }
-    }
-
-    fn build_ap_row(
-        ap: &Arc<AccessPoint>,
-        active_ssid: &Option<String>,
-        sender: &ComponentSender<NetworkSettingsModel>,
-    ) -> gtk::Box {
-        use relm4::gtk::prelude::*;
-
-        let ssid_str = ap.ssid.get().to_string();
-        let strength = ap.strength.get();
-        let security = ap.security.get();
-        let is_active = active_ssid
-            .as_deref()
-            .map(|s| s == ssid_str)
-            .unwrap_or(false);
-        let has_security = security != SecurityType::None;
-
-        // An AP row only exists while NetworkManager runs.
-        let has_saved = network_service().is_some_and(|network| {
-            network
-                .settings
-                .connections_for_ssid(&Ssid::from(ssid_str.as_str()))
-                .is_empty()
-                .not()
-        });
-
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("wifi-row");
-
-        // Strength icon
-        let sig_icon = gtk::Image::from_icon_name(get_wifi_icon_for_strength(strength));
-        sig_icon.set_valign(gtk::Align::Center);
-        row.append(&sig_icon);
-
-        // Info box
-        let info = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        info.set_hexpand(true);
-        info.set_valign(gtk::Align::Center);
-
-        let name_lbl = gtk::Label::new(Some(&ssid_str));
-        name_lbl.add_css_class("label-medium-bold");
-        name_lbl.set_halign(gtk::Align::Start);
-        info.append(&name_lbl);
-
-        // Status sub-label
-        {
-            let mut parts: Vec<&str> = Vec::new();
-            if is_active {
-                parts.push("Connected");
-            }
-            if has_security {
-                parts.push(security.as_str());
-            }
-            if has_saved && !is_active {
-                parts.push("Saved");
-            }
-            if !parts.is_empty() {
-                let sub = gtk::Label::new(Some(&parts.join(" · ")));
-                sub.add_css_class("label-small");
-                sub.set_halign(gtk::Align::Start);
-                info.append(&sub);
-            }
-        }
-        row.append(&info);
-
-        // Lock icon for secured networks
-        if has_security {
-            let lock = gtk::Image::from_icon_name("changes-prevent-symbolic");
-            lock.set_valign(gtk::Align::Center);
-            row.append(&lock);
-        }
-
-        // Actions column: password entry + buttons
-        let actions = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        actions.set_valign(gtk::Align::Center);
-
-        // Password entry — shown only when the AP is secured and has no saved profile
-        let needs_password = has_security && !has_saved;
-        let pw_entry = gtk::Entry::new();
-        pw_entry.set_placeholder_text(Some("Password"));
-        pw_entry.add_css_class("ok-entry-with-border");
-        pw_entry.set_visibility(false); // dots
-        pw_entry.set_visible(needs_password && !is_active);
-        actions.append(&pw_entry);
-
-        let btns_row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        btns_row.set_halign(gtk::Align::End);
-
-        if !is_active {
-            let ssid_c = ssid_str.clone();
-            let pw_ref = pw_entry.clone();
-            let sender_c = sender.clone();
-            let connect_btn = gtk::Button::with_label("Connect");
-            connect_btn.add_css_class("ok-button-surface");
-            connect_btn.connect_clicked(move |_| {
-                let pw = pw_ref.text().to_string();
-                if !pw.is_empty() {
-                    sender_c.input(NetworkSettingsInput::ConnectApWithPassword(
-                        ssid_c.clone(),
-                        pw,
-                    ));
-                } else {
-                    sender_c.input(NetworkSettingsInput::ConnectAp(ssid_c.clone()));
-                }
-            });
-            btns_row.append(&connect_btn);
-        }
-
-        if is_active {
-            let disconnect_btn = gtk::Button::with_label("Disconnect");
-            disconnect_btn.add_css_class("ok-button-surface");
-            disconnect_btn.connect_clicked(move |_| {
-                if let Some(wifi) = network_service().and_then(|n| n.wifi.get()) {
-                    tokio::spawn(async move {
-                        let _ = wifi.disconnect().await;
-                    });
-                }
-            });
-            btns_row.append(&disconnect_btn);
-        }
-
-        if has_saved {
-            let ssid_c = ssid_str.clone();
-            let sender_c = sender.clone();
-            let forget_btn = gtk::Button::with_label("Forget");
-            forget_btn.add_css_class("ok-button-error");
-            forget_btn.connect_clicked(move |_| {
-                sender_c.input(NetworkSettingsInput::ForgetConn(ssid_c.clone()));
-            });
-            btns_row.append(&forget_btn);
-        }
-
-        actions.append(&btns_row);
-        row.append(&actions);
-        row
-    }
-
     /// Rebuild the VPN connection list box.
     fn rebuild_vpn_list(
         list_box: &gtk::Box,
@@ -1718,7 +1579,7 @@ impl NetworkSettingsModel {
         use relm4::gtk::prelude::*;
 
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("vpn-row");
+        row.add_css_class("action-row");
 
         let icon = gtk::Image::from_icon_name("network-vpn-symbolic");
         icon.set_valign(gtk::Align::Center);
@@ -1740,7 +1601,7 @@ impl NetworkSettingsModel {
 
         row.append(&info);
 
-        let btns = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        let btns = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         btns.set_valign(gtk::Align::Center);
 
         if conn.active {

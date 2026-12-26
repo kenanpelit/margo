@@ -25,22 +25,3 @@
     background-color: var(--surface-container);
     color: var(--on-surface-variant);
 }
-
-// ── Device rows ───────────────────────────────────────────────────
-//
-// One row per paired/discovered device. Shape mirrors .layout-row (the
-// settings list-row idiom): surface-container-high card, --radius-sm
-// corners, primary state-layer on hover, eased on the motion tokens.
-// The connected device's *name label* already gets `.bt-connected`
-// (primary accent) from the bar widget partial; no re-rule needed here.
-
-.bt-device-row {
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-sm);
-    @include raised;
-    transition: background-color var(--motion-fast) var(--ease-standard);
-
-    &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container-high))");
-    }
-}

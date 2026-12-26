@@ -595,6 +595,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Addresses",
@@ -621,6 +622,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Gateway",
@@ -647,6 +649,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "DNS",
@@ -673,6 +676,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "DNS Search",
@@ -699,6 +703,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Routes",
@@ -783,6 +788,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Addresses",
@@ -809,6 +815,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Gateway",
@@ -835,6 +842,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "DNS",
@@ -861,6 +869,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "DNS Search",
@@ -887,6 +896,7 @@ impl Component for ConnectionEditorModel {
                                     gtk::Label {
                                         add_css_class: "label-medium-bold",
                                         set_width_chars: 12,
+                                        set_xalign: 0.0,
                                         set_halign: gtk::Align::Start,
                                         set_valign: gtk::Align::Center,
                                         set_label: "Routes",
@@ -921,30 +931,47 @@ impl Component for ConnectionEditorModel {
                     #[watch]
                     set_visible: model.is_wifi,
 
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Wi-Fi Password (PSK)",
-                    },
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                        set_label: "Leave blank to keep the current password unchanged. \
-                            WPA2/WPA3 Personal only — enterprise (EAP/PEAP/TTLS) \
-                            connections require manual nmcli configuration.",
-                    },
-                    gtk::Entry {
-                        set_hexpand: true,
-                        set_visibility: false,
-                        set_placeholder_text: Some("New password (optional)"),
-                        #[watch]
-                        #[block_signal(psk_handler)]
-                        set_text: &model.psk,
-                        connect_changed[sender] => move |e| {
-                            sender.input(ConnectionEditorInput::PskChanged(e.text().to_string()));
-                        } @psk_handler,
+                    gtk::Box {
+                        add_css_class: "boxed-list",
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        gtk::Box {
+                            add_css_class: "action-row",
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 20,
+
+                            gtk::Box {
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_valign: gtk::Align::Center,
+                                set_hexpand: true,
+                                gtk::Label {
+                                    add_css_class: "label-medium-bold",
+                                    set_halign: gtk::Align::Start,
+                                    set_label: "Wi-Fi password",
+                                },
+                                gtk::Label {
+                                    add_css_class: "label-small",
+                                    set_halign: gtk::Align::Start,
+                                    set_xalign: 0.0,
+                                    set_wrap: true,
+                                    set_label: "Leave empty to keep the current one. WPA2/WPA3 Personal only; \
+                                        enterprise networks (EAP) are set up with nmcli.",
+                                },
+                            },
+
+                            gtk::Entry {
+                                set_valign: gtk::Align::Center,
+                                set_width_chars: 28,
+                                set_visibility: false,
+                                set_placeholder_text: Some("New password (optional)"),
+                                #[watch]
+                                #[block_signal(psk_handler)]
+                                set_text: &model.psk,
+                                connect_changed[sender] => move |e| {
+                                    sender.input(ConnectionEditorInput::PskChanged(e.text().to_string()));
+                                } @psk_handler,
+                            },
+                        },
                     },
                 },
             },
