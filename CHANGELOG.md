@@ -5,6 +5,18 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.1] – 2026-12-27
+
+**A program that crashes no longer takes the whole session down with it.**
+
+### Fixed
+
+- margo no longer aborts when a program dies (crash, `kill -9`) while it has
+  the keyboard or the pointer. A menu or the Settings window that had been
+  opened before was enough: if mshell died then, the session ended with it.
+- The launcher no longer writes dozens of GTK warnings to the journal every
+  time its list changes.
+
 ## [6.3.0] – 2026-12-27
 
 **Settings rows, colour strengths and animation lengths each come from one
