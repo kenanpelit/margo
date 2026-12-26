@@ -559,9 +559,7 @@ mod tests {
 
     fn fake_bin(dir: &Path, name: &str, body: &str) {
         std::fs::create_dir_all(dir).unwrap();
-        let p = dir.join(name);
-        std::fs::write(&p, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        margo_fs::test_program::write(&dir.join(name), &format!("#!/bin/sh\n{body}\n")).unwrap();
     }
 
     /// Run [`SCRIPT`] with a fake `$HOME` whose `~/.local/bin` holds the

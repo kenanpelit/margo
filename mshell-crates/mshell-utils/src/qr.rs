@@ -376,9 +376,7 @@ mod tests {
         // A fake qrencode that swallows its input and prints garbage.
         let dir = tempfile::tempdir().unwrap();
         let fake = dir.path().join("qrencode");
-        std::fs::write(&fake, "#!/bin/sh\ncat >/dev/null\necho nope\n").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        margo_fs::test_program::write(&fake, "#!/bin/sh\ncat >/dev/null\necho nope\n").unwrap();
         let err = render_with(fake.to_str().unwrap(), "x").await.unwrap_err();
         assert!(err.contains("no QR code"), "{err}");
     }

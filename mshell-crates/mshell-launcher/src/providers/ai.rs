@@ -936,9 +936,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mshell-ai-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let fake = dir.join("claude");
-        std::fs::write(&fake, "#!/bin/sh\necho \"$PWD|$*\"\n").unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        margo_fs::test_program::write(&fake, "#!/bin/sh\necho \"$PWD|$*\"\n").unwrap();
         let run = |web| {
             let argv = resume_command(fake.to_str().unwrap(), "/tmp", "abc", web);
             let out = Command::new(&argv[0]).args(&argv[1..]).output().unwrap();

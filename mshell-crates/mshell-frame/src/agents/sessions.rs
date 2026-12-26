@@ -862,13 +862,11 @@ mod tests {
         // The script really resumes / starts and exports the account dir.
         let dir = tempfile::tempdir().unwrap();
         let fake = dir.path().join("claude");
-        std::fs::write(
+        margo_fs::test_program::write(
             &fake,
             "#!/bin/sh\necho \"$PWD|${CLAUDE_CONFIG_DIR:-none}|$*\"\n",
         )
         .unwrap();
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         let run = |sid: &str, cfg: &str| {
             let argv = resume_command(fake.to_str().unwrap(), "/tmp", sid, cfg);
             let out = std::process::Command::new(&argv[0])

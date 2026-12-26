@@ -9,4 +9,6 @@
 pub mod atomic_write;
 pub mod path;
 pub mod side_file;
+#[doc(hidden)]
+pub mod test_program;
 pub mod xdg;
