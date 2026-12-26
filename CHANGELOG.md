@@ -5,6 +5,30 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.1] – 2026-12-26
+
+**The Settings window keeps its width on every page, and the Network page is
+tidied up.**
+
+### Changed
+
+- Wi-Fi networks in Settings → Network ask for a password only after Connect,
+  in the row itself; Enter connects. Before, every unsaved network showed an
+  open password field.
+- A Wi-Fi name with several access points is one row, and rows no longer swap
+  places when the signal wavers.
+- Wi-Fi, wired, VPN and Bluetooth devices sit in the same list cards as the
+  other settings, and the descriptions on the Network page are shorter.
+
+### Fixed
+
+- Opening Settings → Network no longer widens the Settings window. No page can
+  push it past the width you set.
+- A Wi-Fi password you are typing is no longer cleared when the network list
+  refreshes.
+- Text fields on the Network page are wide enough for their hints, and the
+  connection editor scrolls when it is taller than the window.
+
 ## [6.2.0] – 2026-12-26
 
 **The shell reads and behaves as one design: text colours are measured
