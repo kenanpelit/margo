@@ -9,21 +9,21 @@ pub struct PermEntry {
     pub perms: String,
 }
 
-/// Parse `flatpak permissions` output. The header row (starts with "Table")
-/// and blank lines are skipped. Columns are whitespace/tab separated.
+/// Parse `flatpak permissions` output: tab-separated table, object, app,
+/// permissions, data. The app is empty for programs outside Flatpak, so the
+/// line has to be cut at the tabs: cut at any whitespace, the permission
+/// ("yes") moved into the app's place and Revoke named an app that isn't
+/// there. The header row (starts with "Table") and blank lines are skipped.
 pub(crate) fn parse_permissions(out: &str) -> Vec<PermEntry> {
     out.lines()
         .filter(|l| !l.trim().is_empty() && !l.starts_with("Table"))
         .filter_map(|l| {
-            let cols: Vec<&str> = l.split_whitespace().collect();
-            if cols.len() < 3 {
-                return None;
-            }
+            let mut cols = l.split('\t').map(|c| c.trim().to_string());
             Some(PermEntry {
-                table: cols[0].to_string(),
-                object: cols[1].to_string(),
-                app: cols[2].to_string(),
-                perms: cols.get(3).copied().unwrap_or("").to_string(),
+                table: cols.next()?,
+                object: cols.next()?,
+                app: cols.next()?,
+                perms: cols.next().unwrap_or_default(),
             })
         })
         .collect()
@@ -79,6 +79,13 @@ mod tests {
         assert_eq!(rows[0].object, "camera");
         assert_eq!(rows[0].app, "org.example.App");
         assert_eq!(rows[1].app, "org.foo.Bar");
+    }
+    #[test]
+    fn an_app_outside_flatpak_has_an_empty_name() {
+        let rows = parse_permissions("devices\tcamera\t\tyes\t0x00\n");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].app, "");
+        assert_eq!(rows[0].perms, "yes");
     }
     #[test]
     fn skips_header_and_blanks() {
