@@ -5,6 +5,59 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] – 2026-12-26
+
+**The shell reads and behaves as one design: text colours are measured
+instead of guessed, buttons rank by what they do, the audio menu is rebuilt,
+and settings sit in cards with a name and a short description.**
+
+### Added
+
+- Settings → Guide → Components shows every shared part (buttons, fields,
+  switches, lists, text roles) in every state, painted by the live theme, with
+  the measured contrast of each text colour.
+- A critical notification stands out: a red edge and a warning sign beside the
+  app's name.
+
+### Changed
+
+- The audio menu is rebuilt. Output, input and playing apps are one list each:
+  the volume first, then the devices. Clicking a device uses it, a check marks
+  the one in use, and renaming or skipping it when cycling is behind one "more"
+  button.
+- Secondary and red text get their colour from the palette by measurement:
+  at least 4.5:1 on the page and on cards in every built-in theme. Dimming with
+  opacity, which took readable text down to 2.7:1, is gone.
+- Buttons have one meaning each: red deletes, forgets or resets, the solid
+  accent is the one main action, everything else is quiet. The capture menus'
+  wall of accent tiles is now one even row of quiet ones, and the Performance
+  power profile is amber, not red.
+- Keyboard focus shows the same ring in every menu and on every settings page;
+  in some it was invisible.
+- The active tab of a switch, chips and badges use neutral text instead of the
+  palette's second accent, which was pink on the Margo theme.
+- Fields, dropdowns and buttons are equally tall, and rows centre their labels
+  and controls.
+- Settings pages that still had loose rows (Setup, Default Apps, Privacy,
+  Network, Control Center, Weather, Calendar, Startup, Bar) use the same cards
+  as the others, and long explanations became a name plus one sentence.
+
+### Fixed
+
+- Settings → Privacy → App Permissions showed "yes" as the app for programs
+  outside Flatpak, and Revoke then named an app that doesn't exist.
+- Searching Settings opens the page whose name was typed: "ai" used to open
+  Bluetooth ("pair") and "calendar" the Default Apps page.
+- Logging out no longer leaves an mshell core dump: a bar sent itself a last
+  message after it was gone.
+- Text without a style of its own, such as AI answers, scratchpad notes and
+  some setting names, was GTK's white instead of the theme's text colour.
+- Settings → Guide no longer runs out of the window on a long value.
+- The disabled speed field in the Tune menu can be read.
+- Long labels in plugin panels start at the left edge instead of being centred
+  line by line.
+- A nested margo window shows the lock screen while it is locked.
+
 ## [6.1.0] – 2026-12-25
 
 **One key can open a whole family of shortcuts: a keymode now lists its keys
