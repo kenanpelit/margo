@@ -262,7 +262,10 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
                             for e in lock_elements {
                                 extras.push(WinitExtra::WaylandSurface(e));
                             }
-                            let _ = render_output::<GlesRenderer, WinitExtra, Window, _>(
+                            // Submitted like any other frame below: returning here left
+                            // the window on the last desktop frame while locked, and
+                            // never asked for another redraw.
+                            match render_output::<GlesRenderer, WinitExtra, Window, _>(
                                 &output,
                                 renderer,
                                 &mut fb,
@@ -272,63 +275,68 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
                                 &extras,
                                 &mut damage_tracker,
                                 [0.0, 0.0, 0.0, 1.0],
-                            );
-                            return;
-                        }
+                            ) {
+                                Ok(result) => result.damage,
+                                Err(e) => {
+                                    error!("render lock surface: {e}");
+                                    None
+                                }
+                            }
+                        } else {
+                            let cursor_elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
+                                cursor_surface
+                                    .as_ref()
+                                    .map(|s| {
+                                        render_elements_from_surface_tree(
+                                            renderer,
+                                            s,
+                                            ptr_pos,
+                                            1.0,
+                                            1.0,
+                                            Kind::Cursor,
+                                        )
+                                    })
+                                    .unwrap_or_default();
 
-                        let cursor_elements: Vec<WaylandSurfaceRenderElement<GlesRenderer>> =
-                            cursor_surface
-                                .as_ref()
-                                .map(|s| {
-                                    render_elements_from_surface_tree(
-                                        renderer,
-                                        s,
-                                        ptr_pos,
-                                        1.0,
-                                        1.0,
-                                        Kind::Cursor,
-                                    )
-                                })
-                                .unwrap_or_default();
+                            // Borders render via custom GLES SDF shader. Compile
+                            // once on first frame; if compile fails (driver
+                            // limitation) silently fall back to no borders.
+                            let border_elements: Vec<_> =
+                                match crate::render::rounded_border::shader(renderer) {
+                                    Some(prog) => crate::border::render_elements(
+                                        state,
+                                        smithay::utils::Point::from((0, 0)),
+                                        smithay::utils::Scale::from(1.0_f64),
+                                        prog.0,
+                                    ),
+                                    _ => Vec::new(),
+                                };
 
-                        // Borders render via custom GLES SDF shader. Compile
-                        // once on first frame; if compile fails (driver
-                        // limitation) silently fall back to no borders.
-                        let border_elements: Vec<_> =
-                            match crate::render::rounded_border::shader(renderer) {
-                                Some(prog) => crate::border::render_elements(
-                                    state,
-                                    smithay::utils::Point::from((0, 0)),
-                                    smithay::utils::Scale::from(1.0_f64),
-                                    prog.0,
-                                ),
-                                _ => Vec::new(),
-                            };
+                            let mut extras: Vec<WinitExtra> =
+                                Vec::with_capacity(cursor_elements.len() + border_elements.len());
+                            for e in cursor_elements {
+                                extras.push(WinitExtra::WaylandSurface(e));
+                            }
+                            for e in border_elements {
+                                extras.push(WinitExtra::Border(e));
+                            }
 
-                        let mut extras: Vec<WinitExtra> =
-                            Vec::with_capacity(cursor_elements.len() + border_elements.len());
-                        for e in cursor_elements {
-                            extras.push(WinitExtra::WaylandSurface(e));
-                        }
-                        for e in border_elements {
-                            extras.push(WinitExtra::Border(e));
-                        }
-
-                        match render_output::<GlesRenderer, WinitExtra, Window, _>(
-                            &output,
-                            renderer,
-                            &mut fb,
-                            1.0,
-                            age,
-                            std::slice::from_ref(space),
-                            &extras,
-                            &mut damage_tracker,
-                            [0.1, 0.1, 0.1, 1.0],
-                        ) {
-                            Ok(result) => result.damage,
-                            Err(e) => {
-                                error!("render: {e}");
-                                None
+                            match render_output::<GlesRenderer, WinitExtra, Window, _>(
+                                &output,
+                                renderer,
+                                &mut fb,
+                                1.0,
+                                age,
+                                std::slice::from_ref(space),
+                                &extras,
+                                &mut damage_tracker,
+                                [0.1, 0.1, 0.1, 1.0],
+                            ) {
+                                Ok(result) => result.damage,
+                                Err(e) => {
+                                    error!("render: {e}");
+                                    None
+                                }
                             }
                         }
                     };
