@@ -325,7 +325,10 @@ impl Component for BarModel {
                 },
                 connect_leave[sender] => move |_| {
                     // Debounced hide (auto-hide bars only); see ScheduleHide.
-                    sender.input(BarInput::ScheduleHide);
+                    // GTK sends a last leave while the shell is torn down,
+                    // after the component is gone: `input` panics there, and
+                    // every logout left a core dump.
+                    let _ = sender.input_sender().send(BarInput::ScheduleHide);
                 },
             },
 
