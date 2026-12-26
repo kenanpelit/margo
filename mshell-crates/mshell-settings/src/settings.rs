@@ -300,20 +300,32 @@ impl Component for SettingsWindowModel {
                     },
                 },
 
-                #[name = "stack"]
-                gtk::Stack {
-                    add_css_class: "settings-stack",
-                    set_transition_type: gtk::StackTransitionType::Crossfade,
-                    set_transition_duration: 50,
+                // The panel is as wide as the user set it. A page's natural
+                // width (a long label before it wraps, a hidden sub-page)
+                // would widen it on the way in; a scrolled window that
+                // doesn't propagate it hands on the minimum only.
+                gtk::ScrolledWindow {
+                    set_hscrollbar_policy: gtk::PolicyType::Never,
+                    set_vscrollbar_policy: gtk::PolicyType::Never,
+                    set_propagate_natural_width: false,
                     set_hexpand: true,
                     set_vexpand: true,
-                    // GtkStack defaults to hhomogeneous = true, which forces
-                    // every page onto the WIDEST page's width. That pinned the
-                    // panel's minimum to ~1660 (sidebar + the widest editor),
-                    // so the width override could grow but never shrink below
-                    // it. Size to the visible page instead, so the width
-                    // control works downward too.
-                    set_hhomogeneous: false,
+
+                    #[name = "stack"]
+                    gtk::Stack {
+                        add_css_class: "settings-stack",
+                        set_transition_type: gtk::StackTransitionType::Crossfade,
+                        set_transition_duration: 50,
+                        set_hexpand: true,
+                        set_vexpand: true,
+                        // GtkStack defaults to hhomogeneous = true, which forces
+                        // every page onto the WIDEST page's width. That pinned the
+                        // panel's minimum to ~1660 (sidebar + the widest editor),
+                        // so the width override could grow but never shrink below
+                        // it. Size to the visible page instead, so the width
+                        // control works downward too.
+                        set_hhomogeneous: false,
+                    },
                 },
             },
         }
