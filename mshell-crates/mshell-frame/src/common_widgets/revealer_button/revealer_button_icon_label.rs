@@ -12,12 +12,6 @@ pub struct RevealerButtonIconLabelModel {
     /// summary, etc. Empty hides the line entirely, so callers that
     /// don't need it (network rows) render exactly as before.
     pub subtitle: String,
-    /// Tints the subtitle line primary + bold (used for an "Active"
-    /// status line, matching the row's own tinted background — see
-    /// `output_device_revealer_button.rs`). Defaults false; callers that
-    /// don't track an active state (network rows) never emit `SetActive`
-    /// and the subtitle just never tints.
-    pub active: bool,
 }
 
 #[derive(Debug)]
@@ -28,8 +22,6 @@ pub enum RevealerButtonIconLabelInput {
     SetLabel(String),
     #[allow(dead_code)]
     SetSubtitle(String),
-    #[allow(dead_code)]
-    SetActive(bool),
 }
 
 pub struct RevealerButtonIconLabelInit {
@@ -65,9 +57,13 @@ impl SimpleComponent for RevealerButtonIconLabelModel {
                 gtk::Label {
                     add_css_class: "label-small",
                     add_css_class: "revealer-button-title",
-                    set_halign: gtk::Align::Start,
+                    // The whole width, text at the start: an ellipsized label
+                    // that is only as wide as its text ends up indented.
+                    set_xalign: 0.0,
                     set_hexpand: true,
-                    set_ellipsize: pango::EllipsizeMode::End,
+                    // Device names differ at the end ("… Digital Microphone" /
+                    // "… Stereo Microphone"), so the middle gives way.
+                    set_ellipsize: pango::EllipsizeMode::Middle,
                     #[watch]
                     set_label: model.label.as_str(),
                 },
@@ -75,15 +71,13 @@ impl SimpleComponent for RevealerButtonIconLabelModel {
                 #[name = "subtitle_label"]
                 gtk::Label {
                     add_css_class: "revealer-button-subtitle",
-                    set_halign: gtk::Align::Start,
+                    set_xalign: 0.0,
                     set_hexpand: true,
                     set_ellipsize: pango::EllipsizeMode::End,
                     #[watch]
                     set_visible: !model.subtitle.is_empty(),
                     #[watch]
                     set_label: model.subtitle.as_str(),
-                    #[watch]
-                    set_class_active: ("active", model.active),
                 },
             },
 
@@ -109,7 +103,6 @@ impl SimpleComponent for RevealerButtonIconLabelModel {
             icon_name: params.icon_name,
             secondary_icon_name: params.secondary_icon_name,
             subtitle: params.subtitle,
-            active: false,
         };
         let widgets = view_output!();
         ComponentParts { model, widgets }
@@ -125,9 +118,6 @@ impl SimpleComponent for RevealerButtonIconLabelModel {
             }
             RevealerButtonIconLabelInput::SetSubtitle(subtitle) => {
                 self.subtitle = subtitle;
-            }
-            RevealerButtonIconLabelInput::SetActive(active) => {
-                self.active = active;
             }
         }
     }

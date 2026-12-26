@@ -47,7 +47,7 @@ pub(crate) enum RecordKey {
 
 /// Hint line shown under the Screen Recording buttons.
 pub(crate) const RECORD_HINT: &str =
-    "⇧A all · ⇧M monitor · ⇧W window · ⇧R area · Space stop · Esc close";
+    "Shift + A all · M monitor · W window · R area · Space stop · Esc close";
 
 fn target_for(c: char) -> Option<CaptureTarget> {
     match c.to_ascii_lowercase() {

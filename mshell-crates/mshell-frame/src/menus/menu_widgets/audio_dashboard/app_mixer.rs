@@ -55,20 +55,20 @@ impl Component for AppMixerModel {
         gtk::Box {
             add_css_class: "app-mixer-section",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 6,
+            set_spacing: 10,
             #[watch]
             set_visible: model.has_streams,
 
             gtk::Label {
                 add_css_class: "audio-dashboard-section-label",
-                set_halign: gtk::Align::Start,
-                set_label: if model.recording { "RECORDING" } else { "APPLICATIONS" },
+                set_xalign: 0.0,
+                set_label: if model.recording { "Recording" } else { "Playing" },
             },
 
             #[name = "rows_box"]
             gtk::Box {
+                set_css_classes: &["ok-boxed-list", "compact"],
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
             },
         }
     }
@@ -123,10 +123,7 @@ impl Component for AppMixerModel {
 
                 for stream in streams {
                     let row = AppVolumeRowModel::builder()
-                        .launch(AppVolumeRowInit {
-                            stream,
-                            recording: self.recording,
-                        })
+                        .launch(AppVolumeRowInit { stream })
                         .detach();
                     widgets.rows_box.append(row.widget());
                     self.rows.push(row);

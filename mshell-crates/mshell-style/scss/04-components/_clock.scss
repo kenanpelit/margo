@@ -18,7 +18,7 @@
 // underline on the bottom edge instead of a full background tint.
 // Keeps the hero from dominating the dashboard's visual weight.
 .qs-clock-hero {
-  background: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface);
   // Card shape from the M3 shape scale (--radius-md = 16), not the
   // config-driven --radius-widget: corner geometry is design
@@ -67,8 +67,6 @@
 .quick-settings-menu {
   .network-menu-widget,
   .bluetooth-menu-widget,
-  .audio-out-menu-widget,
-  .audio-in-menu-widget,
   .power-profiles-menu-widget,
   .system-status-menu-widget,
   .connectivity-menu-widget,
@@ -239,7 +237,6 @@
 .calendar-hero-weekday {
   font-size: var(--font-xs);
   color: var(--on-primary);
-  opacity: 0.75;
   margin-top: 2px;
 }
 
@@ -261,7 +258,7 @@
   // so it steps up one tonal tier to --surface-container-high to
   // read as a raised inner surface (DESIGN.md §Surface elevation),
   // instead of the legacy flat --surface-variant.
-  background-color: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface-variant);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-1);
@@ -328,19 +325,17 @@
         box-shadow: none;
       }
 
-      // Inactive-month days — dimmed to a 55 % on-surface-variant
-      // tint instead of a blunt opacity: 0.35 so they read as
-      // "present but not this month" rather than "disabled".
+      // Inactive-month days: muted, so they read as "present but not this
+      // month" (GTK's own theme fades them; undo that).
       &.other-month {
-        color: color-mix(in srgb, var(--on-surface-variant) 55%, transparent);
+        color: var(--text-muted);
         opacity: 1;
       }
     }
 
     // Weekday header letters (M T W T F S S).
     > grid > label.day-name {
-      color: var(--on-surface-variant);
-      opacity: 0.6;
+      color: var(--text-muted);
       font-weight: 600;
       font-size: var(--font-2xs);
       letter-spacing: 0.05em;
@@ -365,7 +360,7 @@
 // The selected day's events, below the month grid. Same raised inner
 // surface as the grid card so the two read as one stack.
 .calendar-agenda-card {
-  background-color: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface-variant);
   border-radius: var(--radius-md);
   padding: var(--space-3);
@@ -395,12 +390,12 @@
 }
 
 .calendar-agenda-location {
-  color: color-mix(in srgb, var(--on-surface-variant) 70%, transparent);
+  color: var(--text-muted);
 }
 
 // Empty state ("No events") — dimmed, sits where the list would be.
 .calendar-agenda-empty {
-  color: color-mix(in srgb, var(--on-surface-variant) 60%, transparent);
+  color: var(--text-muted);
   padding: var(--space-2) 0;
 }
 // ── World clocks (bar clock extras + Clock-menu section) ─────────

@@ -1,5 +1,5 @@
 .screenshot-area-selector {
-  color: var(--outline);
+  color: var(--outline); // design-lint: allow-role a drawn frame, not text
 }
 
 .screenshot-overlay {

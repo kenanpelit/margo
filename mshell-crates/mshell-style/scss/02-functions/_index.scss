@@ -34,3 +34,32 @@
     background-color: unquote("color-mix(in srgb, var(--on-primary) 10%, var(--primary))");
   }
 }
+
+// A raised card: one tier above the usual one. Text roles are measured per
+// tier, so everything inside takes the pair that reads up here (DESIGN.md §1
+// "Text roles"). Use this instead of a bare --surface-container-high
+// background on anything that holds muted or red text.
+@mixin raised {
+  background-color: var(--surface-container-high);
+  --text-muted: var(--text-muted-raised);
+  --error-text: var(--error-text-raised);
+}
+
+// The selected one of a secondary choice (a range, a preset, a mode) on a
+// surface whose accent fill is already spent on its main choice (§13.2: one
+// accent region). A tint and a hairline instead of the fill.
+@mixin choice-selected {
+  background-color: unquote("color-mix(in srgb, var(--primary) 20%, var(--surface-container))");
+  box-shadow: inset 0 0 0 1px unquote("color-mix(in srgb, var(--primary) 65%, transparent)");
+  color: var(--on-surface);
+  --focus-ring: var(--primary);
+  --focus-offset: -2px;
+
+  image,
+  label {
+    color: var(--on-surface);
+  }
+  &:hover {
+    background-color: unquote("color-mix(in srgb, var(--primary) 28%, var(--surface-container))");
+  }
+}

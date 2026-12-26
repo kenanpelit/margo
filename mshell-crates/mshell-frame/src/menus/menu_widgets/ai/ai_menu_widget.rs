@@ -224,19 +224,19 @@ impl Component for AiMenuWidgetModel {
 
                         #[name = "send_btn"]
                         gtk::Button {
-                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_css_classes: &["ok-button-primary"],
                             set_label: "Send",
                             connect_clicked => AiMenuWidgetInput::Send,
                         },
                         #[name = "stop_btn"]
                         gtk::Button {
-                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Stop",
                             set_visible: false,
                             connect_clicked => AiMenuWidgetInput::Stop,
                         },
                         gtk::Button {
-                            set_css_classes: &["ok-button-surface", "dns-action"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Retry",
                             connect_clicked => AiMenuWidgetInput::Retry,
                         },
@@ -516,7 +516,7 @@ impl AiMenuWidgetModel {
         who.set_xalign(0.0);
         who.set_hexpand(true);
         let copy = gtk::Button::from_icon_name("edit-copy-symbolic");
-        copy.set_css_classes(&["ai-bubble-copy", "flat"]);
+        copy.set_css_classes(&["ai-bubble-copy", "ok-button-flat"]);
         copy.set_valign(gtk::Align::Start);
         mshell_common::a11y::name(&copy, "Copy");
         {

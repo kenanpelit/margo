@@ -14,7 +14,10 @@
   // poller adds `.paused` from the helper's status line (matches the built-in
   // media pill, which fades the same way instead of using a state glyph).
   &.paused {
-    opacity: 0.55;
+    label,
+    image {
+        color: var(--text-muted);
+    }
   }
 
   // An `exec` poller can emit a `#<state>` first line (e.g. `#active`) which
@@ -46,10 +49,10 @@
     color: var(--tertiary);
   }
   &.custom-text-error .custom-bar-label {
-    color: var(--error);
+    color: var(--error-text);
   }
   &.custom-glyph-error image {
-    color: var(--error);
+    color: var(--error-text);
   }
   &.custom-text-muted .custom-bar-label {
     color: var(--on-surface-variant);

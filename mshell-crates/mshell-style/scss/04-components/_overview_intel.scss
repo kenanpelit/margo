@@ -27,8 +27,7 @@
   font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--on-surface-variant);
-  opacity: 0.9;
+  color: var(--text-muted);
   // Title/content split — DESIGN.md §card header margin.
   margin-bottom: var(--space-2);
 }
@@ -40,8 +39,8 @@
 // dot precedes the line in the DOM).
 .overview-intel-dot {
   font-size: var(--font-xs);
-  color: var(--outline);
-  opacity: 0.6;
+  color: var(--outline); // design-lint: allow-role a status dot
+  opacity: 0.6; // design-lint: allow-opacity status dot
   margin-right: 2px; // hairline — intentionally not a space token
   transition: color var(--motion-fast) var(--ease-standard),
               opacity var(--motion-fast) var(--ease-standard);
@@ -51,7 +50,7 @@
     opacity: 1;
   }
   &.danger {
-    color: var(--error);
+    color: var(--error-text);
     opacity: 1;
   }
 }
@@ -71,7 +70,7 @@
     color: var(--primary);
   }
   &.danger {
-    color: var(--error);
+    color: var(--error-text);
     font-weight: 600;
   }
 }
@@ -81,7 +80,6 @@
 // a status to act on.
 .overview-intel-quiet {
   font-size: var(--font-sm);
-  color: var(--on-surface-variant);
-  opacity: 0.7;
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }

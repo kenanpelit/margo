@@ -73,7 +73,7 @@ fn rebuild_list(model: &TagRulesModel, sender: &ComponentSender<TagRulesModel>) 
         lbl.add_css_class("label-medium");
         hbox.append(&lbl);
         let btn = gtk::Button::from_icon_name("user-trash-symbolic");
-        btn.add_css_class("flat");
+        btn.add_css_class("ok-button-flat");
         btn.set_valign(gtk::Align::Center);
         let s = sender.clone();
         btn.connect_clicked(move |_| s.input(TagRulesInput::Remove(i)));

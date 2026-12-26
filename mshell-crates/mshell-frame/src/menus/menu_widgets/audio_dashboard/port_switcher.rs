@@ -63,22 +63,14 @@ impl Component for PortSwitcherModel {
         gtk::Box {
             add_css_class: "audio-port-section",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 4,
             #[watch]
             set_visible: model.has_ports,
 
-            gtk::Label {
-                add_css_class: "label-small-bold-variant",
-                set_halign: gtk::Align::Start,
-                set_label: if model.recording { "INPUT" } else { "OUTPUT" },
-            },
-
             #[name = "chips_box"]
             gtk::Box {
-                add_css_class: "audio-port-row",
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 6,
-                set_halign: gtk::Align::Start,
+                set_homogeneous: true,
             },
         }
     }
@@ -207,7 +199,8 @@ impl PortSwitcherModel {
         for port in &self.ports {
             let chip = gtk::Button::builder()
                 .label(port.description.as_str())
-                .css_classes(["audio-port-chip"])
+                .css_classes(["ok-button-surface", "ok-button-small", "ok-choice"])
+                .hexpand(true)
                 .sensitive(port.available)
                 .build();
             if self.active.as_deref() == Some(port.name.as_str()) {

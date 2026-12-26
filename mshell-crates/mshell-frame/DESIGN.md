@@ -113,9 +113,31 @@ re-themes with the wallpaper.
 | `--surface-container` | Default card background. |
 | `--surface-container-high` / `--highest` | Raised card / slider trough. |
 | `--on-surface` | Primary text. |
-| `--on-surface-variant` | Secondary text, captions, section labels. |
-| `--outline` / `--outline-variant` | Borders, inset hairlines. |
-| `--error` / `--on-error-container` / `--error-container` | Danger state only. |
+| `--on-surface-variant` | Icons and quiet text next to a stronger one. |
+| `--text-muted` | Secondary text: subtitles, captions, section labels, metadata. |
+| `--outline` / `--outline-variant` | Borders, inset hairlines. Never text. |
+| `--error` / `--error-container` / `--on-error-container` | Danger **fills**. |
+| `--error-text` | Danger **text** and glyphs. |
+| `--warning` / `--success` | Status hues, the same under every wallpaper. |
+
+### Text roles
+
+A palette names its colours; it doesn't promise that one can be read on
+another. `mshell-matugen/src/contrast.rs` therefore **measures** the text
+roles when a theme is built and moves a colour only as far as it must:
+`--text-muted`, `--error-text`, `--warning`, `--success` and every `--on-*`
+reach **4.5:1** (WCAG AA) on the page and on a card. A test holds every
+built-in theme to it, and the first-paint baseline (`_colors.scss`) to the
+Margo theme.
+
+- Text is dimmed with `color: var(--text-muted)` (class `dim-label`), **never
+  with `opacity`**: 0.6 on a 5.5:1 colour leaves 2.7:1 (L15).
+- Red text is `--error-text`; `--error` is for fills (L16).
+- A raised card (`--surface-container-high`) needs lighter text than the page
+  does. `@include raised` (02-functions) sets the fill **and** swaps in the
+  pair measured for it; don't write the bare background under text.
+- `opacity` stays for what isn't text: disabled controls, a drag, an
+  animation, a decorative icon. Say which on the line.
 
 ### Surface elevation (tonal layering, not borders)
 Express depth by stepping up the surface tier, darkest → brightest:
@@ -180,7 +202,9 @@ Tune a component here — never per-widget — and every surface follows:
 | `--row-padding` | `--space-2 --space-3` | boxed-list row inset |
 | `--list-radius` / `--list-separator` | `--radius-md` / `--outline-variant` | boxed-list card corner + hairlines |
 | `--card-radius` / `--card-bg` / `--card-padding` | `--radius-md` / surface-container / `--space-4` | cards & tiles |
-| `--entry-radius` / `--entry-min-height` | `--radius-sm` / 34px | entries, spins |
+| `--entry-radius` / `--entry-min-height` | `--radius-sm` / 34px | entries, spins, dropdowns: as tall as the button beside them |
+| `--field-bg` / `--field-bg-hover` / `--field-border` | tints of `--on-surface` / `--primary` | everything that holds a value, on any tier |
+| `--button-small-height` / `--icon-button-size` | 28px / 32px | in-row actions / in-row icon tools |
 
 **Nesting (concentric corners).** Two boxes are only stepped down a
 notch when one is *physically inside* the other with padding (e.g. a
@@ -415,8 +439,16 @@ children are the rows):
 - Hover keeps the canonical 14% primary wash; selected keeps
   `--surface-container-high` + check glyph (above).
 
-Use it whenever rows form a related group; a lone row or a free-form
-tile is not a boxed-list. Rows already *inside* a card (a revealer-row's
+A settings page uses its relaxed twin, `boxed-list` + `action-row`: in a
+`view!` block written out (or the `Row` template), in code `row::card()`,
+with `row::empty("…")` for a list that has nothing yet. **Every** setting sits
+in such a card, a lone one too. The name of the setting is the title
+(`label-medium-bold`), one short sentence on what it does is the description
+(`label-small`); never one long dim sentence that hides the name. Controls
+take `set_valign: gtk::Align::Center`, or they stretch with the row.
+
+Use it whenever rows form a related group; a free-form tile is not a
+boxed-list. Rows already *inside* a card (a revealer-row's
 revealed device list, a menu tile's body) keep the flat device-row
 treatment — a card-in-card is wrong. Don't hand-roll separators or
 per-row card chrome.
@@ -827,7 +859,8 @@ track**, not N separate buttons.
   are too close" case. The 4px inset keeps the active fill clear of the
   ring.
 - **Active segment**: `--secondary-container` fill +
-  `--on-secondary-container` text, inner radius `--radius-sm` (9).
+  plain `--on-surface` text (a palette's secondary can be a second accent); a
+  pill, like the track it sits in.
   This is the soft-toggle tier §1 already sanctions — a calm filled
   selection, **not** a `--primary` flood (controlled saturation, no
   neon) and **not** the §3 live-state icon tint (that's for
@@ -840,9 +873,9 @@ track**, not N separate buttons.
 - Border: the capsule's `--outline-variant` hairline (above) is the
   *only* resting outline a panel carries — the segments themselves never
   get borders; inactive vs. active is fill + colour alone.
-- **Focus**: the segments are `all: unset` (no GTK chrome), which also
-  removes GTK's focus outline — the primitive restores it as the §12
-  inset 2px `--primary` ring on `:focus-visible` (§16: mandatory).
+- **Focus**: the shared ring (§13.8).
+- **`gtk::StackSwitcher`** is the same control built by GTK and wears the
+  same look (its active button is `:checked`); nothing to add.
 - **Reuse it**: `common_widgets::segmented::Segmented` (or, in a
   `view!` with `#[watch]`, `TRACK_CLASS` + `segment_classes`). Never a
   per-menu copy of the track SCSS.
@@ -1082,7 +1115,9 @@ layer — accessible systems are more usable for *everyone*.
 - **Never rely on colour alone.** Pair an accent with a glyph, label, or
   position (the severity ladder §2 already does this).
 - **Focus is always visible**; keyboard navigation is mandatory — dense
-  layouts included.
+  layouts included. The ring is drawn **once**, for every widget, by
+  `scss/07-focus`: components never draw their own and never remove it. A
+  widget with an accent fill only sets `--focus-ring` there.
 - Motion stays comfortable over long sessions; a **reduced-motion**
   preference collapses motion to opacity-only cross-fades while keeping
   every state legible — drop the *animation*, never the *information* it
@@ -1185,6 +1220,11 @@ NOT appear" with the grep that finds it.
 | L13 | hard | A bar pill root never re-applies its whole class list (§4) | `#[watch] set_css_classes` among a `bars/bar_widgets` view's `#[root]` properties: it replaces every class on each update and drops the `.bar-pill-std` class `bar.rs` adds after init (the pill then loses the standard height / hover / islands surface after its first state change). Toggle state classes instead: `#[watch] set_class_active: ("active", cond)`, or `bars::pill_classes::PillClasses::set_state_classes` for a set. |
 | L14 | hard | A menu search is the menu's own compact entry (§1) | `"settings-search"` anywhere in `mshell-frame/src`: menus use `.menu-search` (`03-primitives/_entries.scss`), never the Settings window's class, so restyling Settings can't restyle a menu. |
 
+| L15 | hard | Text is dimmed with `--text-muted`, not `opacity` (§1 "Text roles") | `opacity: 0.x` in styled SCSS. Exception: a same-line `// design-lint: allow-opacity <why>` (disabled, icon, dot, drag, animation). |
+| L16 | hard | Text colours come from the measured roles (§1 "Text roles") | `color: var(--error)` / `var(--outline[-variant])`. Exception: a same-line `// design-lint: allow-role <why>`. |
+| L17 | hard | No GTK button classes (§21) | `"flat"` / `"destructive-action"` / `"suggested-action"` as a CSS class in mshell Rust: they bring GTK's grey look back. |
+| L18 | hard | No class set over an added one | in a `view!` block, `set_css_classes:` after `add_css_class:` on the same widget: it replaces the list, so the added class is lost without a word. |
+
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it
 false-positives on legitimate code, tighten the grep (or carve the
@@ -1229,6 +1269,11 @@ distinct treatment. Build with these in mind and verify each visually.
 Focus ring + disabled (≥ here, 38% opacity, pointer-inert) are
 **mandatory** on every interactive component, not optional polish.
 
+**See them all at once:** Settings → Guide → **Components** shows every shared
+part in every state, painted by the live theme, with the measured contrast of
+each text role. Open it after a palette or a primitive changes. A new `.ok-*`
+class in `03-primitives` must be added there (a test fails otherwise).
+
 ## 17. Async states (loading / empty / error / no-permission / no-service)
 
 Any surface that reads async data (network, bluetooth, weather, podman,
@@ -1271,7 +1316,8 @@ existing part. Reuse keeps the system coherent (§0) and is faster.
 | **`mshell_process::desktop::{notify, open}`** | `mshell-process/src/desktop.rs` | a fire-and-forget notification (`Notice::new(app, summary, body)` + icon / urgency / timeout / replace tag; D-Bus off the calling thread) and opening a URL / file / folder in the default app (`xdg-open` in its own scope) | a notification with actions you wait on (use `notify_rust` directly on a thread); never fork `notify-send` or a bare `xdg-open` |
 | **`mshell_margo_client::ctl`** | `mshell-margo-client/src/ctl.rs` | compositor control from the shell: `dispatch`, `reload_config_detached`, `twilight_status` | — never fork `mctl` / `mshellctl` from inside mshell |
 | **OSD window / level OSD** | `mshell-osd/src/osd_window.rs`, `level_osd.rs` | a new on-screen capsule: `osd_window` for the layer-shell window + auto-hide, `LevelOsdModel<S: LevelSource>` for an icon + bar + value readout (volume / mic / brightness) | a persistent surface (use a menu or toast) |
-| **Audio device row** | `menus/menu_widgets/audio_device_revealer_button.rs` | a sink/source row (make default, hide, rename) — implement `AudioDeviceKind` for the side | non-audio device lists |
+| **Audio device row** | `menus/menu_widgets/audio_device_revealer_button.rs` | a sink/source row: the row is the button (click = use it, a check marks the one in use), name and cycling behind the trailing "more" — implement `AudioDeviceKind` for the side | non-audio device lists |
+| **`contrast::{readable, muted}`** | `mshell-matugen/src/contrast.rs` | deriving a text colour that must read on given surfaces | picking one by eye |
 | **`CssVars`** | `mshell-common/src/css_vars.rs` | reading a theme colour (`--surface`, `--frame-bg`, …) in Rust for cairo or a colour-picker seed (§15 L10) | styling a widget (use SCSS tokens) |
 | **Managed `.conf` fragment** | §8b pattern (`tag_layout_settings`) | a Settings page writing compositor config | a shell-owned setting (use the store) |
 
@@ -1336,12 +1382,23 @@ stay opaque regardless of the knob.
 
 Every button resolves on three axes — don't invent one-off button styles:
 
-- **Kind** — `solid` (filled, the primary affordance), `outline` (hairline
-  `--outline-variant`, transparent fill, secondary actions), `ghost`/`flat`
-  (no chrome until hover, in-row icon actions; add `flat`).
-- **Hierarchy** — `primary` (`--primary` / `--on-primary`), `secondary`
-  (`--secondary-container`), `danger` (`--error` / `--on-error`, destructive
-  only). At most **one** primary per surface (§13.2).
+- **Kind and rank** — one class, by what the button does:
+
+  | Class | For |
+  |---|---|
+  | `ok-button-primary` | the one thing the surface is for. At most **one** (§13.2); many pages have none |
+  | `ok-button-surface` | every other action. `.selected` = the surface's main choice (accent fill) |
+  | `ok-button-surface ok-choice` | a range, a preset, a mode beside a main choice: `.selected` is a tint and a hairline, so the accent stays with the main one |
+  | `ok-button-error` | deletes, forgets, resets. Red text on a red wash; solid only under the pointer. Never `primary` |
+  | `ok-button-flat` | tools in a header or a row, text or icon; no fill until hover |
+  | `+ ok-button-small` | an action inside a list row ("Connect") |
+  | `ok-icon-button` | an in-row tool with no words; needs an accessible name |
+
+  Tiles of equal rank side by side (capture targets, power profiles) are
+  surface tiles in one even row, not a wall of `primary`.
+
+  GTK's own `flat`, `destructive-action` and `suggested-action` are not used,
+  and no button goes without a class: both bring GTK's grey look back.
 - **State** — rest → hover (canonical state-layer wash, `@include state-layer`)
   → active/pressed → disabled (drop to ~30 % alpha, never a new grey). All four
   transition with `--motion-fast` `--ease-standard`; never snap.
@@ -1372,12 +1429,12 @@ a menu-row convention, out of place in dense Settings rows. (The one
 exception is the Users page's selectable user *card*, which uses
 `.ok-button-cell` as a card shape, not as a button.)
 
-**Surface buttons on a settings page are outlined + elevated.** A plain
+**Surface buttons on a settings page are tinted + outlined.** A plain
 `.ok-button-surface` is filled with `--surface` — the same colour as the
 `.settings-page` background — so at rest it vanishes and reads as flat text.
 `_settings.scss` therefore gives `.settings-page button.ok-button-surface` a
-one-step elevated fill (`--surface-container-high`) + a hairline
-`--outline-variant` border, so every secondary action ("Open log folder",
+tint of the text colour + a hairline: page, card and raised row are three
+tiers, and a fixed fill vanishes on the one it matches. So every secondary action ("Open log folder",
 "Add … binding", "Refresh", "Browse", "Connect home network now", the
 twilight/layout Preview buttons, …) clearly reads as a button. Primary actions
 stay filled (`.ok-button-primary`); the rule is scoped to `.settings-page` so

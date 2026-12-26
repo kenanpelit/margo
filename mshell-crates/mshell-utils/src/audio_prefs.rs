@@ -195,7 +195,8 @@ pub fn display_alias(device_name: &str, fallback: &str) -> String {
         .lock()
         .ok()
         .and_then(|s| s.get(device_name).alias)
-        .unwrap_or_else(|| fallback.to_string())
+        // PipeWire pads some names ("  Logitech Z205    Analog Stereo").
+        .unwrap_or_else(|| fallback.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 #[cfg(test)]

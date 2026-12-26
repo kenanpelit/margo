@@ -144,6 +144,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "pos_dd"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             set_model: Some(&model.position_model),
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(ClipboardSettingsInput::SetPosition(d.selected()));
@@ -159,6 +160,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "width_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(420.0, 280.0, 1200.0, 10.0, 50.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -175,6 +177,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "height_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(600.0, 0.0, 2000.0, 20.0, 100.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -204,6 +207,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "History size", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "cb_max"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(100.0, 5.0, 10000.0, 5.0, 100.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -220,6 +224,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Persist to disk", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "cb_persist"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(ClipboardSettingsInput::SetPersist(d.selected()));
                             },
@@ -234,6 +239,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Panel density", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "cb_density"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(ClipboardSettingsInput::SetDensity(d.selected()));
                             },
@@ -248,6 +254,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Auto-clear", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "cb_clear"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(ClipboardSettingsInput::SetClearPolicy(d.selected()));
                             },
@@ -262,6 +269,7 @@ impl Component for ClipboardSettingsModel {
                         gtk::Label { set_label: "Clear after (hours)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "cb_hours"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(24.0, 1.0, 720.0, 1.0, 6.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -308,6 +316,7 @@ impl Component for ClipboardSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 12,
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             set_label: "Max image size (KiB, 0 = no limit)",
                             set_hexpand: true,
                             set_halign: gtk::Align::Start,
@@ -334,7 +343,7 @@ impl Component for ClipboardSettingsModel {
                         },
                     },
                     gtk::Button {
-                        add_css_class: "ok-button-surface",
+                        add_css_class: "ok-button-error",
                         set_label: "Clear all",
                         connect_clicked[sender] => move |_| {
                             sender.input(ClipboardSettingsInput::ClearAll);

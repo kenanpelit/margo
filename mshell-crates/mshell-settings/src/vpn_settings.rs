@@ -127,24 +127,30 @@ impl Component for VpnSettingsModel {
                     set_spacing: 8,
                     set_halign: gtk::Align::Start,
                     gtk::Button {
+                        add_css_class: "ok-button-primary",
                         #[watch]
                         set_label: if model.connected { "Disconnect" } else { "Connect" },
                         connect_clicked => VpnSettingsInput::Toggle,
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Random",
                         connect_clicked => VpnSettingsInput::Random,
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Fastest",
                         connect_clicked => VpnSettingsInput::Fastest,
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Add current relay",
                         connect_clicked => VpnSettingsInput::AddCurrent,
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_icon_name: "view-refresh-symbolic",
+                        set_tooltip_text: Some("Refresh"),
                         connect_clicked => VpnSettingsInput::Refresh,
                     },
                 },
@@ -300,8 +306,8 @@ impl Component for VpnSettingsModel {
                 },
                 #[name="trust_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 4,
                 },
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -316,6 +322,7 @@ impl Component for VpnSettingsModel {
                         },
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Add",
                         connect_clicked[sender, trust_entry] => move |_| {
                             sender.input(VpnSettingsInput::TrustAdd(trust_entry.text().to_string()));
@@ -323,6 +330,7 @@ impl Component for VpnSettingsModel {
                         },
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Trust this network",
                         set_tooltip_text: Some("Add the Wi-Fi network this machine is on"),
                         connect_clicked => VpnSettingsInput::TrustCurrent,
@@ -337,8 +345,8 @@ impl Component for VpnSettingsModel {
 
                 #[name="fav_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 4,
                 },
             }
         }
@@ -530,17 +538,21 @@ fn rebuild_trusted(b: &gtk::Box, ssids: &[String], sender: &ComponentSender<VpnS
         ));
         l.add_css_class("dim-label");
         l.set_halign(gtk::Align::Start);
-        b.append(&l);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        row.add_css_class("action-row");
+        row.append(&l);
+        b.append(&row);
         return;
     }
     for ssid in ssids {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("ok-button-surface");
+        row.add_css_class("action-row");
         let icon = gtk::Image::from_icon_name("network-wireless-symbolic");
         let name = gtk::Label::new(Some(ssid));
         name.set_halign(gtk::Align::Start);
         name.set_hexpand(true);
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
+        remove.add_css_class("ok-icon-button");
         mshell_common::a11y::name(&remove, &format!("Stop trusting {ssid}"));
         let (s, n) = (sender.clone(), ssid.clone());
         remove.connect_clicked(move |_| s.input(VpnSettingsInput::TrustRemove(n.clone())));
@@ -566,19 +578,25 @@ fn rebuild_favs(b: &gtk::Box, favs: &[Fav], sender: &ComponentSender<VpnSettings
         ));
         l.add_css_class("dim-label");
         l.set_halign(gtk::Align::Start);
-        b.append(&l);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        row.add_css_class("action-row");
+        row.append(&l);
+        b.append(&row);
         return;
     }
     for f in favs {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        row.add_css_class("ok-button-surface");
+        row.add_css_class("action-row");
         let name = gtk::Label::new(Some(&f.relay));
         name.set_halign(gtk::Align::Start);
         name.set_hexpand(true);
         let ping = gtk::Label::new(Some(&f.ping));
         ping.add_css_class("dim-label");
         let connect = gtk::Button::with_label("Connect");
+        connect.set_css_classes(&["ok-button-surface", "ok-button-small"]);
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
+        remove.add_css_class("ok-icon-button");
+        mshell_common::a11y::name(&remove, &format!("Remove {}", f.relay));
         {
             let (s, r) = (sender.clone(), f.relay.clone());
             connect.connect_clicked(move |_| s.input(VpnSettingsInput::Connect(r.clone())));

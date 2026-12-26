@@ -29,14 +29,15 @@ impl FactoryComponent for MonitorChipModel {
             set_hexpand: false,
 
             gtk::Label {
-                add_css_class: "label-small-primary",
+                add_css_class: "label-small",
                 set_label: &self.name,
                 set_xalign: 0.0,
                 set_hexpand: true,
             },
 
             gtk::Button {
-                add_css_class: "ok-button-primary",
+                add_css_class: "ok-icon-button",
+                set_tooltip_text: Some("Remove"),
                 connect_clicked[sender, index] => move |_| {
                     sender.output(MonitorChipOutput::Remove(index.clone())).unwrap();
                 },

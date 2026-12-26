@@ -44,7 +44,10 @@
   padding: 0 var(--space-1);
 
   &.missing .shelf-row-main {
-    opacity: 0.55;
+    label,
+    image {
+        color: var(--text-muted);
+    }
   }
 }
 

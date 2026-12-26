@@ -73,7 +73,7 @@ pub(crate) fn build_rss_section() -> (gtk::Box, EffectScope) {
     url.set_placeholder_text(Some("https://archlinux.org/feeds/news/"));
     mshell_common::a11y::name(&url, "Feed URL");
     let add = gtk::Button::with_label("Add");
-    add.add_css_class("ok-button-primary");
+    add.add_css_class("ok-button-surface");
     add.set_valign(gtk::Align::Center);
     input.append(&name);
     input.append(&url);

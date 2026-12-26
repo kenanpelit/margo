@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Privacy Settings page — bespoke classes only.
 //
 // Shared classes (.settings-page, .settings-hero*, .label-*, .ok-button-primary,
@@ -15,23 +16,4 @@
     border-radius: var(--radius-md);
     background-color: var(--surface-container);
     color: var(--on-surface-variant);
-    opacity: 0.75;
-}
-
-// ── App-permission row ────────────────────────────────────────────
-//
-// One row per flatpak portal permission entry. Shape mirrors .bt-device-row
-// and .wifi-row: surface-container-high card, --radius-sm corners, primary
-// state-layer on hover, eased. The "Revoke" button inside uses the
-// existing GTK .destructive-action class (no re-rule needed).
-
-.perm-row {
-    padding: var(--space-3) var(--space-4);
-    border-radius: var(--radius-sm);
-    background-color: var(--surface-container-high);
-    transition: background-color var(--motion-fast) var(--ease-standard);
-
-    &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container-high))");
-    }
 }

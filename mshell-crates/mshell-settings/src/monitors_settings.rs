@@ -471,7 +471,7 @@ fn rebuild_list(model: &MonitorsModel, sender: &ComponentSender<MonitorsModel>) 
         lbl.add_css_class("label-medium");
         hbox.append(&lbl);
         let btn = gtk::Button::from_icon_name("user-trash-symbolic");
-        btn.add_css_class("flat");
+        btn.add_css_class("ok-button-flat");
         btn.set_valign(gtk::Align::Center);
         mshell_common::a11y::name(&btn, "Remove this monitor rule");
         let s = sender.clone();

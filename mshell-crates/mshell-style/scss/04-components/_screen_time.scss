@@ -9,7 +9,10 @@
   font-variant-numeric: tabular-nums;
 }
 .screen-time-bar-widget.dim {
-  opacity: 0.6;
+  label,
+  image {
+    color: var(--text-muted);
+  }
 }
 
 .screen-time-menu-widget {

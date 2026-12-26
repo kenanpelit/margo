@@ -25,7 +25,18 @@
   --card-bg: var(--surface-container);
   --card-padding: var(--space-4);
 
-  // ── Entries ────────────────────────────────────────────────
+  // ── Fields: entries, spins, dropdowns ──────────────────────
+  // One look for everything that holds a value: a tint of the text colour
+  // over whatever it lies on, with an inset hairline (a border would make it
+  // 2px taller than the button beside it). No accent, no thick outline: those
+  // belong to focus (07-focus).
   --entry-radius: var(--radius-sm);
   --entry-min-height: 34px;
+  --field-bg: color-mix(in srgb, var(--on-surface) 7%, transparent);
+  --field-bg-hover: color-mix(in srgb, var(--primary) 14%, transparent);
+  --field-border: color-mix(in srgb, var(--on-surface) 16%, transparent);
+
+  // ── In-row actions ─────────────────────────────────────────
+  --button-small-height: 28px;            // "Use", "Connect", "Forget" in a row
+  --icon-button-size: 32px;               // hide / rename / remove in a row
 }

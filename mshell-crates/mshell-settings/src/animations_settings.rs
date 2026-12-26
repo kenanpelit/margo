@@ -487,7 +487,7 @@ impl Component for AnimationsSettingsModel {
                 },
 
                 gtk::Button {
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_halign: gtk::Align::Start,
                     set_margin_top: 4,
                     set_label: "Apply preset",

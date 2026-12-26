@@ -17,7 +17,7 @@
   color: var(--primary);
 }
 .github-bar-widget.error image {
-  color: var(--error);
+  color: var(--error-text);
 }
 .github-bar-label {
   font-size: var(--font-bar);
@@ -71,7 +71,7 @@
 .github-stat {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .github-stat-value {
   font-size: var(--font-lg);
@@ -86,7 +86,7 @@
 .github-heatmap-month,
 .github-heatmap-day {
   font-size: var(--font-2xs);
-  color: var(--outline);
+  color: var(--text-muted);
   margin-right: var(--space-1);
 }
 // GitHub's quartiles as steps of the accent (theme-tracked, never hex).
@@ -112,7 +112,7 @@
 }
 .github-pr-card {
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 
   .github-row-main {
     border-radius: var(--radius-md);

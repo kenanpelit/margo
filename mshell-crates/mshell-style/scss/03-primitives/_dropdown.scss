@@ -1,18 +1,24 @@
 @use "../03-primitives/buttons";
 
-/* The button itself */
+/* The button itself: a field (01-tokens/_components.scss "Fields") */
 dropdown button {
   @include buttons.button-base('--surface', '--on-surface');
-  border: var(--border-width) solid var(--outline);
 }
 
 dropdown button {
   @include buttons.state-layers('--surface', '--on-surface');
+  background-color: var(--field-bg);
+  box-shadow: inset 0 0 0 1px var(--field-border);
+  border-radius: var(--entry-radius);
+
+  &:hover {
+    background-color: var(--field-bg-hover);
+  }
 }
 
 dropdown popover > contents {
   background-color: var(--surface);
-  border: var(--border-width) solid var(--outline);
+  border: 1px solid var(--outline-variant);
   border-radius: var(--radius-sm);
 }
 

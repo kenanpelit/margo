@@ -1422,7 +1422,7 @@ fn rebuild_binds(
         edit.connect_clicked(move |_| se.input(InputSettingsInput::EditBind(i)));
         row.append(&edit);
         let remove = gtk::Button::with_label("Remove");
-        remove.add_css_class("ok-button-surface");
+        remove.add_css_class("ok-button-error");
         remove.set_valign(gtk::Align::Center);
         let s = sender.clone();
         remove.connect_clicked(move |_| s.input(InputSettingsInput::RemoveBind(i)));
@@ -1461,7 +1461,7 @@ fn rebuild_raw_binds(
         label.set_wrap(true);
         row.append(&label);
         let remove = gtk::Button::with_label("Remove");
-        remove.add_css_class("ok-button-surface");
+        remove.add_css_class("ok-button-error");
         remove.set_valign(gtk::Align::Center);
         let s = sender.clone();
         remove.connect_clicked(move |_| s.input(ctor(i)));

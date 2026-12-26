@@ -1,3 +1,4 @@
+pub mod contrast;
 pub mod css_mapping;
 pub mod json_struct;
 pub mod matugen;

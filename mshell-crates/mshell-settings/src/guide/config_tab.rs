@@ -102,6 +102,10 @@ fn build_row() -> gtk::Box {
     key_value.add_css_class("guide-row-name");
     key_value.set_halign(gtk::Align::Start);
     key_value.set_xalign(0.0);
+    // A long value must not widen the page: every tab is as wide as the
+    // widest one.
+    key_value.set_wrap(true);
+    key_value.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     let section = gtk::Label::new(None);
     section.add_css_class("guide-row-summary");
     section.set_halign(gtk::Align::End);

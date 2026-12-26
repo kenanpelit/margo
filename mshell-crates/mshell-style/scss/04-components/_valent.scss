@@ -33,8 +33,7 @@
 }
 
 .valent-info-icon {
-  color: var(--on-surface-variant);
-  opacity: 0.8;
+  color: var(--text-muted);
 }
 
 // One stat row: tinted icon + caption/value column.
@@ -96,5 +95,5 @@
 }
 
 .valent-mirror-status.danger {
-  color: var(--error);
+  color: var(--error-text);
 }

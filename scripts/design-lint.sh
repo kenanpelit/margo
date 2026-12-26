@@ -194,7 +194,45 @@ hits=$(grep -rn '"settings-search"' mshell-crates/mshell-frame/src 2>/dev/null |
     | grep '"settings-search"' || true)
 report "L14" "Settings' .settings-search used in a menu (use .menu-search)" "$hits"
 
+# L15 — text is dimmed with --text-muted, never with opacity: `opacity: 0.6`
+# on a 5.5:1 colour leaves 2.7:1. Exceptions (disabled, an icon, a dot, a
+# drag, an animation) say so on the line.
+hits=$(grep -rnE '(^|[^-])opacity: *0?\.[0-9]' $scss_styled 2>/dev/null \
+    | grep -v 'design-lint: allow-opacity [a-z]' \
+    | strip_comments | grep -E 'opacity: *0?\.[0-9]' || true)
+report "L15" "opacity as a text dimmer (use color: var(--text-muted))" "$hits"
+
+# L16 — text and glyph colours come from the measured roles: --error-text,
+# not the fill --error; --text-muted, not the border --outline.
+hits=$(grep -rnE '(^|[^-])color: *var\(--(error|outline|outline-variant)\)' $scss_styled 2>/dev/null \
+    | grep -v 'design-lint: allow-role [a-z]' \
+    | strip_comments | grep -E '(^|[^-])color: *var\(--(error|outline|outline-variant)\)' || true)
+report "L16" "a fill/border role as a text colour (use --error-text / --text-muted)" "$hits"
+
+# L17 — GTK's own button classes: they bring GTK's grey theme back into the
+# shell. Use ok-button-flat / -error / -primary (§21).
+hits=$(grep -rnE '(css_class|css_classes).*"(flat|destructive-action|suggested-action)"' \
+    mshell-crates/*/src --include='*.rs' 2>/dev/null \
+    | strip_comments | grep -E '"(flat|destructive-action|suggested-action)"' || true)
+report "L17" "a GTK button class (use ok-button-flat / -error / -primary)" "$hits"
+
+# L18 — `add_css_class` followed by `set_css_classes` on the same widget in a
+# view! block: the second replaces the first, silently (it once took the
+# launcher's autofocus marker, so typing went nowhere).
+hits=$(find mshell-crates -name '*.rs' -path '*/src/*' 2>/dev/null \
+    | xargs awk '
+        FNR == 1 { split("", seen) }
+        /^[[:space:]]*$/ { next }
+        {
+            match($0, /^ */); ind = RLENGTH
+            for (k in seen) if (k + 0 > ind) delete seen[k]
+        }
+        /^ *add_css_class:/ { seen[ind] = 1; next }
+        /^ *set_css_classes:/ && (ind in seen) { print FILENAME ":" FNR ":" $0 }
+        /^ *}/ { delete seen[ind] }' || true)
+report "L18" "set_css_classes after add_css_class drops the added class" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L14 clean."
+echo "design-lint OK: L1–L7, L10–L18 clean."

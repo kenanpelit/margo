@@ -33,7 +33,7 @@
     color: var(--warning);
   }
   &.poor {
-    color: var(--error);
+    color: var(--error-text);
   }
   &.idle {
     color: var(--on-surface-variant);
@@ -60,7 +60,7 @@
 .discord-voice-speaking-dot {
   -gtk-icon-size: 10px;
   color: var(--on-surface-variant);
-  opacity: 0.35;
+  opacity: 0.35; // design-lint: allow-opacity status dot
   transition: opacity var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard);
 
@@ -72,5 +72,5 @@
 
 // Leave = the danger action of the row (§2 ladder).
 .discord-voice-leave {
-  color: var(--error);
+  color: var(--error-text);
 }

@@ -27,13 +27,13 @@
   margin-left: var(--space-5);
 }
 .ai-bubble-ai {
-  background-color: var(--surface-container-high);
+  @include raised;
   margin-right: var(--space-5);
 }
 .ai-bubble-role {
   font-size: var(--font-xs);
   font-weight: 700;
-  opacity: 0.7;
+  color: var(--text-muted);
 }
 .ai-bubble-text {
   font-size: var(--font-sm);
@@ -50,7 +50,7 @@
 .ai-bubble:hover .ai-bubble-copy,
 .ai-bubble-copy:hover,
 .ai-bubble-copy:focus {
-  opacity: 0.75;
+  opacity: 0.75; // design-lint: allow-opacity icon button on hover
 }
 .ai-bubble-copy:hover {
   background-color: var(--surface-container-highest);

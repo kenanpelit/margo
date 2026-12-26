@@ -9,6 +9,10 @@
 // whose heavy --primary fill forces the preset name to the near-black
 // --on-primary. The point here is to keep the preset name in a theme-toned
 // colour so the active preset reads clearly without going black.
+.anim-preset-card > * {
+  padding: var(--space-2) var(--space-3);
+}
+
 .anim-preset-card.anim-preset-active {
   background-color: var(--primary-container);
 

@@ -84,7 +84,7 @@
 
 .wallpaper-daily-caption-credit {
     font-size: var(--font-2xs);
-    color: var(--outline);
+    color: var(--text-muted);
 }
 
 // Wallpaper menu brightness row (mshell_settings::wallpaper_brightness,
@@ -112,5 +112,5 @@
 
 // Greyed out at 100% (nothing to reset) without collapsing the row.
 .wallpaper-brightness-reset:disabled {
-  opacity: 0.38;
+  opacity: 0.38; // design-lint: allow-opacity disabled
 }

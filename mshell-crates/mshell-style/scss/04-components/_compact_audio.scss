@@ -13,8 +13,7 @@
   font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--on-surface-variant);
-  opacity: 0.9;
+  color: var(--text-muted);
 }
 
 .compact-audio-row {
@@ -23,8 +22,7 @@
 
 .compact-audio-icon {
   -gtk-icon-size: 16px;
-  color: var(--on-surface-variant);
-  opacity: 0.85;
+  color: var(--text-muted);
 }
 
 // "Volume" / "Mic" are row labels → secondary tier, dim against

@@ -395,7 +395,7 @@ fn delete_button(
     on_removed: impl Fn() + 'static,
 ) -> gtk::Button {
     let del = gtk::Button::from_icon_name("user-trash-symbolic");
-    del.add_css_class("flat");
+    del.add_css_class("ok-button-flat");
     del.set_valign(gtk::Align::Center);
     del.set_tooltip_text(Some("Remove"));
     let list = list.clone();

@@ -192,7 +192,7 @@ impl Component for WeatherSettingsModel {
                         },
 
                         gtk::Button {
-                            set_css_classes: &["ok-button-primary"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Change Coordinates",
                             set_halign: gtk::Align::Start,
                             set_valign: gtk::Align::Center,
@@ -232,7 +232,7 @@ impl Component for WeatherSettingsModel {
                         },
 
                         gtk::Button {
-                            set_css_classes: &["ok-button-primary"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Change Location",
                             set_halign: gtk::Align::Start,
                             set_valign: gtk::Align::Center,
@@ -399,7 +399,7 @@ impl Component for WeatherSettingsModel {
                         },
 
                         gtk::Button {
-                            set_css_classes: &["ok-button-primary"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Save current as…",
                             set_halign: gtk::Align::Start,
                             set_valign: gtk::Align::Center,
@@ -413,8 +413,8 @@ impl Component for WeatherSettingsModel {
 
                 #[name = "saved_locations_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 6,
                 },
             },
         }
@@ -696,19 +696,15 @@ impl WeatherSettingsModel {
         }
 
         if self.saved_locations.is_empty() {
-            let empty = gtk::Label::builder()
-                .label("No saved locations yet.")
-                .css_classes(["label-small"])
-                .halign(gtk::Align::Start)
-                .build();
-            container.append(&empty);
+            container.append(&crate::row::empty("No saved locations yet."));
             return;
         }
 
         for (idx, loc) in self.saved_locations.iter().enumerate() {
             let row = gtk::Box::builder()
                 .orientation(gtk::Orientation::Horizontal)
-                .spacing(12)
+                .spacing(20)
+                .css_classes(["action-row"])
                 .build();
 
             let text = gtk::Box::builder()

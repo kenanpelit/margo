@@ -134,31 +134,37 @@ impl Component for SetupSettingsModel {
                 // Guided 5-step setup — opens as an in-shell menu (a
                 // layer-shell surface like every other menu), not a window.
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
+
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Guided setup",
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Guided setup",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Walk the five steps — theme, fonts, keyboard, wallpaper — in a menu.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Walk the five steps — theme, fonts, keyboard, wallpaper — in a menu.",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
-                    gtk::Button {
-                        set_css_classes: &["ok-button-primary"],
-                        set_label: "Run setup wizard",
-                        set_valign: gtk::Align::Center,
-                        connect_clicked => move |_| {
-                            crate::open_wizard();
+                        gtk::Button {
+                            set_css_classes: &["ok-button-surface"],
+                            set_label: "Run setup wizard",
+                            set_valign: gtk::Align::Center,
+                            connect_clicked => move |_| {
+                                crate::open_wizard();
+                            },
                         },
                     },
                 },
@@ -194,33 +200,39 @@ impl Component for SetupSettingsModel {
                 },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                        gtk::Label {
-                            add_css_class: "label-medium",
-                            set_label: "Keep current setup",
-                            set_halign: gtk::Align::Start,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_label: "Snapshot the live configuration into a named \"active\" profile and switch to it — carry your current setup forward as an editable base, no wizard needed.",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-                    },
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
 
-                    gtk::Button {
-                        set_css_classes: &["ok-button-primary"],
-                        set_label: "Save as \"active\"",
-                        set_valign: gtk::Align::Center,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(SetupSettingsInput::SaveAsActive);
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Keep current setup",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_label: "Snapshot the live configuration into a named \"active\" profile and switch to it — carry your current setup forward as an editable base, no wizard needed.",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::Button {
+                            set_css_classes: &["ok-button-primary"],
+                            set_label: "Save as \"active\"",
+                            set_valign: gtk::Align::Center,
+                            connect_clicked[sender] => move |_| {
+                                sender.input(SetupSettingsInput::SaveAsActive);
+                            },
                         },
                     },
                 },
@@ -235,89 +247,97 @@ impl Component for SetupSettingsModel {
                 },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 16,
-                    gtk::Label {
-                        add_css_class: "label-medium",
-                        set_label: "Theme",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                    },
-                    #[name = "theme_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 220,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(
-                            &SETUP_THEMES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
-                        )),
-                        #[watch]
-                        set_selected: SETUP_THEMES
-                            .iter()
-                            .position(|(t, _)| *t == model.theme_scheme)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            if let Some((t, _)) = SETUP_THEMES.get(dd.selected() as usize) {
-                                sender.input(SetupSettingsInput::ThemeSelected(*t));
-                            }
-                        },
-                    },
-                },
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 16,
-                    gtk::Label {
-                        add_css_class: "label-medium",
-                        set_label: "Color mode",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                    },
-                    #[name = "mode_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 220,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(&["Dark", "Light"])),
-                        #[watch]
-                        set_selected: match model.matugen_mode {
-                            MatugenMode::Dark => 0,
-                            MatugenMode::Light => 1,
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Theme",
+                            set_halign: gtk::Align::Start,
+                            set_hexpand: true,
                         },
-                        connect_selected_notify[sender] => move |dd| {
-                            let mode = if dd.selected() == 0 {
-                                MatugenMode::Dark
-                            } else {
-                                MatugenMode::Light
-                            };
-                            sender.input(SetupSettingsInput::ModeSelected(mode));
+                        #[name = "theme_dropdown"]
+                        gtk::DropDown {
+                            set_width_request: 220,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(
+                                &SETUP_THEMES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
+                            )),
+                            #[watch]
+                            set_selected: SETUP_THEMES
+                                .iter()
+                                .position(|(t, _)| *t == model.theme_scheme)
+                                .unwrap_or(0) as u32,
+                            connect_selected_notify[sender] => move |dd| {
+                                if let Some((t, _)) = SETUP_THEMES.get(dd.selected() as usize) {
+                                    sender.input(SetupSettingsInput::ThemeSelected(*t));
+                                }
+                            },
                         },
                     },
-                },
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 16,
-                    gtk::Label {
-                        add_css_class: "label-medium",
-                        set_label: "Font size",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Color mode",
+                            set_halign: gtk::Align::Start,
+                            set_hexpand: true,
+                        },
+                        #[name = "mode_dropdown"]
+                        gtk::DropDown {
+                            set_width_request: 220,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(&["Dark", "Light"])),
+                            #[watch]
+                            set_selected: match model.matugen_mode {
+                                MatugenMode::Dark => 0,
+                                MatugenMode::Light => 1,
+                            },
+                            connect_selected_notify[sender] => move |dd| {
+                                let mode = if dd.selected() == 0 {
+                                    MatugenMode::Dark
+                                } else {
+                                    MatugenMode::Light
+                                };
+                                sender.input(SetupSettingsInput::ModeSelected(mode));
+                            },
+                        },
                     },
-                    #[name = "font_scale_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 220,
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&gtk::StringList::new(
-                            &SETUP_FONT_SCALES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
-                        )),
-                        #[watch]
-                        set_selected: SETUP_FONT_SCALES
-                            .iter()
-                            .position(|(s, _)| (*s - model.font_scale).abs() < 0.001)
-                            .unwrap_or(1) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            if let Some((s, _)) = SETUP_FONT_SCALES.get(dd.selected() as usize) {
-                                sender.input(SetupSettingsInput::FontScaleSelected(*s));
-                            }
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_label: "Font size",
+                            set_halign: gtk::Align::Start,
+                            set_hexpand: true,
+                        },
+                        #[name = "font_scale_dropdown"]
+                        gtk::DropDown {
+                            set_width_request: 220,
+                            set_valign: gtk::Align::Center,
+                            set_model: Some(&gtk::StringList::new(
+                                &SETUP_FONT_SCALES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
+                            )),
+                            #[watch]
+                            set_selected: SETUP_FONT_SCALES
+                                .iter()
+                                .position(|(s, _)| (*s - model.font_scale).abs() < 0.001)
+                                .unwrap_or(1) as u32,
+                            connect_selected_notify[sender] => move |dd| {
+                                if let Some((s, _)) = SETUP_FONT_SCALES.get(dd.selected() as usize) {
+                                    sender.input(SetupSettingsInput::FontScaleSelected(*s));
+                                }
+                            },
                         },
                     },
                 },
@@ -332,53 +352,60 @@ impl Component for SetupSettingsModel {
                 },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 16,
-                    gtk::Label {
-                        add_css_class: "label-medium",
-                        set_label: "24-hour clock",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                    },
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        #[watch]
-                        #[block_signal(clock_handler)]
-                        set_active: model.clock_24h,
-                        connect_state_set[sender] => move |_, v| {
-                            sender.input(SetupSettingsInput::Clock24hToggled(v));
-                            glib::Propagation::Proceed
-                        } @clock_handler,
-                    },
-                },
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 16,
                         gtk::Label {
-                            add_css_class: "label-medium",
-                            set_label: "Wallpaper directory",
+                            add_css_class: "label-medium-bold",
+                            set_label: "24-hour clock",
                             set_halign: gtk::Align::Start,
+                            set_hexpand: true,
                         },
-                        gtk::Label {
-                            add_css_class: "label-small",
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
                             #[watch]
-                            set_label: &model.wallpaper_dir,
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            #[block_signal(clock_handler)]
+                            set_active: model.clock_24h,
+                            connect_state_set[sender] => move |_, v| {
+                                sender.input(SetupSettingsInput::Clock24hToggled(v));
+                                glib::Propagation::Proceed
+                            } @clock_handler,
                         },
                     },
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Browse…",
-                        set_valign: gtk::Align::Center,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(SetupSettingsInput::BrowseWallpaper);
+
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Wallpaper directory",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                #[watch]
+                                set_label: &model.wallpaper_dir,
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+                        gtk::Button {
+                            add_css_class: "ok-button-surface",
+                            set_label: "Browse…",
+                            set_valign: gtk::Align::Center,
+                            connect_clicked[sender] => move |_| {
+                                sender.input(SetupSettingsInput::BrowseWallpaper);
+                            },
                         },
                     },
                 },

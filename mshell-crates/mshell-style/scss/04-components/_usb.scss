@@ -51,6 +51,6 @@
 }
 
 .usb-remove-btn {
-  background-color: var(--surface-container-high);
+  @include raised;
   @include state-layer(var(--surface-container-high));
 }

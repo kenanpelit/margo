@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Media player — the rich menu surface plus its bar pill.
 //
 // The same `MediaPlayerModel` widget renders inside the
@@ -7,7 +8,7 @@
 
 .media-player-menu-widget {
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
   padding: var(--space-2);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
@@ -103,7 +104,7 @@
 
   &:disabled image {
     color: var(--on-primary);
-    opacity: 0.5;
+    opacity: 0.5; // design-lint: allow-opacity disabled
   }
 }
 
@@ -127,6 +128,9 @@
   transition: opacity var(--motion-medium) var(--ease-standard);
 
   &.paused {
-    opacity: 0.55;
+    label,
+    image {
+        color: var(--text-muted);
+    }
   }
 }

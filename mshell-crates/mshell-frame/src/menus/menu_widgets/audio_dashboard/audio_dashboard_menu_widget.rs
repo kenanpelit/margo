@@ -1,33 +1,26 @@
 //! Audio Dashboard menu widget — the right-pane content for
 //! `MenuType::AudioDashboard`.
 //!
-//! Composes the existing AudioOutput + AudioInput menu widgets,
-//! each a collapsible revealer row (mute button + volume slider,
-//! click the chevron to expand the device picker underneath) —
-//! the same design language as the Bluetooth menu. Hosting the
-//! two ready-made components here means the dashboard menu reuses
-//! all their wayle_audio plumbing (default-device tracking,
-//! per-device volume/mute watchers, device-list rebuild) instead
-//! of duplicating it.
+//! A plain stack like the power and VPN menus: a section label, then one list
+//! card, for each of output, input and the apps that play or record. The
+//! output and input cards are the ready-made menu widgets, which own all the
+//! wayle_audio plumbing (default-device tracking, volume / mute watchers,
+//! device lists).
 
 use crate::menus::menu_widgets::audio_dashboard::app_mixer::{AppMixerInit, AppMixerModel};
-use crate::menus::menu_widgets::audio_dashboard::port_switcher::{
-    PortSwitcherInit, PortSwitcherModel,
-};
 use crate::menus::menu_widgets::audio_in::audio_in_menu_widget::{
     AudioInMenuWidgetInit, AudioInMenuWidgetModel,
 };
 use crate::menus::menu_widgets::audio_out::audio_out_menu_widget::{
     AudioOutMenuWidgetInit, AudioOutMenuWidgetModel,
 };
+use crate::menus::menu_widgets::panel_header::PanelHeader;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 
 pub(crate) struct AudioDashboardMenuWidgetModel {
     audio_out: Controller<AudioOutMenuWidgetModel>,
     audio_in: Controller<AudioInMenuWidgetModel>,
-    out_ports: Controller<PortSwitcherModel>,
-    in_ports: Controller<PortSwitcherModel>,
     app_mixer: Controller<AppMixerModel>,
     recording_mixer: Controller<AppMixerModel>,
 }
@@ -60,76 +53,22 @@ impl Component for AudioDashboardMenuWidgetModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 10,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("audio-volume-high-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Audio",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            #[local_ref]
+            header -> gtk::Box {},
+
+            gtk::Label {
+                add_css_class: "audio-dashboard-section-label",
+                set_label: "Output",
+                set_xalign: 0.0,
             },
+            model.audio_out.widget().clone() {},
 
-            gtk::Box {
-                add_css_class: "audio-dashboard-card",
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 6,
-
-                    gtk::Image {
-                        add_css_class: "audio-dashboard-card-icon",
-                        set_icon_name: Some("audio-volume-high-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
-                    gtk::Label {
-                        add_css_class: "audio-dashboard-section-label",
-                        set_label: "OUTPUT",
-                        set_halign: gtk::Align::Start,
-                        set_valign: gtk::Align::Center,
-                    },
-                },
-                model.audio_out.widget().clone() {},
-                // Output route chips (Speakers ↔ Headphones …) — hidden
-                // unless the default sink exposes ≥2 ports.
-                model.out_ports.widget().clone() {},
+            gtk::Label {
+                add_css_class: "audio-dashboard-section-label",
+                set_label: "Input",
+                set_xalign: 0.0,
             },
-
-            gtk::Box {
-                add_css_class: "audio-dashboard-card",
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 6,
-
-                    gtk::Image {
-                        add_css_class: "audio-dashboard-card-icon",
-                        set_icon_name: Some("audio-input-microphone-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
-                    gtk::Label {
-                        add_css_class: "audio-dashboard-section-label",
-                        set_label: "INPUT",
-                        set_halign: gtk::Align::Start,
-                        set_valign: gtk::Align::Center,
-                    },
-                },
-                model.audio_in.widget().clone() {},
-                model.in_ports.widget().clone() {},
-            },
+            model.audio_in.widget().clone() {},
 
             // Per-app mixers (QSAP-style). Each hides itself when no
             // stream is active, so they add no chrome when idle.
@@ -149,12 +88,6 @@ impl Component for AudioDashboardMenuWidgetModel {
         let audio_in = AudioInMenuWidgetModel::builder()
             .launch(AudioInMenuWidgetInit {})
             .detach();
-        let out_ports = PortSwitcherModel::builder()
-            .launch(PortSwitcherInit { recording: false })
-            .detach();
-        let in_ports = PortSwitcherModel::builder()
-            .launch(PortSwitcherInit { recording: true })
-            .detach();
         let app_mixer = AppMixerModel::builder()
             .launch(AppMixerInit { recording: false })
             .detach();
@@ -165,11 +98,16 @@ impl Component for AudioDashboardMenuWidgetModel {
         let model = AudioDashboardMenuWidgetModel {
             audio_out,
             audio_in,
-            out_ports,
-            in_ports,
             app_mixer,
             recording_mixer,
         };
+        let header = PanelHeader::new("audio-volume-high-symbolic", "Audio")
+            .action("settings-symbolic", "Sound settings", || {
+                mshell_settings::open_settings_at_section("sound");
+            })
+            .root()
+            .clone();
+        let header = &header;
         let widgets = view_output!();
         let _ = (root, sender);
         ComponentParts { model, widgets }

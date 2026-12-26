@@ -6,11 +6,7 @@
   padding: var(--space-4);
 
   scrolledwindow { background-color: transparent; }
-  button:focus-visible, scale:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: -2px;
-  }
-  button:disabled { opacity: 0.38; }
+  .mtune-round:disabled, .mtune-toggle:disabled { opacity: 0.38; } // design-lint: allow-opacity disabled
 }
 
 .mtune-menu-hero { margin: var(--space-2) 0; }
@@ -28,7 +24,7 @@
 .mtune-menu-artist { font-size: var(--font-sm); color: var(--on-surface-variant); }
 .mtune-menu-meta, .mtune-menu-time {
   font-size: var(--font-2xs);
-  color: var(--outline);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 .mtune-menu-section-label {
@@ -39,7 +35,7 @@
   color: var(--on-surface-variant);
 }
 .mtune-menu-status { font-size: var(--font-xs); color: var(--on-surface-variant); }
-.mtune-stream-error { font-size: var(--font-xs); color: var(--error); }
+.mtune-stream-error { font-size: var(--font-xs); color: var(--error-text); }
 .mtune-menu-progress { margin-top: var(--space-1); }
 .mtune-menu-time { min-width: 32px; }
 
@@ -75,7 +71,7 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.mtune-menu-action, .mtune-speed-preset, .mtune-menu-widget menubutton > button {
+.mtune-menu-action, .mtune-speed-preset {
   min-height: var(--button-min-height);
   padding: var(--button-padding);
   border-radius: var(--button-radius);
@@ -107,7 +103,7 @@
 .mtune-queue-row-num, .mtune-queue-row-duration {
   font-size: var(--font-2xs);
   font-variant-numeric: tabular-nums;
-  color: var(--outline);
+  color: var(--text-muted);
 }
 .mtune-queue-row-num { min-width: 22px; }
 .mtune-queue-row-title { font-size: var(--font-sm); font-weight: 600; }
@@ -149,7 +145,10 @@
 }
 
 .mtune-bar-widget.paused {
-  opacity: 0.6;
+  label,
+  image {
+    color: var(--text-muted);
+  }
 }
 
 // Thin playback-position line under the pill.

@@ -56,10 +56,8 @@
   font-size: 0.8em;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
-  color: var(--on-surface);
-  opacity: 0.4;               // dim until occupied or active
-  transition: opacity var(--motion-medium) var(--ease-standard),
-              color var(--motion-medium) var(--ease-standard);
+  color: var(--text-muted); // until occupied (accent hue) or active (filled)
+  transition: color var(--motion-medium) var(--ease-standard);
 }
 
 // ── State colours ───────────────────────────────────────────

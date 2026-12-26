@@ -49,10 +49,6 @@
       color: var(--on-surface-variant);
       -gtk-icon-size: var(--icon-md);
     }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 
   // ── Status strip ───────────────────────────────────────────────
@@ -72,10 +68,6 @@
     image {
       -gtk-icon-size: var(--icon-sm);
       color: var(--on-surface-variant);
-    }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
     }
   }
 
@@ -142,10 +134,6 @@
       -gtk-icon-size: var(--icon-sm);
       color: var(--on-surface-variant);
     }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 
   // Secondary text (a sub-line, a place, a condition): body size, dim.
@@ -181,10 +169,6 @@
     image {
       -gtk-icon-size: var(--icon-sm);
       color: var(--primary);
-    }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
     }
   }
 
@@ -228,7 +212,7 @@
 
       // The dim colour token, not opacity: faded glyphs smear.
       &.other-month {
-        color: var(--outline);
+        color: var(--text-muted);
       }
 
       &:checked {
@@ -285,10 +269,6 @@
     all: unset;
     border-radius: var(--radius-sm);
     @include state-layer();
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 
   .mdash-note-icon {
@@ -309,10 +289,6 @@
     font-weight: 600;
     color: var(--primary);
     @include state-layer();
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 
   // ── Today: weather ─────────────────────────────────────────────
@@ -333,7 +309,7 @@
   }
 
   .mdash-weather-hours {
-    background-color: var(--surface-container-high);
+    @include raised;
     border-radius: var(--radius-sm);
     padding: var(--space-1) 0;
   }
@@ -416,11 +392,7 @@
     }
 
     &:disabled image {
-      opacity: 0.38;
-    }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
+      opacity: 0.38; // design-lint: allow-opacity disabled
     }
   }
 
@@ -433,17 +405,13 @@
     border: none;
     border-radius: var(--radius-sm);
     box-shadow: none;
-    background-color: var(--surface-container-high);
+    @include raised;
     color: var(--on-surface);
     caret-color: var(--on-surface);
     font-size: var(--font-sm);
 
     placeholder {
       color: var(--on-surface-variant);
-    }
-
-    &:focus-within {
-      box-shadow: inset 0 0 0 2px var(--primary);
     }
   }
 
@@ -464,10 +432,6 @@
 
     label {
       padding: 0 var(--space-1);
-    }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
     }
   }
 
@@ -497,7 +461,7 @@
     }
 
     &.danger {
-      color: var(--error);
+      color: var(--error-text);
     }
   }
 
@@ -575,7 +539,7 @@
     }
 
     &.danger {
-      color: var(--error);
+      color: var(--error-text);
     }
   }
 
@@ -655,10 +619,6 @@
         -gtk-icon-size: var(--icon-sm);
         color: var(--on-surface-variant);
       }
-
-      &:focus-visible {
-        box-shadow: inset 0 0 0 2px var(--primary);
-      }
     }
 
     &.active > button.mdash-tile-more image {
@@ -674,10 +634,6 @@
     min-height: 72px;
     padding: var(--space-2) var(--space-1);
     @include state-layer(var(--card-bg));
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 
   .mdash-tool-icon {
@@ -710,11 +666,7 @@ popover.mdash-power-popover > contents {
     }
 
     &.destructive image {
-      color: var(--error);
-    }
-
-    &:focus-visible {
-      box-shadow: inset 0 0 0 2px var(--primary);
+      color: var(--error-text);
     }
   }
 

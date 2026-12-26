@@ -95,8 +95,8 @@ impl Component for DefaultAppsSettingsModel {
                 // ── Category rows (populated imperatively in init) ──
                 #[name = "rows_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 12,
                 },
             }
         }
@@ -200,7 +200,7 @@ impl Component for DefaultAppsSettingsModel {
 
             // Build the row: label on the left, dropdown on the right.
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 16);
-            row.add_css_class("default-app-row");
+            row.add_css_class("action-row");
             row.set_hexpand(true);
 
             let label = gtk::Label::new(Some(category.label));

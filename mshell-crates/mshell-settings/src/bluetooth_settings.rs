@@ -228,6 +228,7 @@ impl Component for BluetoothSettingsModel {
                             set_orientation: gtk::Orientation::Horizontal,
                             set_spacing: 20,
                             gtk::Label {
+                                set_valign: gtk::Align::Center,
                                 add_css_class: "label-medium-bold",
                                 set_label: "Auto-connect at login",
                                 set_halign: gtk::Align::Start,
@@ -249,6 +250,7 @@ impl Component for BluetoothSettingsModel {
                             set_orientation: gtk::Orientation::Horizontal,
                             set_spacing: 20,
                             gtk::Label {
+                                set_valign: gtk::Align::Center,
                                 add_css_class: "label-medium-bold",
                                 set_label: "Delay after login (seconds)",
                                 set_halign: gtk::Align::Start,
@@ -350,7 +352,7 @@ impl Component for BluetoothSettingsModel {
                             set_placeholder_text: Some("name (optional)"),
                         },
                         gtk::Button {
-                            add_css_class: "ok-button-primary",
+                            add_css_class: "ok-button-surface",
                             set_label: "Add",
                             connect_clicked[sender, ac_mac_entry, ac_name_entry] => move |_| {
                                 sender.input(BluetoothSettingsInput::AcAddDevice(
@@ -730,7 +732,6 @@ impl BluetoothSettingsModel {
                 .orientation(gtk::Orientation::Horizontal)
                 .spacing(8)
                 .build();
-            row.add_css_class("launcher-script-row");
             row.add_css_class("action-row");
 
             let grip = gtk::Image::from_icon_name("list-drag-handle-symbolic");
@@ -850,7 +851,7 @@ impl BluetoothSettingsModel {
             let addr = address.clone();
             let sender_c = sender.clone();
             let btn = gtk::Button::with_label("Connect");
-            btn.add_css_class("ok-button-primary");
+            btn.add_css_class("ok-button-surface");
             btn.connect_clicked(move |_| {
                 sender_c.input(BluetoothSettingsInput::Connect(addr.clone()));
             });
@@ -861,7 +862,7 @@ impl BluetoothSettingsModel {
             let addr = address.clone();
             let sender_c = sender.clone();
             let btn = gtk::Button::with_label("Disconnect");
-            btn.add_css_class("ok-button-primary");
+            btn.add_css_class("ok-button-surface");
             btn.connect_clicked(move |_| {
                 sender_c.input(BluetoothSettingsInput::Disconnect(addr.clone()));
             });
@@ -872,7 +873,7 @@ impl BluetoothSettingsModel {
             let addr = address.clone();
             let sender_c = sender.clone();
             let btn = gtk::Button::with_label("Pair");
-            btn.add_css_class("ok-button-primary");
+            btn.add_css_class("ok-button-surface");
             btn.connect_clicked(move |_| {
                 sender_c.input(BluetoothSettingsInput::Pair(addr.clone()));
             });
@@ -883,7 +884,7 @@ impl BluetoothSettingsModel {
             let addr = address.clone();
             let sender_c = sender.clone();
             let btn = gtk::Button::with_label("Forget");
-            btn.add_css_class("ok-button-primary");
+            btn.add_css_class("ok-button-error");
             btn.connect_clicked(move |_| {
                 sender_c.input(BluetoothSettingsInput::Forget(addr.clone()));
             });
@@ -894,7 +895,7 @@ impl BluetoothSettingsModel {
             let addr = address.clone();
             let sender_c = sender.clone();
             let btn = gtk::Button::with_label(trust_label);
-            btn.add_css_class("ok-button-primary");
+            btn.add_css_class("ok-button-surface");
             btn.connect_clicked(move |_| {
                 sender_c.input(BluetoothSettingsInput::SetTrusted(addr.clone(), !trusted));
             });

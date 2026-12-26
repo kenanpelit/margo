@@ -129,6 +129,7 @@ impl Component for SystemUpdateSettingsModel {
                         gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "pos_dd"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             set_model: Some(&model.position_model),
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(SystemUpdateSettingsInput::SetPosition(d.selected()));
@@ -144,6 +145,7 @@ impl Component for SystemUpdateSettingsModel {
                         gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "width_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(420.0, 280.0, 1200.0, 10.0, 50.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -160,6 +162,7 @@ impl Component for SystemUpdateSettingsModel {
                         gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "height_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(600.0, 0.0, 2000.0, 20.0, 100.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -207,6 +210,7 @@ impl Component for SystemUpdateSettingsModel {
                         gtk::Label { set_label: "Check every (hours)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "interval_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(3.0, 1.0, 48.0, 1.0, 6.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -298,6 +302,7 @@ impl Component for SystemUpdateSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 12,
                         gtk::Box {
+                            set_valign: gtk::Align::Center,
                             set_orientation: gtk::Orientation::Vertical,
                             set_hexpand: true,
                             gtk::Label { set_label: "Upgrade with", set_halign: gtk::Align::Start },
@@ -326,6 +331,7 @@ impl Component for SystemUpdateSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 12,
                         gtk::Box {
+                            set_valign: gtk::Align::Center,
                             set_orientation: gtk::Orientation::Vertical,
                             set_hexpand: true,
                             gtk::Label { set_label: "Run upgrades", set_halign: gtk::Align::Start },

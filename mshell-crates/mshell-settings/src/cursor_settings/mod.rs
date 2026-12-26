@@ -238,7 +238,7 @@ impl Component for CursorSettingsModel {
                         set_hexpand: true,
                     },
                     gtk::Button {
-                        add_css_class: "flat",
+                        add_css_class: "ok-button-flat",
                         set_icon_name: "view-refresh-symbolic",
                         set_tooltip_text: Some("Look for themes again"),
                         #[watch]

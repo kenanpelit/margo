@@ -8,16 +8,7 @@
 // so this only ever paints when there's something worth saying.
 .revealer-button-subtitle {
   font-size: var(--font-2xs);
-  color: var(--on-surface-variant);
-}
-
-// The active device's status line ("Active") tints primary + bold,
-// alongside the row's own soft primary-container background
-// (`.audio-dashboard-device-row.active` in _audio_dashboard.scss) — the
-// two together are the row's active signal, no separate check icon.
-.revealer-button-subtitle.active {
-  color: var(--primary);
-  font-weight: 600;
+  color: var(--text-muted);
 }
 
 .revealer-button-content {

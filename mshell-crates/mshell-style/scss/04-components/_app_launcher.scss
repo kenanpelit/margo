@@ -55,8 +55,7 @@
 }
 
 .app-launcher-search-icon {
-  color: var(--on-surface-variant);
-  opacity: 0.8;
+  color: var(--text-muted);
   -gtk-icon-size: var(--icon-md);
   margin-right: var(--space-1);
   transition: color var(--motion-medium) var(--ease-standard);
@@ -74,8 +73,7 @@
   font-size: var(--font-md);
 
   > text > placeholder {
-    color: var(--on-surface-variant);
-    opacity: 0.6;
+    color: var(--text-muted);
   }
 }
 
@@ -83,14 +81,13 @@
 // tinted with the accent when on.
 .app-launcher-search-toggle {
   background-color: transparent;
-  color: var(--on-surface-variant);
+  color: var(--text-muted);
   border: none;
   box-shadow: none;
   border-radius: var(--radius-pill);
   min-width: 30px;
   min-height: 30px;
   padding: 0;
-  opacity: 0.75;
   transition: background-color var(--motion-fast) var(--ease-standard),
               color var(--motion-fast) var(--ease-standard);
 
@@ -262,8 +259,7 @@ scrolledwindow.app-launcher-list {
   }
   .label-small,
   .app-launcher-item-sub {
-    color: var(--on-surface-variant);
-    opacity: 0.7;
+    color: var(--text-muted);
   }
 
   // Calculator: result large + monospace (walker-style), expression dim.
@@ -312,7 +308,6 @@ scrolledwindow.app-launcher-list {
     // competing label.
     .app-launcher-quick-key {
       color: var(--on-surface);
-      opacity: 0.7;
     }
 
     .app-launcher-pin-marker {
@@ -327,7 +322,6 @@ scrolledwindow.app-launcher-list {
       color: var(--on-surface);
       background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
       border-color: unquote("color-mix(in srgb, var(--on-surface) 24%, transparent)");
-      opacity: 0.9;
     }
   }
 }
@@ -349,8 +343,7 @@ scrolledwindow.app-launcher-list {
 // "1".."9" hint at the start of the first nine rows. Renders as a
 // faded mono-numeric label — Ctrl+N activates the matching row.
 .app-launcher-quick-key {
-  color: var(--on-surface-variant);
-  opacity: 0.55;
+  color: var(--text-muted);
   font-family: monospace;
   font-feature-settings: "tnum";
   // Metadata / quick-key hint → dimmest, smallest scale tier (§1.6).
@@ -369,7 +362,6 @@ scrolledwindow.app-launcher-list {
 .app-launcher-pin-marker {
   color: var(--primary);
   font-size: var(--font-xs);
-  opacity: 0.95;
   padding: 0 var(--space-1);
 }
 
@@ -380,7 +372,7 @@ scrolledwindow.app-launcher-list {
 // tonal surface — it aids scanning a mixed result list without
 // competing with the row title. Sits just left of the ★ pin marker.
 .app-launcher-source-badge {
-  color: var(--on-surface-variant);
+  color: var(--text-muted);
   background-color: unquote("color-mix(in srgb, var(--on-surface) 6%, transparent)");
   border: none;
   border-radius: var(--radius-pill);
@@ -388,7 +380,6 @@ scrolledwindow.app-launcher-list {
   font-size: var(--font-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-  opacity: 0.6;
   min-height: 0;
 }
 
@@ -411,11 +402,10 @@ scrolledwindow.app-launcher-list {
 
   .app-launcher-item-title,
   .label-medium-bold {
-    color: var(--on-surface-variant);
+    color: var(--text-muted);
     font-size: var(--font-2xs);
     font-weight: 700;
     letter-spacing: 0.08em;
-    opacity: 0.75;
   }
 }
 
@@ -440,11 +430,10 @@ scrolledwindow.app-launcher-list {
 // "12 results" — the list's size at a glance; its tooltip lists the
 // shortcuts the strip leaves out.
 .app-launcher-count {
-  color: var(--on-surface-variant);
+  color: var(--text-muted);
   font-size: var(--font-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
-  opacity: 0.7;
 }
 
 .app-launcher-binds-strip {
@@ -456,10 +445,6 @@ scrolledwindow.app-launcher-list {
     padding: 0;
     min-width: 0;
     min-height: 0;
-  }
-
-  .kbd-chip {
-    opacity: 0.8;
   }
 }
 
@@ -473,7 +458,7 @@ scrolledwindow.app-launcher-list {
   .app-launcher-empty-icon {
     -gtk-icon-size: 40px;
     color: var(--on-surface-variant);
-    opacity: 0.35;
+    opacity: 0.35; // design-lint: allow-opacity decorative icon
     margin-bottom: var(--space-1);
   }
 
@@ -484,9 +469,8 @@ scrolledwindow.app-launcher-list {
   }
 
   .app-launcher-empty-hint {
-    color: var(--on-surface-variant);
+    color: var(--text-muted);
     font-size: var(--font-xs);
-    opacity: 0.7;
   }
 }
 

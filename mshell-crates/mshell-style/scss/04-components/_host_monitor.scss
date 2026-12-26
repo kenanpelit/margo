@@ -18,7 +18,7 @@
 }
 .host-monitor-bar-widget.error image,
 .host-monitor-bar-widget.error label {
-  color: var(--error);
+  color: var(--error-text);
 }
 .host-monitor-bar-label {
   font-size: var(--font-bar);
@@ -34,10 +34,9 @@
   -gtk-icon-size: var(--icon-sm);
 
   &.up { color: var(--success); }
-  &.down { color: var(--error); }
+  &.down { color: var(--error-text); }
   &.checking {
-    color: var(--on-surface-variant);
-    opacity: 0.65;
+    color: var(--text-muted);
   }
 }
 
@@ -48,5 +47,5 @@
 
   &.good { color: var(--success); }
   &.slow { color: var(--warning); }
-  &.bad { color: var(--error); }
+  &.bad { color: var(--error-text); }
 }

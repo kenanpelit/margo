@@ -363,7 +363,7 @@ fn duration_tile(
     sender: &ComponentSender<KeepAwakeMenuWidgetModel>,
 ) -> gtk::FlowBoxChild {
     let btn = gtk::Button::with_label(label);
-    btn.add_css_class("keep-awake-tile");
+    btn.set_css_classes(&["ok-button-surface", "keep-awake-tile"]);
     btn.set_hexpand(true);
     {
         let sender = sender.clone();

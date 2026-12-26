@@ -1028,39 +1028,48 @@ impl Component for NotificationSettingsModel {
                 },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-                    #[watch]
-                    set_sensitive: model.sound_enabled && model.quiet_enabled,
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
-                        set_halign: gtk::Align::Start,
-                        set_label: "From",
-                    },
-                    #[name = "quiet_start_entry"]
-                    gtk::Entry {
-                        add_css_class: "ok-entry-with-border",
-                        set_width_chars: 6,
-                        set_max_length: 5,
-                        set_placeholder_text: Some("22:00"),
-                        connect_changed[sender] => move |e| {
-                            sender.input(NotificationSettingsInput::QuietStartChanged(e.text().to_string()));
+                    gtk::Box {
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
+                        #[watch]
+                        set_sensitive: model.sound_enabled && model.quiet_enabled,
+
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_hexpand: true,
+                            set_label: "Quiet from",
                         },
-                    },
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
-                        set_halign: gtk::Align::Start,
-                        set_label: "to",
-                    },
-                    #[name = "quiet_end_entry"]
-                    gtk::Entry {
-                        add_css_class: "ok-entry-with-border",
-                        set_width_chars: 6,
-                        set_max_length: 5,
-                        set_placeholder_text: Some("08:00"),
-                        connect_changed[sender] => move |e| {
-                            sender.input(NotificationSettingsInput::QuietEndChanged(e.text().to_string()));
+                        #[name = "quiet_start_entry"]
+                        gtk::Entry {
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "ok-entry-with-border",
+                            set_width_chars: 6,
+                            set_max_length: 5,
+                            set_placeholder_text: Some("22:00"),
+                            connect_changed[sender] => move |e| {
+                                sender.input(NotificationSettingsInput::QuietStartChanged(e.text().to_string()));
+                            },
+                        },
+                        gtk::Label {
+                            add_css_class: "label-medium-bold",
+                            set_halign: gtk::Align::Start,
+                            set_label: "to",
+                        },
+                        #[name = "quiet_end_entry"]
+                        gtk::Entry {
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "ok-entry-with-border",
+                            set_width_chars: 6,
+                            set_max_length: 5,
+                            set_placeholder_text: Some("08:00"),
+                            connect_changed[sender] => move |e| {
+                                sender.input(NotificationSettingsInput::QuietEndChanged(e.text().to_string()));
+                            },
                         },
                     },
                 },
@@ -1266,7 +1275,7 @@ impl Component for NotificationSettingsModel {
 
                     #[name = "blocklist_add"]
                     gtk::Button {
-                        add_css_class: "ok-button-primary",
+                        add_css_class: "ok-button-surface",
                         set_valign: gtk::Align::Center,
                         set_label: "Add",
                     },

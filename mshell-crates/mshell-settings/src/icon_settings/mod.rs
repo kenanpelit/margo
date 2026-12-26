@@ -224,7 +224,7 @@ impl Component for IconSettingsModel {
                             set_label: &model.selected_text(),
                         },
                         gtk::Button {
-                            add_css_class: "ok-button-primary",
+                            add_css_class: "ok-button-surface",
                             set_label: "Use this theme",
                             #[watch]
                             set_sensitive: model.selected.is_some() && !model.loading,
@@ -267,7 +267,7 @@ impl Component for IconSettingsModel {
                         set_hexpand: true,
                     },
                     gtk::Button {
-                        add_css_class: "flat",
+                        add_css_class: "ok-button-flat",
                         set_icon_name: "view-refresh-symbolic",
                         set_tooltip_text: Some("Look for themes again"),
                         #[watch]

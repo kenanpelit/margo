@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Bluetooth Settings page — bespoke classes only.
 //
 // Shared classes (.settings-page, .settings-hero*, .label-*, .ok-button-primary,
@@ -15,8 +16,7 @@
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-md);
     background-color: var(--surface-container);
-    color: var(--error);
-    opacity: 0.9;
+    color: var(--error-text);
 }
 
 .bt-radio-off {
@@ -24,7 +24,6 @@
     border-radius: var(--radius-md);
     background-color: var(--surface-container);
     color: var(--on-surface-variant);
-    opacity: 0.75;
 }
 
 // ── Device rows ───────────────────────────────────────────────────
@@ -38,7 +37,7 @@
 .bt-device-row {
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius-sm);
-    background-color: var(--surface-container-high);
+    @include raised;
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {

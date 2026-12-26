@@ -40,7 +40,7 @@
 // via a tonal surface step, not a hard outline ring.
 .notes-scratchpad {
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .notes-scratchpad text {
   background-color: transparent;
@@ -65,7 +65,7 @@
 .notes-card {
   padding: var(--space-2) var(--space-2);
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .notes-card-title {
   font-weight: 600;
@@ -75,13 +75,16 @@
   padding: 0 var(--space-1);
   font-size: var(--font-2xs);
   font-variant-numeric: tabular-nums;
-  color: var(--outline);
+  color: var(--text-muted);
 }
 .notes-card button.pinned image {
   color: var(--primary);
 }
 .notes-card.archived {
-  opacity: 0.85;
+  label,
+  image {
+    color: var(--text-muted);
+  }
 }
 .notes-card-preview {
   padding: 0 var(--space-2) var(--space-1) var(--space-2);
@@ -156,13 +159,13 @@ $note-colours: (
   border: none;
 }
 .notes-todo-entry.completed {
-  opacity: 0.55;
+  color: var(--text-muted);
   text-decoration: line-through;
 }
 .notes-todo-details {
   margin: 0 var(--space-2) var(--space-2) var(--space-6);
   border-radius: var(--radius-sm);
-  background-color: var(--surface-container-high);
+  @include raised;
   font-size: var(--font-xs);
 }
 .notes-todo-details text {
@@ -185,7 +188,7 @@ $note-colours: (
 .notes-ai-pane {
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .notes-ai-text {
   font-size: var(--font-sm);
@@ -208,7 +211,7 @@ $note-colours: (
 .kanban-card {
   padding: var(--space-2);
   border-radius: var(--radius-sm);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .kanban-card-title {
   font-size: var(--font-sm);
@@ -220,7 +223,7 @@ $note-colours: (
   border-radius: var(--radius-xs);
 }
 .kanban-btn.danger image {
-  color: var(--error);
+  color: var(--error-text);
 }
 .kanban-progress {
   min-height: 4px;

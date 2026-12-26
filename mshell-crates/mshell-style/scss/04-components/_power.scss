@@ -2,7 +2,8 @@
 //
 // Three colour states drive both the bar-pill icon tint and the
 // active-profile button highlight:
-//   performance → red      (var(--error), the danger tier)
+//   performance → amber    (var(--warning): it costs battery and heat; red is
+//                           for what deletes or fails)
 //   balanced    → accent   (var(--primary) when selected; neutral idle)
 //   power-saver → tertiary (var(--tertiary) — matugen's themed third
 //                           accent, used categorically since the palette
@@ -27,7 +28,7 @@
 
 // ── Bar pill icon tint ───────────────────────────────────
 .power-bar-widget.profile-performance image {
-  color: var(--error);
+  color: var(--warning);
 }
 .power-bar-widget.profile-saver image {
   color: var(--tertiary);
@@ -41,7 +42,7 @@
   // are siblings (not nested), so they share one corner — --radius-sm,
   // matching the profile / control buttons. No 16-vs-12 mismatch.
   border-radius: var(--radius-sm);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 
 // ── Battery history graph (UPower) ───────────────────────
@@ -51,7 +52,7 @@
 .power-history {
   padding: var(--space-3);
   border-radius: var(--radius-sm);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 .power-history-graph {
   color: var(--primary);
@@ -128,12 +129,13 @@
 // `sync_view`, so these compound selectors only ever match the
 // current profile's button.
 .power-profile-button.selected.profile-performance {
-  background-color: var(--error);
-  color: var(--on-error);
+  // --warning is measured to be read on the page, so the page reads on it.
+  background-color: var(--warning);
+  color: var(--surface);
 }
 .power-profile-button.selected.profile-performance image,
 .power-profile-button.selected.profile-performance label {
-  color: var(--on-error);
+  color: var(--surface);
 }
 .power-profile-button.selected.profile-balanced {
   background-color: var(--primary);
@@ -150,4 +152,11 @@
 .power-profile-button.selected.profile-saver image,
 .power-profile-button.selected.profile-saver label {
   color: var(--on-tertiary);
+}
+
+// The power profile owns the menu's accent fill; what is chosen further down
+// (controls, chart range, charge limit) is a secondary choice.
+button.ok-button-surface.power-control-button.selected,
+button.ok-button-surface.power-charge-preset.selected {
+  @include choice-selected;
 }

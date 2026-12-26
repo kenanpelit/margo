@@ -68,21 +68,14 @@ fn rebuild_accounts(
         accounts_box.remove(&child);
     }
     if accounts.is_empty() {
-        let empty = gtk::Label::builder()
-            .label("No connected accounts yet.")
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        empty.add_css_class("label-small");
-        accounts_box.append(&empty);
+        accounts_box.append(&crate::row::empty("No connected accounts yet."));
         return;
     }
     for account in accounts {
         let row = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
             .spacing(8)
-            .css_classes(["launcher-script-row"])
+            .css_classes(["action-row"])
             .build();
 
         let kind = gtk::Label::builder()
@@ -103,7 +96,7 @@ fn rebuild_accounts(
         row.append(&email);
 
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.add_css_class("flat");
+        remove.add_css_class("ok-button-flat");
         remove.set_valign(gtk::Align::Center);
         remove.set_tooltip_text(Some("Disconnect this account"));
         {
@@ -147,20 +140,13 @@ fn rebuild_subs(
         subs_box.remove(&child);
     }
     if subs.is_empty() {
-        let empty = gtk::Label::builder()
-            .label("No subscriptions yet. Add one below.")
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        empty.add_css_class("label-small");
-        subs_box.append(&empty);
+        subs_box.append(&crate::row::empty("No subscriptions yet. Add one below."));
         return;
     }
 
     for (i, sub) in subs.iter().enumerate() {
         let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        card.add_css_class("launcher-script-row");
+        card.add_css_class("action-row");
 
         // ── Line 1: name · colour · remove ──
         let line1 = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -196,7 +182,7 @@ fn rebuild_subs(
         line1.append(&color);
 
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.add_css_class("flat");
+        remove.add_css_class("ok-button-flat");
         remove.set_valign(gtk::Align::Center);
         remove.set_tooltip_text(Some("Remove"));
         {
@@ -280,9 +266,8 @@ impl Component for CalendarSettingsModel {
 
                 #[local_ref]
                 accounts_box -> gtk::Box {
-                    add_css_class: "settings-boxed-list",
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 6,
                 },
 
                 gtk::Box {
@@ -294,6 +279,7 @@ impl Component for CalendarSettingsModel {
                         connect_clicked[sender] => move |_| sender.input(CalendarSettingsInput::AddGoogleAccount),
                     },
                     gtk::Button {
+                        add_css_class: "ok-button-surface",
                         set_label: "Reload",
                         set_tooltip_text: Some("Re-read connected accounts from disk"),
                         connect_clicked[sender] => move |_| sender.input(CalendarSettingsInput::ReloadAccounts),
@@ -352,14 +338,13 @@ impl Component for CalendarSettingsModel {
 
                 #[local_ref]
                 subs_box -> gtk::Box {
-                    add_css_class: "settings-boxed-list",
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 6,
                 },
 
                 gtk::Button {
                     set_halign: gtk::Align::Start,
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_label: "Add subscription",
                     connect_clicked[sender] => move |_| sender.input(CalendarSettingsInput::AddSubscription),
                 },

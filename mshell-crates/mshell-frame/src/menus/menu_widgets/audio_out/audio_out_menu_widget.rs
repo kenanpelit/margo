@@ -1,8 +1,13 @@
-use crate::common_widgets::revealer_row::revealer_row::{
-    RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
-};
+//! Speaker section of the audio menus: ONE list card. Its first row is the
+//! volume of the output in use (mute, slider, percent), then its ports, then
+//! the outputs to choose from; the list marks the one in use, so its name
+//! isn't repeated above.
+
 use crate::common_widgets::revealer_row::revealer_row_slider::{
     RevealerRowSliderInit, RevealerRowSliderInput, RevealerRowSliderModel, RevealerRowSliderOutput,
+};
+use crate::menus::menu_widgets::audio_dashboard::port_switcher::{
+    PortSwitcherInit, PortSwitcherModel,
 };
 use crate::menus::menu_widgets::audio_out::audio_out_revealed_content::{
     AudioOutRevealedContentInit, AudioOutRevealedContentInput, AudioOutRevealedContentModel,
@@ -19,19 +24,17 @@ use wayle_audio::core::device::output::OutputDevice;
 use wayle_audio::volume::types::Volume;
 
 pub(crate) struct AudioOutMenuWidgetModel {
-    revealer_row:
-        Controller<RevealerRowModel<RevealerRowSliderModel, AudioOutRevealedContentModel>>,
+    slider: Controller<RevealerRowSliderModel>,
+    ports: Controller<PortSwitcherModel>,
+    devices: Controller<AudioOutRevealedContentModel>,
     active_device_watcher_token: WatcherToken,
-    /// Human-readable name of the active output device, shown above the
-    /// row so it's visible without expanding the picker.
-    device_name: String,
+    icon: &'static str,
+    muted: bool,
 }
 
 #[derive(Debug)]
 pub(crate) enum AudioOutMenuWidgetInput {
-    ActionButtonClicked,
-    RevealerRowRevealed,
-    RevealerRowHidden,
+    MuteClicked,
     ParentRevealChanged(bool),
     UpdateDevice(Arc<OutputDevice>),
     SetVolume(f64),
@@ -58,21 +61,31 @@ impl Component for AudioOutMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "audio-out-menu-widget",
+            set_css_classes: &["audio-out-menu-widget", "audio-list"],
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 2,
 
-            gtk::Label {
-                add_css_class: "audio-device-active-label",
-                #[watch]
-                set_label: &model.device_name,
-                #[watch]
-                set_visible: !model.device_name.is_empty(),
-                set_halign: gtk::Align::Start,
-                set_ellipsize: gtk::pango::EllipsizeMode::End,
+            gtk::Box {
+                add_css_class: "audio-volume-row",
+                set_spacing: 4,
+
+                gtk::Button {
+                    add_css_class: "ok-icon-button",
+                    set_valign: gtk::Align::Center,
+                    #[watch]
+                    set_icon_name: model.icon,
+                    #[watch]
+                    set_tooltip_text: Some(if model.muted { "Unmute" } else { "Mute" }),
+                    connect_clicked => AudioOutMenuWidgetInput::MuteClicked,
+                },
+
+                model.slider.widget().clone() {},
             },
 
-            model.revealer_row.widget().clone() {},
+            // Route chips (Speakers ↔ Headphones …), only when the device in
+            // use has at least two ports.
+            model.ports.widget().clone() {},
+
+            model.devices.widget().clone() {},
         }
     }
 
@@ -85,7 +98,7 @@ impl Component for AudioOutMenuWidgetModel {
             AudioOutMenuWidgetCommandOutput::DeviceChanged
         });
 
-        let row_content = RevealerRowSliderModel::builder()
+        let slider = RevealerRowSliderModel::builder()
             .launch(RevealerRowSliderInit {})
             .forward(sender.input_sender(), |msg| match msg {
                 RevealerRowSliderOutput::ValueChanged(value) => {
@@ -93,36 +106,24 @@ impl Component for AudioOutMenuWidgetModel {
                 }
             });
 
-        let revealed_content = AudioOutRevealedContentModel::builder()
+        let devices = AudioOutRevealedContentModel::builder()
             .launch(AudioOutRevealedContentInit {})
             .detach();
 
-        let revealer_row =
-            RevealerRowModel::<RevealerRowSliderModel, AudioOutRevealedContentModel>::builder()
-                .launch(RevealerRowInit {
-                    icon_name: "audio-volume-medium-symbolic".into(),
-                    action_button_sensitive: true,
-                    content: row_content,
-                    revealed_content,
-                })
-                .forward(sender.input_sender(), |msg| match msg {
-                    RevealerRowOutput::ActionButtonClicked => {
-                        AudioOutMenuWidgetInput::ActionButtonClicked
-                    }
-                    RevealerRowOutput::Revealed => AudioOutMenuWidgetInput::RevealerRowRevealed,
-                    RevealerRowOutput::Hidden => AudioOutMenuWidgetInput::RevealerRowHidden,
-                });
+        let ports = PortSwitcherModel::builder()
+            .launch(PortSwitcherInit { recording: false })
+            .detach();
 
         let model = AudioOutMenuWidgetModel {
-            revealer_row,
+            slider,
+            ports,
+            devices,
             active_device_watcher_token: WatcherToken::new(),
-            device_name: String::new(),
+            icon: "audio-volume-medium-symbolic",
+            muted: false,
         };
 
-        // The Audio Dashboard wants the device list visible on open, not
-        // behind an extra click — start expanded. The chevron still works
-        // to collapse it back for anyone who wants the compact view.
-        model.revealer_row.emit(RevealerRowInput::SetRevealed(true));
+        model.devices.emit(AudioOutRevealedContentInput::Revealed);
 
         let widgets = view_output!();
 
@@ -137,7 +138,7 @@ impl Component for AudioOutMenuWidgetModel {
         _root: &Self::Root,
     ) {
         match message {
-            AudioOutMenuWidgetInput::ActionButtonClicked => {
+            AudioOutMenuWidgetInput::MuteClicked => {
                 if let Some(default_output) = audio_service().and_then(|a| a.default_output.get()) {
                     tokio::spawn(async move {
                         let mute = !default_output.muted.get();
@@ -145,42 +146,20 @@ impl Component for AudioOutMenuWidgetModel {
                     });
                 }
             }
-            AudioOutMenuWidgetInput::RevealerRowRevealed => {
-                self.revealer_row
-                    .model()
-                    .revealed_content
-                    .emit(AudioOutRevealedContentInput::Revealed);
-            }
-            AudioOutMenuWidgetInput::RevealerRowHidden => {
-                self.revealer_row
-                    .model()
-                    .revealed_content
-                    .emit(AudioOutRevealedContentInput::Hidden);
-            }
             AudioOutMenuWidgetInput::ParentRevealChanged(revealed) => {
-                // Re-expand every time the dashboard opens, not just once at
-                // component creation — the device list should always start
-                // visible, not remember a collapsed state from last time.
-                self.revealer_row
-                    .emit(RevealerRowInput::SetRevealed(revealed));
+                // The rows watch the default device only while on screen.
+                self.devices.emit(if revealed {
+                    AudioOutRevealedContentInput::Revealed
+                } else {
+                    AudioOutRevealedContentInput::Hidden
+                });
             }
             AudioOutMenuWidgetInput::UpdateDevice(device) => {
-                let desc = device.description.get();
-                self.device_name = if desc.is_empty() {
-                    device.name.get()
-                } else {
-                    desc
-                };
-                self.revealer_row
-                    .emit(RevealerRowInput::UpdateActionIconName(
-                        get_audio_out_icon(&device).to_string(),
-                    ));
-                self.revealer_row
-                    .model()
-                    .content
-                    .emit(RevealerRowSliderInput::SetValue(
-                        device.volume.get().average(),
-                    ))
+                self.icon = get_audio_out_icon(&device);
+                self.muted = device.muted.get();
+                self.slider.emit(RevealerRowSliderInput::SetValue(
+                    device.volume.get().average(),
+                ));
             }
             AudioOutMenuWidgetInput::SetVolume(volume) => {
                 if let Some(default_output) = audio_service().and_then(|a| a.default_output.get()) {

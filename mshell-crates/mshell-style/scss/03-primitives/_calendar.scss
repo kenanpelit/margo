@@ -80,5 +80,5 @@ calendar > grid > label.today {
 
 // Inactive-month days fade to a dimmed on-surface-variant tint.
 calendar > grid > label.other-month {
-  color: color-mix(in srgb, var(--on-surface-variant) 55%, transparent);
+  color: var(--text-muted);
 }

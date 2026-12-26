@@ -546,12 +546,12 @@ fn render_list(
         apply.add_css_class("ok-button-surface");
         apply.set_valign(gtk::Align::Center);
         let edit = gtk::Button::from_icon_name("document-edit-symbolic");
-        edit.add_css_class("flat");
+        edit.add_css_class("ok-button-flat");
         edit.set_valign(gtk::Align::Center);
         edit.set_tooltip_text(Some("Edit this bundle"));
         mshell_common::a11y::name(&edit, &format!("Edit {}", bundle.name));
         let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-        delete.add_css_class("flat");
+        delete.add_css_class("ok-button-flat");
         delete.set_valign(gtk::Align::Center);
         delete.set_tooltip_text(Some("Delete this bundle"));
         mshell_common::a11y::name(&delete, &format!("Delete {}", bundle.name));

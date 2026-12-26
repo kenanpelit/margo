@@ -191,7 +191,7 @@ pub(super) const PAGE_KEYWORDS: &[(&str, &str)] = &[
     ("setup", "wizard onboarding first-run"),
     (
         "guide",
-        "help howto documentation actions binds keybinds config reference tutorial",
+        "help howto documentation actions binds keybinds config reference tutorial components gallery design buttons contrast",
     ),
 ];
 
@@ -342,9 +342,49 @@ pub(super) const SEARCH_ALIASES: &[(&str, &str)] = &[
     ("widgets", "widgets"),
 ];
 
+/// How well an index entry answers `query` (both lowercase); lower is better,
+/// `None` is no match. The page whose name was typed has to come first: by
+/// index order alone "ai" opened Bluetooth ("pair") and "calendar" the
+/// Default Apps page.
+fn match_rank(label: &str, query: &str) -> Option<u8> {
+    let words = |text: &str| text.split_whitespace().any(|w| w.starts_with(query));
+    if label == query {
+        Some(0)
+    } else if label.starts_with(query) {
+        Some(1)
+    } else if words(label) {
+        Some(2)
+    } else if label.contains(query) {
+        Some(3)
+    } else if words(keywords_for(label)) {
+        Some(4)
+    } else if keywords_for(label).contains(query) {
+        Some(5)
+    } else {
+        None
+    }
+}
+
+/// The routes that answer `query`, best first, each once.
+pub(super) fn matching_routes(index: &[(String, String)], query: &str) -> Vec<String> {
+    let mut hits: Vec<(u8, &String)> = index
+        .iter()
+        .filter_map(|(label, route)| Some((match_rank(label, query)?, route)))
+        .collect();
+    hits.sort_by_key(|(rank, _)| *rank);
+    let mut seen = std::collections::HashSet::new();
+    hits.into_iter()
+        .filter(|(_, route)| seen.insert(route.as_str()))
+        .map(|(_, route)| route.clone())
+        .collect()
+}
+
 #[cfg(test)]
 mod registry_tests {
-    use super::{PAGE_KEYWORDS, SEARCH_ALIASES, keywords_for};
+    use super::super::sidebar::{SIDEBAR, SidebarEntry};
+    use super::{
+        PAGE_KEYWORDS, SEARCH_ALIASES, initial_search_index, keywords_for, matching_routes,
+    };
     use std::collections::HashSet;
 
     #[test]
@@ -394,5 +434,26 @@ mod registry_tests {
                 "{label} missing from search aliases"
             );
         }
+    }
+
+    #[test]
+    fn typing_a_page_name_opens_that_page() {
+        let index = initial_search_index();
+        for entry in SIDEBAR {
+            if let SidebarEntry::Page { route, label, .. } = entry {
+                let found = matching_routes(&index, &label.to_lowercase());
+                assert_eq!(found.first().map(String::as_str), Some(*route), "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_word_inside_another_word_comes_last() {
+        let index = vec![
+            ("bluetooth".to_string(), "bluetooth".to_string()),
+            ("ai".to_string(), "ai".to_string()),
+        ];
+        assert_eq!(matching_routes(&index, "ai")[0], "ai");
+        assert!(matching_routes(&index, "zzz").is_empty());
     }
 }

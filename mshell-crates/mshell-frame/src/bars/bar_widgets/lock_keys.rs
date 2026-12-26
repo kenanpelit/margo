@@ -15,7 +15,7 @@ use futures::StreamExt;
 use mshell_services::margo_service;
 use relm4::gtk::Orientation;
 use relm4::gtk::prelude::{BoxExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -76,11 +76,7 @@ impl Component for LockKeysModel {
             gtk::Label {
                 add_css_class: "lock-key-indicator",
                 #[watch]
-                set_css_classes: if model.caps {
-                    &["lock-key-indicator", "active"]
-                } else {
-                    &["lock-key-indicator"]
-                },
+                set_class_active: ("active", model.caps),
                 #[watch]
                 set_visible: model.caps,
                 set_label: "A",
@@ -88,11 +84,7 @@ impl Component for LockKeysModel {
             gtk::Label {
                 add_css_class: "lock-key-indicator",
                 #[watch]
-                set_css_classes: if model.num {
-                    &["lock-key-indicator", "active"]
-                } else {
-                    &["lock-key-indicator"]
-                },
+                set_class_active: ("active", model.num),
                 #[watch]
                 set_visible: model.num,
                 set_label: "N",
@@ -100,11 +92,7 @@ impl Component for LockKeysModel {
             gtk::Label {
                 add_css_class: "lock-key-indicator",
                 #[watch]
-                set_css_classes: if model.scroll {
-                    &["lock-key-indicator", "active"]
-                } else {
-                    &["lock-key-indicator"]
-                },
+                set_class_active: ("active", model.scroll),
                 #[watch]
                 set_visible: model.scroll,
                 set_label: "S",

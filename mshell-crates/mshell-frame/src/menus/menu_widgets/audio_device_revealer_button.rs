@@ -1,6 +1,7 @@
-//! One audio device row in the audio-in / audio-out menus: the device button
-//! (click = make default), a "Use" shortcut, the hide-from-cycling eye and the
-//! rename popover. Generic over the device side ([`AudioDeviceKind`]) so the
+//! One audio device row in the audio-in / audio-out menus: the row is the
+//! button (click = use this device, the one in use carries a check), and a
+//! trailing "more" button holds what is needed once in a while: the display
+//! name, skipping the device when cycling, disbanding a group. Generic over the device side ([`AudioDeviceKind`]) so the
 //! sink and source lists share one row; the per-side bits live in
 //! `audio_out::output_device_revealer_button` and
 //! `audio_in::input_device_revealer_button`.
@@ -62,8 +63,8 @@ pub(crate) enum DeviceRevealerButtonInput {
     Hidden,
     /// The rename popover closed — read its entry and persist.
     EditCommitted(String),
-    /// Hide-from-cycling eye toggled — immediate, no popover.
-    ToggleHidden,
+    /// "Skip when cycling" switched.
+    SetSkipped(bool),
     /// "Disband group" clicked — remove this combine-sink.
     Disband,
 }
@@ -90,13 +91,17 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
     view! {
         #[root]
         gtk::Box {
-            set_spacing: 4,
+            add_css_class: "audio-device",
+            #[watch]
+            set_class_active: ("active", model.is_default),
 
             #[name = "content_button"]
             gtk::Button {
-                add_css_class: "audio-dashboard-device-row",
+                add_css_class: "audio-device-button",
                 set_hexpand: true,
                 set_vexpand: false,
+                #[watch]
+                set_tooltip_text: Some(if model.is_default { "In use" } else { "Use this device" }),
                 connect_clicked[sender] => move |_| {
                     sender.input(DeviceRevealerButtonInput::Clicked);
                 },
@@ -104,63 +109,53 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
                 model.content.widget().clone() {},
             },
 
-            #[name = "use_button"]
-            gtk::Button {
-                add_css_class: "audio-dashboard-use-button",
-                set_label: "Use",
-                set_valign: gtk::Align::Center,
-                #[watch]
-                set_visible: !model.is_default,
-                connect_clicked[sender] => move |_| {
-                    sender.input(DeviceRevealerButtonInput::Clicked);
-                },
-            },
-
-            #[name = "hide_button"]
-            gtk::Button {
-                add_css_class: "ok-button-surface",
-                add_css_class: "audio-dashboard-icon-button",
-                set_valign: gtk::Align::Center,
-                #[watch]
-                set_icon_name: if model.hidden { "view-conceal-symbolic" } else { "view-reveal-symbolic" },
-                #[watch]
-                set_tooltip_text: Some(if model.hidden { "Hidden — click to show in cycling" } else { "Visible — click to hide from cycling" }),
-                connect_clicked[sender] => move |_| {
-                    sender.input(DeviceRevealerButtonInput::ToggleHidden);
-                },
-            },
-
             #[name = "edit_button"]
             gtk::MenuButton {
-                add_css_class: "ok-button-surface",
-                add_css_class: "audio-dashboard-icon-button",
-                set_icon_name: "document-edit-symbolic",
+                add_css_class: "ok-icon-button",
+                set_icon_name: "view-more-symbolic",
                 set_valign: gtk::Align::Center,
-                set_tooltip_text: Some("Rename this device"),
+                set_tooltip_text: Some("Name and cycling"),
 
                 #[wrap(Some)]
                 set_popover = &gtk::Popover {
+                    // The menu ends at the screen's edge: open towards it.
+                    set_halign: gtk::Align::End,
                     gtk::Box {
+                        add_css_class: "audio-device-popover",
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,
-                        set_margin_start: 8,
-                        set_margin_end: 8,
-                        set_margin_top: 8,
-                        set_margin_bottom: 8,
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_css_classes: &["label-small", "dim-label"],
                             set_label: "Display name",
                             set_halign: gtk::Align::Start,
                         },
 
                         #[name = "alias_entry"]
                         gtk::Entry {
-                            set_width_chars: 20,
+                            set_width_chars: 24,
+                        },
+
+                        gtk::Box {
+                            set_spacing: 12,
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_label: "Skip when cycling",
+                                set_xalign: 0.0,
+                                set_hexpand: true,
+                            },
+                            #[name = "skip_switch"]
+                            gtk::Switch {
+                                set_valign: gtk::Align::Center,
+                                set_active: model.hidden,
+                                connect_active_notify[sender] => move |s| {
+                                    sender.input(DeviceRevealerButtonInput::SetSkipped(s.is_active()));
+                                },
+                            },
                         },
 
                         gtk::Button {
-                            add_css_class: "audio-dashboard-action-button",
+                            add_css_class: "ok-button-error",
                             set_label: "Disband group",
                             set_visible: model.is_group,
                             connect_clicked[sender] => move |_| {
@@ -190,16 +185,15 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
             .launch(RevealerButtonIconLabelInit {
                 label: display_alias(&device_name, &raw_description),
                 icon_name: K::icon(&params.device).to_string(),
-                secondary_icon_name: "".to_string(),
+                secondary_icon_name: check_icon(is_default),
                 subtitle: compute_subtitle(
-                    is_default,
                     device_is_group,
                     prefs.alias.is_some(),
+                    prefs.hidden,
                     &raw_description,
                 ),
             })
             .detach();
-        button_content.emit(RevealerButtonIconLabelInput::SetActive(is_default));
 
         let model = DeviceRevealerButtonModel {
             device: params.device,
@@ -211,10 +205,6 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
         };
 
         let widgets = view_output!();
-
-        widgets
-            .content_button
-            .set_class_active("active", model.is_default);
 
         // Pre-fill the popover from stored prefs each time it opens — it
         // isn't reactive (relm4 doesn't watch a plain gtk::Popover), so
@@ -254,25 +244,18 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
                 let device_name = K::name(&self.device);
                 let alias = alias.trim();
                 let alias = (!alias.is_empty()).then(|| alias.to_string());
-                let has_alias = alias.is_some();
                 lock_prefs().set_alias(&device_name, alias);
-                let description = K::description(&self.device);
                 self.content
                     .emit(RevealerButtonIconLabelInput::SetLabel(display_alias(
                         &device_name,
-                        &description,
+                        &K::description(&self.device),
                     )));
-                self.content
-                    .emit(RevealerButtonIconLabelInput::SetSubtitle(compute_subtitle(
-                        self.is_default,
-                        self.is_group,
-                        has_alias,
-                        &description,
-                    )));
+                self.sync_subtitle();
             }
-            DeviceRevealerButtonInput::ToggleHidden => {
-                self.hidden = !self.hidden;
-                lock_prefs().set_hidden(&K::name(&self.device), self.hidden);
+            DeviceRevealerButtonInput::SetSkipped(skipped) => {
+                self.hidden = skipped;
+                lock_prefs().set_hidden(&K::name(&self.device), skipped);
+                self.sync_subtitle();
             }
             DeviceRevealerButtonInput::Disband => {
                 if self.is_group {
@@ -281,19 +264,10 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
             }
             DeviceRevealerButtonInput::DefaultDeviceChanged => {
                 self.is_default = K::is_default(&self.device);
-                widgets
-                    .content_button
-                    .set_class_active("active", self.is_default);
-                let has_alias = lock_prefs().get(&K::name(&self.device)).alias.is_some();
                 self.content
-                    .emit(RevealerButtonIconLabelInput::SetSubtitle(compute_subtitle(
-                        self.is_default,
-                        self.is_group,
-                        has_alias,
-                        &K::description(&self.device),
-                    )));
-                self.content
-                    .emit(RevealerButtonIconLabelInput::SetActive(self.is_default));
+                    .emit(RevealerButtonIconLabelInput::SetSecondaryIconName(
+                        check_icon(self.is_default),
+                    ));
             }
             DeviceRevealerButtonInput::Revealed => {
                 K::spawn_default_watcher(&sender, self.watcher_token.reset());
@@ -319,28 +293,50 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
     }
 }
 
-/// The active device's subtitle is always "Active" (matches the reference
-/// design's status line) regardless of alias/group — that's the single most
-/// useful thing to say about the row you're currently listening through. A
-/// group row is labelled as such; a renamed hardware device shows its real
-/// name underneath so the alias doesn't hide what it actually is; an
-/// un-renamed hardware device already shows that name as the title, so the
-/// subtitle stays empty rather than repeating it.
-fn compute_subtitle(
-    is_default: bool,
-    is_group: bool,
-    has_alias: bool,
-    raw_description: &str,
-) -> String {
+impl<K: AudioDeviceKind> DeviceRevealerButtonModel<K> {
+    fn sync_subtitle(&self) {
+        let has_alias = lock_prefs().get(&K::name(&self.device)).alias.is_some();
+        self.content
+            .emit(RevealerButtonIconLabelInput::SetSubtitle(compute_subtitle(
+                self.is_group,
+                has_alias,
+                self.hidden,
+                &K::description(&self.device),
+            )));
+    }
+}
+
+/// The check of the device in use; no icon hides the slot.
+fn check_icon(is_default: bool) -> String {
     if is_default {
-        "Active".to_string()
-    } else if is_group {
-        "Combined output".to_string()
-    } else if has_alias {
-        raw_description.to_string()
+        "object-select-symbolic".to_string()
     } else {
         String::new()
     }
+}
+
+/// What the name alone doesn't say: that a row is a group, what a renamed
+/// device really is, that cycling skips it. Empty for a plain device (its
+/// name is the title already); which one is in use is the check's to say.
+fn compute_subtitle(
+    is_group: bool,
+    has_alias: bool,
+    skipped: bool,
+    raw_description: &str,
+) -> String {
+    let what = if is_group {
+        Some("Combined output")
+    } else if has_alias {
+        Some(raw_description)
+    } else {
+        None
+    };
+    let skipped = skipped.then_some("Skipped when cycling");
+    [what, skipped]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 #[cfg(test)]
@@ -348,26 +344,32 @@ mod tests {
     use super::compute_subtitle;
 
     #[test]
-    fn the_default_device_reads_active_whatever_else_is_true() {
-        assert_eq!(compute_subtitle(true, false, false, "Speakers"), "Active");
-        assert_eq!(compute_subtitle(true, true, true, "Speakers"), "Active");
-    }
-
-    #[test]
     fn a_group_row_is_labelled_as_combined_output() {
         assert_eq!(
-            compute_subtitle(false, true, true, "Combined"),
+            compute_subtitle(true, true, false, "Combined"),
             "Combined output"
         );
     }
 
     #[test]
     fn a_renamed_device_shows_its_real_name_underneath() {
-        assert_eq!(compute_subtitle(false, false, true, "USB Mic"), "USB Mic");
+        assert_eq!(compute_subtitle(false, true, false, "USB Mic"), "USB Mic");
     }
 
     #[test]
-    fn an_unrenamed_device_has_no_subtitle() {
+    fn a_plain_device_has_no_subtitle() {
         assert_eq!(compute_subtitle(false, false, false, "USB Mic"), "");
+    }
+
+    #[test]
+    fn a_skipped_device_says_so() {
+        assert_eq!(
+            compute_subtitle(false, false, true, "USB Mic"),
+            "Skipped when cycling"
+        );
+        assert_eq!(
+            compute_subtitle(false, true, true, "USB Mic"),
+            "USB Mic · Skipped when cycling"
+        );
     }
 }

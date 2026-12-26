@@ -1,13 +1,9 @@
-@use "buttons";
-
+// A field (01-tokens/_components.scss "Fields") with its two steps inside.
 spinbutton {
-  background: var(--surface);
-  border: var(--border-width) solid var(--outline);
+  background: var(--field-bg);
+  box-shadow: inset 0 0 0 1px var(--field-border);
   border-radius: var(--entry-radius);
-
-  &:focus-within {
-    outline-color: transparent;
-  }
+  min-height: var(--entry-min-height);
 }
 
 spinbutton text {
@@ -15,9 +11,24 @@ spinbutton text {
   color: var(--on-surface);
   min-height: 0;
   min-width: 40px;
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+  }
 }
 
 spinbutton button {
-  @include buttons.button-base('--surface', '--on-surface');
-  @include buttons.state-layers('--surface', '--on-surface');
+  all: unset;
+  min-width: var(--button-small-height);
+  color: var(--on-surface);
+  border-radius: var(--entry-radius);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background-color: var(--field-bg-hover);
+  }
+  &:disabled {
+    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+  }
 }

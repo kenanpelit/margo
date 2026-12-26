@@ -12,26 +12,26 @@
 // from the first frame.
 :root {
   --surface: #282A36;
-  --on-surface: #CDD6F4;
+  --on-surface: #ABB2BF;
   --surface-variant: #44475A;
-  --on-surface-variant: #CDD6F4;
+  --on-surface-variant: #ABB2BF;
   --surface-container-highest: #6272A4;
   --surface-container-high: #3e4257;
   --surface-container: #34374a;
   --surface-container-low: #2b2d39;
   --surface-container-lowest: #232530;
-  --inverse-surface: #CDD6F4;
+  --inverse-surface: #ABB2BF;
   --inverse-on-surface: #282A36;
   --surface-tint: #BD93F9;
   --surface-tint-color: #BD93F9;
   --primary: #BD93F9;
   --on-primary: #282A36;
   --primary-container: #44475A;
-  --on-primary-container: #BD93F9;
+  --on-primary-container: #caa8fa;
   --secondary: #FF79C6;
   --on-secondary: #282A36;
   --secondary-container: #44475A;
-  --on-secondary-container: #FF79C6;
+  --on-secondary-container: #ff94d1;
   --tertiary: #8BE9FD;
   --on-tertiary: #282A36;
   --tertiary-container: #44475A;
@@ -39,14 +39,24 @@
   --error: #FF5555;
   --on-error: #282A36;
   --error-container: #44475A;
-  --on-error-container: #FF5555;
+  --on-error-container: #ff9b9b;
   --outline: #6272A4;
   --outline-variant: #44475A;
 
-  /* Semantic accents — stable, wallpaper-independent (matugen never
-     re-declares these keys, so they persist through theme regen). */
-  --warning: #e0af68;   /* amber — caution / warn tier */
-  --success: #9ece6a;   /* green — positive / success */
+  // Text roles, measured against the cards by mshell-matugen's `contrast`
+  // (at least 4.5:1 on every one). Secondary text is --text-muted, never
+  // `opacity`; red text is --error-text, --error is for fills.
+  --text-muted: #9ba2af;
+  --error-text: #ff7777;
+
+  // The same two on a raised card (@include raised, 02-functions).
+  --text-muted-raised: #aab1be;
+  --error-text-raised: #ff8f8f;
+
+  // Status hues, the same under every wallpaper; only their lightness gives
+  // way on a light scheme.
+  --warning: #e0af68;   // amber — caution / warn tier
+  --success: #9ece6a;   // green — positive / success
 
   -gtk-icon-palette: warning var(--warning), error var(--error), success var(--success);
 

@@ -327,6 +327,7 @@ impl relm4::WidgetTemplate for InfoRow {
             set_spacing: 16,
             #[name = "name"]
             gtk::Label {
+                set_valign: gtk::Align::Center,
                 add_css_class: "label-medium-bold",
                 set_halign: gtk::Align::Start,
                 set_hexpand: true,
@@ -334,6 +335,7 @@ impl relm4::WidgetTemplate for InfoRow {
             },
             #[name = "value"]
             gtk::Label {
+                set_valign: gtk::Align::Center,
                 add_css_class: "label-medium",
                 set_halign: gtk::Align::End,
                 set_xalign: 1.0,

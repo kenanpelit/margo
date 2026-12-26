@@ -163,7 +163,7 @@ pub(super) fn rebuild_profiles(model: &MonitorsModel, sender: &ComponentSender<M
             hbox.append(&load);
         }
         let save = gtk::Button::with_label("Save layout");
-        save.add_css_class("ok-button-primary");
+        save.add_css_class("ok-button-surface");
         save.set_valign(gtk::Align::Center);
         save.set_tooltip_text(Some(
             "Remember the live layout (not unapplied edits) for this set of monitors.",
@@ -198,7 +198,7 @@ pub(super) fn rebuild_profiles(model: &MonitorsModel, sender: &ComponentSender<M
         lbl.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
         hbox.append(&lbl);
         let del = gtk::Button::from_icon_name("user-trash-symbolic");
-        del.add_css_class("flat");
+        del.add_css_class("ok-button-flat");
         del.set_valign(gtk::Align::Center);
         mshell_common::a11y::name(&del, "Forget this saved layout");
         let s = sender.clone();
@@ -214,7 +214,7 @@ pub(super) fn rebuild_profiles(model: &MonitorsModel, sender: &ComponentSender<M
         row.set_selectable(false);
         row.set_activatable(false);
         let forget = gtk::Button::with_label("Forget this setup's layout");
-        forget.add_css_class("ok-button-surface");
+        forget.add_css_class("ok-button-error");
         forget.set_halign(gtk::Align::Start);
         forget.set_margin_top(6);
         forget.set_margin_bottom(6);

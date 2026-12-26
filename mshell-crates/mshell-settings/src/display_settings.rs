@@ -1682,7 +1682,7 @@ fn populate_schedule_editor(
         row_box.append(&pct);
 
         let del = gtk::Button::from_icon_name("user-trash-symbolic");
-        del.add_css_class("flat");
+        del.add_css_class("ok-button-flat");
         del.set_tooltip_text(Some("Delete preset"));
         {
             let sender = sender.clone();
@@ -1727,7 +1727,7 @@ fn populate_schedule_editor(
     add_box.append(&pct2);
 
     let add_btn = gtk::Button::from_icon_name("list-add-symbolic");
-    add_btn.add_css_class("flat");
+    add_btn.add_css_class("ok-button-flat");
     add_btn.set_tooltip_text(Some("Add preset"));
     {
         let sender = sender.clone();

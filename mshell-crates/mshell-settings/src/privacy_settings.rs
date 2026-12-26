@@ -229,62 +229,69 @@ impl Component for PrivacySettingsModel {
                     set_halign: gtk::Align::Start,
                 },
 
-                // Microphone row
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
-                    gtk::Image {
-                        set_icon_name: Some("microphone-sensitivity-high-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
+                    // Microphone row
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
 
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Microphone",
-                            set_halign: gtk::Align::Start,
+                        gtk::Image {
+                            set_icon_name: Some("microphone-sensitivity-high-symbolic"),
+                            set_valign: gtk::Align::Center,
                         },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            #[watch]
-                            set_label: &mic_status_label(&model.mic_apps),
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Microphone",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                #[watch]
+                                set_label: &mic_status_label(&model.mic_apps),
+                            },
                         },
                     },
-                },
 
-                // Camera row
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-
-                    gtk::Image {
-                        set_icon_name: Some("camera-video-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
+                    // Camera row
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_valign: gtk::Align::Center,
-                        set_hexpand: true,
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 12,
 
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_label: "Camera",
-                            set_halign: gtk::Align::Start,
+                        gtk::Image {
+                            set_icon_name: Some("camera-video-symbolic"),
+                            set_valign: gtk::Align::Center,
                         },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            #[watch]
-                            set_label: if model.camera_in_use { "Camera: in use" } else { "Camera: not in use" },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_label: "Camera",
+                                set_halign: gtk::Align::Start,
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                #[watch]
+                                set_label: if model.camera_in_use { "In use" } else { "Not in use" },
+                            },
                         },
                     },
                 },
@@ -326,7 +333,7 @@ impl Component for PrivacySettingsModel {
                         },
 
                         gtk::Button {
-                            add_css_class: "ok-button-primary",
+                            add_css_class: "ok-button-surface",
                             set_label: "Open Lock settings",
                             set_valign: gtk::Align::Center,
                             connect_clicked[sender] => move |_| {
@@ -378,34 +385,40 @@ impl Component for PrivacySettingsModel {
                             } @remember_handler,
                         },
                     },
-                },
-
-                // Clear History button row
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
 
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                    },
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 20,
 
-                    gtk::Button {
-                        add_css_class: "destructive-action",
-                        set_label: "Clear History",
-                        set_valign: gtk::Align::Center,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(PrivacySettingsInput::ClearRecent);
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
+                            set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Clear the list",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Applies at once. Apps that ignore the setting above may still add entries.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+                        },
+
+                        gtk::Button {
+                            add_css_class: "ok-button-error",
+                            set_label: "Clear History",
+                            set_valign: gtk::Align::Center,
+                            connect_clicked[sender] => move |_| {
+                                sender.input(PrivacySettingsInput::ClearRecent);
+                            },
                         },
                     },
-                },
-
-                gtk::Label {
-                    add_css_class: "label-small",
-                    set_label: "Cleared immediately. Apps may still record new entries unless they honour this setting.",
-                    set_halign: gtk::Align::Start,
-                    set_xalign: 0.0,
-                    set_wrap: true,
                 },
 
                 // ── App Permissions ───────────────────────────────
@@ -418,8 +431,8 @@ impl Component for PrivacySettingsModel {
                 // Rebuilt dynamically in update_with_view
                 #[name = "perms_box"]
                 gtk::Box {
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
                 },
             }
         }
@@ -690,15 +703,11 @@ impl Component for PrivacySettingsModel {
 
 fn mic_status_label(apps: &[String]) -> String {
     if apps.is_empty() {
-        "Microphone: not in use".to_string()
+        "Not in use".to_string()
     } else if apps.len() == 1 {
-        format!("Microphone: in use by {}", apps[0])
+        format!("In use by {}", apps[0])
     } else {
-        format!(
-            "Microphone: in use by {} apps ({})",
-            apps.len(),
-            apps.join(", ")
-        )
+        format!("In use by {} apps ({})", apps.len(), apps.join(", "))
     }
 }
 
@@ -734,36 +743,33 @@ fn rebuild_perms_box(
     }
 
     if !flatpak_available {
-        let label = gtk::Label::new(Some(
-            "flatpak is not installed — portal permissions unavailable",
+        perms_box.append(&crate::row::empty(
+            "flatpak is not installed: portal permissions unavailable.",
         ));
-        label.add_css_class("label-small");
-        label.set_halign(gtk::Align::Start);
-        label.set_xalign(0.0);
-        label.set_wrap(true);
-        perms_box.append(&label);
         return;
     }
 
     if perms.is_empty() {
-        let label = gtk::Label::new(Some("No app permissions recorded."));
-        label.add_css_class("label-small");
-        label.set_halign(gtk::Align::Start);
-        perms_box.append(&label);
+        perms_box.append(&crate::row::empty("No app permissions recorded."));
         return;
     }
 
     for entry in perms {
         // Row: horizontal box with text labels on the left, Revoke button on the right.
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        row.add_css_class("perm-row");
+        row.add_css_class("action-row");
 
         // Text column
         let text_col = gtk::Box::new(gtk::Orientation::Vertical, 2);
         text_col.set_hexpand(true);
         text_col.set_valign(gtk::Align::Center);
 
-        let app_label = gtk::Label::new(Some(&entry.app));
+        // The portal has no name for a program that isn't a Flatpak.
+        let app_label = gtk::Label::new(Some(if entry.app.is_empty() {
+            "Apps outside Flatpak"
+        } else {
+            &entry.app
+        }));
         app_label.add_css_class("label-medium-bold");
         app_label.set_halign(gtk::Align::Start);
 
@@ -782,7 +788,7 @@ fn rebuild_perms_box(
 
         // Revoke button
         let revoke_btn = gtk::Button::with_label("Revoke");
-        revoke_btn.add_css_class("destructive-action");
+        revoke_btn.add_css_class("ok-button-error");
         revoke_btn.set_valign(gtk::Align::Center);
 
         let table = entry.table.clone();

@@ -55,7 +55,7 @@ pub(crate) fn build_sound_rules_section() -> (gtk::Box, EffectScope) {
     sound.set_hexpand(true);
     sound.set_placeholder_text(Some("Sound file or folder"));
     let add = gtk::Button::with_label("Add");
-    add.add_css_class("ok-button-primary");
+    add.add_css_class("ok-button-surface");
     add.set_valign(gtk::Align::Center);
     input.append(&pattern);
     input.append(&field);

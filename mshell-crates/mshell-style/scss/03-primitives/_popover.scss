@@ -2,8 +2,8 @@
 
 popover > contents {
     background-color: var(--surface);
-    border-radius: var(--radius-window);
-    border: var(--border-width) solid var(--outline);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--outline-variant);
     padding: var(--space-2);
 }
 
@@ -34,7 +34,5 @@ popover label.title {
 
 popover > arrow {
     background-color: var(--surface);
-    border-color: var(--outline);
-    border-width: var(--border-width);
-    border-style: solid;
+    border: 1px solid var(--outline-variant);
 }

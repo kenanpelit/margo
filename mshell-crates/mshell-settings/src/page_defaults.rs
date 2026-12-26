@@ -457,7 +457,7 @@ impl HeaderActions {
         let cancel = gtk::Button::with_label("Cancel");
         cancel.add_css_class("ok-button-surface");
         let reset_btn = gtk::Button::with_label("Reset");
-        reset_btn.add_css_class("destructive-action");
+        reset_btn.add_css_class("ok-button-error");
         confirm.append(&confirm_label);
         confirm.append(&cancel);
         confirm.append(&reset_btn);

@@ -9,7 +9,7 @@
 // outline token (same as .clipboard-hint and the launcher binds
 // strip) so it recedes instead of shouting in bright --on-surface.
 .session-status {
-  color: var(--outline);
+  color: var(--text-muted);
 }
 
 .session-button {
@@ -29,7 +29,7 @@
   color: var(--primary);
 }
 .session-button.session-shutdown image {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // Keyboard focus = the active selection. As you step through the tiles
@@ -64,7 +64,7 @@
 
 .session-reboot-into-meta {
   font-size: var(--font-xs);
-  color: var(--outline);
+  color: var(--text-muted);
 }
 
 // The boxed-list card owns the row chrome; the row's main button is flat
@@ -86,12 +86,9 @@
     background-color: unquote("color-mix(in srgb, var(--primary) 14%, transparent)");
   }
 
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--primary);
-  }
 
   &:disabled {
-    opacity: 0.38;
+    opacity: 0.38; // design-lint: allow-opacity disabled
   }
 }
 
@@ -110,5 +107,5 @@
 }
 
 .session-status.danger {
-  color: var(--error);
+  color: var(--error-text);
 }

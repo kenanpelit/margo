@@ -1089,7 +1089,7 @@ impl Component for KeybindsSettingsModel {
                             },
                             gtk::Box { set_hexpand: true },
                             #[local_ref] delete_btn -> gtk::Button {
-                                add_css_class: "ok-button-surface",
+                                add_css_class: "ok-button-error",
                                 add_css_class: "destructive",
                                 set_label: "Delete",
                                 connect_clicked[sender] => move |_| {

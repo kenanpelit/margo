@@ -48,7 +48,7 @@ impl FactoryComponent for QuickActionRowModel {
 
             gtk::Button {
                 add_css_class: "ok-button-surface",
-                set_icon_name: "menu-up-symbolic",
+                set_icon_name: "go-up-symbolic",
                 connect_clicked[sender, index] => move |_| {
                     sender.output(QuickActionRowOutput::MoveUp(index.clone())).unwrap();
                 },
@@ -56,7 +56,7 @@ impl FactoryComponent for QuickActionRowModel {
 
             gtk::Button {
                 add_css_class: "ok-button-surface",
-                set_icon_name: "menu-down-symbolic",
+                set_icon_name: "go-down-symbolic",
                 connect_clicked[sender, index] => move |_| {
                     sender.output(QuickActionRowOutput::MoveDown(index.clone())).unwrap();
                 },

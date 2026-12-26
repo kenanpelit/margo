@@ -608,7 +608,7 @@ impl BluetoothMenuWidgetModel {
             let addr_f = address.clone();
             let sender_f = sender.clone();
             let forget_btn = gtk::Button::with_label("Forget");
-            forget_btn.add_css_class("bluetooth-dashboard-action-button");
+            forget_btn.set_css_classes(&["ok-button-error", "ok-button-small"]);
             forget_btn.connect_clicked(move |_| {
                 sender_f.input(BluetoothMenuWidgetInput::Forget(addr_f.clone()));
             });
@@ -619,7 +619,7 @@ impl BluetoothMenuWidgetModel {
             let addr_t = address.clone();
             let sender_t = sender.clone();
             let trust_btn = gtk::Button::with_label(trust_label);
-            trust_btn.add_css_class("bluetooth-dashboard-action-button");
+            trust_btn.set_css_classes(&["ok-button-surface", "ok-button-small"]);
             trust_btn.connect_clicked(move |_| {
                 sender_t.input(BluetoothMenuWidgetInput::SetTrusted(
                     addr_t.clone(),

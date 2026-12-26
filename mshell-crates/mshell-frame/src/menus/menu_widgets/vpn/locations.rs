@@ -95,7 +95,7 @@ fn country_row(country: &Country, open: bool, on: &Rc<dyn Fn(LocationAction)>) -
         } else {
             "pan-end-symbolic"
         });
-        chevron.set_css_classes(&["flat", "vpn-chevron"]);
+        chevron.set_css_classes(&["ok-button-flat", "vpn-chevron"]);
         chevron.set_valign(gtk::Align::Center);
         mshell_common::a11y::name(
             &chevron,

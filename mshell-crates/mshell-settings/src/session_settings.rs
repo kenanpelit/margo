@@ -128,6 +128,7 @@ impl Component for SessionSettingsModel {
                         gtk::Label { set_label: "Position", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "pos_dd"]
                         gtk::DropDown {
+                            set_valign: gtk::Align::Center,
                             set_model: Some(&model.position_model),
                             connect_selected_notify[sender] => move |d| {
                                 sender.input(SessionSettingsInput::SetPosition(d.selected()));
@@ -143,6 +144,7 @@ impl Component for SessionSettingsModel {
                         gtk::Label { set_label: "Width (px)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "width_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(360.0, 200.0, 1200.0, 10.0, 50.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {
@@ -159,6 +161,7 @@ impl Component for SessionSettingsModel {
                         gtk::Label { set_label: "Max height (px, 0 = no cap)", set_hexpand: true, set_halign: gtk::Align::Start },
                         #[name = "height_spin"]
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_adjustment: &gtk::Adjustment::new(0.0, 0.0, 2000.0, 20.0, 100.0, 0.0),
                             set_digits: 0,
                             connect_value_changed[sender] => move |s| {

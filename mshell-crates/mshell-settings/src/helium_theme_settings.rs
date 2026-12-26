@@ -251,7 +251,7 @@ impl Component for HeliumThemeSettingsModel {
                         },
                     },
                     gtk::Button {
-                        add_css_class: "suggested-action",
+                        add_css_class: "ok-button-primary",
                         set_label: "Apply now",
                         connect_clicked[sender] => move |_| {
                             sender.input(HeliumThemeSettingsInput::ApplyNow);

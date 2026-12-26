@@ -60,7 +60,7 @@ impl SleepSection {
         presets.set_column_spacing(6);
         for m in plan::PRESETS {
             let btn = gtk::Button::with_label(&format!("{m}m"));
-            btn.add_css_class("keep-awake-tile");
+            btn.set_css_classes(&["ok-button-surface", "keep-awake-tile"]);
             btn.set_tooltip_text(Some(&format!("Pause media in {m} minutes")));
             let e = emit.clone();
             btn.connect_clicked(move |_| e(SleepEvent::Start(m)));

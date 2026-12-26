@@ -1,3 +1,4 @@
+use crate::contrast::{muted, readable};
 use crate::json_struct::MatugenTheme;
 
 /// Emit the colour roles `mlogind` (margo's TUI login manager) reads as
@@ -43,6 +44,11 @@ pub fn to_mlogind_variables(theme: &MatugenTheme) -> String {
     )
 }
 
+/// Status hues the palette does not own: the same amber and green under every
+/// wallpaper. Only their lightness gives way, on a light scheme.
+const WARNING: &str = "#e0af68";
+const SUCCESS: &str = "#9ece6a";
+
 pub fn to_css(theme: &MatugenTheme) -> String {
     let c = &theme.colors;
     let mode = &theme.mode;
@@ -56,6 +62,38 @@ pub fn to_css(theme: &MatugenTheme) -> String {
             }
         };
     }
+
+    // Text is measured, not trusted: a palette's secondary and error colours may
+    // not read on its own cards (DESIGN.md §1 "Text roles"). Fills keep the
+    // palette's colour; only what is read as text or a thin glyph is adjusted.
+    let cards = [
+        col!(c.surface).as_str(),
+        col!(c.surface_container_low).as_str(),
+        col!(c.surface_container).as_str(),
+    ];
+    let on_surface_variant = readable(col!(c.on_surface_variant), &cards);
+    let text_muted = muted(&on_surface_variant, cards[0], &cards);
+    let error_text = readable(col!(c.error), &cards);
+    // The same two on a raised card, one tier brighter.
+    let raised = [col!(c.surface_container_high).as_str()];
+    let on_raised = readable(&on_surface_variant, &raised);
+    let text_muted_raised = muted(&on_raised, cards[0], &raised);
+    let error_text_raised = readable(&error_text, &raised);
+    macro_rules! on {
+        ($text:expr, $fill:expr) => {
+            readable(col!($text), &[col!($fill).as_str()])
+        };
+    }
+    let on_primary = on!(c.on_primary, c.primary);
+    let on_secondary = on!(c.on_secondary, c.secondary);
+    let on_tertiary = on!(c.on_tertiary, c.tertiary);
+    let on_error = on!(c.on_error, c.error);
+    let on_primary_container = on!(c.on_primary_container, c.primary_container);
+    let on_secondary_container = on!(c.on_secondary_container, c.secondary_container);
+    let on_tertiary_container = on!(c.on_tertiary_container, c.tertiary_container);
+    let on_error_container = on!(c.on_error_container, c.error_container);
+    let warning = readable(WARNING, &cards);
+    let success = readable(SUCCESS, &cards);
 
     format!(
         r#":root {{
@@ -90,11 +128,16 @@ pub fn to_css(theme: &MatugenTheme) -> String {
     --on-error-container: {on_error_container};
     --outline: {outline};
     --outline-variant: {outline_variant};
+    --text-muted: {text_muted};
+    --error-text: {error_text};
+    --text-muted-raised: {text_muted_raised};
+    --error-text-raised: {error_text_raised};
+    --warning: {warning};
+    --success: {success};
 }}"#,
         surface = col!(c.surface),
         on_surface = col!(c.on_surface),
         surface_variant = col!(c.surface_variant),
-        on_surface_variant = col!(c.on_surface_variant),
         surface_container_highest = col!(c.surface_container_highest),
         surface_container_high = col!(c.surface_container_high),
         surface_container = col!(c.surface_container),
@@ -104,21 +147,13 @@ pub fn to_css(theme: &MatugenTheme) -> String {
         inverse_on_surface = col!(c.inverse_on_surface),
         surface_tint = col!(c.surface_tint),
         primary = col!(c.primary),
-        on_primary = col!(c.on_primary),
         primary_container = col!(c.primary_container),
-        on_primary_container = col!(c.on_primary_container),
         secondary = col!(c.secondary),
-        on_secondary = col!(c.on_secondary),
         secondary_container = col!(c.secondary_container),
-        on_secondary_container = col!(c.on_secondary_container),
         tertiary = col!(c.tertiary),
-        on_tertiary = col!(c.on_tertiary),
         tertiary_container = col!(c.tertiary_container),
-        on_tertiary_container = col!(c.on_tertiary_container),
         error = col!(c.error),
-        on_error = col!(c.on_error),
         error_container = col!(c.error_container),
-        on_error_container = col!(c.on_error_container),
         outline = col!(c.outline),
         outline_variant = col!(c.outline_variant),
     )

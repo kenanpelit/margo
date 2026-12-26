@@ -30,9 +30,8 @@
   border-radius: var(--radius-pill);
   font-weight: 600;
   font-size: 0.85em;
-  background-color: var(--surface-container-high);
-  color: var(--on-surface-variant);
-  opacity: 0.7;
+  @include raised;
+  color: var(--text-muted);
 }
 .vpn-badge.ok {
   background-color: var(--primary);
@@ -69,7 +68,7 @@
   min-height: 9px;
   border-radius: var(--radius-pill);
   background-color: var(--on-surface-variant);
-  opacity: 0.55;
+  opacity: 0.55; // design-lint: allow-opacity status dot
   transition: background-color var(--motion-medium) var(--ease-standard),
               opacity var(--motion-medium) var(--ease-standard);
 }
@@ -106,7 +105,6 @@
 }
 .vpn-hero.connected .vpn-hero-relay {
   color: var(--on-primary-container);
-  opacity: 0.75;
 }
 
 // The big Connect / Disconnect CTA spans the card. Pin a min-width so the
@@ -270,5 +268,5 @@ row.active.ok-button-surface,
   color: var(--success);
 }
 .vpn-account-error {
-  color: var(--error);
+  color: var(--error-text);
 }

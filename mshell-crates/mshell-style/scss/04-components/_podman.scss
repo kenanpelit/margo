@@ -12,7 +12,7 @@
   color: var(--primary);
 }
 .podman-bar-widget.error image {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // ── Header running counter chip ─────────────────────────────
@@ -40,7 +40,7 @@
   border-radius: var(--radius-pill);
   font-size: 0.8em;
   font-weight: 600;
-  background-color: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface-variant);
 }
 .podman-state-badge.podman-state-running {
@@ -50,7 +50,7 @@
 .podman-state-badge.podman-state-exited,
 .podman-state-badge.podman-state-stopped,
 .podman-state-badge.podman-state-created {
-  background-color: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface-variant);
 }
 .podman-state-badge.podman-state-paused {
@@ -113,11 +113,10 @@
   color: var(--warning);
 }
 .podman-status-icon.stopped {
-  color: var(--on-surface-variant);
-  opacity: 0.65;
+  color: var(--text-muted);
 }
 .podman-status-icon.error {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 .podman-chevron {
@@ -150,10 +149,6 @@ button.podman-port-chip {
   box-shadow: none;
   outline: none;
   @include state-layer(var(--secondary-container));
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--primary);
-  }
 }
 
 // Host-service chips wrap in a FlowBox; its children carry no chrome.
@@ -185,8 +180,8 @@ button.podman-port-chip {
 }
 .podman-action-row.danger:hover {
   background-color: unquote("color-mix(in srgb, var(--error) 14%, transparent)");
-  color: var(--error);
+  color: var(--error-text);
 }
 .podman-action-row.danger:hover image {
-  color: var(--error);
+  color: var(--error-text);
 }

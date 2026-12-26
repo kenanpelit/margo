@@ -606,10 +606,7 @@ impl Component for MenuModel {
                 effect_max_height!(effects, base_config, sender, cpu_dashboard_menu);
             }
             MenuType::AudioDashboard => {
-                // Same card-stack chrome as the Bluetooth menu so
-                // the AudioOut / AudioIn revealer rows get the
-                // polished surface-variant card treatment.
-                css_class = "quick-settings-menu audio-dashboard-menu".to_string();
+                css_class = "audio-dashboard-menu".to_string();
                 effect_widgets!(effects, base_config, sender, audio_dashboard_menu);
                 effect_min_width!(effects, base_config, sender, audio_dashboard_menu);
                 effect_max_height!(effects, base_config, sender, audio_dashboard_menu);

@@ -216,7 +216,7 @@ pub(crate) fn render_editor(container: &gtk::Box, draft: &Draft, sender: &Sender
             .build();
         r.append(&label);
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.add_css_class("flat");
+        remove.add_css_class("ok-button-flat");
         remove.set_valign(gtk::Align::Center);
         remove.set_tooltip_text(Some("Remove from the bundle"));
         mshell_common::a11y::name(&remove, &format!("Remove {}", file_name(path)));

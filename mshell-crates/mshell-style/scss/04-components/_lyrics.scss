@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Lyrics — the synced-lyrics menu surface plus its bar pill.
 //
 // The menu (`lyrics-menu-widget`) renders the now-playing track's lyrics as a
@@ -6,7 +7,7 @@
 
 .lyrics-menu-widget {
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
   padding: var(--space-2);
 }
 
@@ -31,7 +32,7 @@
   border-radius: var(--radius-pill);
   font-size: var(--font-xs);
   font-weight: 600;
-  background-color: var(--surface-container-high);
+  @include raised;
   color: var(--on-surface-variant);
 
   &.lyrics-status-badge-ok {
@@ -75,10 +76,8 @@
 .lyrics-line {
   font-size: var(--font-md);
   font-weight: 500;
-  color: var(--on-surface-variant);
-  // Dimmed by default so the active line reads as the focus; the inactive
-  // body is deliberately recessive.
-  opacity: 0.55;
+  color: var(--text-muted);
+  // Muted so the active line reads as the focus.
   line-height: 1.3;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
@@ -91,7 +90,7 @@
 // Unsynced lyrics can't track position, so every line stays at full presence
 // (there is no "active" line to contrast against).
 .lyrics-line-plain {
-  opacity: 0.9;
+  color: var(--on-surface);
 }
 
 // The line at the current playback position — accent colour, full weight, a
@@ -107,7 +106,7 @@
 // metadata tier, smaller, never tinted — the original line carries the focus.
 .lyrics-line-secondary {
   font-size: var(--font-xs);
-  color: var(--outline);
+  color: var(--text-muted);
   padding: 0 var(--space-2) var(--space-1);
 }
 
@@ -159,7 +158,10 @@
   transition: opacity var(--motion-medium) var(--ease-standard);
 
   &.dim {
-    opacity: 0.55;
+    label,
+    image {
+        color: var(--text-muted);
+    }
   }
 
   &.has-lyrics .lyrics-bar-icon {

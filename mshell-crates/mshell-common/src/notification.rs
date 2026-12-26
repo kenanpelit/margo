@@ -6,13 +6,14 @@ use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::pango;
 use relm4::gtk::prelude::*;
-use relm4::{Component, ComponentParts, ComponentSender, gtk, once_cell};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk, once_cell};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 use time::format_description::parse;
 use time::{OffsetDateTime, UtcOffset};
 use wayle_notification::core::notification::Notification;
+use wayle_notification::types::Urgency;
 
 static TIME_FORMAT_24: once_cell::sync::Lazy<Vec<time::format_description::FormatItem<'static>>> =
     once_cell::sync::Lazy::new(|| {
@@ -120,6 +121,7 @@ impl Component for NotificationModel {
         #[root]
         gtk::Box {
             add_css_class: "notification",
+            set_class_active: ("critical", model.notification.urgency.get() == Urgency::Critical),
             set_orientation: gtk::Orientation::Vertical,
             set_hexpand: true,
             set_spacing: 8,
@@ -140,6 +142,15 @@ impl Component for NotificationModel {
                 set_spacing: 6,
                 // The per-app icon is prepended here in init() when the
                 // notification carries an `app_icon`.
+
+                // Critical has to stand out from "build finished", and not
+                // by colour alone.
+                gtk::Image {
+                    add_css_class: "notification-critical-icon",
+                    set_icon_name: Some("dialog-warning-symbolic"),
+                    set_tooltip_text: Some("Critical"),
+                    set_visible: model.notification.urgency.get() == Urgency::Critical,
+                },
 
                 gtk::Label {
                     add_css_class: "label-small-bold-variant",

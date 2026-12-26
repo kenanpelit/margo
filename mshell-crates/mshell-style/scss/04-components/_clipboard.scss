@@ -63,7 +63,7 @@
 // pill shape + a quiet tonal fill one step above the panel. Focus ring is
 // the ONLY visible border — idle reads borderless.
 .clipboard-search {
-  background-color: var(--surface-container-high);
+  @include raised;
   border-radius: var(--radius-pill);
   min-height: 40px;
   padding: 0 var(--space-4);
@@ -99,7 +99,7 @@
 .clipboard-empty-icon {
   -gtk-icon-size: 48px;
   color: var(--on-surface-variant);
-  opacity: 0.45;
+  opacity: 0.45; // design-lint: allow-opacity decorative icon
 }
 
 .clipboard-empty-title {
@@ -260,8 +260,7 @@
 // text) — dim + small so it cues the type without competing with the
 // preview. Colour entries use the generic colour-picker glyph.
 .clipboard-item-type {
-  color: var(--on-surface-variant);
-  opacity: 0.8;
+  color: var(--text-muted);
   -gtk-icon-size: 14px;
 }
 

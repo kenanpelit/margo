@@ -27,7 +27,7 @@
 // on every card meant hundreds of blur passes on scroll/hover and a
 // sluggish menu. Flat (like the clipboard rows) keeps it responsive.
 .notification {
-  background-color: var(--surface-container-high);
+  @include raised;
   border-radius: var(--radius-md);
   padding: var(--space-4);
   transition: background-color var(--motion-fast) var(--ease-standard);
@@ -55,13 +55,25 @@
   }
 }
 
+// A critical one: a red edge and a warning sign beside the app's name.
+.notification.critical {
+  box-shadow: inset 3px 0 0 0 var(--error);
+
+  .notification-timeout-bar progress {
+    background-color: var(--error);
+  }
+}
+.notification-critical-icon {
+  -gtk-icon-size: var(--icon-sm);
+  color: var(--error-text);
+}
+
 // ── Per-app icon (header leading glyph) ──────────────────────────────
 // Symbolic size (16 px), dim variant tier so the app name / summary
 // stays the focal point. Matches .audio-dashboard-icon treatment.
 .notification-app-icon {
   -gtk-icon-size: var(--icon-sm);
-  color: var(--on-surface-variant);
-  opacity: 0.9;
+  color: var(--text-muted);
   transition: opacity var(--motion-fast) var(--ease-standard);
 }
 
@@ -139,7 +151,7 @@
 .notification-mute-row {
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
-  background-color: var(--surface-container-high);
+  @include raised;
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
@@ -251,7 +263,7 @@
   margin-top: 2px;
   margin-right: 2px;
   background-color: var(--on-surface-variant);
-  opacity: 0.55;
+  opacity: 0.55; // design-lint: allow-opacity status dot
 }
 
 // ── Spec `value` hint → progress bar (downloads / transfers) ─────
@@ -294,8 +306,5 @@
     caret-color: var(--primary);
     transition: box-shadow var(--motion-fast) var(--ease-standard);
 
-    &:focus-within {
-      box-shadow: inset 0 0 0 2px var(--primary);
-    }
   }
 }

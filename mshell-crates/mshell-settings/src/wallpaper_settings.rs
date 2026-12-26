@@ -159,6 +159,7 @@ impl Component for WallpaperSettingsModel {
                         set_spacing: 20,
 
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-small",
                             #[watch]
                             set_label: model.wallpaper_directory.as_str(),
@@ -170,7 +171,8 @@ impl Component for WallpaperSettingsModel {
                         },
 
                         gtk::Button {
-                            set_css_classes: &["ok-button-primary"],
+                            set_valign: gtk::Align::Center,
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Change Directory",
                             set_halign: gtk::Align::Start,
                             set_hexpand: false,
@@ -618,7 +620,7 @@ impl Component for WallpaperSettingsModel {
                 },
 
                 gtk::Button {
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_halign: gtk::Align::Start,
                     set_label: "Fetch today's wallpaper now",
                     connect_clicked[sender] => move |_| {

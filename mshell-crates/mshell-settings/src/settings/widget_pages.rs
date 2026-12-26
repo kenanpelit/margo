@@ -947,17 +947,21 @@ pub(super) fn register_widget_entries(
                     let inner = gtk::Box::new(gtk::Orientation::Vertical, 12);
                     inner.append(hidden_bar_ctrl.widget());
 
+                    // The page's own padding and type for what follows it.
+                    let drawers = gtk::Box::new(gtk::Orientation::Vertical, 12);
+                    drawers.add_css_class("settings-page");
                     let top_label = gtk::Label::new(Some("Top bar — hidden widgets"));
                     top_label.add_css_class("label-large-bold");
                     top_label.set_halign(gtk::Align::Start);
-                    inner.append(&top_label);
-                    inner.append(top_section.widget());
+                    drawers.append(&top_label);
+                    drawers.append(top_section.widget());
 
                     let bottom_label = gtk::Label::new(Some("Bottom bar — hidden widgets"));
                     bottom_label.add_css_class("label-large-bold");
                     bottom_label.set_halign(gtk::Align::Start);
-                    inner.append(&bottom_label);
-                    inner.append(bottom_section.widget());
+                    drawers.append(&bottom_label);
+                    drawers.append(bottom_section.widget());
+                    inner.append(&drawers);
 
                     let outer = gtk::ScrolledWindow::builder()
                         .hscrollbar_policy(gtk::PolicyType::Never)

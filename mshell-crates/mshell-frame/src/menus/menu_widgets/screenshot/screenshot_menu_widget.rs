@@ -95,81 +95,71 @@ impl Component for ScreenshotMenuWidgetModel {
 
             gtk::Box {
                 set_margin_top: 8,
-                set_orientation: gtk::Orientation::Vertical,
-                set_halign: gtk::Align::Center,
-                set_spacing: 16,
+                set_orientation: gtk::Orientation::Horizontal,
+                set_homogeneous: true,
+                set_spacing: 8,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 32,
-
-                    #[template]
-                    BigButton {
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenshotMenuWidgetInput::AllClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-all-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: "All",
-                        },
+                #[template]
+                BigButton {
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenshotMenuWidgetInput::AllClicked);
                     },
 
-                    #[template]
-                    BigButton {
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenshotMenuWidgetInput::MonitorClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-monitor-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: "Monitor",
-                        },
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-all-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: "All",
                     },
                 },
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 32,
-
-                    #[template]
-                    BigButton {
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenshotMenuWidgetInput::WindowClicked);
-                        },
-
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-window-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: "Window",
-                        },
+                #[template]
+                BigButton {
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenshotMenuWidgetInput::MonitorClicked);
                     },
 
-                    #[template]
-                    BigButton {
-                        connect_clicked[sender] => move |_| {
-                            sender.input(ScreenshotMenuWidgetInput::AreaClicked);
-                        },
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-monitor-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: "Monitor",
+                    },
+                },
 
-                        #[template_child]
-                        icon {
-                            set_icon_name: Some("screenshot-area-symbolic"),
-                        },
-                        #[template_child]
-                        label {
-                            set_label: "Area",
-                        },
+                #[template]
+                BigButton {
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenshotMenuWidgetInput::WindowClicked);
+                    },
+
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-window-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: "Window",
+                    },
+                },
+
+                #[template]
+                BigButton {
+                    connect_clicked[sender] => move |_| {
+                        sender.input(ScreenshotMenuWidgetInput::AreaClicked);
+                    },
+
+                    #[template_child]
+                    icon {
+                        set_icon_name: Some("screenshot-area-symbolic"),
+                    },
+                    #[template_child]
+                    label {
+                        set_label: "Area",
                     },
                 },
             },
@@ -185,8 +175,8 @@ impl Component for ScreenshotMenuWidgetModel {
             gtk::Box {
                 set_margin_top: 8,
                 set_orientation: gtk::Orientation::Horizontal,
-                set_halign: gtk::Align::Center,
-                set_spacing: 32,
+                set_homogeneous: true,
+                set_spacing: 8,
 
                 #[template]
                 BigButton {

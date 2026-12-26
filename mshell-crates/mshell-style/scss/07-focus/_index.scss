@@ -1,0 +1,49 @@
+// The keyboard focus ring: ONE rule for every focusable widget (DESIGN.md §16).
+//
+// Most components start with `all: unset`, which also drops GTK's own outline,
+// so the ring used to exist only where a component remembered to add it back:
+// Tab moved through the power and audio menus without a pixel changing. It is
+// drawn here, last and with a specificity no component reaches, and it follows
+// the widget's own corner radius. Components never draw their own ring.
+//
+// GTK sets :focus-visible for keyboard focus only; a click shows nothing. It
+// sets it on every ancestor too, so :focus (the widget alone) goes with it.
+$keyboard: ":focus:focus-visible:focus-visible:focus-visible";
+
+:root {
+  --focus-ring: var(--primary);
+  --focus-offset: -2px; // inset: a menu's scroller clips anything outside
+}
+
+*#{$keyboard} {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+// On an accent fill the accent ring would vanish: its text colour, a step in.
+.ok-button-primary,
+.ok-button-surface.selected,
+.session-button:focus,
+.margo-layout-menu-row:focus,
+switch:checked {
+  --focus-ring: var(--on-primary);
+  --focus-offset: -4px;
+}
+
+// Fields: the ring goes round the field, not round the text node inside it.
+text#{$keyboard},
+textview#{$keyboard} {
+  outline: none;
+}
+
+entry:not(.ok-entry):focus-within,
+spinbutton:focus-within,
+.settings-textview:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+// The wallpaper grid marks its thumbnail instead (_wallpaper.scss).
+.wallpaper-grid > child#{$keyboard} {
+  outline: none;
+}

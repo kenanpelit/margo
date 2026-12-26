@@ -592,14 +592,11 @@ impl Component for SettingsWindowModel {
             SettingsWindowInput::SearchSubmitted(query) => {
                 let q = query.trim().to_lowercase();
                 if !q.is_empty() {
-                    // First label that contains the query wins; jump there
-                    // via the normal section router and clear the box.
-                    let route = self
-                        .search_index
-                        .borrow()
-                        .iter()
-                        .find(|(label, _)| label.contains(&q) || keywords_for(label).contains(&q))
-                        .map(|(_, route)| route.clone());
+                    // The best match wins; jump there via the normal section
+                    // router and clear the box.
+                    let route = matching_routes(&self.search_index.borrow(), &q)
+                        .into_iter()
+                        .next();
                     if let Some(route) = route {
                         widgets.search_entry.set_text("");
                         crate::page_defaults::highlight_search(&route, &q);
@@ -626,22 +623,12 @@ impl Component for SettingsWindowModel {
                     widgets.sidebar_box.set_visible(false);
                     widgets.search_results_box.set_visible(true);
                     let titles = self.search_titles.borrow();
-                    let mut seen = std::collections::HashSet::new();
-                    for (label, route) in self.search_index.borrow().iter() {
-                        if !(label.contains(&q) || keywords_for(label).contains(&q)) {
-                            continue;
-                        }
-                        // One row per destination (a route can have several
-                        // aliases); keep the first hit's order.
-                        if !seen.insert(route.clone()) {
-                            continue;
-                        }
-                        let title = titles.get(route).cloned().unwrap_or_else(|| route.clone());
+                    for route in matching_routes(&self.search_index.borrow(), &q) {
+                        let title = titles.get(&route).cloned().unwrap_or_else(|| route.clone());
                         let btn = gtk::Button::new();
                         btn.add_css_class("sidebar-button");
                         let lbl = settings_sidebar_label(&title);
                         btn.set_child(Some(&lbl));
-                        let route = route.clone();
                         let s = sender.clone();
                         let query = q.clone();
                         btn.connect_clicked(move |_| {

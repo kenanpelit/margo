@@ -264,11 +264,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Enable frame drawing.",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Draw the frame",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "One frame around the whole screen that joins the bars. Off: each bar is its own panel.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::Switch {
@@ -289,14 +301,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Frameless bar gap (px). When frame drawing is off, each bar floats as its own panel inset from the screen edges by this much; windows tile below the gap. Ignored while the frame is on. Applies immediately.",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Gap around frameless bars (px)",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "How far a bar sits from the screen edge while the frame is off. Windows tile below the gap.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::SpinButton {
@@ -320,14 +341,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Custom frame colour — override the wallpaper-derived (matugen) frame fill + border with fixed colours. Off = follow the theme.",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Custom frame colour",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Fixed fill and border colours. Off: follow the theme.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::Switch {
@@ -355,11 +385,11 @@ impl Component for BarSettingsModel {
                         set_sensitive: model.frame_color_custom,
 
                         gtk::Label {
-                            add_css_class: "label-small",
-                            set_label: "Frame fill",
+                            add_css_class: "label-medium-bold",
+                            set_valign: gtk::Align::Center,
                             set_halign: gtk::Align::Start,
                             set_hexpand: true,
-                            set_xalign: 0.0,
+                            set_label: "Frame fill",
                         },
                         gtk::Entry {
                             add_css_class: "color-hex-entry",
@@ -401,11 +431,11 @@ impl Component for BarSettingsModel {
                         set_sensitive: model.frame_color_custom,
 
                         gtk::Label {
-                            add_css_class: "label-small",
-                            set_label: "Frame border",
+                            add_css_class: "label-medium-bold",
+                            set_valign: gtk::Align::Center,
                             set_halign: gtk::Align::Start,
                             set_hexpand: true,
-                            set_xalign: 0.0,
+                            set_label: "Frame border",
                         },
                         gtk::Entry {
                             add_css_class: "color-hex-entry",
@@ -444,14 +474,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Custom separator colour — the thin divider pills (Separator widget). Off = follow the theme (matugen outline).",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Custom separator colour",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "The thin divider of the Separator widget. Off: follow the theme.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::Switch {
@@ -475,11 +514,11 @@ impl Component for BarSettingsModel {
                         set_sensitive: model.separator_color_custom,
 
                         gtk::Label {
-                            add_css_class: "label-small",
-                            set_label: "Separator",
+                            add_css_class: "label-medium-bold",
+                            set_valign: gtk::Align::Center,
                             set_halign: gtk::Align::Start,
                             set_hexpand: true,
-                            set_xalign: 0.0,
+                            set_label: "Separator",
                         },
                         gtk::Entry {
                             add_css_class: "color-hex-entry",
@@ -517,14 +556,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Islands: a transparent bar where each pill floats as its own rounded surface (instead of one continuous strip). Applies immediately.",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Islands",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "A transparent bar where each pill floats as its own surface.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::Switch {
@@ -545,14 +593,23 @@ impl Component for BarSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Bar slide animation (ms). Match the compositor's window move-animation (margo animation_duration_move) so a bar toggle stays glued to the windows. 0 = instant. Applies immediately.",
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+                            set_valign: gtk::Align::Center,
                             set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Slide animation (ms)",
+                            },
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Match the compositor's animation_duration_move so windows and bar move together. 0 is instant.",
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
                         },
 
                         gtk::SpinButton {
@@ -570,59 +627,65 @@ impl Component for BarSettingsModel {
                 },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 20,
+                    add_css_class: "boxed-list",
+                    set_orientation: gtk::Orientation::Vertical,
 
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
+                        add_css_class: "action-row",
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 20,
 
-                        gtk::Label {
-                            add_css_class: "label-medium-bold",
-                            set_halign: gtk::Align::Start,
-                            set_label: "Monitors",
-                            set_hexpand: true,
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Vertical,
+
+                            gtk::Label {
+                                add_css_class: "label-medium-bold",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Monitors",
+                                set_hexpand: true,
+                            },
+
+                            gtk::Label {
+                                add_css_class: "label-small",
+                                set_halign: gtk::Align::Start,
+                                set_label: "Monitors to show the frame on. If empty, a frame will show on all monitors.",
+                                set_hexpand: true,
+                                set_xalign: 0.0,
+                                set_wrap: true,
+                                set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                            },
+
+                            // Empty state
+                            gtk::Label {
+                                #[watch]
+                                set_visible: model.selected_monitors.is_empty(),
+                                set_label: "All monitors",
+                                set_halign: gtk::Align::Start,
+                                set_css_classes: &["monitor-chip-empty", "label-small"],
+                            },
+
+                            // Chips
+                            #[local_ref]
+                            chip_box -> gtk::FlowBox {
+                                set_selection_mode: gtk::SelectionMode::None,
+                                set_row_spacing: 4,
+                                set_column_spacing: 4,
+                                set_homogeneous: false,
+                                #[watch]
+                                set_visible: !model.selected_monitors.is_empty(),
+                            },
                         },
 
-                        gtk::Label {
-                            add_css_class: "label-small",
+                        #[name = "add_monitor_button"]
+                        gtk::MenuButton {
+                            set_label: "Add monitor",
+                            set_vexpand: false,
+                            set_hexpand: false,
                             set_halign: gtk::Align::Start,
-                            set_label: "Monitors to show the frame on. If empty, a frame will show on all monitors.",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                        },
-
-                        // Empty state
-                        gtk::Label {
+                            set_valign: gtk::Align::Start,
                             #[watch]
-                            set_visible: model.selected_monitors.is_empty(),
-                            set_label: "All monitors",
-                            set_halign: gtk::Align::Start,
-                            set_css_classes: &["monitor-chip-empty", "label-small-primary"],
+                            set_sensitive: model.has_unselected_monitors(),
                         },
-
-                        // Chips
-                        #[local_ref]
-                        chip_box -> gtk::FlowBox {
-                            set_selection_mode: gtk::SelectionMode::None,
-                            set_row_spacing: 4,
-                            set_column_spacing: 4,
-                            set_homogeneous: false,
-                            #[watch]
-                            set_visible: !model.selected_monitors.is_empty(),
-                        },
-                    },
-
-                    #[name = "add_monitor_button"]
-                    gtk::MenuButton {
-                        set_label: "Add monitor",
-                        set_vexpand: false,
-                        set_hexpand: false,
-                        set_halign: gtk::Align::Start,
-                        set_valign: gtk::Align::Start,
-                        #[watch]
-                        set_sensitive: model.has_unselected_monitors(),
                     },
                 },
 
@@ -641,7 +704,7 @@ impl Component for BarSettingsModel {
                             set_valign: gtk::Align::Center,
                             set_hexpand: true,
                             gtk::Label {
-                                add_css_class: "label-small",
+                                add_css_class: "label-medium-bold",
                                 set_halign: gtk::Align::Start,
                                 set_label: "Hover strength (%)",
                                 set_hexpand: true,
@@ -727,13 +790,15 @@ impl Component for BarSettingsModel {
                         set_spacing: 20,
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_label: "Minimum Height",
                             set_hexpand: true,
                         },
 
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_range: (0.0, 500.0),
                             set_increments: (1.0, 10.0),
                             #[watch]
@@ -795,13 +860,15 @@ impl Component for BarSettingsModel {
                         set_sensitive: !model.top_reveal_by_default,
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_label: "Auto-hide delay (ms)",
                             set_hexpand: true,
                         },
 
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_range: (0.0, 5000.0),
                             set_increments: (50.0, 250.0),
                             #[watch]
@@ -875,13 +942,15 @@ impl Component for BarSettingsModel {
                         set_spacing: 20,
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_label: "Minimum Height",
                             set_hexpand: true,
                         },
 
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_range: (0.0, 500.0),
                             set_increments: (1.0, 10.0),
                             #[watch]
@@ -943,13 +1012,15 @@ impl Component for BarSettingsModel {
                         set_sensitive: !model.bottom_reveal_by_default,
 
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_valign: gtk::Align::Center,
+                            add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_label: "Auto-hide delay (ms)",
                             set_hexpand: true,
                         },
 
                         gtk::SpinButton {
+                            set_valign: gtk::Align::Center,
                             set_range: (0.0, 5000.0),
                             set_increments: (50.0, 250.0),
                             #[watch]

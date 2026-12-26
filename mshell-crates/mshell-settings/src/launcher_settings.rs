@@ -441,7 +441,7 @@ impl Component for LauncherSettingsModel {
 
                     #[name = "web_site_add"]
                     gtk::Button {
-                        add_css_class: "ok-button-primary",
+                        add_css_class: "ok-button-surface",
                         set_valign: gtk::Align::Center,
                         set_label: "Add",
                     },
@@ -613,7 +613,7 @@ impl Component for LauncherSettingsModel {
                     },
                     #[name = "fs_folder_add"]
                     gtk::Button {
-                        add_css_class: "ok-button-primary",
+                        add_css_class: "ok-button-surface",
                         set_valign: gtk::Align::Center,
                         set_label: "Add",
                     },
@@ -652,21 +652,21 @@ impl Component for LauncherSettingsModel {
                     set_spacing: 12,
 
                     gtk::Button {
-                        add_css_class: "ok-button-surface",
+                        add_css_class: "ok-button-error",
                         set_label: "Clear frecency",
                         connect_clicked[sender] => move |_| {
                             sender.input(LauncherSettingsInput::ClearFrecency);
                         },
                     },
                     gtk::Button {
-                        add_css_class: "ok-button-surface",
+                        add_css_class: "ok-button-error",
                         set_label: "Clear command history",
                         connect_clicked[sender] => move |_| {
                             sender.input(LauncherSettingsInput::ClearCommandHistory);
                         },
                     },
                     gtk::Button {
-                        add_css_class: "ok-button-surface",
+                        add_css_class: "ok-button-error",
                         set_label: "Clear clipboard",
                         connect_clicked[sender] => move |_| {
                             sender.input(LauncherSettingsInput::ClearClipboard);

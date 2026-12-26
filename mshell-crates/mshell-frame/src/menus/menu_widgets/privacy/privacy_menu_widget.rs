@@ -63,7 +63,7 @@ impl SimpleComponent for PrivacyMenuWidgetModel {
                 },
                 gtk::Button {
                     add_css_class: "privacy-clear-button",
-                    add_css_class: "flat",
+                    add_css_class: "ok-button-flat",
                     set_icon_name: "user-trash-symbolic",
                     set_tooltip_text: Some("Clear access log"),
                     connect_clicked => PrivacyMenuWidgetInput::Clear,

@@ -97,7 +97,7 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
             "Switch to the tabbed dashboard (Today, Controls, System, Tools). Your layout is replaced.",
         );
         let button = gtk::Button::with_label("Use the tabbed dashboard");
-        button.add_css_class("ok-button-primary");
+        button.add_css_class("ok-button-surface");
         button.set_valign(gtk::Align::Center);
         button.connect_clicked(|_| use_dashboard());
         row.append(&button);
@@ -119,14 +119,14 @@ fn rebuild(body: &gtk::Box, cfg: Option<DashboardConfig>) {
             tab_blurb(tab),
         );
         let up = gtk::Button::from_icon_name("go-up-symbolic");
-        up.add_css_class("flat");
+        up.add_css_class("ok-button-flat");
         up.set_valign(gtk::Align::Center);
         up.set_sensitive(i > 0);
         up.set_tooltip_text(Some("Move up"));
         mshell_common::a11y::name(&up, &format!("Move {} up", tab.label()));
         up.connect_clicked(move |_| edit_dashboard(move |c| c.move_tab(tab, -1)));
         let down = gtk::Button::from_icon_name("go-down-symbolic");
-        down.add_css_class("flat");
+        down.add_css_class("ok-button-flat");
         down.set_valign(gtk::Align::Center);
         down.set_sensitive(i < last);
         down.set_tooltip_text(Some("Move down"));

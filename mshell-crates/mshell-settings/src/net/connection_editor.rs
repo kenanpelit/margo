@@ -316,7 +316,7 @@ impl Component for ConnectionEditorModel {
                 set_spacing: 8,
 
                 gtk::Button {
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_icon_name: "go-previous-symbolic",
                     set_tooltip_text: Some("Back to network list"),
                     connect_clicked[sender] => move |_| {
@@ -585,122 +585,137 @@ impl Component for ConnectionEditorModel {
                             set_margin_top: 4,
 
                             gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Addresses",
-                                },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 192.168.1.50/24"),
-                                    #[watch]
-                                    #[block_signal(ipv4_addr_handler)]
-                                    set_text: &model.ipv4_addresses,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv4AddressesChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv4_addr_handler,
-                                },
-                            },
+                                add_css_class: "boxed-list",
+                                set_orientation: gtk::Orientation::Vertical,
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Gateway",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Addresses",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 192.168.1.50/24"),
+                                        #[watch]
+                                        #[block_signal(ipv4_addr_handler)]
+                                        set_text: &model.ipv4_addresses,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv4AddressesChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv4_addr_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 192.168.1.1"),
-                                    #[watch]
-                                    #[block_signal(ipv4_gw_handler)]
-                                    set_text: &model.ipv4_gateway,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv4GatewayChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv4_gw_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "DNS",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Gateway",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 192.168.1.1"),
+                                        #[watch]
+                                        #[block_signal(ipv4_gw_handler)]
+                                        set_text: &model.ipv4_gateway,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv4GatewayChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv4_gw_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 1.1.1.1 8.8.8.8"),
-                                    #[watch]
-                                    #[block_signal(ipv4_dns_handler)]
-                                    set_text: &model.ipv4_dns,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv4DnsChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv4_dns_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "DNS Search",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "DNS",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 1.1.1.1 8.8.8.8"),
+                                        #[watch]
+                                        #[block_signal(ipv4_dns_handler)]
+                                        set_text: &model.ipv4_dns,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv4DnsChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv4_dns_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. example.com"),
-                                    #[watch]
-                                    #[block_signal(ipv4_dns_search_handler)]
-                                    set_text: &model.ipv4_dns_search,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv4DnsSearchChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv4_dns_search_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Routes",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "DNS Search",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. example.com"),
+                                        #[watch]
+                                        #[block_signal(ipv4_dns_search_handler)]
+                                        set_text: &model.ipv4_dns_search,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv4DnsSearchChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv4_dns_search_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 10.0.0.0/8 192.168.1.1"),
-                                    #[watch]
-                                    #[block_signal(ipv4_routes_handler)]
-                                    set_text: &model.ipv4_routes,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv4RoutesChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv4_routes_handler,
+
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Routes",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 10.0.0.0/8 192.168.1.1"),
+                                        #[watch]
+                                        #[block_signal(ipv4_routes_handler)]
+                                        set_text: &model.ipv4_routes,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv4RoutesChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv4_routes_handler,
+                                    },
                                 },
                             },
                         },
@@ -758,122 +773,137 @@ impl Component for ConnectionEditorModel {
                             set_margin_top: 4,
 
                             gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Addresses",
-                                },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 2001:db8::1/64"),
-                                    #[watch]
-                                    #[block_signal(ipv6_addr_handler)]
-                                    set_text: &model.ipv6_addresses,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv6AddressesChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv6_addr_handler,
-                                },
-                            },
+                                add_css_class: "boxed-list",
+                                set_orientation: gtk::Orientation::Vertical,
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Gateway",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Addresses",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 2001:db8::1/64"),
+                                        #[watch]
+                                        #[block_signal(ipv6_addr_handler)]
+                                        set_text: &model.ipv6_addresses,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv6AddressesChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv6_addr_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 2001:db8::1"),
-                                    #[watch]
-                                    #[block_signal(ipv6_gw_handler)]
-                                    set_text: &model.ipv6_gateway,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv6GatewayChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv6_gw_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "DNS",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Gateway",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 2001:db8::1"),
+                                        #[watch]
+                                        #[block_signal(ipv6_gw_handler)]
+                                        set_text: &model.ipv6_gateway,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv6GatewayChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv6_gw_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. 2606:4700:4700::1111"),
-                                    #[watch]
-                                    #[block_signal(ipv6_dns_handler)]
-                                    set_text: &model.ipv6_dns,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv6DnsChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv6_dns_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "DNS Search",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "DNS",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. 2606:4700:4700::1111"),
+                                        #[watch]
+                                        #[block_signal(ipv6_dns_handler)]
+                                        set_text: &model.ipv6_dns,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv6DnsChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv6_dns_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. example.com"),
-                                    #[watch]
-                                    #[block_signal(ipv6_dns_search_handler)]
-                                    set_text: &model.ipv6_dns_search,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv6DnsSearchChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv6_dns_search_handler,
-                                },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 12,
-                                gtk::Label {
-                                    add_css_class: "label-medium-bold",
-                                    set_width_chars: 12,
-                                    set_halign: gtk::Align::Start,
-                                    set_valign: gtk::Align::Center,
-                                    set_label: "Routes",
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "DNS Search",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. example.com"),
+                                        #[watch]
+                                        #[block_signal(ipv6_dns_search_handler)]
+                                        set_text: &model.ipv6_dns_search,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv6DnsSearchChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv6_dns_search_handler,
+                                    },
                                 },
-                                gtk::Entry {
-                                    set_hexpand: true,
-                                    set_placeholder_text: Some("e.g. ::/0 2001:db8::1"),
-                                    #[watch]
-                                    #[block_signal(ipv6_routes_handler)]
-                                    set_text: &model.ipv6_routes,
-                                    connect_changed[sender] => move |e| {
-                                        sender.input(ConnectionEditorInput::Ipv6RoutesChanged(
-                                            e.text().to_string(),
-                                        ));
-                                    } @ipv6_routes_handler,
+
+                                gtk::Box {
+                                    add_css_class: "action-row",
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 12,
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_width_chars: 12,
+                                        set_halign: gtk::Align::Start,
+                                        set_valign: gtk::Align::Center,
+                                        set_label: "Routes",
+                                    },
+                                    gtk::Entry {
+                                        set_valign: gtk::Align::Center,
+                                        set_hexpand: true,
+                                        set_placeholder_text: Some("e.g. ::/0 2001:db8::1"),
+                                        #[watch]
+                                        #[block_signal(ipv6_routes_handler)]
+                                        set_text: &model.ipv6_routes,
+                                        connect_changed[sender] => move |e| {
+                                            sender.input(ConnectionEditorInput::Ipv6RoutesChanged(
+                                                e.text().to_string(),
+                                            ));
+                                        } @ipv6_routes_handler,
+                                    },
                                 },
                             },
                         },

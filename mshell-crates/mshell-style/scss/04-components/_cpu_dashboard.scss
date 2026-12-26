@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // CPU dashboard bar pill — the pill chrome itself (rounded
 // surface + hover) comes from `ok-button-surface` + `ok-bar-widget`
 // so the pill stays visually aligned with podman / network /
@@ -37,7 +38,7 @@
   }
   &.danger label,
   &.danger image {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -52,13 +53,13 @@
 // severity ladder (.warn / .danger image) above still recolours them.
 .cpu-dashboard-bar-icon {
   -gtk-icon-size: 14px;
-  opacity: 0.85;
+  opacity: 0.85; // design-lint: allow-opacity icon
 }
 
 // Hover table: metric names dimmed, values in tabular figures so the
 // columns stay aligned while the numbers tick.
 .cpu-dashboard-tooltip-key {
-  opacity: 0.7;
+  color: var(--text-muted);
 }
 
 .cpu-dashboard-tooltip-value {
@@ -114,7 +115,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.65;
+  color: var(--text-muted);
 }
 
 // Frequency min–max spread under the GHz hero value — quieter than the
@@ -148,7 +149,7 @@
 .cpu-dashboard-core-tile {
   padding: var(--space-1) var(--space-1);
   border-radius: var(--radius-xs);
-  background-color: var(--surface-container-high);
+  @include raised;
   // Load changes ease across the selection-speed window so the grid
   // breathes rather than flickering on each 2 s poll (DESIGN.md §Motion).
   transition: background-color var(--motion-medium) var(--ease-standard);
@@ -171,7 +172,7 @@
       color: var(--on-error-container);
     }
     .cpu-dashboard-core-num {
-      color: unquote("color-mix(in srgb, var(--on-error-container) 70%, transparent)");
+      color: var(--on-error-container);
     }
   }
 }
@@ -180,8 +181,7 @@
 .cpu-dashboard-core-num {
   font-family: monospace;
   font-size: var(--font-2xs);
-  color: var(--on-surface-variant);
-  opacity: 0.75;
+  color: var(--text-muted);
 }
 
 // The per-core load value ("99%") — the tile's focal number.

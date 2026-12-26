@@ -104,7 +104,7 @@ impl Component for ScreenshareMenuWidgetModel {
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 32,
+                set_spacing: 8,
                 set_focusable: true,
                 set_align: gtk::Align::Center,
 

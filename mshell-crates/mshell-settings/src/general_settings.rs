@@ -147,7 +147,7 @@ impl Component for GeneralSettingsModel {
                             set_halign: gtk::Align::Start,
                         },
                         gtk::Button {
-                            set_css_classes: &["ok-button-primary"],
+                            set_css_classes: &["ok-button-surface"],
                             set_label: "Change Picture…",
                             set_halign: gtk::Align::Start,
                             set_hexpand: false,
@@ -187,7 +187,7 @@ impl Component for GeneralSettingsModel {
                     },
 
                     gtk::Button {
-                        set_css_classes: &["ok-button-primary"],
+                        set_css_classes: &["ok-button-surface"],
                         set_label: "New Profile",
                         set_halign: gtk::Align::Start,
                         set_hexpand: false,
@@ -197,7 +197,7 @@ impl Component for GeneralSettingsModel {
                     },
 
                     gtk::Button {
-                        set_css_classes: &["ok-button-primary"],
+                        set_css_classes: &["ok-button-error"],
                         #[watch]
                         set_sensitive: model.available_profiles.n_items() > 1,
                         set_label: "Delete Profile",
@@ -240,6 +240,7 @@ impl Component for GeneralSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_label: "Position",
                             set_halign: gtk::Align::Start,
@@ -263,6 +264,7 @@ impl Component for GeneralSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_label: "Width (px, 0 = auto)",
                             set_halign: gtk::Align::Start,
@@ -287,6 +289,7 @@ impl Component for GeneralSettingsModel {
                         set_orientation: gtk::Orientation::Horizontal,
                         set_spacing: 20,
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_label: "Height (px, 0 = auto)",
                             set_halign: gtk::Align::Start,

@@ -201,14 +201,9 @@ fn rebuild_scripts(
         scripts_box.remove(&child);
     }
     if scripts.is_empty() {
-        let empty = gtk::Label::builder()
-            .label("No autostart scripts yet. Add one below.")
-            .halign(gtk::Align::Start)
-            .xalign(0.0)
-            .wrap(true)
-            .build();
-        empty.add_css_class("label-small");
-        scripts_box.append(&empty);
+        scripts_box.append(&crate::row::empty(
+            "No autostart scripts yet. Add one below.",
+        ));
         return;
     }
 
@@ -216,7 +211,7 @@ fn rebuild_scripts(
         let name = entry.name.clone();
 
         let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        card.add_css_class("launcher-script-row");
+        card.add_css_class("action-row");
 
         // ── Line 1: grip · name · status · run · enable · remove ──
         let line1 = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -251,7 +246,7 @@ fn rebuild_scripts(
         }
 
         let run = gtk::Button::from_icon_name("media-playback-start-symbolic");
-        run.add_css_class("flat");
+        run.add_css_class("ok-button-flat");
         run.set_valign(gtk::Align::Center);
         run.set_tooltip_text(Some("Run now"));
         {
@@ -275,7 +270,7 @@ fn rebuild_scripts(
         line1.append(&enable);
 
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.add_css_class("flat");
+        remove.add_css_class("ok-button-flat");
         remove.set_valign(gtk::Align::Center);
         remove.set_tooltip_text(Some("Remove"));
         {
@@ -417,7 +412,7 @@ fn rebuild_raw(
         lbl.add_css_class("label-medium");
         hbox.append(&lbl);
         let btn = gtk::Button::from_icon_name("user-trash-symbolic");
-        btn.add_css_class("flat");
+        btn.add_css_class("ok-button-flat");
         btn.set_valign(gtk::Align::Center);
         let s = sender.clone();
         btn.connect_clicked(move |_| s.input(ctor(i)));
@@ -500,9 +495,8 @@ impl Component for StartupEnvModel {
 
                 #[local_ref]
                 scripts_box -> gtk::Box {
-                    add_css_class: "settings-boxed-list",
+                    add_css_class: "boxed-list",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 6,
                 },
 
                 gtk::Box {
@@ -515,7 +509,7 @@ impl Component for StartupEnvModel {
                         connect_activate[sender] => move |_| sender.input(StartupEnvInput::AddScript),
                     },
                     gtk::Button {
-                        add_css_class: "ok-button-primary",
+                        add_css_class: "ok-button-surface",
                         set_label: "Add",
                         connect_clicked[sender] => move |_| sender.input(StartupEnvInput::AddScript),
                     },
@@ -548,7 +542,7 @@ impl Component for StartupEnvModel {
                 },
                 gtk::Button {
                     set_halign: gtk::Align::Start,
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_label: "Add command",
                     connect_clicked[sender] => move |_| sender.input(StartupEnvInput::AddExec),
                 },
@@ -585,7 +579,7 @@ impl Component for StartupEnvModel {
                 },
                 gtk::Button {
                     set_halign: gtk::Align::Start,
-                    add_css_class: "ok-button-primary",
+                    add_css_class: "ok-button-surface",
                     set_label: "Add variable",
                     connect_clicked[sender] => move |_| sender.input(StartupEnvInput::AddEnv),
                 },

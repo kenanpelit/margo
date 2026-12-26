@@ -14,7 +14,7 @@
   color: var(--on-surface);
 }
 .alarm-clock-bar-widget .ringing image {
-  color: var(--error);
+  color: var(--error-text);
   animation: alarm-ring-pulse 1s var(--ease-standard) infinite;
 }
 
@@ -24,7 +24,7 @@
     opacity: 1;
   }
   50% {
-    opacity: 0.35;
+    opacity: 0.35; // design-lint: allow-opacity ring animation
   }
 }
 
@@ -67,7 +67,10 @@
 
   // Dim a disabled alarm so the enabled ones read first.
   &.alarm-row-off {
-    opacity: 0.55;
+    label,
+    image {
+        color: var(--text-muted);
+    }
   }
 }
 
@@ -82,7 +85,7 @@
   background: transparent;
   color: var(--on-surface-variant);
   &:hover {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -136,7 +139,7 @@
 }
 // A line that doesn't parse, or an unreadable timers.json.
 .alarm-timer-error {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // A thin capsule under each countdown, as the Pomodoro tab's bar.
@@ -227,7 +230,7 @@
 }
 
 .alarm-pomodoro-hint {
-  color: var(--outline);
+  color: var(--text-muted);
 }
 
 // ── Eye Care pill (20-20-20) ──────────────────────────────
@@ -252,6 +255,5 @@
 }
 .eyecare-bar-widget.off image,
 .eyecare-bar-widget.away image {
-  color: var(--on-surface-variant);
-  opacity: 0.6;
+  color: var(--text-muted);
 }

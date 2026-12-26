@@ -1,0 +1,470 @@
+//! Settings -> Guide -> Components: every shared part of the shell in every
+//! state, painted by the live theme.
+//!
+//! A part that only shows its hover, focus or disabled look in passing is a
+//! part nobody checks. Here they stand still, side by side, and each text
+//! role carries its measured contrast, so a palette or a stylesheet change
+//! can be judged in one look (DESIGN.md §16, §18, §21). The samples are
+//! inert: nothing here does anything.
+//!
+//! A new class in `03-primitives` must be added here; a test sees to it.
+
+use mshell_common::css_vars::CssVars;
+use mshell_matugen::contrast::{MIN_TEXT, contrast};
+use relm4::gtk;
+use relm4::gtk::prelude::*;
+
+/// One button kind: its name, its classes and when to reach for it.
+struct Kind {
+    name: &'static str,
+    classes: &'static [&'static str],
+    icon: Option<&'static str>,
+    selected: Selected,
+    usage: &'static str,
+}
+
+/// How a kind shows that it is the chosen one.
+#[derive(Clone, Copy, PartialEq)]
+enum Selected {
+    Never,
+    Class,
+    Checked,
+}
+
+const KINDS: &[Kind] = &[
+    Kind {
+        name: "Primary",
+        classes: &["ok-button-primary"],
+        icon: None,
+        selected: Selected::Never,
+        usage: "The one thing this surface is for. At most one.",
+    },
+    Kind {
+        name: "Secondary",
+        classes: &["ok-button-surface"],
+        icon: None,
+        selected: Selected::Class,
+        usage: "Every other action. Selected: the surface's main choice.",
+    },
+    Kind {
+        name: "Choice",
+        classes: &["ok-button-surface", "ok-choice"],
+        icon: None,
+        selected: Selected::Class,
+        usage: "A range, a preset, a mode beside a main choice.",
+    },
+    Kind {
+        name: "Danger",
+        classes: &["ok-button-error"],
+        icon: None,
+        selected: Selected::Never,
+        usage: "Deletes, forgets or resets.",
+    },
+    Kind {
+        name: "Ghost",
+        classes: &["ok-button-flat"],
+        icon: None,
+        selected: Selected::Checked,
+        usage: "Tools in a header or a row. No fill until hovered.",
+    },
+    Kind {
+        name: "Small",
+        classes: &["ok-button-surface", "ok-button-small"],
+        icon: None,
+        selected: Selected::Never,
+        usage: "An action inside a list row.",
+    },
+    Kind {
+        name: "Icon",
+        classes: &["ok-icon-button"],
+        icon: Some("document-edit-symbolic"),
+        selected: Selected::Never,
+        usage: "A tool with no words. Needs an accessible name.",
+    },
+];
+
+const STATES: &[(&str, gtk::StateFlags)] = &[
+    ("Rest", gtk::StateFlags::NORMAL),
+    ("Hover", gtk::StateFlags::PRELIGHT),
+    (
+        "Pressed",
+        gtk::StateFlags::PRELIGHT.union(gtk::StateFlags::ACTIVE),
+    ),
+    ("Focus", FOCUS),
+];
+
+const FOCUS: gtk::StateFlags = gtk::StateFlags::FOCUSED.union(gtk::StateFlags::FOCUS_VISIBLE);
+
+/// A text role: the class that paints it here, the token it reads, and the
+/// token that takes its place on a raised card (`@include raised`).
+const ROLES: &[(&str, &str, &str, &str)] = &[
+    ("Text", "gallery-on-surface", "--on-surface", "--on-surface"),
+    ("Muted", "dim-label", "--text-muted", "--text-muted-raised"),
+    ("Accent", "gallery-primary", "--primary", "--primary"),
+    (
+        "Error",
+        "gallery-error",
+        "--error-text",
+        "--error-text-raised",
+    ),
+    ("Warning", "gallery-warning", "--warning", "--warning"),
+    ("Success", "gallery-success", "--success", "--success"),
+];
+
+const RAISED: &str = "--surface-container-high";
+
+const TIERS: &[(&str, &str, &str)] = &[
+    ("Page", "gallery-page", "--surface"),
+    ("Card", "gallery-card", "--surface-container"),
+    ("Raised", "gallery-raised", RAISED),
+];
+
+const RADII: &[&str] = &["xs", "sm", "md", "lg", "xl", "pill"];
+
+pub fn build() -> gtk::Widget {
+    let page = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    page.set_margin_top(8);
+    page.set_margin_start(4);
+    page.set_margin_end(4);
+
+    section(&page, "Buttons", &buttons());
+    section(&page, "Fields", &fields());
+    section(&page, "Views", &segmented());
+    section(&page, "Rows", &rows());
+    section(&page, "Text", &text());
+    section(&page, "Corners", &corners());
+
+    // Scrolls sideways too: the state table is wide, and a stack is as wide
+    // as its widest tab, so it would push the other tabs out of the window.
+    gtk::ScrolledWindow::builder()
+        .vexpand(true)
+        .hscrollbar_policy(gtk::PolicyType::Automatic)
+        .child(&page)
+        .build()
+        .upcast()
+}
+
+fn section(page: &gtk::Box, title: &str, body: &impl IsA<gtk::Widget>) {
+    page.append(&label(title, "label-large-bold"));
+    page.append(body);
+}
+
+fn label(text: &str, class: &str) -> gtk::Label {
+    let l = gtk::Label::new(Some(text));
+    l.add_css_class(class);
+    l.set_xalign(0.0);
+    l
+}
+
+fn card_grid() -> gtk::Grid {
+    let grid = gtk::Grid::builder()
+        .column_spacing(12)
+        .row_spacing(10)
+        .build();
+    grid.add_css_class("gallery-card");
+    grid
+}
+
+/// Out of reach of the pointer and of Tab, and held in `state`. GTK clears
+/// hover and press when a widget leaves the screen, hence on every map.
+fn hold(w: &impl IsA<gtk::Widget>, state: gtk::StateFlags) {
+    w.set_can_target(false);
+    w.set_can_focus(false);
+    w.set_halign(gtk::Align::Start);
+    w.set_valign(gtk::Align::Center);
+    w.connect_map(move |w| w.set_state_flags(state, false));
+}
+
+fn sample(kind: &Kind) -> gtk::Button {
+    let b = match kind.icon {
+        Some(icon) => gtk::Button::from_icon_name(icon),
+        None => gtk::Button::with_label(kind.name),
+    };
+    b.set_css_classes(kind.classes);
+    mshell_common::a11y::name(&b, kind.name);
+    b
+}
+
+fn buttons() -> gtk::Grid {
+    let grid = card_grid();
+    let disabled = STATES.len() as i32 + 2;
+    for (col, (state, _)) in STATES.iter().enumerate() {
+        grid.attach(&label(state, "dim-label"), col as i32 + 1, 0, 1, 1);
+    }
+    grid.attach(&label("Selected", "dim-label"), disabled - 1, 0, 1, 1);
+    grid.attach(&label("Disabled", "dim-label"), disabled, 0, 1, 1);
+
+    for (i, kind) in KINDS.iter().enumerate() {
+        let row = i as i32 + 1;
+        let about = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        about.set_hexpand(true);
+        about.append(&label(kind.name, "label-medium-bold"));
+        let usage = label(kind.usage, "label-small");
+        usage.add_css_class("dim-label");
+        usage.set_wrap(true);
+        usage.set_width_chars(24);
+        about.append(&usage);
+        grid.attach(&about, 0, row, 1, 1);
+
+        for (col, (_, state)) in STATES.iter().enumerate() {
+            let b = sample(kind);
+            hold(&b, *state);
+            grid.attach(&b, col as i32 + 1, row, 1, 1);
+        }
+        if kind.selected != Selected::Never {
+            let b = sample(kind);
+            if kind.selected == Selected::Class {
+                b.add_css_class("selected");
+                hold(&b, gtk::StateFlags::NORMAL);
+            } else {
+                hold(&b, gtk::StateFlags::CHECKED);
+            }
+            grid.attach(&b, disabled - 1, row, 1, 1);
+        }
+        let b = sample(kind);
+        hold(&b, gtk::StateFlags::NORMAL);
+        b.set_sensitive(false);
+        grid.attach(&b, disabled, row, 1, 1);
+    }
+    grid
+}
+
+/// The same four fields at rest, focused and disabled.
+fn fields() -> gtk::Grid {
+    let grid = card_grid();
+    for (col, name) in ["Entry", "Number", "List", "Switch", "On"]
+        .iter()
+        .enumerate()
+    {
+        grid.attach(&label(name, "dim-label"), col as i32 + 1, 0, 1, 1);
+    }
+    for (i, state) in ["Rest", "Focus", "Disabled"].iter().enumerate() {
+        let row = i as i32 + 1;
+        let name = label(state, "dim-label");
+        name.set_hexpand(true);
+        grid.attach(&name, 0, row, 1, 1);
+
+        let entry = gtk::Entry::builder().text("Text").width_chars(12).build();
+        entry.add_css_class("ok-entry-with-border");
+        let spin = gtk::SpinButton::with_range(0.0, 100.0, 1.0);
+        spin.set_value(42.0);
+        let list = gtk::DropDown::from_strings(&["One", "Two"]);
+        let off = gtk::Switch::new();
+        let on = gtk::Switch::builder().active(true).build();
+        let fields: [gtk::Widget; 5] = [
+            entry.upcast(),
+            spin.upcast(),
+            list.upcast(),
+            off.upcast(),
+            on.upcast(),
+        ];
+        for (col, w) in fields.iter().enumerate() {
+            hold(w, gtk::StateFlags::NORMAL);
+            match *state {
+                "Focus" => {
+                    // A field's ring follows the node that has the focus: the
+                    // text inside, the button of a list, the switch itself.
+                    let inner = if w.is::<gtk::Switch>() {
+                        w.clone()
+                    } else {
+                        w.first_child().unwrap_or_else(|| w.clone())
+                    };
+                    w.connect_map(|w| w.set_state_flags(gtk::StateFlags::FOCUS_WITHIN, false));
+                    inner.connect_map(|w| w.set_state_flags(FOCUS, false));
+                }
+                "Disabled" => w.set_sensitive(false),
+                _ => {}
+            }
+            grid.attach(w, col as i32 + 1, row, 1, 1);
+        }
+    }
+    grid
+}
+
+fn segmented() -> gtk::Box {
+    let track = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    track.add_css_class("ok-segmented");
+    track.set_halign(gtk::Align::Start);
+    for (name, active, state) in [
+        ("Active", true, gtk::StateFlags::NORMAL),
+        ("Rest", false, gtk::StateFlags::NORMAL),
+        ("Hover", false, gtk::StateFlags::PRELIGHT),
+        ("Focus", false, FOCUS),
+    ] {
+        let b = gtk::Button::with_label(name);
+        b.set_css_classes(if active {
+            &["ok-segment", "active"]
+        } else {
+            &["ok-segment"]
+        });
+        hold(&b, state);
+        track.append(&b);
+    }
+    let card = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    card.add_css_class("gallery-card");
+    card.append(&track);
+    card
+}
+
+fn rows() -> gtk::Box {
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    list.add_css_class("ok-boxed-list");
+    for (title, about) in [
+        ("A title alone", None),
+        (
+            "A title with a line below",
+            Some("What the setting changes."),
+        ),
+    ] {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+        let words = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        words.set_valign(gtk::Align::Center);
+        words.set_hexpand(true);
+        words.append(&label(title, "label-medium-bold"));
+        if let Some(about) = about {
+            words.append(&label(about, "label-small"));
+        }
+        let on = gtk::Switch::builder().active(about.is_some()).build();
+        hold(&on, gtk::StateFlags::NORMAL);
+        row.append(&words);
+        row.append(&on);
+        list.append(&row);
+    }
+    let progress = gtk::ProgressBar::builder().fraction(0.6).build();
+    progress.add_css_class("ok-progress-bar");
+    progress.set_valign(gtk::Align::Center);
+    progress.set_hexpand(true);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    row.append(&label("Progress", "label-medium-bold"));
+    row.append(&progress);
+    list.append(&row);
+    list
+}
+
+/// Every text role on every tier it may sit on, with the contrast it has.
+fn text() -> gtk::Box {
+    let out = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+    out.set_homogeneous(true);
+    let mut values = Vec::new();
+    for (tier, class, under) in TIERS {
+        let card = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        card.add_css_class(class);
+        card.append(&label(tier, "label-medium-bold"));
+        for (role, class, token, raised) in ROLES {
+            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+            let name = label(role, class);
+            name.set_hexpand(true);
+            let value = label("", "gallery-value");
+            row.append(&name);
+            row.append(&value);
+            card.append(&row);
+            let token = if *under == RAISED { raised } else { token };
+            values.push((value, *token, *under));
+        }
+        out.append(&card);
+    }
+    // The theme's variables reach a widget once it is on screen. Read them out
+    // here: inside a raised card GTK lists only the ones the card overrides.
+    out.connect_map(move |out| {
+        let vars = CssVars::of_widget(out);
+        for (value, text, under) in &values {
+            let ratio = measured(&vars, text, under);
+            value.set_label(&ratio.map(verdict).unwrap_or_default());
+        }
+    });
+    out
+}
+
+fn measured(vars: &CssVars, text: &str, under: &str) -> Option<f64> {
+    let colour = |name| vars.raw(name).and_then(|v| vars.resolve(v));
+    Some(contrast(colour(text)?, colour(under)?))
+}
+
+/// "5.2", or "3.1 low" when it is under the limit (a word, not just a colour).
+fn verdict(ratio: f64) -> String {
+    if ratio < MIN_TEXT {
+        format!("{ratio:.1} low")
+    } else {
+        format!("{ratio:.1}")
+    }
+}
+
+fn corners() -> gtk::Box {
+    let card = gtk::Box::new(gtk::Orientation::Horizontal, 16);
+    card.add_css_class("gallery-card");
+    for name in RADII {
+        let cell = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let shape = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        shape.set_css_classes(&["gallery-shape", &format!("gallery-radius-{name}")]);
+        cell.append(&shape);
+        let name = label(name, "dim-label");
+        name.set_halign(gtk::Align::Center);
+        cell.append(&name);
+        card.append(&cell);
+    }
+    card
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    /// Shared classes with nothing of their own to show: a size of a button
+    /// that is here already, or the layout of one menu.
+    const NOT_SHOWN: &[&str] = &[
+        "ok-button-cell",
+        "ok-button-large",
+        "ok-button-medium",
+        "ok-button-medium-thin",
+        "ok-button-no-disabled",
+        "ok-entry",
+    ];
+
+    fn shared_classes() -> BTreeSet<String> {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../mshell-style/scss/03-primitives"
+        );
+        let mut found = BTreeSet::new();
+        for file in std::fs::read_dir(dir).unwrap() {
+            let scss = std::fs::read_to_string(file.unwrap().path()).unwrap();
+            for line in scss.lines().filter(|l| !l.trim_start().starts_with("//")) {
+                for part in line.split(".ok-").skip(1) {
+                    let end = part
+                        .find(|c: char| !c.is_ascii_lowercase() && c != '-')
+                        .unwrap_or(part.len());
+                    found.insert(format!("ok-{}", &part[..end]));
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn every_shared_part_is_in_the_gallery() {
+        let here = include_str!("components_tab.rs");
+        let gallery = here.split("#[cfg(test)]").next().unwrap();
+        let shared = shared_classes();
+        assert!(shared.contains("ok-button-primary"), "{shared:?}");
+        let missing: Vec<_> = shared
+            .iter()
+            .filter(|c| !NOT_SHOWN.contains(&c.as_str()))
+            .filter(|c| !gallery.contains(&format!("\"{c}\"")))
+            .collect();
+        assert!(missing.is_empty(), "not in the gallery: {missing:?}");
+    }
+
+    #[test]
+    fn a_low_contrast_is_said_in_words() {
+        assert_eq!(verdict(5.24), "5.2");
+        assert_eq!(verdict(2.7), "2.7 low");
+    }
+
+    #[test]
+    fn contrast_follows_the_theme_variables() {
+        let vars = CssVars::parse("--a: #000000;\n--b: var(--c);\n--c: #ffffff;");
+        assert_eq!(measured(&vars, "--a", "--b"), Some(21.0));
+        assert_eq!(measured(&vars, "--a", "--missing"), None);
+    }
+}

@@ -1,19 +1,29 @@
+// Off: a quiet field with a knob that can be seen. On: the accent.
 switch {
   all: unset;
   padding: var(--space-1);
-  background-color: var(--surface);
-  border: 1px solid var(--outline);
+  background-color: var(--field-bg);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius-pill);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+
+  &:hover {
+    background-color: var(--field-bg-hover);
+  }
 
   &:checked {
     background-color: var(--primary);
-    border: 1px solid var(--outline);
+    border-color: var(--primary);
+  }
+
+  &:disabled {
+    opacity: 0.5; // design-lint: allow-opacity disabled
   }
 
   slider {
     all: unset;
     border-radius: var(--radius-pill);
-    background-color: var(--outline);
+    background-color: var(--text-muted);
   }
   &:checked {
     slider {

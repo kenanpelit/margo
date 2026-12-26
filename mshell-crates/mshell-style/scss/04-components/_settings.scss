@@ -1,17 +1,18 @@
+@use "../02-functions/index" as *;
 @use "../03-primitives/buttons";
 
 .monitor-chip {
     padding-left: var(--space-3);
     border-radius: var(--radius-sm);
-    background-color: var(--primary);
+    background-color: var(--secondary-container);
 }
 
 .monitor-chip-empty {
     margin-top: var(--space-1);
     margin-left: var(--space-1);
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-sm);
-    background-color: var(--primary);
+    background-color: var(--secondary-container);
 }
 
 // Surfaces over borders (DESIGN.md §0.1): the section reads as a
@@ -28,8 +29,7 @@
 // out so it reads (and behaves) as a handle. The grab cursor is set in
 // code (`set_cursor_from_name`) — GTK4 CSS has no `cursor` property.
 .reorder-grip {
-    color: var(--on-surface-variant);
-    opacity: 0.7;
+    color: var(--text-muted);
     min-width: 28px;
     min-height: 28px;
 
@@ -43,7 +43,7 @@
 //   .dragging    — the row being held, dimmed so its origin gap is clear.
 //   .drop-target — the row it will land on, highlighted live as you drag.
 .dragging {
-    opacity: 0.4;
+    opacity: 0.4; // design-lint: allow-opacity being dragged
 }
 
 .drop-target {
@@ -278,7 +278,7 @@
 .settings-sidebar-chevron {
     -gtk-icon-size: 14px;
     color: var(--primary);
-    opacity: 0.7;
+    opacity: 0.7; // design-lint: allow-opacity icon
 }
 
 .settings-sidebar-title {
@@ -316,36 +316,24 @@
     // dark, while still tracking the theme. Scoped to settings pages;
     // -bold/-primary/-error label-small variants keep their own colours.
     label.label-small {
-        color: unquote(
-            "color-mix(in srgb, var(--on-surface-variant) 62%, var(--surface))"
-        );
+        color: var(--text-muted);
     }
 }
 
-// Secondary action buttons (.ok-button-surface) share the page's
-// --surface fill, so at rest they vanish into the background and read
-// as flat text — "Open log folder", "Add … binding", "Refresh",
-// "Browse", "Connect home network now", the twilight/layout Preview
-// buttons, etc. Give every surface button on a settings page a clear
-// affordance: a one-step elevated fill + a hairline outline so it
-// obviously looks clickable. Primary-action buttons (.ok-button-primary,
-// e.g. "Open Lock settings") stay filled and are untouched. Scoped to
-// .settings-page so menus / dashboards / bar widgets keep their own look.
-.settings-page button.ok-button-surface {
-    background-color: var(--surface-container-high);
-    border: 1px solid var(--outline-variant);
+// Secondary buttons on a page sit on three different tiers (the page, a card,
+// a raised device row), so their fill is a tint of the text colour over
+// whatever is below: a fixed tier vanishes on the row that has the same one.
+.settings-page button.ok-button-surface:not(.selected) {
+    background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
+    box-shadow: inset 0 0 0 1px var(--field-border);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 14%, var(--surface-container-high))");
+        background-color: unquote("color-mix(in srgb, var(--primary) 24%, transparent)");
     }
     &:active {
-        background-color: unquote("color-mix(in srgb, var(--primary) 22%, var(--surface-container-high))");
+        background-color: unquote("color-mix(in srgb, var(--primary) 34%, transparent)");
     }
-    // Toggle-style surface buttons flip to a filled --primary when
-    // selected; drop the outline there so the filled state stays clean.
-    &.selected {
-        border-color: transparent;
-    }
+    // (A selected one keeps the shared --primary fill.)
 }
 
 // ── Apple-style hero header ────────────────────────────────────
@@ -368,7 +356,6 @@
         -gtk-icon-size: 40px;
         color: var(--primary);
         margin-right: var(--space-4);
-        opacity: 0.95;
     }
 
     .settings-hero-title {
@@ -385,9 +372,7 @@
         // equals --on-surface on some schemes, so opacity alone barely
         // registered. 70% keeps the hero line a notch stronger than the
         // 62% body descriptions.
-        color: unquote(
-            "color-mix(in srgb, var(--on-surface-variant) 70%, var(--surface))"
-        );
+        color: var(--text-muted);
     }
 }
 
@@ -422,11 +407,8 @@
 .settings-search {
     background-color: var(--surface-container);
     border-radius: var(--entry-radius);
-    transition: box-shadow var(--motion-medium) var(--ease-standard);
-
-    &:focus-within {
-        box-shadow: inset 0 0 0 2px var(--primary);
-    }
+    // The sidebar is as wide as this field asks to be: room for its labels.
+    padding: var(--space-1) var(--space-3);
 }
 
 // ── Section caption (small uppercase header above a card) ──────
@@ -441,8 +423,7 @@
     font-weight: 600;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--on-surface-variant);
-    opacity: 0.7;
+    color: var(--text-muted);
     // Without an explicit line box GTK sizes the label to Pango's logical
     // height, and some fonts' uppercase cap-ink sits a hair above that top
     // edge — GTK clips the label draw to its content box and the tops of
@@ -526,9 +507,7 @@
         // Same surface-blend tier as the page descriptions (see
         // .settings-page label.label-small) — variant+opacity was
         // invisible on schemes where variant == on-surface.
-        color: unquote(
-            "color-mix(in srgb, var(--on-surface-variant) 62%, var(--surface-container))"
-        );
+        color: var(--text-muted);
         margin-top: 2px;
     }
 
@@ -561,8 +540,7 @@
         font-weight: 600;
         letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: var(--on-surface-variant);
-        opacity: 0.7;
+        color: var(--text-muted);
         margin: var(--space-5) 0 var(--space-2) 0;
 
         // First header on the page doesn't need the big top margin
@@ -592,8 +570,7 @@
     .label-small {
         font-size: calc(15.5px * var(--font-scale-settings, 1.0));
         font-weight: 400;
-        color: var(--on-surface-variant);
-        opacity: 0.78;
+        color: var(--text-muted);
     }
 
     // The separators between sections were the only thing visually
@@ -618,7 +595,7 @@
 .layout-row {
     padding: var(--space-3);
     border-radius: var(--radius-sm);
-    background-color: var(--surface-container-high);
+    @include raised;
     color: var(--on-surface-variant);
     transition: background-color var(--motion-fast) var(--ease-standard);
 
@@ -649,27 +626,21 @@
 
 .layout-tile {
     border-radius: var(--radius-sm);
-    background-color: var(--surface-container-highest);
+    background-color: var(--surface-container-high);
     border: var(--border-width) solid var(--outline);
     color: var(--on-surface);
     padding: 2px;
     transition: background-color var(--motion-fast) var(--ease-standard);
 
     &:hover {
-        background-color: unquote("color-mix(in srgb, var(--primary) 18%, var(--surface-container-highest))");
+        background-color: unquote("color-mix(in srgb, var(--primary) 18%, var(--surface-container-high))");
     }
 
     // Settings → Monitors: the display whose controls are shown below.
     &.selected {
         border-color: var(--primary);
-        background-color: unquote("color-mix(in srgb, var(--primary) 12%, var(--surface-container-highest))");
+        background-color: unquote("color-mix(in srgb, var(--primary) 12%, var(--surface-container-high))");
     }
-}
-
-// Settings → Launcher: one editable script row (name + edit + trash).
-.launcher-script-row {
-    padding: 2px var(--space-2);
-    border-radius: var(--radius-sm);
 }
 
 // Settings → Startup: a read-only badge flagging an autostart-script name that
@@ -721,7 +692,7 @@
 // Settings → Users: the inline status line turns error-coloured on a
 // failed / dismissed privileged action (matugen error role).
 .status-error {
-    color: var(--error);
+    color: var(--error-text);
 }
 
 // Settings → About: the project ethos blockquote under the hero —
@@ -754,7 +725,7 @@
     font-variant-numeric: tabular-nums;
 
     &.error {
-        color: var(--error);
+        color: var(--error-text);
         box-shadow: inset 0 0 0 var(--border-width) var(--error);
     }
 }
@@ -825,7 +796,7 @@
 // Multi-line list editors (one item per line), e.g. GitHub PR rules.
 .settings-textview {
     border-radius: var(--entry-radius);
-    background-color: var(--surface-container-high);
+    @include raised;
 }
 .settings-textview text {
     background-color: transparent;

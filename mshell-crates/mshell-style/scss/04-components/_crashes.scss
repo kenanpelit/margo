@@ -33,7 +33,7 @@
   padding: var(--space-2);
 
   &.danger {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -50,7 +50,7 @@
     color: var(--warning);
   }
   &.danger {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 

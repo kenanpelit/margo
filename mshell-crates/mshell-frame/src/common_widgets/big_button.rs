@@ -5,7 +5,10 @@ use relm4::prelude::*;
 impl WidgetTemplate for BigButton {
     view! {
         gtk::Button {
-            set_css_classes: &["ok-button-primary", "ok-button-large"],
+            // Several of these stand side by side and none outranks the others:
+            // surface tiles, not a wall of accent (§13.2).
+            set_css_classes: &["ok-button-surface", "ok-button-large"],
+            set_hexpand: true,
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
@@ -19,7 +22,7 @@ impl WidgetTemplate for BigButton {
 
                 #[name = "label"]
                 gtk::Label {
-                    add_css_class: "label-small-primary",
+                    add_css_class: "label-small",
                 },
             }
         }

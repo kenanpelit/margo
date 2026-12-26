@@ -80,7 +80,7 @@ impl FactoryComponent for ActiveWidgetModel {
 
             gtk::Button {
                 add_css_class: "ok-button-surface",
-                set_icon_name: "menu-up-symbolic",
+                set_icon_name: "go-up-symbolic",
                 connect_clicked[index, location = self.location] => move |_| {
                     let idx = index.current_index();
                     tracing::debug!(idx, ?location, "bar_widget_factory: MoveUp");
@@ -90,7 +90,7 @@ impl FactoryComponent for ActiveWidgetModel {
 
             gtk::Button {
                 add_css_class: "ok-button-surface",
-                set_icon_name: "menu-down-symbolic",
+                set_icon_name: "go-down-symbolic",
                 connect_clicked[index, location = self.location] => move |_| {
                     let idx = index.current_index();
                     tracing::debug!(idx, ?location, "bar_widget_factory: MoveDown");

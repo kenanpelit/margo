@@ -23,7 +23,7 @@
 // the pill / xl idiom is panel-scoped only).
 .keybinds-search {
   border-radius: var(--entry-radius);
-  background-color: var(--surface-container-highest);
+  background-color: var(--surface-container);
   padding: var(--space-1) var(--space-3);
 }
 
@@ -89,7 +89,7 @@
 
 // Trigger key — neutral raised cap, distinct from the tinted mods.
 .keybind-key {
-  background-color: var(--surface-container-highest);
+  background-color: var(--surface-container-high);
   color: var(--on-surface);
 }
 

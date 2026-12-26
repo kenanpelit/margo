@@ -18,8 +18,7 @@
   font-size: var(--font-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
-  color: var(--on-surface-variant);
-  opacity: 0.9;
+  color: var(--text-muted);
   margin-bottom: var(--space-1);
 }
 
@@ -34,7 +33,7 @@
   }
   &.danger .system-status-value,
   &.danger .system-status-icon {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -42,12 +41,11 @@
 // temperature value label so the accent colour is never borrowed
 // for thermal state (DESIGN.md §Severity ladder).
 .metric-warning { color: var(--warning); }
-.metric-critical { color: var(--error); }
+.metric-critical { color: var(--error-text); }
 
 .system-status-icon {
   -gtk-icon-size: 16px;
-  color: var(--on-surface-variant);
-  opacity: 0.85;
+  color: var(--text-muted);
   // Severity tint fades in, never hard-swaps (DESIGN.md §Motion).
   transition: color var(--motion-fast) var(--ease-standard);
 }

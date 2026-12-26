@@ -523,11 +523,11 @@ fn build_context_menu(pinned: bool, hidden: bool) -> (gtk::Popover, gtk::Button,
     container.set_margin_all(4);
 
     let pin_button = gtk::Button::with_label(if pinned { "Unpin" } else { "Pin" });
-    pin_button.add_css_class("flat");
+    pin_button.add_css_class("ok-button-flat");
     pin_button.set_halign(gtk::Align::Fill);
 
     let hide_button = gtk::Button::with_label(if hidden { "Unhide" } else { "Hide" });
-    hide_button.add_css_class("flat");
+    hide_button.add_css_class("ok-button-flat");
     hide_button.set_halign(gtk::Align::Fill);
 
     container.append(&pin_button);

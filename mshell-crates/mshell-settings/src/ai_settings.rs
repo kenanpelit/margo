@@ -136,6 +136,7 @@ impl Component for AiSettingsModel {
                                 },
                             },
                             gtk::Button {
+                                add_css_class: "ok-button-surface",
                                 set_icon_name: "view-refresh-symbolic",
                                 set_tooltip_text: Some("Fetch the live model list from the provider"),
                                 connect_clicked => AiSettingsInput::RefreshModels,

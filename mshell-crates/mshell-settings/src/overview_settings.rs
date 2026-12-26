@@ -354,11 +354,12 @@ impl Component for OverviewSettingsModel {
                             set_valign: gtk::Align::Center,
                             set_spacing: 6,
                             gtk::Button {
+                                add_css_class: "ok-button-surface",
                                 set_label: "Choose…",
                                 connect_clicked => OverviewSettingsInput::OpenBackdropImage,
                             },
                             gtk::Button {
-                                add_css_class: "destructive-action",
+                                add_css_class: "ok-button-error",
                                 set_label: "Clear",
                                 #[watch]
                                 set_sensitive: !model.backdrop_image.is_empty(),

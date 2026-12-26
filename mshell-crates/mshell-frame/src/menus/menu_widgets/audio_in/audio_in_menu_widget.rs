@@ -1,16 +1,16 @@
-//! Microphone section of the audio menus: the input revealer row (mute,
-//! volume, device list) plus the **Noise suppression** switch row — an
+//! Microphone section of the audio menus: the same list card as the speaker
+//! section (volume, ports, devices) plus the **Noise suppression** row — an
 //! RNNoise virtual source (`mshell_utils::denoise`). The switch state is
 //! probed on reveal and whenever the default input changes (turning it on
 //! makes the virtual source the default, so the watcher picks that up).
 //! Without the LADSPA plugin the row stays visible but insensitive with an
 //! install hint.
 
-use crate::common_widgets::revealer_row::revealer_row::{
-    RevealerRowInit, RevealerRowInput, RevealerRowModel, RevealerRowOutput,
-};
 use crate::common_widgets::revealer_row::revealer_row_slider::{
     RevealerRowSliderInit, RevealerRowSliderInput, RevealerRowSliderModel, RevealerRowSliderOutput,
+};
+use crate::menus::menu_widgets::audio_dashboard::port_switcher::{
+    PortSwitcherInit, PortSwitcherModel,
 };
 use crate::menus::menu_widgets::audio_in::audio_in_revealed_content::{
     AudioInRevealedContentInit, AudioInRevealedContentInput, AudioInRevealedContentModel,
@@ -28,11 +28,12 @@ use wayle_audio::core::device::input::InputDevice;
 use wayle_audio::volume::types::Volume;
 
 pub(crate) struct AudioInMenuWidgetModel {
-    revealer_row: Controller<RevealerRowModel<RevealerRowSliderModel, AudioInRevealedContentModel>>,
+    slider: Controller<RevealerRowSliderModel>,
+    ports: Controller<PortSwitcherModel>,
+    devices: Controller<AudioInRevealedContentModel>,
     active_device_watcher_token: WatcherToken,
-    /// Human-readable name of the active input device, shown above the
-    /// row so it's visible without expanding the picker.
-    device_name: String,
+    icon: &'static str,
+    muted: bool,
     denoise: DenoiseStatus,
     denoise_busy: bool,
     denoise_switch: gtk::Switch,
@@ -42,9 +43,7 @@ pub(crate) struct AudioInMenuWidgetModel {
 
 #[derive(Debug)]
 pub(crate) enum AudioInMenuWidgetInput {
-    ActionButtonClicked,
-    RevealerRowRevealed,
-    RevealerRowHidden,
+    MuteClicked,
     ParentRevealChanged(bool),
     UpdateDevice(Arc<InputDevice>),
     SetVolume(f64),
@@ -75,40 +74,49 @@ impl Component for AudioInMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "audio-in-menu-widget",
+            set_css_classes: &["audio-in-menu-widget", "audio-list"],
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 2,
 
-            gtk::Label {
-                add_css_class: "audio-device-active-label",
-                #[watch]
-                set_label: &model.device_name,
-                #[watch]
-                set_visible: !model.device_name.is_empty(),
-                set_halign: gtk::Align::Start,
-                set_ellipsize: gtk::pango::EllipsizeMode::End,
+            gtk::Box {
+                add_css_class: "audio-volume-row",
+                set_spacing: 4,
+
+                gtk::Button {
+                    add_css_class: "ok-icon-button",
+                    set_valign: gtk::Align::Center,
+                    #[watch]
+                    set_icon_name: model.icon,
+                    #[watch]
+                    set_tooltip_text: Some(if model.muted { "Unmute" } else { "Mute" }),
+                    connect_clicked => AudioInMenuWidgetInput::MuteClicked,
+                },
+
+                model.slider.widget().clone() {},
             },
 
-            model.revealer_row.widget().clone() {},
+            // Route chips (Speakers ↔ Headphones …), only when the device in
+            // use has at least two ports.
+            model.ports.widget().clone() {},
 
-            // Noise suppression — the VPN-menu toggle-row shape.
+            model.devices.widget().clone() {},
+
             gtk::Box {
-                set_css_classes: &["ok-button-surface", "audio-denoise-row"],
+                add_css_class: "audio-denoise-row",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 10,
-                set_margin_top: 6,
+                set_spacing: 12,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 1,
+                    set_valign: gtk::Align::Center,
                     set_hexpand: true,
                     gtk::Label {
+                        add_css_class: "label-small",
                         set_label: "Noise suppression",
                         set_xalign: 0.0,
                     },
                     #[local_ref]
                     denoise_desc_widget -> gtk::Label {
-                        set_css_classes: &["label-small", "dim-label"],
+                        set_css_classes: &["revealer-button-subtitle"],
                         set_xalign: 0.0,
                         set_wrap: true,
                         set_wrap_mode: gtk::pango::WrapMode::WordChar,
@@ -132,7 +140,7 @@ impl Component for AudioInMenuWidgetModel {
             AudioInMenuWidgetCommandOutput::DeviceChanged
         });
 
-        let row_content = RevealerRowSliderModel::builder()
+        let slider = RevealerRowSliderModel::builder()
             .launch(RevealerRowSliderInit {})
             .forward(sender.input_sender(), |msg| match msg {
                 RevealerRowSliderOutput::ValueChanged(value) => {
@@ -140,25 +148,13 @@ impl Component for AudioInMenuWidgetModel {
                 }
             });
 
-        let revealed_content = AudioInRevealedContentModel::builder()
+        let devices = AudioInRevealedContentModel::builder()
             .launch(AudioInRevealedContentInit {})
             .detach();
 
-        let revealer_row =
-            RevealerRowModel::<RevealerRowSliderModel, AudioInRevealedContentModel>::builder()
-                .launch(RevealerRowInit {
-                    icon_name: "microphone-sensitivity-medium-symbolic".into(),
-                    action_button_sensitive: true,
-                    content: row_content,
-                    revealed_content,
-                })
-                .forward(sender.input_sender(), |msg| match msg {
-                    RevealerRowOutput::ActionButtonClicked => {
-                        AudioInMenuWidgetInput::ActionButtonClicked
-                    }
-                    RevealerRowOutput::Revealed => AudioInMenuWidgetInput::RevealerRowRevealed,
-                    RevealerRowOutput::Hidden => AudioInMenuWidgetInput::RevealerRowHidden,
-                });
+        let ports = PortSwitcherModel::builder()
+            .launch(PortSwitcherInit { recording: true })
+            .detach();
 
         let denoise_switch_widget = gtk::Switch::new();
         let denoise_desc_widget = gtk::Label::new(Some("…"));
@@ -169,9 +165,12 @@ impl Component for AudioInMenuWidgetModel {
         });
 
         let model = AudioInMenuWidgetModel {
-            revealer_row,
+            slider,
+            ports,
+            devices,
             active_device_watcher_token: WatcherToken::new(),
-            device_name: String::new(),
+            icon: "microphone-sensitivity-medium-symbolic",
+            muted: false,
             denoise: DenoiseStatus::default(),
             denoise_busy: false,
             denoise_switch: denoise_switch_widget.clone(),
@@ -179,10 +178,7 @@ impl Component for AudioInMenuWidgetModel {
             denoise_desc: denoise_desc_widget.clone(),
         };
 
-        // The Audio Dashboard wants the device list visible on open, not
-        // behind an extra click — start expanded. The chevron still works
-        // to collapse it back for anyone who wants the compact view.
-        model.revealer_row.emit(RevealerRowInput::SetRevealed(true));
+        model.devices.emit(AudioInRevealedContentInput::Revealed);
 
         let widgets = view_output!();
         sync_denoise(&model);
@@ -198,7 +194,7 @@ impl Component for AudioInMenuWidgetModel {
         _root: &Self::Root,
     ) {
         match message {
-            AudioInMenuWidgetInput::ActionButtonClicked => {
+            AudioInMenuWidgetInput::MuteClicked => {
                 if let Some(default) = audio_service().and_then(|a| a.default_input.get()) {
                     tokio::spawn(async move {
                         let mute = !default.muted.get();
@@ -206,24 +202,13 @@ impl Component for AudioInMenuWidgetModel {
                     });
                 }
             }
-            AudioInMenuWidgetInput::RevealerRowRevealed => {
-                self.revealer_row
-                    .model()
-                    .revealed_content
-                    .emit(AudioInRevealedContentInput::Revealed);
-            }
-            AudioInMenuWidgetInput::RevealerRowHidden => {
-                self.revealer_row
-                    .model()
-                    .revealed_content
-                    .emit(AudioInRevealedContentInput::Hidden);
-            }
             AudioInMenuWidgetInput::ParentRevealChanged(revealed) => {
-                // Re-expand every time the dashboard opens, not just once at
-                // component creation — the device list should always start
-                // visible, not remember a collapsed state from last time.
-                self.revealer_row
-                    .emit(RevealerRowInput::SetRevealed(revealed));
+                // The rows watch the default device only while on screen.
+                self.devices.emit(if revealed {
+                    AudioInRevealedContentInput::Revealed
+                } else {
+                    AudioInRevealedContentInput::Hidden
+                });
                 if revealed {
                     probe_denoise(&sender);
                 }
@@ -244,22 +229,11 @@ impl Component for AudioInMenuWidgetModel {
                 });
             }
             AudioInMenuWidgetInput::UpdateDevice(device) => {
-                let desc = device.description.get();
-                self.device_name = if desc.is_empty() {
-                    device.name.get()
-                } else {
-                    desc
-                };
-                self.revealer_row
-                    .emit(RevealerRowInput::UpdateActionIconName(
-                        get_audio_in_icon(&device).to_string(),
-                    ));
-                self.revealer_row
-                    .model()
-                    .content
-                    .emit(RevealerRowSliderInput::SetValue(
-                        device.volume.get().average(),
-                    ))
+                self.icon = get_audio_in_icon(&device);
+                self.muted = device.muted.get();
+                self.slider.emit(RevealerRowSliderInput::SetValue(
+                    device.volume.get().average(),
+                ));
             }
             AudioInMenuWidgetInput::SetVolume(volume) => {
                 if let Some(default) = audio_service().and_then(|a| a.default_input.get()) {
@@ -327,7 +301,7 @@ fn sync_denoise(model: &AudioInMenuWidgetModel) {
             None => "RNNoise on".to_string(),
         }
     } else {
-        "Filters background noise for calls (RNNoise)".to_string()
+        "Removes background noise in calls".to_string()
     };
     model.denoise_desc.set_label(&desc);
     let sw = &model.denoise_switch;

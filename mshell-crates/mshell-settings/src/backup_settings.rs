@@ -242,7 +242,7 @@ impl Component for BackupSettingsModel {
                         connect_selected_notify[sender] => move |d| sender.input(BackupSettingsInput::SelectProfile(d.selected())),
                     },
                     gtk::Button {
-                        add_css_class: "ok-button-surface",
+                        add_css_class: "ok-button-error",
                         set_label: "Delete",
                         connect_clicked[sender] => move |_| sender.input(BackupSettingsInput::DeleteProfile),
                     },
@@ -278,7 +278,7 @@ impl Component for BackupSettingsModel {
                     set_orientation: gtk::Orientation::Horizontal,
                     set_spacing: 8,
                     gtk::Button {
-                        add_css_class: "ok-button-primary",
+                        add_css_class: "ok-button-surface",
                         set_label: "Export…",
                         connect_clicked[sender] => move |_| sender.input(BackupSettingsInput::ExportClicked),
                     },
@@ -300,7 +300,7 @@ impl Component for BackupSettingsModel {
                     set_label: "Return the shell config to factory defaults. The compositor config.conf is left untouched.",
                 },
                 gtk::Button {
-                    add_css_class: "destructive-action",
+                    add_css_class: "ok-button-error",
                     set_halign: gtk::Align::Start,
                     set_label: "Reset shell to defaults…",
                     connect_clicked[sender] => move |_| sender.input(BackupSettingsInput::ResetClicked),

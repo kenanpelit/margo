@@ -46,11 +46,13 @@ fn toggle(
     initial: bool,
     set: fn(&mut LogoLedAutomation, bool),
 ) -> (gtk::Box, gtk::Switch) {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    row.add_css_class("action-row");
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    col.set_valign(gtk::Align::Center);
     col.set_hexpand(true);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium");
+    t.add_css_class("label-medium-bold");
     t.set_halign(gtk::Align::Start);
     let s = gtk::Label::new(Some(subtitle));
     s.add_css_class("label-small");
@@ -117,9 +119,11 @@ pub(crate) fn build_logo_led_section() -> gtk::Box {
             |c, v| c.blink_on_notification = v,
         ),
     ];
+    let card = crate::row::card();
+    section.append(&card);
     for (row, sw) in rows {
         sw.set_sensitive(a != Access::NoLed);
-        section.append(&row);
+        card.append(&row);
     }
 
     let status = gtk::Label::new(Some(status_text(a)));

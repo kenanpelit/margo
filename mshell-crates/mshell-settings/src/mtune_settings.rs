@@ -232,6 +232,7 @@ impl Component for MtuneSettingsModel {
                         add_css_class: "action-row",
                         set_spacing: 20,
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_hexpand: true,
                             set_halign: gtk::Align::Start,
@@ -267,7 +268,7 @@ impl Component for MtuneSettingsModel {
                                 set_label: "Keep playing when the window is closed",
                             },
                             gtk::Label {
-                                add_css_class: "label-small-dim",
+                                add_css_class: "label-small",
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -293,7 +294,7 @@ impl Component for MtuneSettingsModel {
                                 set_label: "Start hidden in the system tray",
                             },
                             gtk::Label {
-                                add_css_class: "label-small-dim",
+                                add_css_class: "label-small",
                                 set_halign: gtk::Align::Start,
                                 set_xalign: 0.0,
                                 set_wrap: true,
@@ -435,7 +436,7 @@ fn rebuild_roots(list: &gtk::Box, roots: &[String], sender: &ComponentSender<Mtu
     if roots.is_empty() {
         let row = gtk::Label::builder()
             .label("No folders yet — add one below.")
-            .css_classes(["label-small-dim"])
+            .css_classes(["label-small"])
             .halign(gtk::Align::Start)
             .build();
         row.set_margin_top(8);

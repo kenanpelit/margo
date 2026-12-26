@@ -377,6 +377,8 @@ impl Component for PowerSettingsModel {
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 16,
+                    // Its caption is a first child, which drops the section gap.
+                    set_margin_top: 24,
                     #[watch]
                     set_visible: model.profile.is_some(),
 

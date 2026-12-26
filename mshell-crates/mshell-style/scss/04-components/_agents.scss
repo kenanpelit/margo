@@ -24,11 +24,11 @@
   }
   &.danger label,
   &.danger image {
-    color: var(--error);
+    color: var(--error-text);
   }
   // Numbers kept from before a failed refresh read dimmed.
   &.stale label {
-    opacity: 0.6;
+    color: var(--text-muted);
   }
 }
 
@@ -39,19 +39,22 @@
 
 .agents-bar-icon {
   -gtk-icon-size: 14px;
-  opacity: 0.85;
+  opacity: 0.85; // design-lint: allow-opacity icon
 }
 
 // A session needs you: the icon is a bell in the error tint, whatever
 // the limit severity says.
 .agents-bar-cluster image.agents-bar-icon.waiting {
-  color: var(--error);
+  color: var(--error-text);
   opacity: 1;
 }
 
 // ── Limit window rows ─────────────────────────────────────────
 .agents-window-row.stale {
-  opacity: 0.6;
+  label,
+  image {
+    color: var(--text-muted);
+  }
 }
 
 .agents-window-pct {
@@ -60,7 +63,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--on-surface);
   &.warn { color: var(--warning); }
-  &.danger { color: var(--error); }
+  &.danger { color: var(--error-text); }
 }
 
 // Inset capsule, as the CPU dashboard bars.
@@ -96,7 +99,7 @@
   min-height: 7px;
   border-radius: var(--radius-pill);
   background-color: var(--on-surface-variant);
-  opacity: 0.45;
+  opacity: 0.45; // design-lint: allow-opacity status dot
   transition: background-color var(--motion-fast) var(--ease-standard);
 
   &.busy {
@@ -179,7 +182,10 @@
 }
 
 .agents-card.stale {
-  opacity: 0.7;
+  label,
+  image {
+    color: var(--text-muted);
+  }
 }
 
 // The card's edge carries the severity, as AiOverviewControl's accent rail.
@@ -190,14 +196,17 @@
 }
 
 .agents-hero {
-  background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--primary) 16%, transparent), color-mix(in srgb, var(--primary) 3%, transparent))");
+  // The wash lifts the card about one tier: take the text measured for it.
+  --text-muted: var(--text-muted-raised);
+  --error-text: var(--error-text-raised);
+  background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, transparent), color-mix(in srgb, var(--primary) 3%, transparent))");
   border-color: unquote("color-mix(in srgb, var(--primary) 35%, transparent)");
   &.warn {
-    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--warning) 18%, transparent), color-mix(in srgb, var(--warning) 3%, transparent))");
+    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--warning) 8%, transparent), color-mix(in srgb, var(--warning) 3%, transparent))");
     border-color: unquote("color-mix(in srgb, var(--warning) 40%, transparent)");
   }
   &.danger {
-    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--error) 18%, transparent), color-mix(in srgb, var(--error) 3%, transparent))");
+    background-image: unquote("linear-gradient(135deg, color-mix(in srgb, var(--error) 8%, transparent), color-mix(in srgb, var(--error) 3%, transparent))");
     border-color: unquote("color-mix(in srgb, var(--error) 40%, transparent)");
   }
 }
@@ -220,7 +229,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--primary);
   &.warn { color: var(--warning); }
-  &.danger { color: var(--error); }
+  &.danger { color: var(--error-text); }
 }
 
 .agents-hero-pct { font-size: var(--font-xxl); }
@@ -234,7 +243,7 @@
 .agents-pace-bar {
   color: var(--primary);
   &.warn { color: var(--warning); }
-  &.danger { color: var(--error); }
+  &.danger { color: var(--error-text); }
 }
 
 .agents-tiles {
@@ -244,7 +253,8 @@
 .agents-tile {
   padding: var(--space-2);
   border-radius: var(--radius-md);
-  background-color: unquote("color-mix(in srgb, var(--surface-container-highest) 55%, transparent)");
+  // A well, darker than the card: a brighter tile left its captions at 2.6:1.
+  background-color: unquote("color-mix(in srgb, var(--surface) 55%, transparent)");
 }
 
 .agents-tile-icon {
@@ -260,7 +270,7 @@
   }
   &.danger {
     background-color: unquote("color-mix(in srgb, var(--error) 18%, transparent)");
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -268,7 +278,7 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   &.warn { color: var(--warning); }
-  &.danger { color: var(--error); }
+  &.danger { color: var(--error-text); }
 }
 
 .agents-token-tile {

@@ -7,6 +7,7 @@
 //! out of the list. While recording is off the panel says how to turn it
 //! on instead.
 
+use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use crate::screen_time::engine::format_duration;
@@ -16,14 +17,13 @@ use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, ScreenTimeConfigStoreFields};
 use mshell_config::schema::menu_widgets::MenuWidget;
 use reactive_graph::prelude::GetUntracked;
-use relm4::gtk::prelude::{
-    AppInfoExt, BoxExt, ButtonExt, OrientableExt, ToggleButtonExt, WidgetExt,
-};
+use relm4::gtk::prelude::{AppInfoExt, BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 pub(crate) struct ScreenTimeMenuWidgetModel {
     state: ScreenTimeState,
     week: bool,
+    range: Segmented,
     list: gtk::Box,
     days: gtk::Box,
     subtitle: gtk::Label,
@@ -87,28 +87,9 @@ impl Component for ScreenTimeMenuWidgetModel {
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 10,
 
-                gtk::Box {
-                    add_css_class: "linked",
+                #[local_ref]
+                range_row -> gtk::Box {
                     set_halign: gtk::Align::Start,
-                    #[name = "today_btn"]
-                    gtk::ToggleButton {
-                        set_label: "Today",
-                        set_active: true,
-                        connect_toggled[sender] => move |b| {
-                            if b.is_active() {
-                                sender.input(ScreenTimeMenuWidgetInput::Range(false));
-                            }
-                        },
-                    },
-                    gtk::ToggleButton {
-                        set_label: "7 days",
-                        set_group: Some(&today_btn),
-                        connect_toggled[sender] => move |b| {
-                            if b.is_active() {
-                                sender.input(ScreenTimeMenuWidgetInput::Range(true));
-                            }
-                        },
-                    },
                 },
 
                 #[local_ref]
@@ -158,6 +139,12 @@ impl Component for ScreenTimeMenuWidgetModel {
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let days = gtk::Box::new(gtk::Orientation::Horizontal, 6);
 
+        let s = sender.clone();
+        let range = Segmented::new(&["Today", "7 days"], 0, SegmentedStyle::Capsule, move |i| {
+            s.input(ScreenTimeMenuWidgetInput::Range(i == 1))
+        });
+        let range_row = range.root().clone();
+
         let open = RevealGate::follow_mapped(&root);
         sender.command(|out, shutdown| async move {
             let watch = open.stream_while_revealed(
@@ -175,6 +162,7 @@ impl Component for ScreenTimeMenuWidgetModel {
         let model = ScreenTimeMenuWidgetModel {
             state: ScreenTimeState::default(),
             week: false,
+            range,
             list: list.clone(),
             days: days.clone(),
             subtitle,
@@ -193,7 +181,10 @@ impl Component for ScreenTimeMenuWidgetModel {
         _root: &Self::Root,
     ) {
         match msg {
-            ScreenTimeMenuWidgetInput::Range(week) => self.week = week,
+            ScreenTimeMenuWidgetInput::Range(week) => {
+                self.week = week;
+                self.range.set_active(usize::from(week));
+            }
             ScreenTimeMenuWidgetInput::Enable => {
                 config_manager().update_config(|c| c.screen_time.enabled = true);
             }

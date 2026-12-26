@@ -1,14 +1,15 @@
 //! Settings → Guide.
 //!
 //! A browsable, searchable reference for what margo can do — dispatch
-//! actions, config keys, a feature tour, and companion-tool `--help`
-//! output. Every tab derives from an existing single-source-of-truth
+//! actions, config keys, a feature tour, companion-tool `--help` output and
+//! the shell's shared components. Every text tab derives from an existing single-source-of-truth
 //! (`mctl::actions::ACTIONS`, `margo/src/config.example.conf`,
 //! `docs/features.md`) rather than hand-copied text, so it can't drift
 //! the way prose docs elsewhere in this project have drifted before.
 //! See `docs/superpowers/specs/2026-09-07-settings-guide-page-design.md`.
 
 use crate::guide::actions_tab;
+use crate::guide::components_tab;
 use crate::guide::config_tab;
 use crate::guide::features_tab;
 use crate::guide::tools_tab::{ToolsTabInit, ToolsTabModel};
@@ -111,6 +112,9 @@ impl Component for GuideSettingsModel {
         widgets
             .stack
             .add_titled(tools_tab.widget(), Some("tools"), "Tools");
+        widgets
+            .stack
+            .add_titled(&components_tab::build(), Some("components"), "Components");
         let _ = sender;
         let model = GuideSettingsModel {
             tools_tab: Some(tools_tab),

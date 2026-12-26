@@ -40,7 +40,7 @@
   min-width: 44px;
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
-  color: var(--outline);
+  color: var(--text-muted);
 }
 
 .color-picker-section-label {
@@ -67,10 +67,6 @@
   border-radius: var(--radius-sm);
   padding: 2px;
   @include state-layer();
-
-  &:focus-visible {
-    box-shadow: inset 0 0 0 2px var(--primary);
-  }
 }
 
 .color-picker-empty {

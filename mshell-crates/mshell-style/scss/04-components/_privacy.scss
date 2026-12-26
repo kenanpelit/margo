@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Privacy indicator pill + panel.
 //
 // The pill shows one glyph per watched sensor (mic / camera / screen).
@@ -14,13 +15,12 @@
   // Resting / inactive glyphs: muted, so the pill reads as a quiet
   // watchdog until something actually grabs a sensor.
   .privacy-icon {
-    color: var(--on-surface-variant);
-    opacity: 0.55;
+    color: var(--text-muted);
   }
 
   // Active accent — resolved per configured colour key.
   &.privacy-accent-error .privacy-icon.active {
-    color: var(--error);
+    color: var(--error-text);
   }
   &.privacy-accent-primary .privacy-icon.active {
     color: var(--primary);
@@ -61,10 +61,10 @@
     .privacy-live-row {
       padding: var(--space-2);
       border-radius: var(--radius-sm);
-      background: var(--surface-container-high);
+      @include raised;
 
       .privacy-live-icon.active {
-        color: var(--error);
+        color: var(--error-text);
       }
       .privacy-live-label {
         font-weight: 600;
@@ -101,8 +101,7 @@
         font-size: 0.85em;
       }
       .privacy-log-sep {
-        color: var(--on-surface-variant);
-        opacity: 0.5;
+        color: var(--text-muted);
         font-size: 0.85em;
       }
       .privacy-log-action {
@@ -113,7 +112,7 @@
           color: var(--success);
         }
         &.stopped {
-          color: var(--error);
+          color: var(--error-text);
         }
       }
     }

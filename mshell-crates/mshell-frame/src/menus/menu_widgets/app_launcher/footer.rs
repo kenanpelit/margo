@@ -19,7 +19,7 @@ use relm4::gtk::prelude::*;
 /// the contextual chips.
 struct BindHint {
     /// One or more keycaps in the combo — each becomes a `.kbd-key`
-    /// cap in the shared keycap idiom (e.g. `&["Ctrl", "⇧", "P"]`).
+    /// cap in the shared keycap idiom (e.g. `&["Ctrl", "Shift", "P"]`).
     keys: &'static [&'static str],
     label: &'static str,
     applicable: bool,
@@ -80,7 +80,7 @@ pub(super) fn rebuild_binds_strip(strip: &gtk::FlowBox, model: &AppLauncherModel
             applicable: has_alt,
         },
         BindHint {
-            keys: &["Ctrl", "⇧", "P"],
+            keys: &["Ctrl", "Shift", "P"],
             label: pin_label,
             applicable: has_pin,
         },

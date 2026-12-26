@@ -113,6 +113,81 @@ mod theme_invariant_tests {
         }
     }
 
+    /// `--name` of a `to_css` sheet (or of the compiled-in baseline).
+    fn token(css: &str, name: &str) -> String {
+        let key = format!("--{name}:");
+        let at = css.find(&key).unwrap_or_else(|| panic!("no {key}")) + key.len();
+        css[at..].split(';').next().unwrap().trim().to_string()
+    }
+
+    #[test]
+    fn text_reads_on_every_card_of_every_static_theme() {
+        use crate::contrast::{MIN_TEXT, contrast};
+        let mut bad = Vec::new();
+        for theme in Themes::all() {
+            let Some(built) = static_theme(theme, None) else {
+                continue;
+            };
+            let css = crate::css_mapping::to_css(&built);
+            let mut check = |text: &str, under: &str| {
+                let c = contrast(&token(&css, text), &token(&css, under));
+                if c < MIN_TEXT {
+                    bad.push(format!("{}: {text} on {under} {c:.1}", theme.ident()));
+                }
+            };
+            for card in ["surface", "surface-container-low", "surface-container"] {
+                for text in [
+                    "on-surface",
+                    "on-surface-variant",
+                    "text-muted",
+                    "primary",
+                    "error-text",
+                    "warning",
+                    "success",
+                ] {
+                    check(text, card);
+                }
+            }
+            for text in ["text-muted-raised", "error-text-raised"] {
+                check(text, "surface-container-high");
+            }
+            for fill in [
+                "primary",
+                "secondary",
+                "tertiary",
+                "error",
+                "primary-container",
+                "secondary-container",
+                "tertiary-container",
+                "error-container",
+            ] {
+                check(&format!("on-{fill}"), fill);
+            }
+        }
+        assert!(bad.is_empty(), "below {MIN_TEXT}:\n{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn the_first_paint_baseline_is_the_margo_theme() {
+        // `_colors.scss` paints until the style manager has loaded a palette.
+        // A token that drifts from the default theme is a flash at login.
+        let baseline = include_str!("../../mshell-style/scss/01-tokens/_colors.scss");
+        let css = crate::css_mapping::to_css(&static_theme(&Themes::Margo, None).unwrap());
+        for line in css.lines().filter(|l| l.trim().starts_with("--")) {
+            let name = line
+                .trim()
+                .trim_start_matches("--")
+                .split(':')
+                .next()
+                .unwrap();
+            assert_eq!(
+                token(baseline, name).to_lowercase(),
+                token(&css, name).to_lowercase(),
+                "--{name} in _colors.scss is not the Margo theme's"
+            );
+        }
+    }
+
     #[test]
     fn wallpaper_is_the_only_dynamic_theme() {
         // `Wallpaper` *is* the dynamic matugen mode, so it has no static palette.

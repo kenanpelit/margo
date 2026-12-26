@@ -554,6 +554,7 @@ impl HiddenBarSettingsModel {
 
             let remove = gtk::Button::from_icon_name("user-trash-symbolic");
             remove.set_valign(gtk::Align::Center);
+            remove.add_css_class("ok-icon-button");
             remove.set_tooltip_text(Some("Delete this drawer"));
             {
                 let sc = sender.clone();

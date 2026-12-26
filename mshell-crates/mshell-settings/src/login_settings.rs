@@ -358,6 +358,7 @@ impl Component for LoginSettingsModel {
                         set_sensitive: model.autologin_enabled,
 
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_hexpand: true,
@@ -382,6 +383,7 @@ impl Component for LoginSettingsModel {
                         set_sensitive: model.autologin_enabled,
 
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-medium-bold",
                             set_halign: gtk::Align::Start,
                             set_hexpand: true,
@@ -404,6 +406,7 @@ impl Component for LoginSettingsModel {
                         set_visible: !model.pam_ok,
 
                         gtk::Label {
+                            set_valign: gtk::Align::Center,
                             add_css_class: "label-small",
                             set_halign: gtk::Align::Start,
                             set_xalign: 0.0,

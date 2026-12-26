@@ -296,6 +296,7 @@ impl Component for AppLauncherModel {
                 #[name = "search_entry"]
                 gtk::Entry {
                     add_css_class: mshell_common::autofocus::CLASS,
+                    add_css_class: "ok-entry",
                     add_css_class: "app-launcher-search-entry",
                     set_placeholder_text: Some("Search apps, windows, = calc, > commands…"),
                     set_hexpand: true,

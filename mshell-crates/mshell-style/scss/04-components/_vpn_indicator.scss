@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // Generic VPN indicator — bar pill accent tint + detail menu.
 //
 // The pill (`vpn_indicator.rs`) adds `.connected` to its root while a
@@ -32,7 +33,7 @@
 .vpn-indicator-iface-card {
   padding: var(--space-3);
   border-radius: var(--radius-md);
-  background-color: var(--surface-container-high);
+  @include raised;
 }
 
 // Interface glyph in the card header.

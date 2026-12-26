@@ -96,6 +96,7 @@ struct TileRow {
 
 fn build_tile_row(tile_id: &str, sender: &ComponentSender<CcTilesSettingsModel>) -> TileRow {
     let container = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    container.add_css_class("action-row");
     container.set_hexpand(true);
 
     let name_label = gtk::Label::new(Some(tile_display_name(tile_id)));
@@ -135,7 +136,7 @@ fn build_tile_row(tile_id: &str, sender: &ComponentSender<CcTilesSettingsModel>)
 
     let up_btn = gtk::Button::new();
     up_btn.set_icon_name("go-up-symbolic");
-    up_btn.add_css_class("flat");
+    up_btn.add_css_class("ok-button-flat");
     up_btn.set_valign(gtk::Align::Center);
     up_btn.set_tooltip_text(Some("Move up"));
     {
@@ -148,7 +149,7 @@ fn build_tile_row(tile_id: &str, sender: &ComponentSender<CcTilesSettingsModel>)
 
     let down_btn = gtk::Button::new();
     down_btn.set_icon_name("go-down-symbolic");
-    down_btn.add_css_class("flat");
+    down_btn.add_css_class("ok-button-flat");
     down_btn.set_valign(gtk::Align::Center);
     down_btn.set_tooltip_text(Some("Move down"));
     {
@@ -197,11 +198,13 @@ fn build_section_toggle(
     initial: bool,
     on_toggle: fn(bool),
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    row.add_css_class("action-row");
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    col.set_valign(gtk::Align::Center);
     col.set_hexpand(true);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium");
+    t.add_css_class("label-medium-bold");
     t.set_halign(gtk::Align::Start);
     let s = gtk::Label::new(Some(subtitle));
     s.add_css_class("label-small");
@@ -228,11 +231,13 @@ fn custom_tile_entry(
     initial: &str,
     on_change: fn(&mut mshell_config::schema::config::CustomShortcutTile, String),
 ) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, 20);
+    row.add_css_class("action-row");
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    col.set_valign(gtk::Align::Center);
     col.set_hexpand(true);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium");
+    t.add_css_class("label-medium-bold");
     t.set_halign(gtk::Align::Start);
     let s = gtk::Label::new(Some(subtitle));
     s.add_css_class("label-small");
@@ -272,33 +277,35 @@ fn build_custom_tile_section() -> gtk::Box {
     desc.set_xalign(0.0);
     desc.set_wrap(true);
     section.append(&desc);
+    let card = crate::row::card();
+    section.append(&card);
     let cur = config_manager()
         .config()
         .get_untracked()
         .control_center
         .custom_shortcut_tile;
-    section.append(&custom_tile_entry(
+    card.append(&custom_tile_entry(
         "Label",
         "Tile title.",
         "Custom",
         &cur.label,
         |t, v| t.label = v,
     ));
-    section.append(&custom_tile_entry(
+    card.append(&custom_tile_entry(
         "Icon",
         "A symbolic icon name.",
         "utilities-terminal-symbolic",
         &cur.icon,
         |t, v| t.icon = v,
     ));
-    section.append(&custom_tile_entry(
+    card.append(&custom_tile_entry(
         "Command",
         "Run on click.",
         "notify-send hello",
         &cur.command,
         |t, v| t.command = v,
     ));
-    section.append(&custom_tile_entry(
+    card.append(&custom_tile_entry(
         "State command",
         "Optional; run when the Control Center opens and after a click.",
         "systemctl --user is-active syncthing",
@@ -375,7 +382,9 @@ impl Component for CcTilesSettingsModel {
         sections_label.set_halign(gtk::Align::Start);
         root.append(&sections_label);
 
-        root.append(&build_section_toggle(
+        let sections = crate::row::card();
+        root.append(&sections);
+        sections.append(&build_section_toggle(
             "Battery chip",
             "Show the battery icon + percentage in the header (auto-hidden on desktops).",
             config_manager()
@@ -387,7 +396,7 @@ impl Component for CcTilesSettingsModel {
                 config_manager().update_config(move |c| c.control_center.show_battery_chip = v);
             },
         ));
-        root.append(&build_section_toggle(
+        sections.append(&build_section_toggle(
             "Power profile",
             "Show the Saver / Balanced / Performance switcher above the sliders.",
             config_manager()
@@ -425,7 +434,7 @@ impl Component for CcTilesSettingsModel {
         root.append(&header_box);
 
         // Rows container
-        let rows_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let rows_box = crate::row::card();
         rows_box.set_hexpand(true);
         root.append(&rows_box);
 

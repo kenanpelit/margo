@@ -156,7 +156,6 @@ window.mgreet-root {
 .mgreet-idle-hint {
   font-size: 13px;
   color: var(--on-surface-variant);
-  opacity: 0.75;
   margin-top: 10px;
 }
 
@@ -274,8 +273,8 @@ window.mgreet-root {
   color: var(--on-primary);
 }
 .mgreet-field > text > placeholder {
+  // Not faded: opacity took the measured colour under 4.5:1.
   color: var(--on-surface-variant);
-  opacity: 0.7;
 }
 
 // Primary login button.

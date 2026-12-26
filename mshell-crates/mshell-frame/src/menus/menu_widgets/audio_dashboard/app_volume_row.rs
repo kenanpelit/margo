@@ -1,5 +1,5 @@
-//! One per-application volume row in the app mixer: app icon + name +
-//! a live volume slider + a mute button. The stream analogue of the
+//! One per-application volume row in the app mixer: mute, name, a live
+//! volume slider and its percentage. The stream analogue of the
 //! device volume rows — drives `wayle_audio`'s `AudioStream` directly
 //! (`set_volume` / `set_mute`), with a per-stream volume/mute watcher
 //! so external changes (the app's own controls, `pavucontrol`) reflect
@@ -19,8 +19,6 @@ use wayle_audio::volume::types::Volume;
 
 pub(crate) struct AppVolumeRowModel {
     stream: Arc<AudioStream>,
-    /// Mic-capture row → mic glyph fallback; playback → app glyph.
-    recording: bool,
     /// Set while we update the slider programmatically so the
     /// value-changed handler doesn't echo an external change back to
     /// PulseAudio as a fake user drag.
@@ -40,7 +38,6 @@ pub(crate) enum AppVolumeRowOutput {}
 
 pub(crate) struct AppVolumeRowInit {
     pub stream: Arc<AudioStream>,
-    pub recording: bool,
 }
 
 #[derive(Debug)]
@@ -60,21 +57,20 @@ impl Component for AppVolumeRowModel {
         gtk::Box {
             add_css_class: "app-mixer-row",
             set_orientation: gtk::Orientation::Horizontal,
-            set_spacing: 8,
+            set_spacing: 4,
             set_valign: gtk::Align::Center,
 
-            gtk::Image {
-                add_css_class: "app-mixer-icon",
-                // One static glyph for every app. Resolving real per-app icons
-                // from PulseAudio metadata proved unreliable — apps report icon
-                // names the active theme can't render (e.g. Brave reports
-                // "brave-browser", present only in some themes). Mic for capture
-                // rows, a generic multimedia glyph for playback.
-                set_icon_name: Some(if model.recording {
-                    "audio-input-microphone-symbolic"
-                } else {
-                    "applications-multimedia-symbolic"
-                }),
+            // Mute sits where the device rows have it. No app icon: the names
+            // apps report often aren't in the icon theme (Brave), and one
+            // glyph for all of them says nothing.
+            gtk::Button {
+                add_css_class: "ok-icon-button",
+                set_valign: gtk::Align::Center,
+                #[watch]
+                set_icon_name: get_stream_volume_icon(&model.stream),
+                #[watch]
+                set_tooltip_text: Some(if model.stream.muted.get() { "Unmute" } else { "Mute" }),
+                connect_clicked => AppVolumeRowInput::MuteClicked,
             },
 
             gtk::Label {
@@ -82,8 +78,9 @@ impl Component for AppVolumeRowModel {
                 #[watch]
                 set_label: &stream_display_name(&model.stream),
                 set_xalign: 0.0,
-                set_width_chars: 10,
-                set_max_width_chars: 12,
+                // One width, so the sliders of all apps start together.
+                set_width_chars: 13,
+                set_max_width_chars: 13,
                 set_ellipsize: gtk::pango::EllipsizeMode::End,
             },
 
@@ -91,6 +88,7 @@ impl Component for AppVolumeRowModel {
             gtk::Scale {
                 add_css_class: "ok-progress-bar",
                 set_hexpand: true,
+                set_margin_end: 8,
                 set_can_focus: false,
                 set_focus_on_click: false,
                 set_range: (0.0, 1.0),
@@ -98,19 +96,12 @@ impl Component for AppVolumeRowModel {
                 set_sensitive: model.stream.volume_writable.get(),
             },
 
-            gtk::Button {
-                set_tooltip_text: Some("Mute or unmute"),
-                update_property: &[gtk::accessible::Property::Label("Mute or unmute")],
-                add_css_class: "ok-button-surface",
-                set_valign: gtk::Align::Center,
-                connect_clicked[sender] => move |_| {
-                    sender.input(AppVolumeRowInput::MuteClicked);
-                },
-
-                gtk::Image {
-                    #[watch]
-                    set_icon_name: Some(get_stream_volume_icon(&model.stream)),
-                },
+            gtk::Label {
+                set_css_classes: &["label-small", "qs-slider-value"],
+                #[watch]
+                set_label: &format!("{:.0}%", model.stream.volume.get().average() * 100.0),
+                set_width_chars: 4,
+                set_xalign: 1.0,
             },
         }
     }
@@ -130,7 +121,6 @@ impl Component for AppVolumeRowModel {
 
         let model = AppVolumeRowModel {
             stream,
-            recording: params.recording,
             suppress: Rc::new(Cell::new(false)),
             watcher_token,
         };

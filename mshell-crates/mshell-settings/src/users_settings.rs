@@ -551,8 +551,7 @@ fn user_card(u: &UserInfo, sender: &ComponentSender<UsersSettingsModel>) -> gtk:
     // Remove user (two-click confirm; never for the current user)
     if !u.is_current {
         let btn = gtk::Button::with_label("Remove user…");
-        btn.add_css_class("ok-button-surface");
-        btn.add_css_class("destructive-action");
+        btn.add_css_class("ok-button-error");
         btn.set_halign(gtk::Align::Start);
         let s = sender.clone();
         let user = u.name.clone();

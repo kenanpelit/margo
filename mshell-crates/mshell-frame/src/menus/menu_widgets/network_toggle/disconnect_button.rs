@@ -23,7 +23,7 @@ impl SimpleComponent for DisconnectButtonModel {
     view! {
         #[root]
         gtk::Button {
-            add_css_class: "ok-button-primary",
+            add_css_class: "ok-button-surface",
             set_hexpand: true,
             connect_clicked[sender] => move |_| {
                 sender.input(DisconnectButtonInput::DisconnectClicked);

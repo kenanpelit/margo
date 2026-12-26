@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 // State-change toasts (mshell-osd::toast). A small opaque corner card that
 // auto-dismisses — distinct from notification popups and the volume/brightness
 // OSD. DESIGN.md §20: a toast stays opaque regardless of the surface-opacity
@@ -10,7 +11,7 @@
 }
 
 .toast-card {
-  background-color: var(--surface-container-high);
+  @include raised;
   border: 1px solid var(--outline-variant);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
@@ -45,7 +46,7 @@
 
 .toast-card.danger .toast-icon,
 .toast-card.danger .toast-title {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 .toast-card.positive .toast-icon {

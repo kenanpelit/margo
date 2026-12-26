@@ -7,7 +7,7 @@
 }
 
 .margo-dock-item.dragging {
-  opacity: 0.4;
+  opacity: 0.4; // design-lint: allow-opacity being dragged
 }
 
 // Group divider between the pinned apps and the running-only ones.
@@ -16,7 +16,7 @@
   min-width: 1px;
   min-height: 1px;
   margin: var(--space-xs, 4px);
-  opacity: 0.6;
+  opacity: 0.6; // design-lint: allow-opacity separator
 }
 
 .margo-dock-item:drop(active) {

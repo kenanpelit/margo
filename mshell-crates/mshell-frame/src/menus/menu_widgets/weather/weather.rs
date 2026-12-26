@@ -242,7 +242,7 @@ impl Component for WeatherModel {
                             set_vexpand: true,
                             set_halign: gtk::Align::Center,
                             set_valign: gtk::Align::Center,
-                            set_icon_name: Some("menu-left-symbolic"),
+                            set_icon_name: Some("go-previous-symbolic"),
                         },
                     },
 
@@ -265,7 +265,7 @@ impl Component for WeatherModel {
                             set_vexpand: true,
                             set_halign: gtk::Align::Center,
                             set_valign: gtk::Align::Center,
-                            set_icon_name: Some("menu-right-symbolic"),
+                            set_icon_name: Some("go-next-symbolic"),
                         },
                     },
                 },

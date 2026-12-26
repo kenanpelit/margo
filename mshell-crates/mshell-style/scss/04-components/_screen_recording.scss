@@ -6,12 +6,12 @@
 }
 
 .screen-recording-menu-indicator-image {
-  color: var(--error);
+  color: var(--error-text);
   -gtk-icon-size: 16px;
 }
 
 .screen-recording-bar-widget-image {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // Webcam picture-in-picture bubble (mshell-screenshot/src/webcam.rs). It is

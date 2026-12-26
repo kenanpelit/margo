@@ -31,8 +31,10 @@ pub(crate) fn segment_classes(style: SegmentedStyle, active: bool) -> &'static [
     match (style, active) {
         (SegmentedStyle::Capsule, false) => &["ok-segment"],
         (SegmentedStyle::Capsule, true) => &["ok-segment", "active"],
-        (SegmentedStyle::ButtonRow, false) => &["ok-button-surface", "label-small"],
-        (SegmentedStyle::ButtonRow, true) => &["ok-button-surface", "label-small", "selected"],
+        (SegmentedStyle::ButtonRow, false) => &["ok-button-surface", "label-small", "ok-choice"],
+        (SegmentedStyle::ButtonRow, true) => {
+            &["ok-button-surface", "label-small", "ok-choice", "selected"]
+        }
     }
 }
 

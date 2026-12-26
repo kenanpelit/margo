@@ -15,7 +15,7 @@
 }
 
 .system-update-bar-widget.error {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // ── System Updates panel ──────────────────────────────────────
@@ -116,7 +116,7 @@
   background-color: var(--surface-container);
 
   label.danger {
-    color: var(--error);
+    color: var(--error-text);
   }
 }
 
@@ -148,16 +148,16 @@
   }
 
   .diff-removed {
-    color: var(--error);
+    color: var(--error-text);
   }
 
   .diff-hunk {
-    color: var(--outline);
+    color: var(--text-muted);
   }
 }
 
 .system-update-menu-widget label.danger {
-  color: var(--error);
+  color: var(--error-text);
 }
 
 // arch-audit badge on the pill + the Security tab's severity headers:
@@ -169,5 +169,5 @@
 
 .system-update-audit.danger,
 .system-update-section-label.danger {
-  color: var(--error);
+  color: var(--error-text);
 }

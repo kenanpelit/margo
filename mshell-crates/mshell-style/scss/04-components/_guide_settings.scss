@@ -1,8 +1,9 @@
+@use "../02-functions/index" as *;
 // Settings → Guide page — bespoke classes only.
 //
 // Shared classes (.settings-page, .settings-hero*) are already styled in
 // _settings.scss — not repeated here. Same settings-list-row idiom as
-// _default_apps_settings.scss / _network_settings.scss: surface-container
+// _network_settings.scss: surface-container
 // card, --radius-sm corners, matugen tokens only, no hardcoded colours.
 
 // ── Actions / Settings tab rows (gtk::ListView factory rows) ───────────
@@ -35,7 +36,7 @@
     margin-top: var(--space-1);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius-sm);
-    background-color: var(--surface-container-high);
+    @include raised;
     color: var(--on-surface-variant);
 }
 
@@ -45,13 +46,20 @@
 .guide-config-list,
 .guide-tools-list {
     background-color: transparent;
+
+    // The rounded .guide-row carries the hover; GTK's square one behind it
+    // drew a second box.
+    > row {
+        padding: 0;
+        background-color: transparent;
+    }
 }
 
 // ── Tools tab `--help` output pane ───────────────────────────────────────
 
 .guide-tools-output {
     padding: var(--space-3);
-    background-color: var(--surface-container-high);
+    @include raised;
     border-radius: var(--radius-sm);
     color: var(--on-surface);
 }

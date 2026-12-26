@@ -1,3 +1,4 @@
+@use "../02-functions/index" as *;
 .current-weather-icon {
   color: var(--on-surface);
   -gtk-icon-size: 48px;
@@ -26,7 +27,7 @@
 // per the file's existing nesting note) — grouping the metrics
 // without a hard outline.
 .weather-detail-grid {
-  background: var(--surface-container-highest);
+  background: var(--field-bg);
   border-radius: var(--radius-sm);
   padding: var(--space-2);
 }
@@ -61,7 +62,7 @@
 // tile this nests as a raised inner surface; standalone it still
 // groups the hourly/detail rows without a "debug UI" border.
 .weather-container {
-  background: var(--surface-container-high);
+  @include raised;
   border-radius: var(--radius-md);
   padding: var(--space-2);
   transition: background var(--motion-fast) var(--ease-standard);

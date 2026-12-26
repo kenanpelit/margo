@@ -52,6 +52,12 @@ pub const TOKENS: &[&str] = &[
     "on-error-container",
     "outline",
     "outline-variant",
+    "text-muted",
+    "error-text",
+    "text-muted-raised",
+    "error-text-raised",
+    "warning",
+    "success",
 ];
 
 /// The colour tokens of the greeter's baked palette (`mgreet/src/style.scss`

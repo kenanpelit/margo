@@ -1,3 +1,5 @@
+@use "../02-functions/index" as *;
+
 @mixin button-base($bg, $fg, $fg-content: $fg) {
   all: unset;
   background-color: var(#{$bg});
@@ -21,6 +23,11 @@
   > * {
     padding: var(--button-padding);
   }
+}
+
+// A button none of our classes reached: GTK's own theme writes it in white.
+button {
+  color: var(--on-surface);
 }
 
 // The shell-wide interaction wash. Every `.ok-button-*` (settings,
@@ -48,7 +55,11 @@
   &:disabled {
     background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
     color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
-    > * {
+    // The words may sit deeper than the first child (an icon and a label in a
+    // box): they carry their own colour, so they are dimmed by name.
+    > *,
+    image,
+    label {
       color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
       opacity: 1;
       -gtk-icon-filter: none;
@@ -75,11 +86,16 @@ button.ok-button-surface {
 button.ok-button-surface.selected {
   @include state-layers('--primary', '--on-primary');
 }
+button.ok-button-surface.ok-choice.selected {
+  @include choice-selected;
+}
 button.ok-button-surface.ok-button-no-disabled {
   &:disabled {
     background-color: var(--surface);
     color: var(--on-surface);
-    > * {
+    > *,
+    image,
+    label {
       color: var(--on-surface);
     }
   }
@@ -92,11 +108,58 @@ button.ok-button-primary {
   @include state-layers('--primary', '--on-primary');
 }
 
+// Danger (§21): what deletes, forgets or resets. A red wash with red text at
+// rest, so it is told apart before it is read; the fill turns solid only
+// under the pointer, so a page never shouts.
 .ok-button-error {
-  @include button-base('--surface', '--on-surface', '--error');
+  @include button-base('--error-container', '--error-text', '--error-text');
 }
 button.ok-button-error {
-  @include state-layers('--surface', '--on-surface');
+  background-color: unquote("color-mix(in srgb, var(--error) 14%, var(--surface-container-high))");
+
+  &:hover,
+  &:active {
+    background-color: var(--error);
+    color: var(--on-error);
+
+    image,
+    label {
+      color: var(--on-error);
+    }
+  }
+  &:active {
+    background-color: unquote("color-mix(in srgb, var(--on-error) 14%, var(--error))");
+  }
+  &:disabled {
+    background-color: unquote("color-mix(in srgb, var(--on-surface) 12%, transparent)");
+    > *,
+    image,
+    label {
+      color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+    }
+  }
+}
+
+// Ghost (§21): no fill until the pointer is on it. Tool buttons in a row or a
+// header, text or icon, and whole rows that are one button. 32px either way;
+// an icon alone comes out square. A toggle shows that it is on.
+.ok-button-flat {
+  all: unset;
+  min-width: var(--icon-sm);
+  min-height: 24px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--button-radius);
+  color: var(--on-surface);
+  -gtk-icon-size: var(--icon-sm);
+  @include state-layer();
+
+  &:checked {
+    @include choice-selected;
+  }
+  &:disabled {
+    background-color: transparent;
+    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+  }
 }
 
 .ok-button-medium {
@@ -120,6 +183,44 @@ button.ok-button-error {
   min-width: var(--button-min-width);
   min-height: var(--button-min-height);
   border-radius: var(--button-radius);
+}
+
+// In-row action ("Use", "Connect", "Forget"): the same button, one size down,
+// so a list row stays a row. On top of .ok-button-surface / -primary / -error.
+.ok-button-small {
+  min-height: var(--button-small-height);
+  font-size: var(--font-xs);
+
+  > * {
+    padding: 0 var(--space-3);
+  }
+  label {
+    font-size: var(--font-xs);
+    font-weight: 600;
+  }
+}
+
+// In-row tool with no words (hide, rename, remove): a bare square that shows
+// its fill under the pointer. Also for a gtk::MenuButton, whose button is its
+// child.
+button.ok-icon-button,
+menubutton.ok-icon-button > button {
+  all: unset;
+  min-width: var(--icon-button-size);
+  min-height: var(--icon-button-size);
+  border-radius: var(--button-radius);
+  color: var(--on-surface-variant);
+  @include state-layer();
+
+  > *,
+  image {
+    padding: 0;
+    color: inherit;
+    -gtk-icon-size: var(--icon-sm);
+  }
+  &:disabled {
+    color: unquote("color-mix(in srgb, var(--on-surface) 38%, transparent)");
+  }
 }
 
 .ok-button-medium-thin {

@@ -1,13 +1,14 @@
-.label-small {
-  font-size: var(--font-sm);
+// The colour of text that no class says anything about. Without it such a label
+// falls back to the GTK theme's own white, brighter than every title.
+window,
+textview,
+popover > contents {
   color: var(--on-surface);
 }
 
-// Muted/secondary text. Used widely across menus + settings as the subtitle
-// under a title (e.g. the VPN toggle-row descriptions). Opacity-based so it
-// composes with whatever colour class the label already carries.
-.dim-label {
-  opacity: 0.6;
+.label-small {
+  font-size: var(--font-sm);
+  color: var(--on-surface);
 }
 
 .label-small-bold {
@@ -279,4 +280,12 @@
   color: var(--on-error);
   background-color: var(--error);
   font-weight: bold;
+}
+
+// Muted / secondary text: the subtitle under a title. After the size classes
+// so it wins over the colour they carry. A measured colour, never `opacity`,
+// which made it 2.7:1 (DESIGN.md §1 "Text roles").
+label.dim-label,
+.dim-label label {
+  color: var(--text-muted);
 }
