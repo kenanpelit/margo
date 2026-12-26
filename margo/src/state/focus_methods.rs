@@ -6,6 +6,9 @@
 //! index-shift helpers, and pointer→monitor tracking + clamping. Pure
 //! `MargoState` glue, no new types.
 
+use smithay::utils::IsAlive;
+
+use super::focus_target::client_is_dying;
 use super::*;
 
 impl MargoState {
@@ -706,19 +709,7 @@ impl MargoState {
             self.input_pointer.x,
             self.input_pointer.y,
         ));
-        let focus = self.pointer_surface_under(pos);
-        if let Some(pointer) = self.seat.get_pointer() {
-            pointer.motion(
-                self,
-                focus,
-                &smithay::input::pointer::MotionEvent {
-                    location: pos,
-                    serial: smithay::utils::SERIAL_COUNTER.next_serial(),
-                    time: smithay::backend::input::InputTime::from_millis(crate::utils::now_ms()),
-                },
-            );
-            pointer.frame(self);
-        }
+        self.synthetic_motion(pos);
         let outputs: Vec<_> = self
             .space
             .output_under(old)
@@ -751,7 +742,28 @@ impl MargoState {
             self.input_pointer.x,
             self.input_pointer.y,
         ));
+        self.synthetic_motion(pos);
+    }
+
+    /// Tell the clients that the pointer is at `pos` without the user having
+    /// moved it. Waits while a client it would leave or enter is dying
+    /// ([`client_is_dying`]).
+    fn synthetic_motion(&mut self, pos: smithay::utils::Point<f64, smithay::utils::Logical>) {
+        let Some(pointer) = self.seat.get_pointer() else {
+            return;
+        };
         let focus = self.pointer_surface_under(pos);
+        let under = focus.as_ref().map(|(surface, _)| surface);
+        if pointer
+            .current_focus()
+            .iter()
+            .chain(under)
+            .any(client_is_dying)
+        {
+            self.loop_handle
+                .insert_idle(|state| state.refresh_pointer_focus());
+            return;
+        }
         pointer.motion(
             self,
             focus,
@@ -902,7 +914,25 @@ impl MargoState {
     /// call unconditionally). Every direct `keyboard.set_focus()` call
     /// in the compositor should go through this instead, so IME / an
     /// on-screen keyboard can ever see a real enter/leave.
+    ///
+    /// While a client that has the focus, or would get it, is dying
+    /// ([`client_is_dying`]), the change waits for the end of the event-loop
+    /// turn.
     pub fn set_keyboard_focus(&mut self, target: Option<FocusTarget>, serial: Serial) {
+        let keyboard_focus = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        let text_focus = self.seat.text_input().focus();
+        let dying = [&keyboard_focus, &target]
+            .into_iter()
+            .flatten()
+            .filter_map(FocusTarget::inner_wl_surface)
+            .chain(&text_focus)
+            .any(client_is_dying);
+        if dying {
+            self.loop_handle
+                .insert_idle(move |state| state.focus_after_client_death(target));
+            return;
+        }
+
         self.seat.text_input().leave();
 
         let text_input_surface = target
@@ -916,6 +946,19 @@ impl MargoState {
 
         self.seat.text_input().set_focus(text_input_surface);
         self.seat.text_input().enter();
+    }
+
+    /// The focus change [`Self::set_keyboard_focus`] put off.
+    fn focus_after_client_death(&mut self, target: Option<FocusTarget>) {
+        let current = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        if current.is_some_and(|focus| focus.alive()) {
+            return; // something else took the focus since
+        }
+        if target.as_ref().is_some_and(|target| !target.alive()) {
+            self.refresh_keyboard_focus();
+        } else {
+            self.focus_surface(target);
+        }
     }
 }
 

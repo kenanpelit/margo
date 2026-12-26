@@ -25,7 +25,7 @@ use smithay::{
             PointerTarget, RelativeMotionEvent,
         },
     },
-    reexports::wayland_server::{DisplayHandle, protocol::wl_surface::WlSurface},
+    reexports::wayland_server::{DisplayHandle, Resource, protocol::wl_surface::WlSurface},
     utils::{Logical, Point, Serial},
     wayland::{
         seat::WaylandFocus, selection::data_device::WlOfferData, session_lock::LockSurface,
@@ -47,6 +47,14 @@ pub enum FocusTarget {
     /// enough — it's what `KeyboardTarget`'s default impl forwards
     /// keys to.
     Popup(WlSurface),
+}
+
+/// The client of `surface` is being torn down: libwayland destroys its objects
+/// one by one and has already forgotten the client. An event that names the
+/// surface would panic in wayland-backend, so the focus has to wait until all
+/// of the client is gone.
+pub(crate) fn client_is_dying(surface: &WlSurface) -> bool {
+    surface.is_alive() && surface.client().is_none()
 }
 
 impl smithay::utils::IsAlive for FocusTarget {

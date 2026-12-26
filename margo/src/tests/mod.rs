@@ -48,6 +48,7 @@ mod disabled_output;
 mod dispatch;
 mod dmabuf;
 mod dpms;
+mod dying_client;
 mod floating_layout;
 mod focus_index;
 mod focus_mon;
