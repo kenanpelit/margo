@@ -265,3 +265,18 @@ button.ok-tile {
     color: var(--error-text);
   }
 }
+
+// ── The keyboard cursor ─────────────────────────────────────────────
+// kit::key_cursor, on what a menu's own Tab / Ctrl+N walk stops at (session,
+// layouts). Last here and written twice, so that no hover wash of a tile or a row
+// puts a light ground under the dark text.
+button.ok-key-cursor.ok-key-cursor:focus {
+  &,
+  &:hover {
+    @include key-cursor;
+  }
+  &:active {
+    @include key-cursor;
+    background-color: tone(primary-lift, hover, primary);
+  }
+}

@@ -156,6 +156,7 @@ impl Component for MargoLayoutMenuWidgetModel {
             let icon_name = icon_for_layout(name);
             let content = kit::row(icon_name, &pretty, "");
             let btn = kit::row_button(&content);
+            kit::key_cursor(&btn);
             let s = sender.clone();
             let ci = *canonical_idx;
             btn.connect_clicked(move |_| {

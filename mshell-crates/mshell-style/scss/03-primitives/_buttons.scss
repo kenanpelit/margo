@@ -94,6 +94,7 @@ button.ok-button-surface.ok-button-no-disabled {
 
 .ok-button-primary {
   @include button-base('--primary', '--on-primary');
+  @include ring-on-accent;
 }
 button.ok-button-primary {
   @include state-layers('--primary', '--on-primary');

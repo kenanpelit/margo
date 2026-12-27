@@ -457,6 +457,7 @@ styles what no other menu has (a graph, a cover, a dial).
 | `kit::more` | "⋯": what is done rarely |
 | `.ok-card` | a card that is not a list: a graph, a form, a question |
 | `kit::tile`, `kit::tile_with_value` | equal choices side by side |
+| `kit::key_cursor` | a stop of the menu's own keyboard walk: filled with the accent while the keys stand on it (§13.9) |
 | `kit::Note` | nothing here yet, or a line of advice (`.warn`, `.danger`) |
 | `.ok-hint` | keys and small print under the last block |
 | `kit::reveal` | a part that opens; closed it takes no gap. An empty list hides its scroller too (`mark_menu_list` sees to it) |
@@ -1212,7 +1213,8 @@ layer — accessible systems are more usable for *everyone*.
 - **Focus is always visible**; keyboard navigation is mandatory — dense
   layouts included. The ring is drawn **once**, for every widget, by
   `scss/07-focus`: components never draw their own and never remove it. A
-  widget with an accent fill only sets `--focus-ring` there.
+  widget with an accent fill takes `ring-on-accent` in the rule that fills it
+  (L25).
 - Motion stays comfortable over long sessions; a **reduced-motion**
   preference collapses motion to opacity-only cross-fades while keeping
   every state legible — drop the *animation*, never the *information* it
@@ -1251,6 +1253,10 @@ Keyboard-first (§0) is a concrete contract, not a slogan:
   pill / element that opened it (focus never gets stranded).
 - **Arrow keys move within a list**; `Tab`/`Shift+Tab` move between
   regions (search → list → footer). `Enter` activates the focused row.
+- **A menu that is walked with the keys shows where they stand by a fill**, not
+  by a ring: `kit::key_cursor` on every stop of the walk (session, layouts). It
+  is the one solid accent of that menu, and it is where `Enter` acts at once.
+  The one in use keeps its wash and check beside it.
 - **Search-first panels** keep typing routed to the query even when a
   result is focused — typing refines, arrows select.
 - **Every drag/reorder has a keyboard equivalent** (§5: the ↑/↓ buttons
@@ -1325,6 +1331,7 @@ NOT appear" with the grep that finds it.
 | L22 | hard | Controls of a settings row share their width (§5) | `set_width_request` on a list or text field inside `Row { … }`. |
 | L23 | hard | A menu's header comes from the kit (§5 "The menu skeleton") | `"panel-header"`, `"panel-title"`, `"panel-status"`, … in `mshell-frame/src` outside `menus/kit.rs`. |
 | L24 | hard | One fixed-width face, the user's (§5 "Figures") | `font-family: monospace` in a component: use `var(--font-family-monospace)`; for figures `tabular-nums` is enough. |
+| L25 | hard | The ring on an accent fill goes with the fill (§13.8) | `--focus-ring: var(--on-primary)` by hand: `@include ring-on-accent` in the rule that fills. |
 
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it

@@ -50,6 +50,7 @@ impl RebootInto {
 
         let header = gtk::Button::new();
         header.set_css_classes(&["ok-button-surface", "session-reboot-into-header"]);
+        kit::key_cursor(&header);
         let inner = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         let icon = gtk::Image::from_icon_name("system-reboot-symbolic");
         inner.append(&icon);
@@ -76,6 +77,8 @@ impl RebootInto {
 
         let body = gtk::Box::new(gtk::Orientation::Vertical, 8);
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        // The fill of the first and the last row ends at the card's corners.
+        list.set_overflow(gtk::Overflow::Hidden);
         body.append(&list);
         let status = gtk::Label::new(None);
         status.add_css_class("session-status");
@@ -85,6 +88,7 @@ impl RebootInto {
         body.append(&status);
         let clear = gtk::Button::with_label("Clear next boot");
         clear.set_css_classes(&["ok-button-surface", "session-reboot-into-clear"]);
+        kit::key_cursor(&clear);
         clear.set_halign(gtk::Align::Start);
         clear.set_tooltip_text(Some(
             "Drop the pending one-shot entry; the next boot follows the boot order",
@@ -286,6 +290,7 @@ fn entry_row(list: &BootList, e: &BootEntry) -> (gtk::Box, gtk::Button) {
     row.add_css_class("session-reboot-into-row");
     let main = gtk::Button::new();
     main.set_css_classes(&["session-reboot-into-row-main"]);
+    kit::key_cursor(&main);
     main.set_hexpand(true);
     let inner = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);

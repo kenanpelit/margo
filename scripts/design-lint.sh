@@ -278,7 +278,15 @@ hits=$(grep -rnE 'font-family:[^;]*monospace' $scss_styled 2>/dev/null \
     | grep -v 'var(--font-family-monospace)' || true)
 report "L24" "a fixed-width face by hand (use var(--font-family-monospace))" "$hits"
 
+# L25 — a ring in the colour of accent text belongs to an accent fill, in the same
+# rule: `ring-on-accent`. Kept apart, the fill went and the ring stayed, in the
+# colour of the panel.
+hits=$(grep -rnE -- '--focus-ring:[^;]*--on-primary' $scss_all 2>/dev/null \
+    | grep -v 'scss/02-functions/_index\.scss:' \
+    | strip_comments | grep -E -- '--focus-ring:' || true)
+report "L25" "a focus ring for an accent fill, set by hand (use ring-on-accent)" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L24 clean."
+echo "design-lint OK: L1–L7, L10–L25 clean."

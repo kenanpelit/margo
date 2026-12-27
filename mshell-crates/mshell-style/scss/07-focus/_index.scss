@@ -20,15 +20,8 @@ $keyboard: ":focus:focus-visible:focus-visible:focus-visible";
   outline-offset: var(--focus-offset);
 }
 
-// On an accent fill the accent ring would vanish: its text colour, a step in.
-.ok-button-primary,
-.ok-button-surface.selected,
-.session-button:focus,
-.margo-layout-menu-row:focus,
-switch:checked {
-  --focus-ring: var(--on-primary);
-  --focus-offset: -4px;
-}
+// What has an accent fill takes its ring from `ring-on-accent`, in the rule that
+// fills it. No list of such widgets here: it goes stale when a fill is dropped.
 
 // Fields: the ring goes round the field, not round the text node inside it.
 text#{$keyboard},

@@ -5,6 +5,14 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Session and layout menus: the button the keys stand on is filled with the accent
+  again. Since 6.4.0 the session menu showed nothing at all, and the layout menu
+  only a thin ring.
+
 ## [6.4.2] – 2026-12-27
 
 **A profile you keep in a dotfiles repo is followed live.**

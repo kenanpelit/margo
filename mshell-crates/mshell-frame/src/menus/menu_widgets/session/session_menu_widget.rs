@@ -510,6 +510,7 @@ fn make_session_button(action: SessionAction) -> gtk::Button {
     let button = kit::tile_with_value(action.icon(), action.label(), shortcut);
     button.add_css_class("session-button");
     button.add_css_class(action.css_class());
+    kit::key_cursor(&button);
     button.set_focusable(true);
     button
 }

@@ -102,6 +102,32 @@ $tone-steps: (
   --error-text: var(--error-text-raised);
 }
 
+// The ring on an accent fill: in the accent's text colour, a step in, for the
+// accent ring would vanish. It goes with the fill, in the same rule: one without
+// the other is a ring in the colour of the panel, or none (lint L25).
+@mixin ring-on-accent {
+  --focus-ring: var(--on-primary);
+  --focus-offset: -4px;
+}
+
+// Where the keys stand in a menu that is walked with them and where Enter acts at
+// once (kit::key_cursor). It is the one solid accent there, so it is seen from
+// afar and needs no ring, which would be a box in the box; everything inside takes
+// the text colour of the accent.
+@mixin key-cursor {
+  background-color: var(--primary);
+  color: var(--on-primary);
+  --on-surface: var(--on-primary);
+  --on-surface-variant: var(--on-primary);
+  --text-muted: var(--on-primary);
+  --focus-ring: transparent;
+
+  image,
+  label {
+    color: var(--on-primary);
+  }
+}
+
 // The chosen one of several (a profile, a range, a preset, a tile that is on):
 // a tint and a hairline, everywhere the same. The solid accent is kept for the
 // one main action of a surface (§13.2: one accent region).

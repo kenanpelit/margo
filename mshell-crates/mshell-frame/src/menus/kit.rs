@@ -240,6 +240,13 @@ pub(crate) fn row_button(row: &Row) -> gtk::Button {
     button
 }
 
+/// `button` is a stop of the menu's own keyboard walk (Tab, Ctrl+N), and Enter
+/// acts on it at once: while the keys stand on it, it is filled with the accent.
+/// Elsewhere the focus ring is enough.
+pub(crate) fn key_cursor(button: &impl IsA<gtk::Widget>) {
+    button.as_ref().add_css_class("ok-key-cursor");
+}
+
 /// Mark `row` (a child of a card) as the one in use: a wash, and a check at the
 /// end of `content`, so it is not told by colour alone.
 pub(crate) fn mark_active(row: &impl IsA<gtk::Widget>, content: &Row, active: bool) {
