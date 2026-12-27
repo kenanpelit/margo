@@ -77,6 +77,8 @@ pub(super) fn rebuild_queue_rows(
             .child(&content)
             .hexpand(true)
             .css_classes(["ok-button-flat"])
+            // A long title is cut in the narrow menu.
+            .tooltip_text(format!("{title}\n{artist}").trim_end())
             .build();
         mshell_common::a11y::name(&play, &format!("Play {title}"));
         mshell_common::a11y::name(&remove_btn, "Remove from queue");

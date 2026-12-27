@@ -7,11 +7,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+**Rows in the Audio, SSH and four more menus are as easy to read as in the rest.**
+
 ### Changed
 
 - The Audio menu has the text size of the other menus: device and app names,
   percentages and second lines were one step smaller. The tooltip of a device
   shows its whole name.
+- The second line of a row is as large as in the other menus in SSH Sessions,
+  Crashes, World Clocks, the reboot list and the mTune queue too. The tooltip
+  of a song or a station shows its whole name.
 
 ## [6.3.1] – 2026-12-27
 

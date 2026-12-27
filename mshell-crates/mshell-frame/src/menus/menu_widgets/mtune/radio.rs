@@ -252,6 +252,7 @@ impl RadioPanel {
                     .child(&content)
                     .hexpand(true)
                     .css_classes(["ok-button-flat"])
+                    .tooltip_text(format!("{name}\n{subtitle}").trim_end())
                     .build();
                 mshell_common::a11y::name(
                     &play,

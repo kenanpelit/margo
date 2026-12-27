@@ -76,12 +76,12 @@
 }
 
 .ssh-host-name {
-  font-size: var(--font-bar);
+  font-size: var(--font-md);
   color: var(--on-surface);
 }
 
 .ssh-host-sub {
-  font-size: var(--font-2xs);
+  font-size: var(--font-sm);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
 }

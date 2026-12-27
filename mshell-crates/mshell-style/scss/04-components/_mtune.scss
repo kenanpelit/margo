@@ -106,8 +106,8 @@
   color: var(--text-muted);
 }
 .mtune-queue-row-num { min-width: 22px; }
-.mtune-queue-row-title { font-size: var(--font-sm); font-weight: 600; }
-.mtune-queue-row-artist { font-size: var(--font-2xs); color: var(--on-surface-variant); }
+.mtune-queue-row-title { font-size: var(--font-md); font-weight: 600; }
+.mtune-queue-row-artist { font-size: var(--font-sm); color: var(--on-surface-variant); }
 .mtune-queue-row-remove {
   min-width: var(--button-circle-size);
   min-height: var(--button-circle-size);

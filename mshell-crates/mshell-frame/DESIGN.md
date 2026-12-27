@@ -473,7 +473,8 @@ children are the rows):
   subtitle `--on-surface-variant`, control trailing,
   `--row-min-height` 48 (Settings, relaxed) or `.compact` 40 (menus).
 - In a menu the name of a row and its value are `--font-md` (`label-medium`),
-  the second line is `--font-sm` (`label-small`), in every menu alike.
+  the second line is `--font-sm` (`label-small`), in every menu alike. Only a
+  dense table keeps a smaller column (the versions in System Update).
 - Hover keeps the canonical wash (`wash(hover)`); selected keeps
   `--surface-container-high` + check glyph (above).
 
