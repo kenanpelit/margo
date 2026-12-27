@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 figment.workspace = true
+glib = "0.22"
 margo-fs.workspace = true
 mshell-plugins.workspace = true
 notify.workspace = true

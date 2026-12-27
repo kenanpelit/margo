@@ -1,6 +1,8 @@
 use crate::user_css::paths::{style_path, styles_dir};
 use crate::user_css::style::Style;
 use mshell_config::config_manager::config_manager;
+use mshell_config::link_watch::LinkWatch;
+use mshell_config::main_thread;
 use mshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields};
 use notify::{Event, EventKind};
 use reactive_graph::prelude::GetUntracked;
@@ -8,7 +10,6 @@ use reactive_stores::{ArcStore, Patch};
 use std::ops::Not;
 use std::{
     fs, io,
-    path::PathBuf,
     sync::mpsc,
     time::{Duration, Instant},
 };
@@ -99,35 +100,41 @@ pub(crate) fn debounce_loop<E>(
     }
 }
 
-pub(crate) fn watch_style_loop(rx: mpsc::Receiver<notify::Result<Event>>, style: ArcStore<Style>) {
+pub(crate) fn watch_style_loop(
+    rx: mpsc::Receiver<notify::Result<Event>>,
+    mut links: LinkWatch,
+    style: ArcStore<Style>,
+) {
     const DEBOUNCE: Duration = Duration::from_millis(200);
     debounce_loop(
         &rx,
         DEBOUNCE,
         |event| match event {
-            Ok(event) => {
-                let active_style = config_manager().config().theme().css_file().get_untracked();
-                is_relevant_style_event(&event, &style_path(active_style.as_str()))
-            }
+            Ok(event) => is_relevant_style_event(&links.follow(event)),
             Err(e) => {
                 eprintln!("config: watch error: {e}");
                 false
             }
         },
         || {
-            let active = config_manager().config().theme().css_file().get_untracked();
-            match load_style(active) {
-                Ok(new_style) => {
-                    style.patch(new_style);
-                    info!("New style loaded in watch loop");
+            let style = style.clone();
+            main_thread::run(move || {
+                let active = config_manager().config().theme().css_file().get_untracked();
+                match load_style(active) {
+                    Ok(new_style) => {
+                        style.patch(new_style);
+                        info!("New style loaded in watch loop");
+                    }
+                    Err(e) => eprintln!("style: reload failed (keeping last-good): {e}"),
                 }
-                Err(e) => eprintln!("style: reload failed (keeping last-good): {e}"),
-            }
+            });
         },
     );
 }
 
-pub(crate) fn is_relevant_style_event(event: &Event, active_style_path: &PathBuf) -> bool {
+/// A `.css` in the styles directory changed. Whether it is the one in use is
+/// known on the main thread only (see [`main_thread`]).
+pub(crate) fn is_relevant_style_event(event: &Event) -> bool {
     // Only respond to writes/creates/removes/renames (not Access/Other)
     match event.kind {
         EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_) => {}
@@ -147,10 +154,7 @@ pub(crate) fn is_relevant_style_event(event: &Event, active_style_path: &PathBuf
             return false;
         }
 
-        if path == active_style_path {
-            return true;
-        }
-        false
+        path.extension().and_then(|s| s.to_str()) == Some("css")
     })
 }
 

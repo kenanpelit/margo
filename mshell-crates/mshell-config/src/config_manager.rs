@@ -4,13 +4,14 @@ use std::{
     thread,
 };
 
-use notify::{Config as NotifyConfig, Event, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::Event;
 use reactive_graph::prelude::ReadUntracked;
 use reactive_stores::{ArcStore, Patch};
 use tracing::{error, info};
 
 use crate::config_utils::*;
 use crate::errors::{ProfileCreateError, ProfileDeleteError};
+use crate::link_watch::LinkWatch;
 use crate::paths::{DEFAULT_PROFILE_NAME, default_config_path, profile_path, profiles_dir};
 use crate::schema::config::Config;
 
@@ -33,7 +34,9 @@ impl ConfigManager {
         info!("Creating new ConfigManager");
         // Plugin secrets are read off-thread (see plugin_bridge); once they
         // are in, re-derive the plugin widgets with the real values.
-        crate::plugin_bridge::on_secrets_loaded(|| config_manager().refresh_plugin_widgets());
+        crate::plugin_bridge::on_secrets_loaded(|| {
+            crate::main_thread::run(|| config_manager().refresh_plugin_widgets());
+        });
         let mut active_profile = read_active_profile_from_cache();
         // Drop a stale cached name whose profile file no longer exists. The
         // cache lives in ~/.cache/mshell, so it survives a `~/.config/margo`
@@ -334,21 +337,6 @@ impl ConfigManager {
         let persister = self.persister.clone();
 
         thread::spawn(move || {
-            let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
-            let mut watcher: RecommendedWatcher = match RecommendedWatcher::new(
-                tx,
-                NotifyConfig::default(),
-            ) {
-                Ok(w) => w,
-                Err(e) => {
-                    // e.g. the host's inotify instance limit is already
-                    // exhausted. Losing live-reload is far better than
-                    // taking the whole shell down over it.
-                    error!(error = %e, "config: failed to create watcher, live-reload disabled");
-                    return;
-                }
-            };
-
             let prof_dir = profiles_dir();
 
             if let Err(e) = fs::create_dir_all(&prof_dir) {
@@ -356,16 +344,21 @@ impl ConfigManager {
                 return;
             }
 
-            // e.g. the inotify watch limit is reached: say so, the same as a
-            // watcher that can't be created, instead of silently losing
-            // live reload.
-            if let Err(e) = watcher.watch(&prof_dir, RecursiveMode::NonRecursive) {
-                error!(error = %e, dir = %prof_dir.display(), "config: cannot watch the profiles dir, live-reload disabled");
-                return;
-            }
+            // e.g. the host's inotify limit is already exhausted. Losing
+            // live-reload is far better than taking the whole shell down over
+            // it, but say so.
+            let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
+            let links = match LinkWatch::new(&prof_dir, tx) {
+                Ok(links) => links,
+                Err(e) => {
+                    error!(error = %e, dir = %prof_dir.display(), "config: cannot watch the profiles dir, live-reload disabled");
+                    return;
+                }
+            };
 
             watch_config_loop(
                 rx,
+                links,
                 active_profile,
                 available_profiles,
                 config,
@@ -464,6 +457,45 @@ mod tests {
 
         mgr.update_config(|c| c.osd.distance += 1);
         assert_eq!(fs::read_to_string(&bad).unwrap(), bad_body);
+    }
+
+    /// A profile that is a link into a dotfiles repo reloads when the file in
+    /// the repo changes, and stays as it is while that file is gone.
+    #[test]
+    fn an_edit_in_the_dotfiles_repo_reloads_the_profile() {
+        let home = TempHome::new("linked-live");
+        let repo = home.path.join("dotfiles");
+        fs::create_dir_all(&repo).unwrap();
+        let file = repo.join("linked-live.yaml");
+        fs::write(&file, "osd:\n  width: 301\n").unwrap();
+        let link = profile_path("linked-live");
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        write_active_profile_to_cache(Some("linked-live"));
+
+        // This thread is the main one: it owns the main context.
+        let main = glib::MainContext::default();
+        let _own = main.acquire().unwrap();
+        let mgr = ConfigManager::new();
+        let width = || mgr.config.read_untracked().osd.width;
+        assert_eq!(width(), 301);
+        mgr.watch_config();
+
+        // The watcher starts on a thread of its own: write until it has seen it.
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !main.pending() {
+            assert!(std::time::Instant::now() < end, "the edit went unnoticed");
+            fs::write(&file, "osd:\n  width: 302\n").unwrap();
+            thread::sleep(std::time::Duration::from_millis(400));
+        }
+        assert_eq!(width(), 301, "the watcher's thread leaves the store alone");
+        while main.iteration(false) {}
+        assert_eq!(width(), 302, "the main thread applies the edit");
+
+        fs::remove_file(&file).unwrap();
+        thread::sleep(std::time::Duration::from_millis(600));
+        while main.iteration(false) {}
+        assert_eq!(width(), 302, "kept while the file is gone");
     }
 
     /// With no cached active profile but an existing `default.yaml`, the

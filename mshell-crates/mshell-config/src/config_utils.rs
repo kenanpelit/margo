@@ -15,6 +15,7 @@ use tracing::info;
 use notify::{Event, EventKind};
 use reactive_stores::{ArcStore, Patch};
 
+use crate::link_watch::LinkWatch;
 use crate::paths::{active_profile_cache_path, profile_path, profiles_dir};
 use crate::schema::config::Config;
 use reactive_graph::prelude::ReadUntracked;
@@ -233,6 +234,7 @@ pub(crate) fn quarantine_broken_profile(path: &Path, unix_ts: u64) -> std::io::R
 
 pub(crate) fn watch_config_loop(
     rx: mpsc::Receiver<notify::Result<Event>>,
+    mut links: LinkWatch,
     active_profile: ArcStore<Option<String>>,
     available_profiles: ArcStore<Vec<String>>,
     config: ArcStore<Config>,
@@ -255,7 +257,7 @@ pub(crate) fn watch_config_loop(
         };
         match recv {
             Ok(Ok(event)) => {
-                if is_relevant_config_event(&event) {
+                if is_relevant_config_event(&links.follow(event)) {
                     pending = true;
                     last_event_at = Instant::now();
                 }
@@ -273,45 +275,78 @@ pub(crate) fn watch_config_loop(
                 continue;
             }
             pending = false;
-            let active = active_profile.read_untracked();
-            let active = active.as_deref();
-            // Our own write (the usual case): the live config already holds
-            // it, so skip the re-read + migrate + figment parse.
-            let layer = match active {
-                Some(name) => crate::paths::profile_path(name),
-                None => crate::paths::default_config_path(),
-            };
-            if persister.is_own_write(&layer) {
-                available_profiles.patch(list_available_profiles());
-                continue;
+            let (active_profile, available_profiles) =
+                (active_profile.clone(), available_profiles.clone());
+            let (config, degraded, persister) =
+                (config.clone(), degraded.clone(), persister.clone());
+            crate::main_thread::run(move || {
+                reload_changed_profile(
+                    &active_profile,
+                    &available_profiles,
+                    &config,
+                    &degraded,
+                    &persister,
+                );
+            });
+        }
+    }
+}
+
+/// The profile files changed: take over what the active one says now. On the
+/// main thread, see [`crate::main_thread`].
+fn reload_changed_profile(
+    active_profile: &ArcStore<Option<String>>,
+    available_profiles: &ArcStore<Vec<String>>,
+    config: &ArcStore<Config>,
+    degraded: &DegradedFlag,
+    persister: &crate::persist::Persister,
+) {
+    // A change made in the shell meanwhile is about to be written: it wins.
+    if persister.busy() {
+        return;
+    }
+    let active = active_profile.read_untracked().clone();
+    let active = active.as_deref();
+    // Our own write (the usual case): the live config already holds
+    // it, so skip the re-read + migrate + figment parse.
+    let layer = match active {
+        Some(name) => crate::paths::profile_path(name),
+        None => crate::paths::default_config_path(),
+    };
+    if persister.is_own_write(&layer) {
+        available_profiles.patch(list_available_profiles());
+        return;
+    }
+    // A link whose file is gone (another branch of the dotfiles repo is
+    // checked out): keep what is live, not the defaults.
+    if layer.is_symlink() && !layer.exists() {
+        tracing::warn!(path = %layer.display(), "config: the profile's link leads nowhere (keeping last-good)");
+        return;
+    }
+    match load_effective_config(active) {
+        Ok(new_cfg) => {
+            degraded.set(false);
+            // The profile-list store is cheap and may have changed even
+            // when the effective config did not (a profile file added /
+            // removed), so always refresh it.
+            available_profiles.patch(list_available_profiles());
+            // No-op guard: the notify watcher also fires on mshell's
+            // OWN profile writes (`persist_config_layer`'s atomic
+            // rename) — at login that bounced two self-writes back as
+            // full reloads. When the reloaded config is identical to
+            // what's already live, skip `config.patch` so we don't
+            // re-run every config effect across both bars and all menus
+            // for no change. A genuine external edit differs and still
+            // patches.
+            if new_cfg == *config.read_untracked() {
+                return;
             }
-            match load_effective_config(active) {
-                Ok(new_cfg) => {
-                    degraded.set(false);
-                    // The profile-list store is cheap and may have changed even
-                    // when the effective config did not (a profile file added /
-                    // removed), so always refresh it.
-                    available_profiles.patch(list_available_profiles());
-                    // No-op guard: the notify watcher also fires on mshell's
-                    // OWN profile writes (`persist_config_layer`'s atomic
-                    // rename) — at login that bounced two self-writes back as
-                    // full reloads. When the reloaded config is identical to
-                    // what's already live, skip `config.patch` so we don't
-                    // re-run every config effect across both bars and all menus
-                    // for no change. A genuine external edit differs and still
-                    // patches.
-                    let unchanged = new_cfg == *config.read_untracked();
-                    if unchanged {
-                        continue;
-                    }
-                    config.patch(new_cfg);
-                    info!("New config loaded in watch loop");
-                }
-                Err(e) => {
-                    tracing::error!(error = %e, "config: reload failed (keeping last-good)");
-                    degraded.set(true);
-                }
-            }
+            config.patch(new_cfg);
+            info!("New config loaded in watch loop");
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "config: reload failed (keeping last-good)");
+            degraded.set(true);
         }
     }
 }

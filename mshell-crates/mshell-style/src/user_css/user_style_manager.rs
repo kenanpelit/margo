@@ -7,8 +7,9 @@ use crate::user_css::paths::styles_dir;
 use crate::user_css::style::Style;
 use crate::user_css::style_utils::{load_style, watch_style_loop};
 use mshell_config::config_manager::config_manager;
+use mshell_config::link_watch::LinkWatch;
 use mshell_config::schema::config::{ConfigStoreFields, ThemeStoreFields};
-use notify::{Config as NotifyConfig, Event, RecommendedWatcher, RecursiveMode, Watcher};
+use notify::Event;
 use reactive_graph::prelude::GetUntracked;
 use reactive_stores::{ArcStore, Patch};
 use tracing::{error, info};
@@ -60,12 +61,6 @@ impl UserStyleManager {
         let spawned = thread::Builder::new()
             .name("style-watch".into())
             .spawn(move || {
-                let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
-                let mut watcher: RecommendedWatcher =
-                    RecommendedWatcher::new(tx, NotifyConfig::default())
-                        .expect("config: failed to create watcher");
-
-                // Watch directories (best for atomic saves: temp + rename)
                 let styles_dir = styles_dir();
 
                 if let Err(e) = std::fs::create_dir_all(&styles_dir) {
@@ -73,9 +68,16 @@ impl UserStyleManager {
                     return;
                 }
 
-                let _ = watcher.watch(&styles_dir, RecursiveMode::NonRecursive);
+                let (tx, rx) = mpsc::channel::<notify::Result<Event>>();
+                let links = match LinkWatch::new(&styles_dir, tx) {
+                    Ok(links) => links,
+                    Err(e) => {
+                        error!(error = %e, dir = %styles_dir.display(), "cannot watch the styles dir, live-reload disabled");
+                        return;
+                    }
+                };
 
-                watch_style_loop(rx, style);
+                watch_style_loop(rx, links, style);
             });
         if let Err(e) = spawned {
             error!("failed to start the style watcher: {e}");
