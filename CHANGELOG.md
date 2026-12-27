@@ -5,7 +5,7 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.4.0] – 2026-12-27
 
 **Every menu and every plugin panel is built from the same parts now.**
 
@@ -33,8 +33,7 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - The volume slider in mTune and the usage bars in Storage, Downloads and System
   Update were never drawn.
-- Long versions, paths and names no longer widen a menu; they are shortened and
-  the tooltip has the rest.
+- Long versions, paths and names no longer widen a menu; they are shortened.
 - Names in Control Center and in the launcher's categories no longer lose their
   last letters.
 
