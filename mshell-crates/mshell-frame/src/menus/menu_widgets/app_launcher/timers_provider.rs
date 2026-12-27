@@ -191,7 +191,8 @@ mod tests {
         let rows = p.search("timer 10m tea");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].id, "timers:new");
-        assert!(rows[0].name.starts_with("Rings at "), "{}", rows[0].name);
+        // "Rings tomorrow …" in the last ten minutes of a day.
+        assert!(rows[0].name.starts_with("Rings "), "{}", rows[0].name);
         assert!(
             rows[0].name.ends_with("(in 10 min) — tea"),
             "{}",

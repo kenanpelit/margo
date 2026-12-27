@@ -421,7 +421,8 @@ mod tests {
     fn the_cli_adds_lists_cancels_and_clears() {
         let _g = reset();
         let out = run(Command::Add("10m tea".into())).expect("adds");
-        assert!(out.starts_with("Timer 1: Rings at "), "{out}");
+        // "Rings tomorrow …" in the last ten minutes of a day.
+        assert!(out.starts_with("Timer 1: Rings "), "{out}");
         assert!(out.ends_with("(in 10 min) — tea"), "{out}");
         run(Command::Add("1h".into())).expect("adds");
         let list = run(Command::List).expect("lists");
