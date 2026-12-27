@@ -56,7 +56,7 @@ itself from your wallpaper with Material You.
 <td align="center" width="25%"><img src="docs/assets/screenshot.webp" alt="Screenshot editor"><br><sub><b>Screenshot</b><br>region → annotate → copy</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><img src="docs/assets/launcher.webp" alt="App launcher"><br><sub><b>App launcher</b><br>fuzzy apps + 17 providers</sub></td>
+<td align="center" width="25%"><img src="docs/assets/launcher.webp" alt="App launcher"><br><sub><b>App launcher</b><br>fuzzy apps + 30 providers</sub></td>
 <td align="center" width="25%"><img src="docs/assets/twilight.webp" alt="Twilight"><br><sub><b>Twilight</b><br>blue-light filter + schedule</sub></td>
 <td align="center" width="25%"><img src="docs/assets/weather.webp" alt="Weather"><br><sub><b>Weather</b><br>forecast + hourly details</sub></td>
 <td align="center" width="25%"><img src="docs/assets/audio.webp" alt="Audio mixer"><br><sub><b>Audio mixer</b><br>per-app volume + device ports</sub></td>
@@ -75,7 +75,7 @@ itself from your wallpaper with Material You.
 </tr>
 </table>
 
-<sub>Twenty of mshell's 65 bar widgets and their menus — every one recolours itself from your wallpaper with Material You. More on the <a href="https://kenanpelit.github.io/margo/">documentation site</a>.</sub>
+<sub>Twenty of mshell's 70 bar widgets and their menus — every one recolours itself from your wallpaper with Material You. More on the <a href="https://kenanpelit.github.io/margo/">documentation site</a>.</sub>
 
 ## Binaries
 

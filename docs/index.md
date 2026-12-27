@@ -58,8 +58,8 @@ piece and themed as one piece.
 |---|:---:|:---:|:---:|:---:|
 | Language | Rust | Rust | C++ | C |
 | **Bundled desktop shell** | ✅ mshell | ➖ BYO | ➖ BYO¹ | ➖ BYO |
-| Bar + 50-plus widgets | ✅ | waybar | waybar | waybar-dwl |
-| App launcher (15 providers) | ✅ | rofi | rofi | rofi |
+| Bar + 70 widgets | ✅ | waybar | waybar | waybar-dwl |
+| App launcher (30 providers) | ✅ | rofi | rofi | rofi |
 | Dashboard + quick-settings | ✅ | — | — | — |
 | Notifications / OSD / lock | ✅ | BYO | hypr* | BYO |
 | **GNOME-free window screen-share** | ✅ margo-portal | xdp-gnome | xdph | — |
@@ -100,8 +100,8 @@ A GTK4 + relm4 desktop shell that subscribes to margo's IPC socket (`watch state
 its state live. Everything below is configured from a single YAML profile — no
 scripting glue.
 
-- **Top/bottom bars with 50-plus widgets.** Tags, layout switcher, active window, media player, clock, a rich **dashboard**, notifications, twilight, keybind cheatsheet, network console with traffic graphs, combined CPU / audio / power pills, Bluetooth, a Mullvad **VPN** pill (with a built-in DNS / Blocky section), a native **AI** assistant (multi-provider streaming chat with live model discovery), system-update count, clipboard history, screenshot/recording, wallpaper, SSH sessions, UFW, Podman, IP, notes, tray — arrange any of them in any slot.
-- **App launcher with ~15 providers.** Apps (fuzzy + frecency), calculator, window switcher, SSH, clipboard, emoji, symbols, web search, Arch packages, audio devices, Bluetooth, power actions, scripts, settings deep-links — with Tab provider cycling, pin/unpin, exact-match toggle, and quick-activate keys.
+- **Top/bottom bars with 70 widgets.** Tags, layout switcher, active window, media player, clock, a rich **dashboard**, notifications, twilight, keybind cheatsheet, network console with traffic graphs, combined CPU / audio / power pills, Bluetooth, a Mullvad **VPN** pill (with a built-in DNS / Blocky section), a native **AI** assistant (multi-provider streaming chat with live model discovery), system-update count, clipboard history, screenshot/recording, wallpaper, SSH sessions, UFW, Podman, IP, notes, tray — arrange any of them in any slot.
+- **App launcher with 30 providers.** Apps (fuzzy + frecency), calculator, window switcher, SSH, clipboard, emoji, symbols, web search, Arch packages, audio devices, Bluetooth, power actions, scripts, settings deep-links — with Tab provider cycling, pin/unpin, exact-match toggle, and quick-activate keys.
 - **Dashboard + quick-settings.** A hero clock, calendar + weather, an at-a-glance "overview intelligence" card, connectivity, audio, system status, media — plus a quick-action grid (airplane, nightlight, color picker, lock, logout, reboot, shutdown).
 - **Material You theming.** matugen extracts a palette from your wallpaper and recolours the whole shell **and** the compositor's window borders. Wallpaper rotation, dark/light, and a live theme picker are built in.
 - **Built-in twilight.** A blue-light filter with Auto / Manual / Static / Schedule modes, live temperature preview, and schedule presets — no `wlsunset`/`hyprsunset` needed.
@@ -225,7 +225,7 @@ scripts. The whole shell recolours itself from your wallpaper.
 
 ![Screenshot editor — select a region, annotate, and copy](assets/screenshot.webp){ loading=lazy }
 
-![App launcher — fuzzy apps with frecency, plus ~15 providers and category tabs](assets/launcher.webp){ loading=lazy }
+![App launcher — fuzzy apps with frecency, plus 30 providers and category tabs](assets/launcher.webp){ loading=lazy }
 
 ![Twilight — the built-in blue-light filter with schedule presets](assets/twilight.webp){ loading=lazy }
 
