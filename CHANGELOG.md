@@ -5,6 +5,16 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.4.1] – 2026-12-27
+
+**Documentation only: the design guide says what the menus of 6.4.0 do.**
+
+### Changed
+
+- `DESIGN.md`: the parts that still described the menus from before 6.4.0
+  (section labels, the selected row, cards, search fields, tiles that are on)
+  match the code. Nothing changes in the programs.
+
 ## [6.4.0] – 2026-12-27
 
 **Every menu and every plugin panel is built from the same parts now.**
