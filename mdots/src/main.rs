@@ -518,6 +518,10 @@ enum SourceAction {
 }
 
 fn main() -> Result<()> {
+    margo_fs::pipe::run(run)
+}
+
+fn run() -> Result<()> {
     // Bridge the `log` facade (log::info!, log::debug!, …) into tracing so that
     // all existing log:: call sites reach the margo-logging file sink.
     // SetLoggerError means another logger is already installed (unlikely in a

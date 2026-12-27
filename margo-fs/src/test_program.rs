@@ -1,4 +1,4 @@
-//! For tests only: a fake program to run.
+//! For tests only: a fake program to run, a real one whose reader has left.
 
 use std::io::{self, Write as _};
 use std::path::Path;
@@ -23,6 +23,25 @@ pub fn write(path: &Path, script: &str) -> io::Result<()> {
     } else {
         Err(io::Error::other(format!("can't write {}", path.display())))
     }
+}
+
+/// Run `cmd` with a stdout nobody reads any more, as in `cmd | head -0`.
+/// Returns its exit code and what it wrote to stderr.
+///
+/// Call it from a test file with one test: a thread that forks meanwhile
+/// would hand the reading end to its child for a moment.
+pub fn into_closed_pipe(cmd: &mut Command) -> io::Result<(Option<i32>, String)> {
+    let (reader, writer) = io::pipe()?;
+    drop(reader);
+    let out = cmd
+        .stdin(Stdio::null())
+        .stdout(writer)
+        .stderr(Stdio::piped())
+        .output()?;
+    Ok((
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    ))
 }
 
 #[cfg(test)]

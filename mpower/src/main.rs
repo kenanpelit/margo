@@ -30,6 +30,10 @@ use mpower::policy::{self, BALANCED, Band, PERFORMANCE};
 use mpower::{ppd, syspower};
 
 fn main() {
+    margo_fs::pipe::run(run);
+}
+
+fn run() {
     match std::env::args().nth(1).as_deref() {
         None | Some("run") | Some("daemon") => run_daemon(),
         Some("status") => print_status(),

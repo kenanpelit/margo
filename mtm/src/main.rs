@@ -58,6 +58,10 @@ enum Commands {
 }
 
 fn main() {
+    margo_fs::pipe::run(run);
+}
+
+fn run() {
     let cli = Cli::parse();
     let cfg = config::Config::load();
 

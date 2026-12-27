@@ -16,6 +16,7 @@ name = "mpower"
 path = "src/main.rs"
 
 [dependencies]
+margo-fs.workspace = true
 anyhow = { workspace = true }
 serde = { workspace = true }
 toml = { workspace = true }

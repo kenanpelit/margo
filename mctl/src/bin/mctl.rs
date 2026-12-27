@@ -41,6 +41,10 @@ use twilight::{cmd_twilight_preset, cmd_twilight_status};
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 fn main() -> Result<()> {
+    margo_fs::pipe::run(run)
+}
+
+fn run() -> Result<()> {
     let args = Args::parse();
 
     // Subcommands that don't need (or want) a Wayland connection —
@@ -430,9 +434,9 @@ fn main() -> Result<()> {
         | Command::Focused { .. }
         | Command::Mirror { .. }
         | Command::Plugin { .. } => {
-            // These return early at the top of `main`; this arm only
+            // These return early at the top of `run`; this arm only
             // exists to keep the match exhaustive.
-            unreachable!("offline commands return early in main");
+            unreachable!("offline commands return early in run");
         }
     }
 
@@ -440,16 +444,12 @@ fn main() -> Result<()> {
 }
 
 fn cmd_actions(verbose: bool, group_filter: Option<&str>, names_only: bool) -> Result<()> {
-    use std::io::Write;
-    let stdout = std::io::stdout();
-    let mut out = stdout.lock();
-
     if names_only {
         // Newline-separated dump of every accepted spelling
         // (canonical names + aliases). Drives shell-completion
         // generators (`compgen -W "$(mctl actions --names)"`).
         for n in mctl::actions::all_names() {
-            writeln!(out, "{n}")?;
+            println!("{n}");
         }
         return Ok(());
     }
@@ -471,12 +471,8 @@ fn cmd_actions(verbose: bool, group_filter: Option<&str>, names_only: bool) -> R
             continue;
         }
         matched_any = true;
-        writeln!(out)?;
-        writeln!(
-            out,
-            "── {} ─────────────────────────────────────",
-            g.label()
-        )?;
+        println!();
+        println!("── {} ─────────────────────────────────────", g.label());
         for action in group_actions {
             let mut spellings = String::from(action.name);
             for alias in action.aliases {
@@ -484,14 +480,14 @@ fn cmd_actions(verbose: bool, group_filter: Option<&str>, names_only: bool) -> R
                 spellings.push_str(alias);
             }
             if action.args.is_empty() {
-                writeln!(out, "  {spellings}")?;
+                println!("  {spellings}");
             } else {
-                writeln!(out, "  {spellings}  {}", action.args)?;
+                println!("  {spellings}  {}", action.args);
             }
-            writeln!(out, "      {}", action.summary)?;
+            println!("      {}", action.summary);
             if verbose && !action.detail.is_empty() {
                 for line in action.detail.split('\n') {
-                    writeln!(out, "      {}", line.trim_start())?;
+                    println!("      {}", line.trim_start());
                 }
             }
         }
@@ -514,7 +510,9 @@ fn cmd_completions(shell: Shell) -> Result<()> {
     // (enumerate them with `mctl actions --names`).
     let mut cmd = Args::command();
     let bin_name = "mctl";
-    clap_complete::generate(shell, &mut cmd, bin_name, &mut std::io::stdout());
+    let mut script = Vec::new();
+    clap_complete::generate(shell, &mut cmd, bin_name, &mut script);
+    print!("{}", String::from_utf8_lossy(&script));
     Ok(())
 }
 

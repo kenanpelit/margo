@@ -2,8 +2,12 @@ use clap::Parser;
 use mshellctl::app::{Cli, Commands, GameModeAction};
 use mshellctl::bus::shell;
 
+fn main() -> anyhow::Result<()> {
+    margo_fs::pipe::run(run)
+}
+
 #[tokio::main]
-async fn main() -> anyhow::Result<()> {
+async fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
 
     match cli.command {
@@ -130,7 +134,9 @@ async fn main() -> anyhow::Result<()> {
             use clap::CommandFactory;
             let mut cmd = Cli::command();
             let name = cmd.get_name().to_string();
-            clap_complete::generate(shell, &mut cmd, name, &mut std::io::stdout());
+            let mut script = Vec::new();
+            clap_complete::generate(shell, &mut cmd, name, &mut script);
+            print!("{}", String::from_utf8_lossy(&script));
         }
     };
 

@@ -253,6 +253,10 @@ const PING_TIMEOUT: u32 = 2;
 const PASS_ENTRY: &str = "mullvad/account";
 
 fn main() {
+    margo_fs::pipe::run(run);
+}
+
+fn run() {
     let cli = Cli::parse();
     // No subcommand → show status (like `osc-mullvad` with no args).
     let cmd = cli.cmd.unwrap_or(Cmd::Status {

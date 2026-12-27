@@ -42,7 +42,10 @@ fn without_section(roff: &str, name: &str) -> String {
 
 /// CLI entry point: print the man page (roff) to stdout.
 pub fn run() -> Result<()> {
-    write_man(&mut std::io::stdout())
+    let mut roff = Vec::new();
+    write_man(&mut roff)?;
+    print!("{}", String::from_utf8_lossy(&roff));
+    Ok(())
 }
 
 #[cfg(test)]

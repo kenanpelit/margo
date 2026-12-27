@@ -5,6 +5,15 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The command-line tools (`mctl`, `mshellctl`, `mdots`, `mcal`, `mlayout`,
+  `mtm`, `mvpn`, `mpower`) no longer crash with a panic report when the program
+  that reads their output stops early, as in `mctl outputs | head -1`. They end
+  quietly with exit code 141, like other tools do.
+
 ## [6.3.2] – 2026-12-27
 
 **Rows in the Audio, SSH and four more menus are as easy to read as in the rest.**

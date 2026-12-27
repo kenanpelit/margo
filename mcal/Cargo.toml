@@ -8,6 +8,7 @@ repository.workspace = true
 license.workspace = true
 
 [dependencies]
+margo-fs.workspace = true
 chrono = { workspace = true, features = ["clock", "std", "serde"] }
 chrono-tz.workspace = true
 dirs.workspace = true

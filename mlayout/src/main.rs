@@ -215,7 +215,7 @@ enum Cmd {
 }
 
 fn main() {
-    if let Err(err) = run() {
+    if let Err(err) = margo_fs::pipe::run(run) {
         eprintln!("mlayout: {err:#}");
         std::process::exit(1);
     }

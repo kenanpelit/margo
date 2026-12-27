@@ -12,6 +12,7 @@ name = "mvpn"
 path = "src/main.rs"
 
 [dependencies]
+margo-fs.workspace = true
 # The `status --json` type, shared with mshell.
 mvpn-proto.workspace = true
 # CLI + config

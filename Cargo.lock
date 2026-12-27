@@ -4699,6 +4699,7 @@ dependencies = [
  "dirs",
  "icalendar",
  "keyring",
+ "margo-fs",
  "rrule",
  "serde",
  "serde_json",
@@ -4886,6 +4887,7 @@ dependencies = [
  "clap",
  "margo-fs",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -5021,6 +5023,7 @@ name = "mpower"
 version = "6.3.2"
 dependencies = [
  "anyhow",
+ "margo-fs",
  "serde",
  "toml",
 ]
@@ -5780,6 +5783,7 @@ dependencies = [
  "libc",
  "margo-fs",
  "serde",
+ "tempfile",
  "toml",
 ]
 
@@ -5845,6 +5849,7 @@ dependencies = [
  "glib",
  "gtk4",
  "gtk4-layer-shell",
+ "margo-fs",
  "mvpn-proto",
  "serde",
  "serde_json",

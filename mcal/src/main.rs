@@ -40,6 +40,10 @@ OPTIONS:
 ";
 
 fn main() -> ExitCode {
+    margo_fs::pipe::run(run)
+}
+
+fn run() -> ExitCode {
     init_logging();
     let args: Vec<String> = std::env::args().skip(1).collect();
 

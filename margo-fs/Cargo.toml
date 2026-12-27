@@ -10,5 +10,9 @@ description = "std-only file helpers shared by margo and mshell: symlink-preserv
 [dev-dependencies]
 tempfile = "3"
 
+[[test]]
+name = "pipe"
+harness = false
+
 [lints]
 workspace = true

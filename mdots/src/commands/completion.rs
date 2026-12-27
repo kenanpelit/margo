@@ -16,7 +16,9 @@ pub fn write_completion<W: Write>(shell: Shell, out: &mut W) {
 
 /// CLI entry point: print the completion script for `shell` to stdout.
 pub fn run(shell: Shell) {
-    write_completion(shell, &mut std::io::stdout());
+    let mut script = Vec::new();
+    write_completion(shell, &mut script);
+    print!("{}", String::from_utf8_lossy(&script));
 }
 
 #[cfg(test)]
