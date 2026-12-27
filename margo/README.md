@@ -20,15 +20,16 @@ screen against it.
 - **Tags, not workspaces** — nine multi-select tags, per-tag layout memory,
   regex window→tag matching at map time.
 - **Layout catalogue** — tile, scroller, grid, monocle, deck, dwindle,
-  center/right/vertical mirrors, overview.
+  center/right mirrors, tgmix, floating, mosaic, plus an overview.
 - **Animations** — niri-style spring physics with mid-flight retarget, bezier
   open/close/tag/focus transitions, SDF shadows, rounded corners.
 - **Modern protocols** — `ext-session-lock-v1`, `ext-idle-notify-v1`, DMA-BUF
   screencopy, pointer constraints, `xdg_activation`, runtime
-  `wlr_output_management`, `presentation-time`, `wp_color_management_v1`.
-- **Window rules with PCRE2** — float/pin/blackout/swallow by `app_id`/`title`.
+  `wlr_output_management`, `presentation-time`, `wp_color_management_v1` (opt-in).
+- **Window rules by regex** — float/pin/blackout/swallow by `app_id`/`title`.
 - **Embedded Rhai scripting** — `~/.config/margo/init.rhai`, with
-  `on_focus_change` / `on_tag_switch` / `on_window_open` hooks.
+  `on_focus_change` / `on_tag_switch` / `on_window_open` / `on_window_close`
+  hooks.
 - **Hot reload** — `mctl reload` re-applies rules, binds, monitors, curves
   without a logout.
 - **In-compositor screencast portal** — Mutter D-Bus shims + PipeWire, no
@@ -46,8 +47,8 @@ directly — it adds a crash budget, `sd_notify`, and clean signal forwarding.
 
 ## Configure
 
-Config is plain-text `~/.config/margo/config.conf` (key = value, PCRE2 window
-rules). Control and introspect the running compositor with
+Config is plain-text `~/.config/margo/config.conf` (key = value, window
+rules by regex). Control and introspect the running compositor with
 [`mctl`](../mctl/).
 
 ## Documentation

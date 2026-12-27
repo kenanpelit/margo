@@ -75,19 +75,31 @@ removes exactly what was added.
 
 ```bash
 git clone https://github.com/kenanpelit/margo
-cd margo && cargo build --release --workspace
+cd margo
+./scripts/build-groups.sh run compositor cargo build --release --locked
+./scripts/build-groups.sh run shell cargo build --release --locked --features mshell/wasm-plugins
+./scripts/build-groups.sh run mtune cargo build --release --locked
+
 for bin in margo start-margo mctl mshell mshellctl mshellshare mlock mlogind mgreet \
-           mpower mlayout mscreenshot mkeys mvpn mcal mpicker mdots mvisual mwizard; do
+           mpower mlayout mscreenshot mkeys mvpn mcal mtune mtm mpicker mdots mvisual mwizard; do
   sudo install -Dm755 target/release/$bin /usr/bin/$bin
 done
 sudo install -Dm644 margo.desktop /usr/share/wayland-sessions/margo.desktop
+# mshell's root helper and its polkit policy (fixed paths, required for most privileged actions)
+sudo install -Dm755 target/release/mshell-privileged /usr/lib/mshell/mshell-privileged
+sudo install -Dm644 mshell-crates/mshell-privileged/data/org.margo.mshell.privileged.policy \
+  /usr/share/polkit-1/actions/org.margo.mshell.privileged.policy
 ```
+
+Three builds, not one: `cargo build --workspace` would share the shell's
+features with the compositor, and margo then panics at startup ("there is no
+reactor running").
 
 ### System dependencies
 
 | Required | Used for |
 |---|---|
-| `wayland`, `libinput`, `libxkbcommon`, `seatd`, `mesa`, `libdrm`, `pixman`, `pcre2` | compositor core |
+| `wayland`, `libinput`, `libxkbcommon`, `seatd`, `mesa`, `libdrm`, `pixman` | compositor core |
 | `gtk4` (≥ 4.20), `gtk4-layer-shell`, `cairo`, `pango`, `pam` | shell + lock screen |
 | `pipewire`, `gstreamer` | screencast + media |
 | `xorg-xwayland` | X11 client support (optional but recommended) |
@@ -97,17 +109,17 @@ sudo install -Dm644 margo.desktop /usr/share/wayland-sessions/margo.desktop
 ### Cargo features
 
 ```bash
-# default = full feature set
-cargo build --release
+# the compositor alone; default = full feature set
+cargo build --release -p margo
 
 # disable screencast (drop pipewire dep)
-cargo build --release --no-default-features --features dbus
+cargo build --release -p margo --no-default-features --features dbus
 
 # headless / pure compositor (no D-Bus, no screencast)
-cargo build --release --no-default-features
+cargo build --release -p margo --no-default-features
 
 # accessibility + tracy profiler (off by default)
-cargo build --release --features a11y,profile-with-tracy
+cargo build --release -p margo --features a11y,profile-with-tracy
 ```
 
 ## Nix flake

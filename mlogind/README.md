@@ -45,7 +45,10 @@ capability a text greeter doesn't have.
 `[display] host` in `config.toml` selects how the greeter reaches the
 screen:
 
-- **`host = "cage"` (default)** — the greeter runs inside
+- **`host = "gui"` (default)** — a GTK login card (`mgreet`) on every
+  connected monitor, hosted by a throwaway root margo. Needs `margo`,
+  `mgreet` and `mctl`; falls back to `cage`, then `tty`.
+- **`host = "cage"`** — the text greeter runs inside
   [`cage`](https://github.com/cage-kiosk/cage) (a tiny wlroots kiosk
   compositor) hosting [`foot`](https://codeberg.org/dnkl/foot) (a Wayland
   terminal). cage drives KMS directly, so **every connected monitor

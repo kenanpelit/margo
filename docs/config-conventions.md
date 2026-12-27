@@ -20,7 +20,7 @@ There are **two unrelated config systems**, both exporting types named
 | | `margo-config` | `mshell-config` |
 |---|---|---|
 | Owner | compositor (`margo`) | shell (`mshell`) |
-| Format | plain-text `key = value` `.conf` (PCRE2 window rules) | YAML profiles |
+| Format | plain-text `key = value` `.conf` (window rules by regex) | YAML profiles |
 | File | `~/.config/margo/config.conf` (+ sourced fragments) | `~/.config/margo/mshell/profiles/<name>.yaml` |
 | Live edit | `mctl reload` re-parses | `reactive_stores` store, hot |
 | Add a knob | §4 | §5 |

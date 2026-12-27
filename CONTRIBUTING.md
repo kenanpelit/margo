@@ -18,7 +18,7 @@ cargo run --bin margo -- --winit         # nested mode for dev
 System dependencies (Arch / pacman names — translate for your distro):
 
 ```
-wayland libinput libxkbcommon mesa seatd pixman libdrm pcre2
+wayland libinput libxkbcommon mesa seatd pixman libdrm
 xorg-xwayland libnotify grim slurp wl-clipboard
 ```
 

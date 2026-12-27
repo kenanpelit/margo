@@ -39,8 +39,9 @@
   <img src="docs/assets/showcase-desktop.webp" width="820" alt="The margo desktop with the mshell top bar">
 </p>
 
-Everything below is part of the default install — the whole shell recolours
-itself from your wallpaper with Material You.
+Everything below comes with the default install, except Breathing, an official
+plugin you add from Settings → Plugins. The whole shell recolours itself from
+your wallpaper with Material You.
 
 <table>
 <tr>
@@ -52,7 +53,7 @@ itself from your wallpaper with Material You.
 <tr>
 <td align="center" width="25%"><img src="docs/assets/control.webp" alt="Control Center"><br><sub><b>Control Center</b><br>toggles · sliders · session</sub></td>
 <td align="center" width="25%"><img src="docs/assets/network.webp" alt="Network"><br><sub><b>Network</b><br>Wi-Fi · wired · VPN</sub></td>
-<td align="center" width="25%"><img src="docs/assets/breathing.webp" alt="Breathing"><br><sub><b>Breathing</b><br>guided wind-down</sub></td>
+<td align="center" width="25%"><img src="docs/assets/breathing.webp" alt="Breathing"><br><sub><b>Breathing</b><br>guided wind-down (plugin)</sub></td>
 <td align="center" width="25%"><img src="docs/assets/screenshot.webp" alt="Screenshot editor"><br><sub><b>Screenshot</b><br>region → annotate → copy</sub></td>
 </tr>
 <tr>
@@ -63,19 +64,19 @@ itself from your wallpaper with Material You.
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/assets/dashboard.webp" alt="Dashboard"><br><sub><b>Dashboard</b><br>clock · calendar · weather · media</sub></td>
-<td align="center" width="25%"><img src="docs/assets/alarm.webp" alt="Alarms"><br><sub><b>Alarms</b><br>alarm · stopwatch</sub></td>
+<td align="center" width="25%"><img src="docs/assets/alarm.webp" alt="Alarms"><br><sub><b>Alarms</b><br>alarms · timers · stopwatch</sub></td>
 <td align="center" width="25%"><img src="docs/assets/podman.webp" alt="Podman"><br><sub><b>Podman</b><br>containers · images · pods</sub></td>
 <td align="center" width="25%"><img src="docs/assets/spotify.webp" alt="Media player"><br><sub><b>Media</b><br>now-playing controls</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><img src="docs/assets/notes.webp" alt="Notes Hub"><br><sub><b>Notes Hub</b><br>scratchpad · notes · todos</sub></td>
+<td align="center" width="25%"><img src="docs/assets/notes.webp" alt="Notes Hub"><br><sub><b>Notes Hub</b><br>notes · todos · kanban · habits</sub></td>
 <td align="center" width="25%"><img src="docs/assets/settings.webp" alt="Settings"><br><sub><b>Settings</b><br>shell + compositor, searchable</sub></td>
 <td align="center" width="25%"><img src="docs/assets/valent.webp" alt="KDE Connect"><br><sub><b>KDE Connect</b><br>phone integration (Valent)</sub></td>
 <td align="center" width="25%"><img src="docs/assets/keep_awake.webp" alt="Keep Awake"><br><sub><b>Keep Awake</b><br>temporary idle inhibitor</sub></td>
 </tr>
 </table>
 
-<sub>Twenty of mshell's 70 bar widgets and their menus — every one recolours itself from your wallpaper with Material You. More on the <a href="https://kenanpelit.github.io/margo/">documentation site</a>.</sub>
+<sub>A selection: the bar has 70 widgets, and most of them open a menu. More on the <a href="https://kenanpelit.github.io/margo/">documentation site</a>.</sub>
 
 ## Binaries
 
@@ -112,14 +113,17 @@ Library-only crates (`margo-config`, `margo-layouts`, `margo-fs`, `margo-logging
 ## Compositor highlights
 
 - **Tags, not workspaces.** Nine multi-select tags; press the same tag twice to bounce back, several together to view a union, pin tags to a home monitor, regex-match windows into tags at map time.
-- **Layouts that remember.** Tile, scroller, grid, monocle, deck, dwindle, center / right mirrors, an overview — a **floating** layout for a classic stacking desktop, and **mosaic**, [GNOME's content-aware self-arranging concept](https://blogs.gnome.org/tbernard/2023/07/26/rethinking-window-management/): windows keep their own size instead of a fixed grid, drag one onto another to swap places, and one that no longer fits moves itself to an empty tag. Each tag holds its own layout choice.
-- **Spring + bezier animations.** Niri-style spring physics with mid-flight retarget for window movement; bezier curves for open / close / tag / focus / layer transitions. SDF drop shadows, rounded corners, focus-fade opacity.
-- **Modern protocol stack.** `ext-session-lock-v1`, `ext-idle-notify-v1`, DMA-BUF screencopy, `pointer_constraints` + `relative_pointer`, `xdg_activation` with anti-focus-steal, runtime `wlr_output_management`, VBlank-accurate `presentation-time`, `wp_color_management_v1`.
-- **Window rules with PCRE2.** Float password prompts, pin apps to tags, screencast-blackout password managers, swallow terminal children, force CSD per-app — all by `app_id` / `title` regex. Accepts `width:50%` / `height:50%` monitor-relative fractions alongside absolute pixels (mango 0.13+ syntax).
-- **Mango 0.13+ feature parity.** Drag-tile-to-tile (drag one tiled window onto another to swap them, optional 300×300 thumbnail during drag), split mouse / trackpad acceleration profiles, trackpad-specific scroll factor.
+- **Layouts that remember.** Eleven of them: tile, scroller, grid, monocle, deck, dwindle, center / right mirrors, a tile-grid mix (`tgmix`), a **floating** layout for a classic stacking desktop, and **mosaic**, [GNOME's content-aware self-arranging concept](https://blogs.gnome.org/tbernard/2023/07/26/rethinking-window-management/): windows keep their own size instead of a fixed grid, drag one onto another to swap places, and one that no longer fits moves itself to an empty tag. Each tag holds its own layout choice. On top sits an overview of all windows, with a jump mode that puts a letter on each one (`togglejump`).
+- **Spring + bezier animations.** Niri-style spring physics with mid-flight retarget for window movement; bezier curves for open / close / tag / focus / layer transitions. SDF drop shadows, rounded corners (a radius per corner if you like), gradient borders, focus-fade opacity. Tag switches can skip the slide with `no_animation`.
+- **Modern protocol stack.** `ext-session-lock-v1`, `ext-idle-notify-v1`, DMA-BUF screencopy, `pointer_constraints` + `relative_pointer`, `xdg_activation` with anti-focus-steal, runtime `wlr_output_management`, VBlank-accurate `presentation-time`, and `wp_color_management_v1` as an opt-in (`color_management = 1`).
+- **Window rules by regex.** Float password prompts, pin apps to tags, screencast-blackout password managers, swallow terminal children, force CSD per-app, give one window its own border colours, or switch margo's shortcuts off inside a VM viewer (`shortcuts_inhibit:1`) — all by `app_id` / `title`, in Rust [`regex`](https://docs.rs/regex/latest/regex/#syntax) syntax. Sizes are pixels or fractions of the monitor (`width:50%`).
+- **Keymodes that explain themselves.** One key opens a family of shortcuts; the bar, or a strip on screen, lists what each key does. `keymoderule` decides whether the normal shortcuts stay live, and whether the mode ends after one key or after a while.
+- **Touchpad and keyboard.** Swipe and pinch gestures from two fingers up, held keys that repeat their bind, a touchpad toggle, separate acceleration for mouse and trackpad.
+- **Displays.** Variable refresh rate (always, or only while a game is fullscreen) and 10-bit output per monitor. A monitor that is plugged in again gets its tags, layouts and windows back.
+- **In step with its relatives.** New features of [mango] (up to 0.19.17), niri and Hyprland are ported regularly; the [changelog](CHANGELOG.md) names the source of each.
 - **Twilight blue-light filter.** Static / Geo (sunrise-aware) / Manual / Schedule modes. Schedule mode reads sunsetr-compatible TOML presets from `~/.config/margo/twilight/` and interpolates in mired space between consecutive presets across the day; first run seeds a six-preset starter set the user can edit by hand or via `mctl twilight preset {list,set,remove,schedule}`.
-- **In-compositor screencast portal.** Five Mutter D-Bus shims + a PipeWire pipeline so `xdg-desktop-portal-gnome` serves Window / Entire-Screen tabs without gnome-shell.
-- **Embedded scripting.** Drop `~/.config/margo/init.rhai`; call any compositor action from a sandboxed Rhai interpreter, hook `on_focus_change` / `on_tag_switch` / `on_window_open`.
+- **Screen sharing without GNOME.** `margo-portal` serves ScreenCast (single windows and whole screens), Screenshot and GlobalShortcuts, with mshell's own source picker. No `xdg-desktop-portal-gnome` is needed.
+- **Embedded scripting.** Drop `~/.config/margo/init.rhai`; call any compositor action from a sandboxed Rhai interpreter, hook `on_focus_change` / `on_tag_switch` / `on_window_open` / `on_window_close`.
 - **Wallpaper drawn by the compositor.** `wallpaper_set` / `wallpaper_update` / `wallpaper_clear` actions and a `get wallpaper` topic: per output or `*`, every fit mode, a background colour and a crossfade. mshell hands its wallpaper to margo instead of keeping its own full-screen layer surfaces (about 100 MiB less GPU memory), and falls back to them if margo refuses.
 - **Output mirroring.** `mirror_output` / `toggle_mirror` / `stop_mirror` show one monitor's picture on another (presentations, a projector); screencopy of a mirror target shows the mirrored picture and DPMS follows the source.
 - **Minimize and restore.** Windows can be minimized and brought back, with per-tag application restore; `session_end reboot|poweroff|logout` closes every window gracefully before the session ends.
@@ -160,20 +164,21 @@ Ready-to-copy session glue (a Wayland-session `.desktop`, a uwsm wrapper, the `m
 
 ## Shell (`mshell`)
 
-A first-party GTK4 + relm4 + gtk4-layer-shell desktop shell that subscribes to margo's Unix IPC socket (`watch state`) for live compositor state. No need to wire up an external shell unless you want one — `mshell` ships with everything below preconfigured, and Settings UI lives inside the same panel as the menus (no separate window).
+A first-party GTK4 + relm4 + gtk4-layer-shell desktop shell that subscribes to margo's Unix IPC socket (`watch state`) for live compositor state. No need to wire up an external shell unless you want one — `mshell` ships with everything below preconfigured, and Settings opens as a panel under the bar, like the menus.
 
-- **Bar with configurable pill set.** Workspace pills (per-tag accent + window-count dots), active-window pill, clock, media player, a dedicated **Tune** pill (`mtune`, with track number + elapsed/total), network speed, battery, audio, tray, notifications. Plus the opt-in **A-series** (Privacy mic+cam indicator, CPU/RAM/Temp sysstat, Caps/Num/Scroll lock keys, Dark-mode toggle, KeepAwake idle-inhibit, rounded screen corners) and **B-series** (System-update count badge with right-click refresh, Display→Layout panel driving mlayout).
-- **Tabbed dashboard (`mdash`).** Today (greeting, media, calendar with the week's events, upcoming items, unread notifications), Controls (every Control Center tile plus the sliders), System and Tools tabs, with power options in one header popover. `mshellctl menu mdash <today|controls|system|tools>` opens a given tab; Settings → Widgets → Mdash sets the tab order and cards.
-- **Composite menus.** The clock menu carries a noctalia-style calendar grid; session menu (`super+delete`) drives Lock / Logout / Suspend / Reboot / Shutdown with 3-second countdown confirmation; notifications menu with urgency bar, count badge, action buttons and date-grouped history.
-- **OSD.** Brightness / volume / network-change pills with consistent 320 px noctalia-style geometry.
-- **Wallpaper.** Per-tag wallpaper assignment, optional rotation timer, Bing daily wallpapers with descriptions, `mshellctl wallpaper next/prev/random` for scriptable cycling. margo draws it (see above).
-- **Idle.** `ext-idle-notify-v1` consumer; tray `KeepAwake` pill toggles the inhibit at runtime.
-- **Launcher.** Type as soon as it opens (every menu with a text field takes your typing at once); fuzzy or exact matching, hidden apps, and providers behind a prefix: `fs` file search (home, extra folders or the whole system), `timer 10m tea` timers and reminders (English and Turkish), `cc` Claude Code sessions and `ai` to ask Claude, `svc` systemd units, `pass` with OTP and autotype, `case`, `nv` Neovim projects, `yt`, a calculator and more.
-- **System tools.** UFW firewall (rules, presets, boot state), System Updates (Arch news first, background upgrade with a live log, per-package rollback, `.pacnew` review), USB drives (mount, LUKS), SMART health, a CPU dashboard (processes, pause/resume, per-app grouping), Podman, Host Monitor and SSH port forwards, crash and journal investigation, and a dock (`mdock`) as a pill or a standalone per-output strip. Every root action goes through `mshell-privileged`, so each polkit prompt names exactly what root will do.
-- **Everyday helpers.** AI Agents (Claude Code sessions: resume, rename, lock, clean up; usage and cost charts), GitHub and Discord voice panels, Pomodoro, an Eye Care break reminder, world clocks, alarms and timers, sticky notes and todos, a drag-and-drop file Shelf, translate (select text, press a key), OCR, QR sharing and synced lyrics.
-- **Settings UI.** Categories in the KDE System Settings way, with **Bar** and **Widgets** exposing every pill and menu as its own page. Each page shows what you changed and has a Defaults button; search lands on the matching row. Live preview, debounced reload — slider drags don't thrash the compositor.
+- **One design.** Every menu, settings page and plugin panel is built from the same parts: one header, flat lists, three widths, one way to mark what is chosen. Red deletes, amber warns. Text keeps a contrast of at least 4.5:1 on every built-in theme. Settings → Guide → Components shows the parts live; the rules are in [`DESIGN.md`](mshell-crates/mshell-frame/DESIGN.md).
+- **Bar with 70 widgets.** Tags with focused, occupied and urgent states, the layout switcher, active window, clock, media, a **Tune** pill (`mtune`), lyrics, network throughput, CPU, audio, power and battery, Bluetooth, VPN, tray, notifications, a privacy light for mic, camera and screen, lock keys, the active keymode and more. Any of them goes in any slot of the top or bottom bar, and hidden groups unfold on hover. The full list is in [Bar widgets](https://kenanpelit.github.io/margo/widgets/).
+- **Tabbed dashboard (`mdash`).** Today (greeting, media, calendar with the week's events, upcoming items, habits, unread notifications), Controls (every Control Center tile plus the sliders), System and Tools tabs, with power options in one header popover. `mshellctl menu mdash <today|controls|system|tools>` opens a given tab; Settings → Widgets → Mdash sets the tab order and cards.
+- **Menus for the basics.** A clock menu with a calendar and world clocks, a session menu (`super+delete`) for lock, logout, suspend, reboot and shutdown with a 3-second countdown on its number keys, and a notification center with history and Do Not Disturb.
+- **OSD.** Volume, brightness and network changes, and the keys of the active keymode. Position and size are yours to set.
+- **Wallpaper.** Per-tag wallpapers, an optional rotation timer, a picture of the day from Bing or NASA, a brightness slider and video wallpapers; `mshellctl wallpaper next/prev/random` for scripts. margo draws it (see above).
+- **Idle.** Dim, lock and suspend after times you set. The **Keep Awake** menu holds them off for as long as you say; its **sleep timer** pauses your players and then suspends.
+- **Launcher.** Type as soon as it opens (every menu with a text field takes your typing at once); fuzzy or exact matching, hidden apps, and 30 providers, many behind a prefix: `fs` finds files and `fc` searches inside them, `dl <link>` downloads a video, `.` finds symbols, `timer 10m tea` timers and reminders (English and Turkish), `cc` Claude Code sessions and `ai` to ask Claude, `svc` systemd units, `pass` with OTP and autotype, `case`, `nv` Neovim projects, `yt`, a calculator and more.
+- **System tools.** A Storage menu that shows what fills your disks and frees space safely, UFW firewall (rules, presets, boot state), System Updates (Arch news first, background upgrade with a live log, per-package rollback, `.pacnew` review), USB drives (mount, LUKS), SMART health, a CPU dashboard (processes, pause/resume, per-app grouping, hardware, pinned systemd services), Podman, Host Monitor and SSH port forwards, crash and journal investigation, and a dock (`mdock`) as a pill or a standalone per-output strip. Root actions ask through polkit. Most go through `mshell-privileged`, whose prompts name exactly what root will do; Storage clean-up and service switches run fixed commands with `pkexec`.
+- **Everyday helpers.** An AI chat (Gemini, OpenAI, Anthropic, Ollama or your own endpoint) with a prompt library, AI Agents (Claude, Codex and Antigravity plan limits; Claude Code sessions), GitHub and Discord voice panels, a Notes Hub with todos, Kanban boards and habits, alarms, timers and Pomodoro, an Eye Care break reminder, Screen Time, a download queue, a drag-and-drop file Shelf, translate (select text, press a key), OCR, QR sharing and synced lyrics.
+- **Settings UI.** Categories in the KDE System Settings way, with **Bar** and **Widgets** exposing every pill and menu as its own page. Each page shows what you changed and has a Defaults button; search lands on the matching row. **Display profiles** remember a layout for each set of monitors and put it back when you dock. A profile kept in a dotfiles repo is followed live. Live preview, debounced reload — slider drags don't thrash the compositor.
 - **Theming.** Optional matugen-style palette (`mshell-matugen`) generates wallpaper-derived themes that drive both the shell and the compositor border / focus colours.
-- **WASM plugins.** Declarative, sandboxed widgets — a `manifest.toml` describes a bar pill (or a full WASM-rendered panel) that any git repo can ship; installs go through Settings → Plugins with per-plugin capability grants (process / network / clipboard, deny by default). Author one with [`mplugin-sdk`](mplugin-sdk/).
+- **WASM plugins.** Declarative, sandboxed widgets — a `manifest.toml` describes a bar pill (or a full WASM-rendered panel) that any git repo can ship. [margo-plugins](https://github.com/kenanpelit/margo-plugins) holds the official ones (Breathing, Ambient Sound and more); installs go through Settings → Plugins with per-plugin capability grants (process / network / clipboard, deny by default). Author one with [`mplugin-sdk`](mplugin-sdk/).
 
 ## Music player (`mtune`)
 
@@ -266,13 +271,17 @@ path is recorded in `/usr/local/share/margo/install-manifest.txt`, so
 ### Manual (any distro)
 
 ```bash
-cargo build --release --workspace
+# three builds, not one: with `--workspace` margo panics at startup (cargo would share the shell's features with it)
+./scripts/build-groups.sh run compositor cargo build --release --locked
+./scripts/build-groups.sh run shell cargo build --release --locked --features mshell/wasm-plugins
+./scripts/build-groups.sh run mtune cargo build --release --locked
+
 for bin in margo start-margo mctl mshell mshellctl mshellshare mlock mlogind mgreet \
            mpower mlayout mscreenshot mkeys mvpn mcal mtune mtm mpicker mdots mvisual mwizard; do
   sudo install -Dm755 target/release/$bin /usr/bin/$bin
 done
 sudo install -Dm644 margo.desktop /usr/share/wayland-sessions/margo.desktop
-# mshell's root helper and its polkit policy (fixed paths, required for every privileged action)
+# mshell's root helper and its polkit policy (fixed paths, required for most privileged actions)
 sudo install -Dm755 target/release/mshell-privileged /usr/lib/mshell/mshell-privileged
 sudo install -Dm644 mshell-crates/mshell-privileged/data/org.margo.mshell.privileged.policy \
   /usr/share/polkit-1/actions/org.margo.mshell.privileged.policy
@@ -281,7 +290,7 @@ sudo install -Dm644 mshell-crates/mshell-privileged/data/org.margo.mshell.privil
 The screencast portal (`margo-portal`, its `.portal` file, D-Bus service and user unit) is easiest to take from the
 `PKGBUILD`'s `package()` or `./install.sh`, which install everything above.
 
-System dependencies: `wayland`, `libinput`, `libxkbcommon`, `seatd`, `mesa`, `libdrm`, `pixman`, `pcre2`, `cairo`, `pango`, `pam`, `gtk4` (≥ 4.20), `gtk4-layer-shell`, `libadwaita`, `gstreamer` + `gst-plugins-base` / `gst-plugins-good` (`mtune`), `xorg-xwayland` (optional). Runtime: `grim`, `slurp`, `wl-clipboard` for screenshots; `wlr-randr` for live monitor re-layout; `notify-send` (libnotify) for `mscreenshot`'s notification action buttons and media notifications; `mpv` (libmpv, build- and runtime-required) for `mshellctl play`'s mpv companion window control + video wallpaper, with optional `yt-dlp` for its `play`/`download` commands; optional `gst-libav` / `gst-plugins-bad` for `mtune` playback of AAC / M4A / ALAC / WMA and extra containers.
+System dependencies: `wayland`, `libinput`, `libxkbcommon`, `seatd`, `mesa`, `libdrm`, `pixman`, `pipewire`, `cairo`, `pango`, `pam`, `gtk4` (≥ 4.20), `gtk4-layer-shell`, `libadwaita`, `gstreamer` + `gst-plugins-base` / `gst-plugins-good` (`mtune`), `xorg-xwayland` (optional). Runtime: `grim`, `slurp`, `wl-clipboard` for screenshots; `wlr-randr` for live monitor re-layout; `notify-send` (libnotify) for `mscreenshot`'s notification action buttons and media notifications; `mpv` (libmpv, build- and runtime-required) for `mshellctl play`'s mpv companion window control + video wallpaper, with optional `yt-dlp` for its `play`/`download` commands; optional `gst-libav` / `gst-plugins-bad` for `mtune` playback of AAC / M4A / ALAC / WMA and extra containers.
 
 ### Nix flake
 
@@ -307,7 +316,7 @@ All user config lives in `~/.config/margo/`:
 └── mshell/            # mshell — shell config, themes, wallpapers
 ```
 
-Start with the **[Configuration guide](https://kenanpelit.github.io/margo/configuration/)**; every option is documented in the **[full key reference](https://kenanpelit.github.io/margo/config-reference/)**, and a complete annotated `config.conf` ships at [`margo/src/config.example.conf`](margo/src/config.example.conf). Hot-reloadable — `mctl reload` (or `Super+Ctrl+R`) re-applies window rules, key binds, monitor topology, animation curves.
+Start with the **[Configuration guide](https://kenanpelit.github.io/margo/configuration/)**; every option is documented in the **[full key reference](https://kenanpelit.github.io/margo/config-reference/)**, and a complete annotated `config.conf` ships at [`margo/src/config.example.conf`](margo/src/config.example.conf). Hot-reloadable — `mctl reload` (or `Super+Ctrl+R`) re-applies window rules, key binds, monitor topology, animation curves. Saving the file does it too, unless `auto_reload_config` is off.
 
 ```ini
 # config.conf — small excerpt
@@ -380,6 +389,7 @@ mshellctl menu mdash                 # bring up the tabbed dashboard
 mshellctl menu mdash controls        # …straight on its quick-settings tab
 mshellctl timer add 10m tea          # a reminder (also "14:30 meeting", "yarın 09:00 kahve")
 mshellctl ufw status                 # firewall state and numbered rules
+mshellctl sleep-timer start 30       # pause the players in 30 minutes, then suspend
 mshellctl session lock               # lock the session
 mshellctl wallpaper next             # cycle wallpaper
 

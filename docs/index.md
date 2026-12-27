@@ -32,7 +32,7 @@ hide:
 **margo** is a Wayland compositor in the dwl/dwm tradition — Rust + [Smithay],
 tags instead of workspaces, an 11-layout tiling catalogue. But margo ships
 something the others don't: **[mshell](#the-shell-mshell)**, a complete GTK4
-desktop shell — bars, 50-plus widgets, an app launcher, a dashboard,
+desktop shell — bars, 70 widgets, an app launcher, a dashboard,
 quick-settings, notifications, OSD, a lock screen, and a settings app — all
 recoloured from your wallpaper with Material You. Plus a **native, GNOME-free
 screen-share and screenshot portal**.
@@ -86,10 +86,12 @@ and works out of the box.
 ## The compositor
 
 - **Tags, not workspaces.** Nine multi-select tags, dwm-style: press the same tag twice to bounce back, view a union of several at once, pin tags to a home monitor, or regex-match windows into tags at map time.
-- **Layouts that remember.** Tile, scroller, grid, monocle, deck, dwindle, center / right mirrors, a global overview — a **floating** layout for a classic stacking desktop, and **mosaic**, [GNOME's content-aware self-arranging concept](https://blogs.gnome.org/tbernard/2023/07/26/rethinking-window-management/): windows keep their own size instead of a fixed grid, drag one onto another to swap places, and one that no longer fits moves itself to an empty tag. Each tag keeps its own layout; switch tags and the layout follows.
+- **Layouts that remember.** Tile, scroller, grid, monocle, deck, dwindle, center / right mirrors, a tile-grid mix, a global overview with a jump mode — a **floating** layout for a classic stacking desktop, and **mosaic**, [GNOME's content-aware self-arranging concept](https://blogs.gnome.org/tbernard/2023/07/26/rethinking-window-management/): windows keep their own size instead of a fixed grid, drag one onto another to swap places, and one that no longer fits moves itself to an empty tag. Each tag keeps its own layout; switch tags and the layout follows.
 - **Animations done right.** Niri-style spring physics with mid-flight retarget for window movement; tuned bezier curves for open / close / tag / focus / layer transitions. Drop shadows, rounded corners, focus-fade opacity, optional rounded screen corners.
-- **Modern protocol stack.** DMA-BUF screencopy, `pointer_constraints` + `relative_pointer` for FPS games, `xdg_activation` with anti-focus-steal, runtime `wlr_output_management` (mode + position apply live), VBlank-accurate `presentation-time`, `wp_color_management_v1` for HDR-aware clients. See the [protocol comparison](protocol-comparison.md).
-- **Window rules with PCRE2.** Float password prompts, pin apps to tags, blackout password managers from screencasts, force CSD per-app — all by `app_id` / `title` regex.
+- **Modern protocol stack.** DMA-BUF screencopy, `pointer_constraints` + `relative_pointer` for FPS games, `xdg_activation` with anti-focus-steal, runtime `wlr_output_management` (mode + position apply live), VBlank-accurate `presentation-time`, `wp_color_management_v1` for HDR-aware clients (opt-in, `color_management = 1`). See the [protocol comparison](protocol-comparison.md).
+- **Window rules by regex.** Float password prompts, pin apps to tags, blackout password managers from screencasts, force CSD per-app, or switch margo's shortcuts off inside a VM viewer — all by `app_id` / `title`.
+- **Keymodes that explain themselves.** One key opens a family of shortcuts; the bar, or a strip on screen, lists what each key does.
+- **Displays.** Variable refresh rate (always, or only while a game is fullscreen) and 10-bit output per monitor. A monitor that is plugged in again gets its tags, layouts and windows back.
 - **Embedded scripting.** Drop `~/.config/margo/init.rhai`; call any compositor action from a sandboxed Rhai interpreter and hook `on_focus_change` / `on_tag_switch` / `on_window_open` / `on_window_close`. Plugins via `~/.config/margo/plugins/<name>/`.
 - **Hot-reload + DRM hotplug.** `mctl reload` (or Super+Ctrl+R) re-applies rules, keybinds, monitor topology, animation curves, and gestures with no logout. Dock / undock and multi-monitor hotplug work cleanly.
 - **Scriptable Unix-socket IPC.** A single control socket (`$MARGO_SOCKET`) speaks `get` / `watch` / `dispatch` as newline-delimited JSON — drive or observe the compositor from any language (`mctl`, `socat`, a script), no Wayland client needed. Third-party bars (sfwbar, ironbar) still get the standard `ext-workspace` + `foreign-toplevel-list` protocols. (The legacy `dwl-ipc-v2` + the polled `state.json` were removed.)
@@ -102,7 +104,8 @@ scripting glue.
 
 - **Top/bottom bars with 70 widgets.** Tags, layout switcher, active window, media player, clock, a rich **dashboard**, notifications, twilight, keybind cheatsheet, network console with traffic graphs, combined CPU / audio / power pills, Bluetooth, a Mullvad **VPN** pill (with a built-in DNS / Blocky section), a native **AI** assistant (multi-provider streaming chat with live model discovery), system-update count, clipboard history, screenshot/recording, wallpaper, SSH sessions, UFW, Podman, IP, notes, tray — arrange any of them in any slot.
 - **App launcher with 30 providers.** Apps (fuzzy + frecency), calculator, window switcher, SSH, clipboard, emoji, symbols, web search, Arch packages, audio devices, Bluetooth, power actions, scripts, settings deep-links — with Tab provider cycling, pin/unpin, exact-match toggle, and quick-activate keys.
-- **Dashboard + quick-settings.** A hero clock, calendar + weather, an at-a-glance "overview intelligence" card, connectivity, audio, system status, media — plus a quick-action grid (airplane, nightlight, color picker, lock, logout, reboot, shutdown).
+- **Dashboard + quick-settings.** Four tabs: Today (greeting, media, calendar and events, habits, notifications), Controls (every quick toggle plus the sliders), System and Tools.
+- **One design.** Every menu, settings page and plugin panel is built from the same parts, and text keeps a contrast of at least 4.5:1 on every built-in theme.
 - **Material You theming.** matugen extracts a palette from your wallpaper and recolours the whole shell **and** the compositor's window borders. Wallpaper rotation, dark/light, and a live theme picker are built in.
 - **Built-in twilight.** A blue-light filter with Auto / Manual / Static / Schedule modes, live temperature preview, and schedule presets — no `wlsunset`/`hyprsunset` needed.
 - **The essentials, integrated.** Corner-toast notifications with history, volume/brightness OSD pulses, a PAM lock screen, idle management (dim → lock → suspend), clipboard history with pinning, polkit auth dialogs, and a native settings window.
@@ -202,8 +205,8 @@ requirement on Debian/Ubuntu).
 
 ## Showcase
 
-Everything here is part of the default install — no extra packages, no glue
-scripts. The whole shell recolours itself from your wallpaper.
+Everything here comes with the default install, except Breathing and Ambient
+Sound, two official plugins you add from Settings → Plugins. The whole shell recolours itself from your wallpaper.
 
 <div class="grid" markdown>
 

@@ -35,7 +35,7 @@ the dwl/mango tradition — **tags instead of workspaces**, driven by `mctl`.
 - **HDR + colour management** — see [HDR + colour management](hdr-design.md).
 - **XWayland**, output hotplug, and a [Wayland protocol matrix](protocol-matrix.md)
   / [comparison](protocol-comparison.md) against the other compositors.
-- **Window / tag / layer rules** — PCRE2-style regex matching to place, float,
+- **Window / tag / layer rules** — regex matching to place, float,
   size, or tag clients. See [Configuration → rules](configuration.md#window-rules).
 - **Scripting engine** — Rhai scripting hooks. See
   [Scripting](scripting.md) and the [design notes](scripting-design.md).
