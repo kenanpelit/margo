@@ -3,7 +3,7 @@
 //!
 //! Bar cluster:
 //!
-//!   🔊 42%  ·  🎙 5%
+//!   🔊 42% · 🎙 5%
 //!
 //! Right-click cycles the visible slots:
 //!

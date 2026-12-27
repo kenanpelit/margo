@@ -355,7 +355,7 @@ fn apply_visual(widgets: &MediaPlayerModelWidgets, model: &MediaPlayerModel) {
     }
 
     widgets.root.set_tooltip_text(Some(&format!(
-        "{}  ·  {}",
+        "{} · {}",
         if model.playing { "Playing" } else { "Paused" },
         text
     )));

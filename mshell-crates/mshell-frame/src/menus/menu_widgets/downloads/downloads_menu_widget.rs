@@ -7,6 +7,7 @@
 
 use crate::downloads::engine::{Job, Mode, Status};
 use crate::downloads::{self, Command, DownloadsState};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use mshell_config::schema::menu_widgets::MenuWidget;
@@ -51,7 +52,7 @@ impl Component for DownloadsMenuWidgetModel {
         gtk::Box {
             add_css_class: "downloads-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -115,7 +116,6 @@ impl Component for DownloadsMenuWidgetModel {
             "folder-download-symbolic",
             MenuWidget::Downloads.display_name(),
         )
-        .with_subtitle()
         .action(
             "edit-paste-symbolic",
             "Download the link on the clipboard",
@@ -131,7 +131,7 @@ impl Component for DownloadsMenuWidgetModel {
             },
         );
         let header_root = header.root().clone();
-        let subtitle = header.subtitle().cloned().unwrap_or_default();
+        let subtitle = header.subtitle().clone();
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
         let open = RevealGate::follow_mapped(&root);
@@ -300,7 +300,7 @@ fn row(j: &Job, sender: &ComponentSender<DownloadsMenuWidgetModel>) -> gtk::Box 
     d.set_css_classes(if matches!(j.status, Status::Failed(_)) {
         &["label-small-error"]
     } else {
-        &["label-small", "dim-label"]
+        &["ok-row-detail"]
     });
     d.set_xalign(0.0);
     d.set_wrap(true);

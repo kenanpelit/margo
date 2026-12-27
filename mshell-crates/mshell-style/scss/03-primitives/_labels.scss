@@ -41,14 +41,12 @@ popover > contents {
 
 .label-small-error {
   font-size: var(--font-sm);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-small-bold-error {
   font-size: var(--font-sm);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 
@@ -87,14 +85,12 @@ popover > contents {
 
 .label-medium-error {
   font-size: var(--font-md);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-medium-bold-error {
   font-size: var(--font-md);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 
@@ -133,14 +129,12 @@ popover > contents {
 
 .label-large-error {
   font-size: var(--font-lg);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-large-bold-error {
   font-size: var(--font-lg);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 
@@ -179,14 +173,12 @@ popover > contents {
 
 .label-xl-error {
   font-size: var(--font-xl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-xl-bold-error {
   font-size: var(--font-xl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 
@@ -225,14 +217,12 @@ popover > contents {
 
 .label-xxl-error {
   font-size: var(--font-xxl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-xxl-bold-error {
   font-size: var(--font-xxl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 
@@ -271,14 +261,12 @@ popover > contents {
 
 .label-xxxl-error {
   font-size: var(--font-xxxl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
 }
 
 .label-xxxl-bold-error {
   font-size: var(--font-xxxl);
-  color: var(--on-error);
-  background-color: var(--error);
+  color: var(--error-text);
   font-weight: bold;
 }
 

@@ -7,6 +7,7 @@ use crate::common_widgets::revealer_row::revealer_row_label::RevealerRowLabelInp
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelModel,
 };
+use crate::menus::kit;
 use crate::menus::menu_widgets::capture_keys::{
     CaptureTarget, RECORD_HINT, RecordKey, attach_to_menu_window, record_key,
 };
@@ -26,6 +27,7 @@ use crate::menus::menu_widgets::screen_record::webcam_option::{
 };
 use mshell_common::scoped_effects::EffectScope;
 use mshell_common::watch;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_screenshot::record::{RecordBackend, RecordHandle, RecordResult};
 use mshell_screenshot::webcam::WebcamSize;
 use mshell_screenshot::{CaptureArea, ScreenRecordRequest};
@@ -90,43 +92,35 @@ impl Component for ScreenRecordMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "screen-recording-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                set_margin_bottom: 8,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("media-record-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Screen Record",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-            },
-
-            model.audio_row.widget().clone() {},
-            model.backend_row.widget().clone() {
-                set_visible: model.gsr_available,
-            },
-            model.webcam_row.widget().clone() {
-                set_visible: model.camera_available,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("media-record-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::ScreenRecording.display_name() },
             },
 
             gtk::Box {
-                set_margin_top: 8,
+                set_css_classes: &kit::LIST,
+                set_orientation: gtk::Orientation::Vertical,
+
+                model.audio_row.widget().clone() {},
+                model.backend_row.widget().clone() {
+                    set_visible: model.gsr_available,
+                },
+                model.webcam_row.widget().clone() {
+                    set_visible: model.camera_available,
+                },
+            },
+
+            gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_homogeneous: true,
-                set_spacing: 8,
+                set_spacing: kit::TILE_GAP,
 
                 #[template]
                 BigButton {
@@ -204,7 +198,6 @@ impl Component for ScreenRecordMenuWidgetModel {
             gtk::Box {
                 add_css_class: "screen-recording-menu-indicator-box",
                 set_orientation: gtk::Orientation::Vertical,
-                set_margin_top: 24,
                 #[watch]
                 set_visible: model.recording_handle.is_some(),
 
@@ -237,11 +230,10 @@ impl Component for ScreenRecordMenuWidgetModel {
 
             // Keyboard-shortcut hint (the keys are wired in `init`).
             gtk::Label {
-                add_css_class: "label-small",
-                add_css_class: "dim-label",
+                add_css_class: "ok-hint",
                 set_label: RECORD_HINT,
-                set_halign: gtk::Align::Center,
-                set_margin_top: 12,
+                set_wrap: true,
+                set_xalign: 0.0,
             },
         }
     }

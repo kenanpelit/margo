@@ -179,7 +179,6 @@ pub(crate) fn stacked() -> gtk::Box {
 /// room with the text, and every row would end up with another length.
 pub(crate) fn slider(lo: f64, hi: f64, step: f64) -> gtk::Scale {
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, lo, hi, step);
-    scale.add_css_class("settings-slider");
     scale.set_halign(gtk::Align::End);
     scale.set_valign(gtk::Align::Center);
     scale.set_draw_value(true);

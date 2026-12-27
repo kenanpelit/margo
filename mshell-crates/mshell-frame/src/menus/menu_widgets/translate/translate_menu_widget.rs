@@ -8,6 +8,8 @@
 //! surface for everything that needs eyes on it: a manual lookup, or
 //! overriding the target language / provider (Settings → Translate).
 
+use crate::menus::kit;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_translate::speak;
 use mshell_translate::{TranslateResult, config, looks_sensitive};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, WidgetExt};
@@ -59,35 +61,16 @@ impl Component for TranslateMenuWidgetModel {
         gtk::Box {
             add_css_class: "translate-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header (DESIGN.md §12) ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("preferences-desktop-locale-symbolic"),
-                },
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Translate",
-                    },
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        set_label: "Auto-detects the source — just type, paste, or Enter",
-                    },
-                },
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("preferences-desktop-locale-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Translate.display_name() },
+                #[template_child]
+                status { set_label: "Detects the language you type" },
             },
 
             gtk::Box {

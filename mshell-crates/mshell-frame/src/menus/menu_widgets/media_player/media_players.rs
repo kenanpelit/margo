@@ -13,11 +13,13 @@
 //! — that keeps a browser that merely *registered* an MPRIS
 //! interface (but isn't playing anything) out of the menu.
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::media_player::media_player::{
     MediaPlayerInit, MediaPlayerInput, MediaPlayerModel,
 };
 use crate::menus::menu_widgets::media_player::mpd_player::{MpdPlayerInit, MpdPlayerModel};
 use mshell_common::{WatcherToken, watch_cancellable};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::media_service;
 use mshell_services::mpd::mpd_service;
 use mshell_utils::media::spawn_media_players_watcher;
@@ -101,78 +103,42 @@ impl Component for MediaPlayersModel {
             #[watch]
             set_visible: model.players_visible || model.own_menu,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("media-play-symbolic"),
-                },
-
-                gtk::Label {
-                    add_css_class: "panel-title",
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("media-play-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::MediaPlayer.display_name() },
+                #[template_child]
+                status {
                     #[watch]
                     set_label: if model.players_visible {
                         model.active_player_name.as_str()
                     } else {
                         "Nothing is playing"
                     },
-                    set_hexpand: true,
-                    set_xalign: 0.0,
-                    // Truncate long player names so the title doesn't
-                    // demand width and push the dashboard's right column
-                    // past its homogeneous slot (was breaking the
-                    // equal-column rule, §7).
-                    set_ellipsize: gtk::pango::EllipsizeMode::End,
                 },
-
-                gtk::Button {
-                    set_tooltip_text: Some("Previous player"),
-                    update_property: &[gtk::accessible::Property::Label("Previous player")],
-                    add_css_class: "ok-button-surface",
-                    set_hexpand: false,
-                    set_vexpand: false,
+                #[template_child]
+                tools {
                     #[watch]
                     set_visible: model.players_visible,
-                    #[watch]
-                    set_sensitive: model.previous_button_sensitive,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(MediaPlayersInput::PreviousClicked);
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "go-previous-symbolic",
+                        set_tooltip_text: Some("Previous player"),
+                        update_property: &[gtk::accessible::Property::Label("Previous player")],
+                        #[watch]
+                        set_sensitive: model.previous_button_sensitive,
+                        connect_clicked => MediaPlayersInput::PreviousClicked,
                     },
-
-                    gtk::Image {
-                        set_hexpand: true,
-                        set_vexpand: true,
-                        set_halign: gtk::Align::Center,
-                        set_valign: gtk::Align::Center,
-                        set_icon_name: Some("go-previous-symbolic"),
-                    },
-                },
-
-                gtk::Button {
-                    set_tooltip_text: Some("Next player"),
-                    update_property: &[gtk::accessible::Property::Label("Next player")],
-                    add_css_class: "ok-button-surface",
-                    set_hexpand: false,
-                    set_vexpand: false,
-                    #[watch]
-                    set_visible: model.players_visible,
-                    #[watch]
-                    set_sensitive: model.next_button_sensitive,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(MediaPlayersInput::NextClicked);
-                    },
-
-                    gtk::Image {
-                        set_hexpand: true,
-                        set_vexpand: true,
-                        set_halign: gtk::Align::Center,
-                        set_valign: gtk::Align::Center,
-                        set_icon_name: Some("go-next-symbolic"),
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "go-next-symbolic",
+                        set_tooltip_text: Some("Next player"),
+                        update_property: &[gtk::accessible::Property::Label("Next player")],
+                        #[watch]
+                        set_sensitive: model.next_button_sensitive,
+                        connect_clicked => MediaPlayersInput::NextClicked,
                     },
                 },
             },

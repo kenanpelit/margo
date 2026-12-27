@@ -277,10 +277,10 @@ fn apply_visual(widgets: &ActiveWindowModelWidgets, model: &ActiveWindowModel) {
         let base = if model.class.trim().is_empty() {
             title.to_string()
         } else {
-            format!("{}  ·  {}", model.class.trim(), title)
+            format!("{} · {}", model.class.trim(), title)
         };
         if model.xwayland {
-            format!("{base}  ·  XWayland")
+            format!("{base} · XWayland")
         } else {
             base
         }

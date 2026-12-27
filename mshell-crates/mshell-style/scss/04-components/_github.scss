@@ -2,10 +2,6 @@
 // GitHub — bar pill (unread count + the shared .notif-dot) and the
 // Inbox / My PRs menu. Tokens only (DESIGN.md §1).
 
-.github-menu-widget {
-  padding: 0;
-}
-
 .github-menu-widget scrolledwindow,
 .github-list {
   background-color: transparent;
@@ -102,14 +98,6 @@
   &.l4 { background-color: var(--primary); }
 }
 
-// ── PRs grouped by repository ────────────────────────────────
-.github-group-label {
-  margin-top: var(--space-2);
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: var(--on-surface-variant);
-}
 .github-pr-card {
   border-radius: var(--radius-md);
   @include raised;

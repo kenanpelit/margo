@@ -227,7 +227,7 @@ fn battery_label(report: Option<&ValentReport>) -> String {
 }
 
 fn tooltip(report: Option<&ValentReport>) -> String {
-    let footer = "\n\nClick: open panel  ·  Right-click: refresh";
+    let footer = "\n\nClick: open panel · Right-click: refresh";
     let Some(r) = report else {
         return format!("Valent: checking…{footer}");
     };

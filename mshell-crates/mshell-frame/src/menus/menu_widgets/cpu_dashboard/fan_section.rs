@@ -6,6 +6,7 @@
 
 use super::fan::{FAN_CONTROL_HINT, FAN_PATH, FanControl, FanLevel, FanState, pkexec_argv, probe};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -41,7 +42,7 @@ impl Component for FanSectionModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
             #[watch]
             set_visible: model.mode != FanControl::Absent,
 
@@ -49,13 +50,13 @@ impl Component for FanSectionModel {
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 10,
                 gtk::Label {
-                    add_css_class: "cpu-dashboard-section-label",
-                    set_label: "THINKPAD FAN",
+                    add_css_class: "ok-section",
+                    set_label: "ThinkPad fan",
                     set_hexpand: true,
                     set_xalign: 0.0,
                 },
                 gtk::Label {
-                    add_css_class: "cpu-dashboard-stat-value",
+                    add_css_class: "ok-row-value",
                     #[watch]
                     set_label: &model.summary(),
                 },
@@ -69,7 +70,7 @@ impl Component for FanSectionModel {
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
                 set_selectable: true,
@@ -79,7 +80,7 @@ impl Component for FanSectionModel {
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
                 #[watch]

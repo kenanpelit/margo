@@ -13,7 +13,9 @@
 //! samples are turned into a per-second rate.
 
 use crate::bars::bar_widgets::vpn_indicator::{VpnInterface, gather_interfaces};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::collections::HashMap;
@@ -88,44 +90,27 @@ impl Component for VpnIndicatorMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "vpn-indicator-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("network-vpn-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "VPN Tunnels",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("network-vpn-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::VpnIndicator.display_name() },
             },
 
-            // ── Empty state ─────────────────────────────────────
             #[local_ref]
-            empty_label -> gtk::Label {
-                add_css_class: "vpn-indicator-empty",
-                set_label: "No active VPN tunnels.",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
-                set_wrap: true,
-            },
+            empty_label -> gtk::Label {},
 
-            // ── Per-interface cards ─────────────────────────────
+            // A section per tunnel (`sync`).
             #[local_ref]
             details_box -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 8,
+                set_spacing: kit::GAP,
+                set_visible: false,
             },
         }
     }
@@ -135,8 +120,8 @@ impl Component for VpnIndicatorMenuWidgetModel {
         root: Self::Root,
         _sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let details_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let empty_label = gtk::Label::new(Some("No active VPN tunnels."));
+        let details_box = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        let empty_label = kit::note("No tunnel is up.");
 
         // The sampler is *not* started here — it spawns lazily on first
         // reveal (see `ParentRevealChanged`), so a menu the user never
@@ -201,6 +186,7 @@ impl Component for VpnIndicatorMenuWidgetModel {
 impl VpnIndicatorMenuWidgetModel {
     fn sync(&mut self, ifaces: Vec<VpnInterface>) {
         self.empty_label.set_visible(ifaces.is_empty());
+        self.details_box.set_visible(!ifaces.is_empty());
 
         // Rebuild the card structure only when the interface *set*
         // changes; otherwise update the value labels in place so a
@@ -208,11 +194,10 @@ impl VpnIndicatorMenuWidgetModel {
         let names_now: Vec<&str> = ifaces.iter().map(|i| i.name.as_str()).collect();
         let names_rows: Vec<&str> = self.rows.iter().map(|r| r.name.as_str()).collect();
         if names_now != names_rows {
-            while let Some(child) = self.details_box.first_child() {
-                self.details_box.remove(&child);
-            }
+            kit::clear(&self.details_box);
             self.rows.clear();
             for iface in &ifaces {
+                self.details_box.append(&kit::section(&iface.name));
                 let (card, row) = build_iface_card(iface);
                 self.details_box.append(&card);
                 self.rows.push(row);
@@ -274,41 +259,16 @@ fn start_sampling(sender: &ComponentSender<VpnIndicatorMenuWidgetModel>, visible
     });
 }
 
-/// Build one interface card + its live label handles.
+/// The rows of one tunnel + their live label handles.
 fn build_iface_card(iface: &VpnInterface) -> (gtk::Box, IfaceRow) {
-    let card = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .css_classes(vec!["vpn-indicator-iface-card"])
-        .build();
-
-    // Header: icon + name (hexpand) + type badge.
-    let header = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .build();
-    let icon = gtk::Image::from_icon_name("network-vpn-symbolic");
-    icon.add_css_class("vpn-indicator-iface-icon");
-    icon.set_valign(gtk::Align::Center);
-    header.append(&icon);
-    let name = gtk::Label::new(Some(&iface.name));
-    name.add_css_class("vpn-indicator-iface-name");
-    name.set_xalign(0.0);
-    name.set_hexpand(true);
-    name.set_selectable(true);
-    header.append(&name);
-    let badge = gtk::Label::new(Some(iface.kind.label()));
-    badge.add_css_class("vpn-indicator-badge");
-    badge.set_valign(gtk::Align::Center);
-    header.append(&badge);
-    card.append(&header);
-
-    // Detail rows.
-    let (ipv4_row, ipv4_value) = make_detail_row("IPv4");
+    let card = kit::list();
+    card.append(&detail_row("Type", iface.kind.label()).0);
+    let (ipv4_row, ipv4_value) = detail_row("IPv4", "—");
     card.append(&ipv4_row);
-    let (ipv6_row, ipv6_value) = make_detail_row("IPv6");
+    let (ipv6_row, ipv6_value) = detail_row("IPv6", "—");
     card.append(&ipv6_row);
-    let (throughput_row, throughput_value) = make_detail_row("Throughput");
+    let (throughput_row, throughput_value) = detail_row("Traffic", "…");
+    throughput_value.add_css_class("numeric");
     card.append(&throughput_row);
 
     let row = IfaceRow {
@@ -321,27 +281,11 @@ fn build_iface_card(iface: &VpnInterface) -> (gtk::Box, IfaceRow) {
     (card, row)
 }
 
-fn make_detail_row(caption: &str) -> (gtk::Box, gtk::Label) {
-    let row = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .css_classes(vec!["vpn-indicator-detail-row"])
-        .build();
-    let cap = gtk::Label::new(Some(caption));
-    cap.add_css_class("label-small");
-    cap.set_xalign(0.0);
-    cap.set_valign(gtk::Align::Start);
-    cap.set_width_request(96);
-    row.append(&cap);
-    let value = gtk::Label::new(Some("—"));
-    value.add_css_class("label-small-bold");
-    value.set_xalign(0.0);
-    value.set_hexpand(true);
-    value.set_selectable(true);
-    value.set_wrap(true);
-    value.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    row.append(&value);
-    (row, value)
+fn detail_row(caption: &str, value: &str) -> (gtk::Box, gtk::Label) {
+    let row = kit::row("", caption, "");
+    row.value.set_label(value);
+    row.value.set_selectable(true);
+    (row.as_ref().clone(), row.value.clone())
 }
 
 fn join_or_dash(items: &[String]) -> String {

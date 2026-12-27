@@ -18,7 +18,9 @@
 //! focus walk continues into it.
 
 use super::reboot_into::{self, RebootInto, RebootIntoAction};
+use crate::menus::kit;
 use mshell_config::config_manager::config_manager;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_utils::boot_next::{BootList, BootTarget, ListError};
 use mshell_utils::session::{SessionAction, run_session_action};
 use reactive_graph::traits::GetUntracked;
@@ -105,33 +107,20 @@ impl Component for SessionMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "session-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("system-shutdown-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Session",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("system-shutdown-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Session.display_name() },
             },
 
             #[local_ref]
             button_row -> gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
             },
 
@@ -151,7 +140,7 @@ impl Component for SessionMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let button_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let button_row = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let mut buttons = Vec::with_capacity(SessionAction::ALL.len());
         for action in SessionAction::ALL {
             let btn = make_session_button(action);
@@ -162,6 +151,7 @@ impl Component for SessionMenuWidgetModel {
         }
 
         let status_label = gtk::Label::new(None);
+        status_label.set_visible(false);
 
         // All keyboard handling lives here — number keys arm the
         // countdown, Tab / Ctrl+N walk focus, Escape cancels.
@@ -480,10 +470,11 @@ impl SessionMenuWidgetModel {
 
     /// Repaint the status line from `pending`.
     fn refresh_status(&self) {
+        self.status.set_visible(self.pending.is_some());
         match self.pending {
             Some((action, remaining)) => {
                 self.status.set_label(&format!(
-                    "{} in {remaining}…  (Esc / any key to cancel)",
+                    "{} in {remaining}. Any key cancels",
                     action.label(),
                 ));
             }
@@ -516,25 +507,9 @@ fn make_session_button(action: SessionAction) -> gtk::Button {
         SessionAction::Reboot => "4",
         SessionAction::Shutdown => "5",
     };
-    let inner = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .halign(gtk::Align::Center)
-        .build();
-    let img = gtk::Image::from_icon_name(action.icon());
-    img.set_pixel_size(24);
-    inner.append(&img);
-    let label = gtk::Label::new(Some(&format!("{shortcut}  {}", action.label())));
-    label.add_css_class("label-small-bold");
-    inner.append(&label);
-    gtk::Button::builder()
-        .child(&inner)
-        .css_classes(vec![
-            "ok-button-surface",
-            "session-button",
-            action.css_class(),
-        ])
-        .hexpand(true)
-        .focusable(true)
-        .build()
+    let button = kit::tile_with_value(action.icon(), action.label(), shortcut);
+    button.add_css_class("session-button");
+    button.add_css_class(action.css_class());
+    button.set_focusable(true);
+    button
 }

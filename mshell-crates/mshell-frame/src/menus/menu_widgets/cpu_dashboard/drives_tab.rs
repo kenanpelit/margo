@@ -21,6 +21,7 @@ use super::drives::{
 use super::selftest::{self, LastTest, SelfTest, Step, Tracker};
 use super::ui;
 use crate::drive_health::{self, history::History, scan::drive_id};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -205,9 +206,8 @@ impl Component for DrivesTabModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "cpu-dashboard-tab",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[name = "fill_list"]
             gtk::ScrolledWindow {
@@ -232,7 +232,7 @@ impl Component for DrivesTabModel {
                     SmartState::NeedsRoot | SmartState::Failed(_) | SmartState::Reading
                 ),
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
+                    add_css_class: "ok-hint",
                     set_xalign: 0.0,
                     set_wrap: true,
                     #[watch]
@@ -244,8 +244,7 @@ impl Component for DrivesTabModel {
                     },
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "label-small"],
-                    set_halign: gtk::Align::Start,
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Read SMART health…",
                     #[watch]
                     set_sensitive: model.smart != SmartState::Reading,
@@ -254,7 +253,7 @@ impl Component for DrivesTabModel {
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
                 #[watch]
@@ -610,7 +609,7 @@ impl DrivesTabModel {
                 ),
             ] {
                 let b = gtk::Button::with_label(test_name(test));
-                b.set_css_classes(&["ok-button-surface", "label-small"]);
+                b.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
                 b.set_valign(gtk::Align::Center);
                 b.set_tooltip_text(Some(tip));
                 let (s, dev) = (sender.clone(), r.dev.clone());
@@ -701,14 +700,14 @@ impl DrivesTabModel {
         }
         if devs.is_empty() {
             let list = gtk::ListBox::new();
-            list.set_css_classes(&["ok-boxed-list", "compact", "cpu-dashboard-list"]);
+            list.set_css_classes(&kit::LIST);
             list.append(&ui::placeholder_row("No NVMe drives found"));
             self.list.append(&list);
             return;
         }
         for (dev, model, sys_temp, id) in devs {
             let list = gtk::ListBox::new();
-            list.set_css_classes(&["ok-boxed-list", "compact", "cpu-dashboard-list"]);
+            list.set_css_classes(&kit::LIST);
             list.set_selection_mode(gtk::SelectionMode::None);
             let rep = report_for(&dev);
             let temp = sys_temp.or(rep.and_then(|r| r.temp_c));

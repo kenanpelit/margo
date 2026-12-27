@@ -199,26 +199,18 @@
   margin: var(--space-1) 0;
 }
 
-// Tab switcher for the dashboard calendar (Month / Agenda).
-.calendar-tabs {
-  margin-bottom: var(--space-1);
-  > button {
-    min-width: 0;
-  }
-}
-
 // ── Hero card ────────────────────────────────────────────────
 .calendar-hero {
-  background-color: var(--primary);
-  color: var(--on-primary);
-  border-radius: var(--radius-md);
+  background-color: var(--card-bg);
+  color: var(--on-surface);
+  border-radius: var(--card-radius);
   padding: var(--space-4);
 }
 
 .calendar-hero-day {
   font-size: var(--font-xxxl);
   font-weight: 700;
-  color: var(--on-primary);
+  color: var(--primary);
   // Tabular-nums keeps the width steady across "1" → "31" so
   // the rest of the header doesn't shift when the day rolls
   // over.
@@ -229,21 +221,21 @@
 .calendar-hero-month {
   font-size: var(--font-md);
   font-weight: 600;
-  color: var(--on-primary);
+  color: var(--on-surface);
   // Dropped uppercase + tracking — same rationale as the QS
   // clock hero. Reads cleaner at compositor-strip scale.
 }
 
 .calendar-hero-weekday {
   font-size: var(--font-xs);
-  color: var(--on-primary);
+  color: var(--text-muted);
   margin-top: 2px;
 }
 
 .calendar-hero-time {
   font-size: var(--font-lg);
   font-weight: 600;
-  color: var(--on-primary);
+  color: var(--on-surface);
   font-variant-numeric: tabular-nums;
 }
 
@@ -254,11 +246,7 @@
 // We restyle them to read as a card without rebuilding the
 // widget from scratch.
 .calendar-grid-card {
-  // Grid sits nested inside the calendar tile (--surface-container),
-  // so it steps up one tonal tier to --surface-container-high to
-  // read as a raised inner surface (DESIGN.md §Surface elevation),
-  // instead of the legacy flat --surface-variant.
-  @include raised;
+  background-color: var(--card-bg);
   color: var(--on-surface-variant);
   border-radius: var(--radius-md);
   padding: var(--space-2) var(--space-1);
@@ -276,6 +264,7 @@
     // Month-year label + prev/next arrows row.
     > header {
       padding: var(--space-1) var(--space-2);
+      background-color: transparent;
 
       > label {
         color: var(--on-surface-variant);
@@ -360,9 +349,9 @@
 // The selected day's events, below the month grid. Same raised inner
 // surface as the grid card so the two read as one stack.
 .calendar-agenda-card {
-  @include raised;
+  background-color: var(--card-bg);
   color: var(--on-surface-variant);
-  border-radius: var(--radius-md);
+  border-radius: var(--card-radius);
   padding: var(--space-3);
 }
 
@@ -407,32 +396,8 @@
   color: var(--on-surface-variant);
 }
 
-.world-clocks-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-}
-
-.world-clocks-empty {
-  font-size: var(--font-xs);
-  color: var(--on-surface-variant);
-  padding: var(--space-2);
-}
-
 .world-clock-row {
   padding: var(--space-2) var(--space-3);
-}
-
-.world-clock-title {
-  font-weight: 600;
-  color: var(--on-surface);
-}
-
-.world-clock-subtitle {
-  font-size: var(--font-sm);
-  color: var(--on-surface-variant);
 }
 
 .world-clock-time {

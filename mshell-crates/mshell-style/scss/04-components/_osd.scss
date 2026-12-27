@@ -14,9 +14,3 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Slim the shared progress primitive inside the OSD capsule — the global
-// trough is 8px; the OSD reads cleaner at 6px, in step with the thinner
-// icon (the media player scopes its own slimmer trough the same way).
-.osd-window .ok-progress-bar trough {
-  min-height: 6px;
-}

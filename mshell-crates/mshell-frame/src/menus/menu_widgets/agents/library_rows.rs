@@ -9,6 +9,7 @@ use crate::agents::library::classify::LibStatus;
 use crate::agents::library::view::Group;
 use crate::agents::library::{LibAction, LibSession, SessionRef};
 use crate::agents::sessions;
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, Cast, EditableExt, EntryExt, WidgetExt};
 use std::cell::{Cell, RefCell};
@@ -116,7 +117,7 @@ impl GroupRow {
         head.set_child(Some(&row));
         root.append(&head);
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        body.set_css_classes(&["ok-boxed-list", "compact", "agents-session-list"]);
+        body.set_css_classes(&kit::LIST);
         let rows_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
         body.append(&rows_box);
         let more = gtk::Button::with_label("Show more");
@@ -384,7 +385,7 @@ impl SessionRow {
         rename_box.append(&rename_save);
         body.append(&rename_box);
         let confirm = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        confirm.add_css_class("agents-confirm");
+        confirm.add_css_class("ok-card");
         let confirm_label = gtk::Label::new(None);
         confirm_label.set_css_classes(&["label-small"]);
         confirm_label.set_xalign(0.0);

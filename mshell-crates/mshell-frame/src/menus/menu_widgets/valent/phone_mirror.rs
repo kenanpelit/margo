@@ -5,6 +5,7 @@
 //! Built like the rest of the Valent menu (`valent-card`, label tiers,
 //! `ok-button-*`).
 
+use crate::menus::kit;
 use crate::valent::scrcpy::{self, AdbDevice, AdbState};
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, ValentStoreFields};
@@ -49,23 +50,19 @@ impl Component for PhoneMirrorModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "valent-card",
-            add_css_class: "valent-mirror",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-                gtk::Label {
-                    add_css_class: "label-medium-bold",
+                #[template]
+                kit::Section {
                     set_label: "Screen mirroring",
-                    set_halign: gtk::Align::Start,
                     set_hexpand: true,
                 },
                 #[name = "refresh_button"]
                 gtk::Button {
-                    add_css_class: "ok-button-surface",
+                    add_css_class: "ok-icon-button",
                     set_valign: gtk::Align::Center,
                     set_tooltip_text: Some("Refresh devices"),
                     set_icon_name: "view-refresh-symbolic",
@@ -75,101 +72,107 @@ impl Component for PhoneMirrorModel {
                 },
             },
 
-            #[local_ref]
-            list -> gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
-            },
-
             gtk::Box {
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
-                #[watch]
-                set_visible: model.tools,
+                set_spacing: 8,
+
+                #[local_ref]
+                list -> gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 6,
+                },
 
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_label: "Keep the phone screen off",
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 6,
+                    #[watch]
+                    set_visible: model.tools,
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 8,
+                        gtk::Label {
+                            add_css_class: "ok-row-detail",
+                            set_label: "Keep the phone screen off",
+                            set_halign: gtk::Align::Start,
+                            set_hexpand: true,
+                        },
+                        #[name = "screen_off_switch"]
+                        gtk::Switch {
+                            set_valign: gtk::Align::Center,
+                            connect_active_notify[sender] => move |s| {
+                                sender.input(PhoneMirrorInput::ScreenOffChanged(s.is_active()));
+                            },
+                        },
                     },
-                    #[name = "screen_off_switch"]
-                    gtk::Switch {
-                        set_valign: gtk::Align::Center,
-                        connect_active_notify[sender] => move |s| {
-                            sender.input(PhoneMirrorInput::ScreenOffChanged(s.is_active()));
+
+                    gtk::Label {
+                        add_css_class: "ok-row-detail",
+                        add_css_class: "valent-mirror-caption",
+                        set_label: "Wireless debugging: pair once with the code from the phone's Developer options, then connect.",
+                        set_halign: gtk::Align::Start,
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 8,
+                        #[name = "pair_addr"]
+                        gtk::Entry {
+                            set_hexpand: true,
+                            set_placeholder_text: Some("IP:pairing port"),
+                        },
+                        #[name = "pair_code"]
+                        gtk::Entry {
+                            set_width_chars: 7,
+                            set_max_length: 6,
+                            set_input_purpose: gtk::InputPurpose::Digits,
+                            set_placeholder_text: Some("Code"),
+                        },
+                        #[name = "pair_button"]
+                        gtk::Button {
+                            add_css_class: "ok-button-surface",
+                            set_label: "Pair",
+                        },
+                    },
+
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 8,
+                        #[name = "connect_addr"]
+                        gtk::Entry {
+                            set_hexpand: true,
+                            set_placeholder_text: Some("IP:port"),
+                        },
+                        #[name = "connect_button"]
+                        gtk::Button {
+                            add_css_class: "ok-button-surface",
+                            set_label: "Connect",
                         },
                     },
                 },
 
                 gtk::Label {
-                    add_css_class: "label-small",
-                    add_css_class: "valent-mirror-caption",
-                    set_label: "Wireless debugging — pair once with the code from the phone's Developer options, then connect.",
+                    add_css_class: "ok-row-detail",
+                    add_css_class: "valent-mirror-status",
                     set_halign: gtk::Align::Start,
                     set_xalign: 0.0,
                     set_wrap: true,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
-                    #[name = "pair_addr"]
-                    gtk::Entry {
-                        set_hexpand: true,
-                        set_placeholder_text: Some("IP:pairing port"),
+                    #[watch]
+                    set_visible: model.status.is_some(),
+                    #[watch]
+                    set_label: match &model.status {
+                        Some(Ok(s)) | Some(Err(s)) => s.as_str(),
+                        None => "",
                     },
-                    #[name = "pair_code"]
-                    gtk::Entry {
-                        set_width_chars: 7,
-                        set_max_length: 6,
-                        set_input_purpose: gtk::InputPurpose::Digits,
-                        set_placeholder_text: Some("Code"),
+                    #[watch]
+                    set_css_classes: if matches!(model.status, Some(Err(_))) {
+                        &["ok-hint", "valent-mirror-status", "danger"]
+                    } else {
+                        &["ok-hint", "valent-mirror-status"]
                     },
-                    #[name = "pair_button"]
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Pair",
-                    },
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
-                    #[name = "connect_addr"]
-                    gtk::Entry {
-                        set_hexpand: true,
-                        set_placeholder_text: Some("IP:port"),
-                    },
-                    #[name = "connect_button"]
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Connect",
-                    },
-                },
-            },
-
-            gtk::Label {
-                add_css_class: "label-small",
-                add_css_class: "valent-mirror-status",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
-                set_wrap: true,
-                #[watch]
-                set_visible: model.status.is_some(),
-                #[watch]
-                set_label: match &model.status {
-                    Some(Ok(s)) | Some(Err(s)) => s.as_str(),
-                    None => "",
-                },
-                #[watch]
-                set_css_classes: if matches!(model.status, Some(Err(_))) {
-                    &["label-small", "valent-mirror-status", "danger"]
-                } else {
-                    &["label-small", "valent-mirror-status"]
                 },
             },
         }

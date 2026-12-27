@@ -9,15 +9,6 @@
   padding-bottom: var(--space-2);
 }
 
-// Card title — shares the Overview card's caption idiom (small,
-// bold, tonal, letter-spaced) so the right column reads as one set.
-.connectivity-header {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-}
-
 .connectivity-cell {
   padding: var(--space-1) 2px;
 }
@@ -34,5 +25,4 @@
   font-size: var(--font-sm);
   font-weight: 500;
   color: var(--on-surface);
-  letter-spacing: -0.01em;
 }

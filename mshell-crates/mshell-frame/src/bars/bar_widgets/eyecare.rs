@@ -187,14 +187,14 @@ fn tooltip(snap: &Snapshot) -> String {
     match snap.mode {
         None => format!("Eye care is off\n{rule}\nClick: turn on"),
         Some(Mode::Away) => format!(
-            "Eye care · you're away — that counts as a break\n{rule}\nClick: take a break now  ·  Right-click: restart the count"
+            "Eye care · you're away — that counts as a break\n{rule}\nClick: take a break now · Right-click: restart the count"
         ),
         Some(Mode::Active { left }) => format!(
-            "Eye care · next break in {} min\n{rule}\nClick: take a break now  ·  Right-click: restart the count",
+            "Eye care · next break in {} min\n{rule}\nClick: take a break now · Right-click: restart the count",
             left.as_secs().div_ceil(60)
         ),
         Some(Mode::Break { left }) => format!(
-            "Eye break · look about 6 m (20 ft) away · {} s left\nClick: end the break  ·  Right-click: restart the count",
+            "Eye break · look about 6 m (20 ft) away · {} s left\nClick: end the break · Right-click: restart the count",
             ceil_secs(left)
         ),
     }

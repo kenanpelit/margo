@@ -90,7 +90,7 @@
 // Wallpaper menu brightness row (mshell_settings::wallpaper_brightness,
 // compact): icon + slider + readout + reset on one calm card, the same
 // shape as the Control Center slider rows. The slider itself carries the
-// shared `.settings-slider` trough/highlight/knob styling.
+// shared `scale` look.
 .wallpaper-brightness-row.compact {
   min-height: var(--row-min-height-compact);
   padding: 0 var(--space-1) 0 var(--space-3);

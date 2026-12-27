@@ -1741,13 +1741,12 @@ fn regroup_by_section(results: &mut Vec<DisplayItem>, section_order: &[String]) 
 
 /// Build a synthetic, non-interactive section-header display item. The
 /// row component recognises [`SECTION_HEADER_PROVIDER`] and renders it
-/// as a dim caption. The caption is uppercased for the header look; the
-/// id keeps the raw section so it stays stable across reconciles.
+/// as a dim caption; the id stays stable across reconciles.
 fn make_section_header(section: &str) -> DisplayItem {
     DisplayItem {
         item: LauncherItem {
             id: format!("__section__:{section}"),
-            name: section.to_uppercase(),
+            name: section.to_string(),
             description: String::new(),
             icon: String::new(),
             icon_is_path: false,

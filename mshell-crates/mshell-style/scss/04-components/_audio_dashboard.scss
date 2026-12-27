@@ -25,16 +25,6 @@
   opacity: 0.4; // design-lint: allow-opacity separator
 }
 
-// ── Menu ──────────────────────────────────────────────────────
-.audio-dashboard-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  margin-top: var(--space-1);
-}
-
 // One list card per side: the volume of the device in use, then the devices.
 // Rows are told apart by a hairline, as in every boxed list (§5); they live in
 // three nested containers, so each draws its own top edge.
@@ -45,7 +35,7 @@
 
 .audio-volume-row {
   min-height: var(--row-min-height-compact);
-  padding: var(--space-1) 0 var(--space-1) var(--space-1);
+  padding: var(--space-2) 0 var(--space-2) var(--space-1);
 }
 
 .audio-port-section {
@@ -56,8 +46,13 @@
   border-top: 1px solid var(--list-separator);
   padding-right: var(--space-1);
 
+  // The one in use, as in every list (03-primitives/_menu_kit.scss).
   &.active {
-    @include raised;
+    @include wash(hover);
+
+    .audio-device-button label {
+      font-weight: 600;
+    }
   }
 
   // "Connect" ends where the percentages do.
@@ -70,8 +65,8 @@
 .audio-device-button,
 .audio-list-action > button {
   all: unset;
-  min-height: calc(var(--row-min-height-compact) - 2 * var(--space-1));
-  padding: var(--space-1) var(--space-3);
+  min-height: var(--row-min-height-compact);
+  padding: var(--row-padding);
   color: var(--on-surface);
   @include state-layer();
 }

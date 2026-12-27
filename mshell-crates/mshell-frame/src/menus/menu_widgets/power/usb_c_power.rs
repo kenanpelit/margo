@@ -93,7 +93,7 @@ impl UsbCPort {
         if self.pd {
             parts.push("PD".to_string());
         }
-        parts.join("  ·  ")
+        parts.join(" · ")
     }
 }
 
@@ -296,10 +296,10 @@ mod tests {
         assert_eq!(charger.volts, None);
         assert_eq!(charger.amps, Some(3.25));
         assert_eq!(charger.watts(), None);
-        assert_eq!(charger.summary(), "Charging  ·  3.25 A  ·  PD");
+        assert_eq!(charger.summary(), "Charging · 3.25 A · PD");
         let device = &ports[1];
         assert_eq!(device.role, PowerRole::Source);
-        assert_eq!(device.summary(), "Powering a device  ·  PD");
+        assert_eq!(device.summary(), "Powering a device · PD");
     }
 
     #[test]
@@ -318,7 +318,7 @@ mod tests {
         assert_eq!(ports[0].max_watts, Some(65.0));
         assert_eq!(
             ports[0].summary(),
-            "Charging  ·  65 W  ·  charger up to 65 W  ·  PD"
+            "Charging · 65 W · charger up to 65 W · PD"
         );
     }
 

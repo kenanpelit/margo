@@ -152,14 +152,14 @@ fn hint_line(actions: &WallpaperBarWidget) -> String {
     if actions.scroll {
         hints.push("Scroll: next / previous".to_string());
     }
-    hints.join("  ·  ")
+    hints.join(" · ")
 }
 
 /// The pill tooltip: the current wallpaper's name on the first line, the
 /// interaction hints on the second.
 fn pill_tooltip(actions: &WallpaperBarWidget, current: Option<&str>) -> String {
     let summary = match current {
-        Some(name) => format!("Wallpaper  ·  {name}"),
+        Some(name) => format!("Wallpaper · {name}"),
         None => "Wallpaper".to_string(),
     };
     let hints = hint_line(actions);
@@ -367,7 +367,7 @@ mod tests {
         use WallpaperPillAction::*;
         assert_eq!(
             pill_tooltip(&actions(OpenPicker, Next, Random), Option::None),
-            "Wallpaper\nClick: open the picker  ·  Middle-click: next wallpaper  ·  \
+            "Wallpaper\nClick: open the picker · Middle-click: next wallpaper · \
              Right-click: random wallpaper"
         );
         assert_eq!(
@@ -385,13 +385,13 @@ mod tests {
         let mut a = WallpaperBarWidget::default();
         assert_eq!(
             pill_tooltip(&a, Some("lake.jpg")),
-            "Wallpaper  ·  lake.jpg\nClick: open the picker"
+            "Wallpaper · lake.jpg\nClick: open the picker"
         );
         a.scroll = true;
         a.left_click = WallpaperPillAction::None;
         assert_eq!(
             pill_tooltip(&a, Some("lake.jpg")),
-            "Wallpaper  ·  lake.jpg\nScroll: next / previous"
+            "Wallpaper · lake.jpg\nScroll: next / previous"
         );
     }
 

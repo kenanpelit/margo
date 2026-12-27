@@ -165,5 +165,5 @@ fn tooltip(active: usize) -> String {
         1 => "SSH: 1 active session".to_string(),
         n => format!("SSH: {n} active sessions"),
     };
-    format!("{head}\n\nClick: hosts  ·  Right-click: refresh")
+    format!("{head}\n\nClick: hosts · Right-click: refresh")
 }

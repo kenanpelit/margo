@@ -607,14 +607,14 @@ fn apply(widgets: &MtuneModelWidgets, model: &MtuneModel) {
     widgets.root.set_tooltip_text(Some(&if model.has_song {
         let head = if model.playing { "Playing" } else { "Paused" };
         let pos = if model.current_index >= 0 && model.queue_len > 0 {
-            format!("  ·  {} of {}", model.current_index + 1, model.queue_len)
+            format!(" · {} of {}", model.current_index + 1, model.queue_len)
         } else {
             String::new()
         };
         if time.is_empty() {
-            format!("{head}  ·  {text}{pos}")
+            format!("{head} · {text}{pos}")
         } else {
-            format!("{head}  ·  {text}{pos}  ·  {time}")
+            format!("{head} · {text}{pos} · {time}")
         }
     } else {
         "Tune".to_string()

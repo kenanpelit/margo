@@ -188,7 +188,7 @@ fn tooltip(snap: &Snapshot) -> String {
         RunState::Paused => "paused",
     };
     format!(
-        "Pomodoro · {} {} · {} left\nSession {} of {} · {} done\nClick: open the Pomodoro tab  ·  Right-click: start / pause",
+        "Pomodoro · {} {} · {} left\nSession {} of {} · {} done\nClick: open the Pomodoro tab · Right-click: start / pause",
         snap.phase.label(),
         state,
         pomodoro::format_remaining(snap.remaining),

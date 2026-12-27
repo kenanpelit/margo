@@ -59,7 +59,7 @@ fn logged_out(b: &gtk::Box, state: &AccountState, on: &Rc<dyn Fn(AccountAction)>
     entry.set_hexpand(true);
     mshell_common::a11y::name(&entry, "Mullvad account number");
     let login = gtk::Button::with_label("Log in");
-    login.set_css_classes(&["ok-button-surface", "dns-action"]);
+    login.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
     {
         let (on, field) = (on.clone(), entry.clone());
         let go = Rc::new(move || {
@@ -121,7 +121,7 @@ fn logged_in(
                 l.set_ellipsize(gtk::pango::EllipsizeMode::End);
                 let armed = state.confirm_revoke.as_deref() == Some(d.name.as_str());
                 let revoke = gtk::Button::with_label(if armed { "Confirm" } else { "Revoke" });
-                revoke.set_css_classes(&["ok-button-surface", "dns-action", "vpn-confirm-btn"]);
+                revoke.set_css_classes(&["ok-button-surface", "ok-button-cell", "vpn-confirm-btn"]);
                 if armed {
                     revoke.add_css_class("armed");
                 }
@@ -141,7 +141,7 @@ fn logged_in(
     voucher.set_hexpand(true);
     mshell_common::a11y::name(&voucher, "Mullvad voucher code");
     let redeem = gtk::Button::with_label("Redeem");
-    redeem.set_css_classes(&["ok-button-surface", "dns-action"]);
+    redeem.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
     {
         let (on, field) = (on.clone(), voucher.clone());
         let go = Rc::new(move || {
@@ -169,7 +169,7 @@ fn logged_in(
     } else {
         "Log out"
     });
-    logout.set_css_classes(&["ok-button-surface", "dns-action", "vpn-confirm-btn"]);
+    logout.set_css_classes(&["ok-button-surface", "ok-button-cell", "vpn-confirm-btn"]);
     if state.confirm_logout {
         logout.add_css_class("armed");
     }
@@ -181,7 +181,7 @@ fn logged_in(
 
 fn page_button(on: &Rc<dyn Fn(AccountAction)>) -> gtk::Button {
     let b = gtk::Button::with_label("Account page");
-    b.set_css_classes(&["ok-button-surface", "dns-action"]);
+    b.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
     b.set_tooltip_text(Some("Open your account on mullvad.net"));
     let on = on.clone();
     b.connect_clicked(move |_| on(AccountAction::OpenPage));

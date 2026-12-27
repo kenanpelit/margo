@@ -2,24 +2,15 @@
 // AI assistant menu — streaming chat panel. Reuses the shared panel-header /
 // card language (DESIGN.md); the chat bubbles are the AI-specific part.
 
-.ai-menu-widget {
-  padding: 0;
-}
-
 .ai-bar-widget.active image {
   color: var(--primary);
 }
 
-.ai-transcript {
-  border-radius: var(--radius-md);
-  background-color: var(--surface-container-low);
-  padding: var(--space-2);
-}
 
 // ── Chat bubbles ────────────────────────────────────────────
 .ai-bubble {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--card-radius);
 }
 .ai-bubble-user {
   background-color: var(--primary-container);
@@ -27,7 +18,7 @@
   margin-left: var(--space-5);
 }
 .ai-bubble-ai {
-  @include raised;
+  background-color: var(--card-bg);
   margin-right: var(--space-5);
 }
 .ai-bubble-role {

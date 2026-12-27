@@ -12,9 +12,12 @@
 //! D-Bus).  Async actions are dispatched with `tokio::spawn`.
 //! Discovery starts/stops on `ParentRevealChanged(true/false)`.
 
+use crate::common_widgets::split_button::Variant;
+use crate::menus::kit;
 use mshell_common::WatcherToken;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{BluetoothDevice, ConfigStoreFields};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::bluetooth_service;
 use mshell_utils::audio_prefs::lock_prefs;
 use mshell_utils::bluetooth::{
@@ -25,7 +28,7 @@ use mshell_utils::bluetooth::{
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::collections::HashMap;
 use std::sync::Arc;
 use wayle_bluetooth::core::device::Device;
@@ -100,89 +103,57 @@ impl Component for BluetoothMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "bluetooth-dashboard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("bluetooth-active-symbolic"),
-                    set_valign: gtk::Align::Center,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("bluetooth-active-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Bluetooth.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: &model.status(),
                 },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Bluetooth",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Switch {
-                    set_valign: gtk::Align::Center,
+                #[template_child]
+                toggle {
                     #[watch]
                     set_visible: model.available,
                     #[watch]
-                    #[block_signal(bt_power_handler)]
                     set_active: model.enabled,
                     connect_state_set[sender] => move |_, enabled| {
-                        sender.input(BluetoothMenuWidgetInput::SetEnabled(enabled));
+                        // Not when the switch only follows the adapter.
+                        if bluetooth_service().is_some_and(|bt| bt.enabled.get() != enabled) {
+                            sender.input(BluetoothMenuWidgetInput::SetEnabled(enabled));
+                        }
                         glib::Propagation::Proceed
-                    } @bt_power_handler,
+                    },
                 },
             },
 
-            // ── Hardware-missing note ────────────────────────────
-            gtk::Label {
-                add_css_class: "label-small",
-                set_label: "Bluetooth hardware missing",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
+            #[template]
+            kit::Note {
                 #[watch]
-                set_visible: !model.available,
+                set_label: if !model.available {
+                    "No Bluetooth adapter found."
+                } else if !model.enabled {
+                    "Turn Bluetooth on to see devices."
+                } else {
+                    "Looking for devices…"
+                },
+                #[watch]
+                set_visible: !model.lists_devices(),
             },
 
-            // ── DEVICES section label ────────────────────────────
-            gtk::Label {
-                add_css_class: "bluetooth-dashboard-section-label",
-                set_label: "DEVICES",
-                set_halign: gtk::Align::Start,
-                #[watch]
-                set_visible: model.available && model.enabled,
-            },
-
-            // ── Radio-off hint ───────────────────────────────────
-            gtk::Label {
-                add_css_class: "label-small",
-                set_label: "Enable Bluetooth to see devices",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
-                #[watch]
-                set_visible: model.available && !model.enabled,
-            },
-
-            // ── Empty-state ──────────────────────────────────────
-            gtk::Label {
-                add_css_class: "label-small",
-                set_label: "Scanning for devices…",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
-                #[watch]
-                set_visible: model.available && model.enabled && model.devices.is_empty(),
-            },
-
-            // ── Device list (rebuilt imperatively) ───────────────
+            // Filled by `rebuild_device_list`: a section label over a card per group.
             #[name = "device_list_box"]
             gtk::Box {
-                add_css_class: "bluetooth-dashboard-device-list",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 2,
+                set_spacing: kit::GAP,
                 #[watch]
-                set_visible: model.available && model.enabled && !model.devices.is_empty(),
+                set_visible: model.lists_devices(),
             },
         }
     }
@@ -414,12 +385,36 @@ impl BluetoothMenuWidgetModel {
             .cloned()
     }
 
-    /// Rebuild the flat device list.  Full-wipe + repopulate; the list
-    /// is short (< ~20 entries) so this is fine without a factory.
+    /// What the header says under the title.
+    fn status(&self) -> String {
+        if !self.available {
+            return "Not available".to_string();
+        }
+        if !self.enabled {
+            return "Off".to_string();
+        }
+        let connected: Vec<String> = self
+            .devices
+            .iter()
+            .filter(|d| d.connected.get())
+            .map(|d| d.alias.get())
+            .collect();
+        match connected.as_slice() {
+            [] => "On · nothing connected".to_string(),
+            [one] => one.clone(),
+            many => format!("{} devices connected", many.len()),
+        }
+    }
+
+    fn lists_devices(&self) -> bool {
+        self.available && self.enabled && !self.devices.is_empty()
+    }
+
+    /// Rebuild the device list. Full-wipe + repopulate; the list is short
+    /// (< ~20 entries) so this is fine without a factory.
     ///
-    /// Devices are split into **Paired** and **Available** groups, each
-    /// under a small section sub-label, so the menu scans the way the
-    /// Settings page does. Connected devices sort to the top of Paired.
+    /// Devices are split into **Paired** and **Available**, a section each, the
+    /// way the Settings page does. Connected devices come first in Paired.
     fn rebuild_device_list(
         list_box: &gtk::Box,
         devices: &[Arc<Device>],
@@ -427,59 +422,32 @@ impl BluetoothMenuWidgetModel {
         autoconnect_macs: &[String],
         sender: &ComponentSender<BluetoothMenuWidgetModel>,
     ) {
-        use relm4::gtk::prelude::*;
-
-        // Clear existing children.
-        while let Some(child) = list_box.first_child() {
-            list_box.remove(&child);
-        }
-
-        let mut paired: Vec<&Arc<Device>> = devices.iter().filter(|d| d.paired.get()).collect();
-        let mut unpaired: Vec<&Arc<Device>> = devices.iter().filter(|d| !d.paired.get()).collect();
-
-        // Connected first, then alphabetical — the live device is what you
-        // most often came here to act on.
+        kit::clear(list_box);
+        let (mut paired, mut available): (Vec<_>, Vec<_>) =
+            devices.iter().partition(|d| d.paired.get());
         paired.sort_by_key(|d| (!d.connected.get(), d.alias.get()));
-        unpaired.sort_by_key(|d| d.alias.get());
+        available.sort_by_key(|d| d.alias.get());
 
-        let sub_label = |text: &str| {
-            let l = gtk::Label::new(Some(text));
-            l.add_css_class("bluetooth-dashboard-subsection-label");
-            l.set_halign(gtk::Align::Start);
-            l
-        };
-
-        if !paired.is_empty() {
-            // Only worth labelling the groups when both are present.
-            if !unpaired.is_empty() {
-                list_box.append(&sub_label("PAIRED"));
+        for (name, group) in [("Paired", paired), ("Available", available)] {
+            if group.is_empty() {
+                continue;
             }
-            for device in &paired {
-                list_box.append(&Self::build_device_row(
+            let list = kit::list();
+            for device in group {
+                list.append(&Self::build_device_row(
                     device,
                     busy,
                     autoconnect_macs,
                     sender,
                 ));
             }
-        }
-
-        if !unpaired.is_empty() {
-            if !paired.is_empty() {
-                list_box.append(&sub_label("AVAILABLE"));
-            }
-            for device in &unpaired {
-                list_box.append(&Self::build_device_row(
-                    device,
-                    busy,
-                    autoconnect_macs,
-                    sender,
-                ));
-            }
+            list_box.append(&kit::section(name));
+            list_box.append(&list);
         }
     }
 
-    /// Build one flat dashboard-style device row.
+    /// One device. The row itself connects (or pairs); what is done rarely
+    /// (trust, forget) is behind the "⋯".
     fn build_device_row(
         device: &Arc<Device>,
         busy: &HashMap<String, bool>,
@@ -493,157 +461,92 @@ impl BluetoothMenuWidgetModel {
         let connected = device.connected.get();
         let paired = device.paired.get();
         let trusted = device.trusted.get();
-        let battery = device.battery_percentage.get();
-        let icon_name = get_bluetooth_device_icon(device.clone());
         let in_flight = busy.contains_key(&address);
-        let pinned = autoconnect_macs.contains(&address.to_ascii_uppercase());
 
-        // ── Outer row — clickable flat surface ───────────────────
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        row.add_css_class("bluetooth-dashboard-device-row");
-        if connected {
-            row.add_css_class("connected");
-        }
-        row.set_cursor_from_name(Some("pointer"));
-
-        // Device icon
-        let icon = gtk::Image::from_icon_name(&icon_name);
-        icon.add_css_class("bluetooth-dashboard-icon");
-        icon.set_valign(gtk::Align::Center);
-        row.append(&icon);
-
-        // Alias label (hexpand). Explicit class so the font size is set on
-        // the label node itself — GTK4 does not reliably inherit font-size
-        // from the row Box onto an unclassed child label.
-        let name_label = gtk::Label::new(Some(&alias));
-        name_label.add_css_class("bluetooth-dashboard-device-name");
-        name_label.set_halign(gtk::Align::Start);
-        name_label.set_hexpand(true);
-        name_label.set_valign(gtk::Align::Center);
-        name_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        name_label.set_max_width_chars(20);
-        row.append(&name_label);
-
-        // Quick-connect number badge — only once a device has one (assigned
-        // automatically on its first successful connect); a quiet chip next
-        // to the name, not a separate action button competing with Pin/
-        // Forget/Trust. Still clickable, to clear/reassign it.
-        if let Some(number) = lock_prefs().bt_number(&address) {
-            let number_badge = gtk::Button::with_label(&format!("#{number}"));
-            number_badge.add_css_class("bluetooth-dashboard-number-badge");
-            number_badge.set_valign(gtk::Align::Center);
-            number_badge
-                .set_tooltip_text(Some(&format!("Quick-connect #{number} — click to remove")));
-            let addr_n = address.clone();
-            let sender_n = sender.clone();
-            number_badge.connect_clicked(move |_| {
-                sender_n.input(BluetoothMenuWidgetInput::ToggleNumber(addr_n.clone()));
-            });
-            row.append(&number_badge);
-        }
-
-        // Battery % (if available)
-        if let Some(pct) = battery {
-            let bat_label = gtk::Label::new(Some(&format!("{}%", pct)));
-            bat_label.add_css_class("bluetooth-dashboard-value");
-            bat_label.set_valign(gtk::Align::Center);
-            row.append(&bat_label);
-        }
-
-        // ── Trailing status: spinner while an op is in flight (§16
-        //    loading), else the primary-accent connected check.
+        let detail = match (connected, device.battery_percentage.get()) {
+            (true, Some(pct)) => format!("Connected · {pct}% battery"),
+            (true, None) => "Connected".to_string(),
+            (false, _) if in_flight => "Connecting…".to_string(),
+            (false, _) => String::new(),
+        };
+        let content = kit::row(&get_bluetooth_device_icon(device.clone()), &alias, &detail);
         if in_flight {
             let spinner = gtk::Spinner::new();
-            spinner.add_css_class("bluetooth-dashboard-spinner");
             spinner.set_valign(gtk::Align::Center);
             spinner.start();
-            row.append(&spinner);
-        } else {
-            let check = gtk::Image::from_icon_name("object-select-symbolic");
-            check.add_css_class("bluetooth-dashboard-device-check");
-            check.set_valign(gtk::Align::Center);
-            check.set_visible(connected);
-            row.append(&check);
+            content.append(&spinner);
         }
 
-        // ── Secondary actions box (Pin + Forget + Trust, compact) ─
-        if paired {
-            let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-            actions.set_valign(gtk::Align::Center);
-
-            // Auto-connect pin (★) — add/remove this device from the login
-            // auto-connect list. Filled star when pinned.
-            let pin_icon = if pinned {
-                "starred-symbolic"
+        let main = kit::row_button(&content);
+        main.add_css_class("ok-row-main");
+        main.set_hexpand(true);
+        main.set_tooltip_text(Some(match (paired, connected) {
+            (true, true) => "Disconnect",
+            (true, false) => "Connect",
+            (false, _) => "Pair",
+        }));
+        let (s, addr) = (sender.clone(), address.clone());
+        main.connect_clicked(move |_| {
+            s.input(if paired {
+                BluetoothMenuWidgetInput::ConnectToggle(addr.clone())
             } else {
-                "non-starred-symbolic"
-            };
-            let pin_btn = gtk::Button::from_icon_name(pin_icon);
-            pin_btn.add_css_class("bluetooth-dashboard-pin-button");
-            if pinned {
-                pin_btn.add_css_class("pinned");
-            }
-            mshell_common::a11y::name(
-                &pin_btn,
-                if pinned {
-                    "Auto-connects at login — click to stop"
-                } else {
-                    "Auto-connect this device at login"
-                },
-            );
-            {
-                let addr_p = address.clone();
-                let name_p = alias.clone();
-                let sender_p = sender.clone();
-                pin_btn.connect_clicked(move |_| {
-                    sender_p.input(BluetoothMenuWidgetInput::TogglePin(
-                        addr_p.clone(),
-                        name_p.clone(),
-                    ));
-                });
-            }
-            actions.append(&pin_btn);
-
-            // Forget
-            let addr_f = address.clone();
-            let sender_f = sender.clone();
-            let forget_btn = gtk::Button::with_label("Forget");
-            forget_btn.set_css_classes(&["ok-button-error", "ok-button-small"]);
-            forget_btn.connect_clicked(move |_| {
-                sender_f.input(BluetoothMenuWidgetInput::Forget(addr_f.clone()));
+                BluetoothMenuWidgetInput::Pair(addr.clone())
             });
-            actions.append(&forget_btn);
-
-            // Trust / Untrust
-            let trust_label = if trusted { "Untrust" } else { "Trust" };
-            let addr_t = address.clone();
-            let sender_t = sender.clone();
-            let trust_btn = gtk::Button::with_label(trust_label);
-            trust_btn.set_css_classes(&["ok-button-surface", "ok-button-small"]);
-            trust_btn.connect_clicked(move |_| {
-                sender_t.input(BluetoothMenuWidgetInput::SetTrusted(
-                    addr_t.clone(),
-                    !trusted,
-                ));
-            });
-            actions.append(&trust_btn);
-
-            row.append(&actions);
-        }
-
-        // ── Row click → connect/disconnect/pair ──────────────────
-        let addr_click = address.clone();
-        let sender_click = sender.clone();
-        let gesture = gtk::GestureClick::new();
-        gesture.connect_pressed(move |_, _, _, _| {
-            if paired {
-                sender_click.input(BluetoothMenuWidgetInput::ConnectToggle(addr_click.clone()));
-            } else {
-                sender_click.input(BluetoothMenuWidgetInput::Pair(addr_click.clone()));
-            }
         });
-        row.add_controller(gesture);
 
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+        row.add_css_class("ok-row-split");
+        row.append(&main);
+        kit::mark_active(&row, &content, connected);
+        if !paired {
+            return row;
+        }
+
+        // Assigned on the first successful connect; a click takes it back.
+        if let Some(number) = lock_prefs().bt_number(&address) {
+            let badge = gtk::Button::with_label(&format!("#{number}"));
+            badge.set_css_classes(&["ok-button-flat", "ok-button-small"]);
+            badge.set_valign(gtk::Align::Center);
+            badge.set_tooltip_text(Some(&format!("Quick-connect #{number}. Click to remove")));
+            let (s, addr) = (sender.clone(), address.clone());
+            badge.connect_clicked(move |_| {
+                s.input(BluetoothMenuWidgetInput::ToggleNumber(addr.clone()));
+            });
+            row.append(&badge);
+        }
+
+        let pinned = autoconnect_macs.contains(&address.to_ascii_uppercase());
+        let (icon, name) = if pinned {
+            ("starred-symbolic", "Connects at login. Click to stop")
+        } else {
+            ("non-starred-symbolic", "Connect this device at login")
+        };
+        let pin = gtk::Button::from_icon_name(icon);
+        pin.add_css_class("ok-icon-button");
+        pin.set_class_active("pinned", pinned);
+        pin.set_valign(gtk::Align::Center);
+        mshell_common::a11y::name(&pin, name);
+        let (s, addr, alias_p) = (sender.clone(), address.clone(), alias.clone());
+        pin.connect_clicked(move |_| {
+            s.input(BluetoothMenuWidgetInput::TogglePin(
+                addr.clone(),
+                alias_p.clone(),
+            ));
+        });
+        row.append(&pin);
+
+        let (s, addr) = (sender.clone(), address.clone());
+        let trust = Variant::new(if trusted { "Untrust" } else { "Trust" }, move || {
+            s.input(BluetoothMenuWidgetInput::SetTrusted(addr.clone(), !trusted));
+        });
+        let s = sender.clone();
+        let forget = Variant::new("Forget", move || {
+            s.input(BluetoothMenuWidgetInput::Forget(address.clone()));
+        });
+        row.append(&kit::more(
+            &format!("More for {alias}"),
+            vec![trust, forget.dangerous()],
+        ));
         row
     }
 }

@@ -265,7 +265,20 @@ hits=$(find mshell-crates/mshell-settings/src -name '*.rs' 2>/dev/null \
         ctl >= 0 && /set_width_request:/ { print FILENAME ":" FNR ":" $0 }' || true)
 report "L22" "a control width in a settings row (see --control-* in _components.scss)" "$hits"
 
+# L23 — the header of a menu is kit::Header (or PanelHeader, built on it).
+hits=$(grep -rnE '"panel-(header|header-icon|header-meta|title|status)"' mshell-crates/mshell-frame/src --include='*.rs' 2>/dev/null \
+    | grep -v 'mshell-frame/src/menus/kit\.rs:' \
+    | strip_comments | grep '"panel-' || true)
+report "L23" "a hand-built menu header (use kit::Header)" "$hits"
+
+# L24 — the fixed-width face is the user's: --font-family-monospace. Figures
+# don't need it, `font-variant-numeric: tabular-nums` keeps their columns.
+hits=$(grep -rnE 'font-family:[^;]*monospace' $scss_styled 2>/dev/null \
+    | strip_comments | grep -E 'font-family:[^;]*monospace' \
+    | grep -v 'var(--font-family-monospace)' || true)
+report "L24" "a fixed-width face by hand (use var(--font-family-monospace))" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L22 clean."
+echo "design-lint OK: L1–L7, L10–L24 clean."

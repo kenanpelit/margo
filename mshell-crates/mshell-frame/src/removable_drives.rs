@@ -342,7 +342,7 @@ pub(crate) fn tooltip(drives: &[Drive]) -> String {
         }
     }
     lines.push(String::new());
-    lines.push("Click: drives  ·  Right-click: remove all safely".to_string());
+    lines.push("Click: drives · Right-click: remove all safely".to_string());
     lines.join("\n")
 }
 
@@ -1495,6 +1495,6 @@ mod tests {
             t.starts_with("SanDisk Ultra · 29.8 GiB\n    14.9 GiB vfat — not mounted"),
             "{t}"
         );
-        assert!(t.ends_with("Click: drives  ·  Right-click: remove all safely"));
+        assert!(t.ends_with("Click: drives · Right-click: remove all safely"));
     }
 }

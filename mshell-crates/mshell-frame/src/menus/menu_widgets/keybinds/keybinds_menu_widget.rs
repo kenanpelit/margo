@@ -5,6 +5,8 @@
 //! description on the right. Re-parsed each time the panel opens.
 
 use crate::keybinds::{self, Keybind, Section};
+use crate::menus::kit;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::{BoxExt, EditableExt, EntryExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
@@ -34,32 +36,20 @@ impl Component for KeybindsMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "keybinds-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("input-keyboard-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_label: "Keyboard Shortcuts",
-                },
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("input-keyboard-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Keybinds.display_name() },
             },
 
             #[name = "search_entry"]
             gtk::Entry {
                 add_css_class: mshell_common::autofocus::CLASS,
-                add_css_class: "keybinds-search",
                 set_placeholder_text: Some("Filter shortcuts…"),
                 connect_changed[sender] => move |e| {
                     sender.input(KeybindsMenuWidgetInput::Search(e.text().to_string()));
@@ -76,7 +66,7 @@ impl Component for KeybindsMenuWidgetModel {
             #[local_ref]
             content -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
+                set_spacing: kit::GAP,
             },
         }
     }
@@ -86,7 +76,7 @@ impl Component for KeybindsMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
         let sections = keybinds::load_sections();
 
         let model = KeybindsMenuWidgetModel {
@@ -115,9 +105,7 @@ impl Component for KeybindsMenuWidgetModel {
 
 /// (Re)build the grouped list, keeping only binds matching `filter`.
 fn rebuild(container: &gtk::Box, sections: &[Section], filter: &str) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
+    kit::clear(container);
     let needle = filter.trim().to_ascii_lowercase();
     let mut any = false;
 
@@ -132,26 +120,20 @@ fn rebuild(container: &gtk::Box, sections: &[Section], filter: &str) {
         }
         any = true;
 
-        let header = gtk::Label::new(Some(section.title));
-        header.add_css_class("keybinds-section-label");
-        header.set_halign(gtk::Align::Start);
-        header.set_xalign(0.0);
-        container.append(&header);
-
+        container.append(&kit::section(section.title));
+        let list = kit::list();
         for kb in matches {
-            container.append(&make_row(kb));
+            list.append(&make_row(kb));
         }
+        container.append(&list);
     }
 
     if !any {
-        let empty = gtk::Label::new(Some(if needle.is_empty() {
-            "No keybindings found in config.conf"
+        container.append(&kit::note(if needle.is_empty() {
+            "No shortcuts found in config.conf."
         } else {
-            "No matching shortcuts"
+            "No matching shortcuts."
         }));
-        empty.add_css_class("label-small");
-        empty.set_halign(gtk::Align::Start);
-        container.append(&empty);
     }
 }
 
@@ -167,14 +149,13 @@ fn matches_filter(b: &Keybind, needle: &str) -> bool {
             .any(|m| m.to_ascii_lowercase().contains(needle))
 }
 
-/// One shortcut row: key-combo cluster + description.
+/// One shortcut row: what it does, then its keys.
 fn make_row(kb: &Keybind) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    row.add_css_class("keybinds-row");
+    let row = kit::row("", &kb.desc, "");
+    row.title.set_tooltip_text(Some(&kb.desc));
 
     let combo = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    combo.add_css_class("keybinds-combo");
-    combo.set_halign(gtk::Align::Start);
+    combo.set_valign(gtk::Align::Center);
     for m in &kb.mods {
         combo.append(&mod_chip(m));
     }
@@ -182,17 +163,7 @@ fn make_row(kb: &Keybind) -> gtk::Box {
         combo.append(&key_chip(&kb.key));
     }
     row.append(&combo);
-
-    let desc = gtk::Label::new(Some(&kb.desc));
-    desc.add_css_class("keybinds-desc");
-    desc.set_hexpand(true);
-    desc.set_halign(gtk::Align::End);
-    desc.set_xalign(1.0);
-    desc.set_wrap(true);
-    desc.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    row.append(&desc);
-
-    row
+    row.as_ref().clone()
 }
 
 /// A modifier chip, coloured per modifier via a CSS class.

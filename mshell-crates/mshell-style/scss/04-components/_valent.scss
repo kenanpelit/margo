@@ -11,15 +11,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-// ── Panel ───────────────────────────────────────────────────────
-.valent-menu-widget {
-  padding: var(--space-1);
-}
-
-.valent-header-icon {
-  color: var(--primary);
-}
-
 .valent-content {
   // The state cards fill the panel body.
 }
@@ -27,9 +18,9 @@
 // Surface card hosting whichever state is current (connected /
 // pairing / unreachable / info).
 .valent-card {
-  background-color: var(--surface-container);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  padding: var(--space-3);
 }
 
 .valent-info-icon {
@@ -41,14 +32,6 @@
   .valent-stat-icon {
     color: var(--on-surface);
   }
-}
-
-.valent-stat-caption {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
 }
 
 .valent-stat-value {
@@ -80,17 +63,7 @@
   min-width: 220px;
 }
 
-// ── Screen mirroring card (scrcpy over adb) ─────────────────
-// Sits under the state card, same card chrome; rows are flat inside it.
-.valent-mirror {
-  margin-top: var(--space-2);
-}
-
 .valent-mirror-row image {
-  color: var(--on-surface-variant);
-}
-
-.valent-mirror-caption {
   color: var(--on-surface-variant);
 }
 

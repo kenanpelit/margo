@@ -31,14 +31,14 @@ calendar {
 }
 
 calendar header {
-  background-color: var(--surface);
+  background-color: transparent;
   color: var(--on-surface);
   padding: var(--space-1);
   border: none;
 }
 
 calendar button {
-  background-color: var(--surface);
+  background-color: transparent;
   color: var(--on-surface);
 }
 

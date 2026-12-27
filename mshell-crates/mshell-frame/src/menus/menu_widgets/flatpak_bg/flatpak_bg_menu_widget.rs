@@ -5,6 +5,7 @@
 //! rescans and stops all. Without `flatpak` the panel says so.
 
 use crate::flatpak_bg::{self, BgApp, FlatpakBgState};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use mshell_config::config_manager::config_manager;
@@ -48,14 +49,14 @@ impl Component for FlatpakBackgroundMenuWidgetModel {
         gtk::Box {
             add_css_class: "flatpak-bg-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
 
             #[name = "note"]
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-note"],
                 set_xalign: 0.0,
                 set_wrap: true,
             },
@@ -85,15 +86,14 @@ impl Component for FlatpakBackgroundMenuWidgetModel {
             "package-x-generic-symbolic",
             MenuWidget::FlatpakBackground.display_name(),
         )
-        .with_subtitle()
-        .action("view-refresh-symbolic", "Scan again", move || {
+        .refresh("Scan again", move || {
             s_refresh.input(FlatpakBackgroundMenuWidgetInput::Refresh);
         })
         .action("process-stop-symbolic", "Stop all of them", move || {
             s_all.input(FlatpakBackgroundMenuWidgetInput::StopAll);
         });
         let header_root = header.root().clone();
-        let subtitle = header.subtitle().cloned().unwrap_or_default();
+        let subtitle = header.subtitle().clone();
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
         let open = RevealGate::follow_mapped(&root);
@@ -208,7 +208,7 @@ fn row(a: &BgApp, sender: &ComponentSender<FlatpakBackgroundMenuWidgetModel>) ->
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     text.append(&name);
     let id = gtk::Label::new(Some(&a.id));
-    id.set_css_classes(&["label-small", "dim-label"]);
+    id.set_css_classes(&["ok-row-detail"]);
     id.set_xalign(0.0);
     id.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     text.append(&id);

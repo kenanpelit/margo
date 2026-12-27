@@ -15,7 +15,7 @@
 
   // ── Rows / boxed-lists ─────────────────────────────────────
   --row-min-height: 48px;                 // relaxed density (Settings)
-  --row-min-height-compact: 40px;         // compact density (menus)
+  --row-min-height-compact: 28px;         // compact density (menus): 44px with the padding
   --row-padding: var(--space-2) var(--space-3);
   --list-radius: var(--radius-md);        // the boxed-list card corner
   --list-separator: var(--outline-variant);

@@ -11,7 +11,9 @@
 //! elsewhere), plus a manual Refresh button.
 
 use crate::bars::bar_widgets::ip::{FetchState, IpInfo, IpSnapshot, fetch_snapshot};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::time::Duration;
@@ -28,7 +30,6 @@ pub(crate) struct IpMenuWidgetModel {
     /// order), so a Vec rather than a map.
     detail_values: Vec<(&'static str, gtk::Label)>,
     copy_button: gtk::Button,
-    open_button: gtk::Button,
     /// `true` once the refresh loop has been spawned (on first reveal).
     poll_started: bool,
     /// Shared with the refresh loop; gates the network fetch so it only
@@ -75,93 +76,45 @@ impl Component for IpMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "ip-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("globe-symbolic"),
-                    set_valign: gtk::Align::Center,
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("globe-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Ip.display_name() },
+                #[template_child]
+                status {
+                    add_css_class: "ip-address",
+                    set_selectable: true,
                 },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Public IP",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-            },
-
-            // ── Hero card ───────────────────────────────────────
-            gtk::Box {
-                add_css_class: "ip-hero",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 10,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-
-                    #[local_ref]
-                    ip_label_widget -> gtk::Label {
-                        add_css_class: "ip-ip-address",
-                        set_xalign: 0.0,
-                        set_selectable: true,
-                    },
-                },
-
-                #[local_ref]
-                status_badge_widget -> gtk::Label {
-                    add_css_class: "ip-badge",
-                    set_valign: gtk::Align::Center,
+                #[template_child]
+                refresh {
+                    set_visible: true,
+                    connect_clicked => IpMenuWidgetInput::RefreshNow,
                 },
             },
 
-            gtk::Separator { set_orientation: gtk::Orientation::Horizontal },
-
-            // ── Detail rows ─────────────────────────────────────
             #[local_ref]
-            details_box -> gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
-            },
+            details_box -> gtk::Box {},
 
-            // ── Footer actions ──────────────────────────────────
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
-                set_margin_top: 4,
+                set_spacing: kit::TILE_GAP,
+                set_homogeneous: true,
 
                 #[local_ref]
                 copy_button_widget -> gtk::Button {
                     set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Copy IP",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(IpMenuWidgetInput::CopyIp);
-                    },
+                    set_label: "Copy address",
+                    connect_clicked => IpMenuWidgetInput::CopyIp,
                 },
                 gtk::Button {
                     set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Refresh",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(IpMenuWidgetInput::RefreshNow);
-                    },
-                },
-                #[local_ref]
-                open_button_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Open in browser",
-                    set_hexpand: true,
-                    set_halign: gtk::Align::End,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(IpMenuWidgetInput::OpenInBrowser);
-                    },
+                    set_label: "Open website",
+                    connect_clicked => IpMenuWidgetInput::OpenInBrowser,
                 },
             },
         }
@@ -172,11 +125,8 @@ impl Component for IpMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let ip_label_widget = gtk::Label::new(Some("…"));
-        let status_badge_widget = gtk::Label::new(Some("Loading"));
         let copy_button_widget = gtk::Button::new();
-        let open_button_widget = gtk::Button::new();
-        let details_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let details_box = kit::list();
 
         // Build the fixed set of detail rows once. Each row is a
         // `Label(caption) — Label(value)` pair; we keep the value
@@ -190,26 +140,29 @@ impl Component for IpMenuWidgetModel {
             "Timezone",
             "Organisation",
         ] {
-            let (row, value) = make_detail_row(caption);
-            details_box.append(&row);
-            detail_values.push((caption, value));
+            let row = kit::row("", caption, "");
+            row.value.set_selectable(true);
+            row.value.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            details_box.append(row.as_ref());
+            detail_values.push((caption, row.value.clone()));
         }
 
         // The refresh loop is *not* started here — it spawns lazily on
         // first reveal (see `ParentRevealChanged`), so a menu the user
         // never opens issues zero public-IP network requests.
-        let model = IpMenuWidgetModel {
+        let mut model = IpMenuWidgetModel {
             snapshot: IpSnapshot::default(),
-            ip_label: ip_label_widget.clone(),
-            status_badge: status_badge_widget.clone(),
+            ip_label: gtk::Label::default(),
+            status_badge: gtk::Label::default(),
             detail_values,
             copy_button: copy_button_widget.clone(),
-            open_button: open_button_widget.clone(),
             poll_started: false,
             visible: RevealGate::new(false),
         };
 
         let widgets = view_output!();
+        model.ip_label = widgets.header.status.clone();
+        model.status_badge = widgets.header.badge.clone();
         sync_view(&model);
 
         ComponentParts { model, widgets }
@@ -311,43 +264,17 @@ fn start_polling(sender: &ComponentSender<IpMenuWidgetModel>, visible: RevealGat
     });
 }
 
-fn make_detail_row(caption: &str) -> (gtk::Box, gtk::Label) {
-    let row = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .css_classes(vec!["ip-detail-row"])
-        .build();
-    let cap = gtk::Label::new(Some(caption));
-    cap.add_css_class("label-small");
-    cap.set_xalign(0.0);
-    cap.set_width_request(110);
-    row.append(&cap);
-    let value = gtk::Label::new(Some("—"));
-    value.add_css_class("label-small-bold");
-    value.set_xalign(0.0);
-    value.set_hexpand(true);
-    value.set_selectable(true);
-    value.set_wrap(true);
-    value.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-    row.append(&value);
-    (row, value)
-}
-
 fn sync_view(model: &IpMenuWidgetModel) {
     let snap = &model.snapshot;
 
-    // Hero — IP + status badge.
-    let (ip_text, badge_text, badge_class) = match (snap.state, &snap.info) {
-        (FetchState::Loading, _) => ("…".to_string(), "Loading", "ip-badge-loading"),
-        (FetchState::Ok, Some(i)) if !i.ip.is_empty() => (i.ip.clone(), "Online", "ip-badge-ok"),
-        (FetchState::Ok, _) => ("unavailable".to_string(), "No data", "ip-badge-err"),
-        (FetchState::Err, _) => ("unavailable".to_string(), "Error", "ip-badge-err"),
+    let (ip, badge, tone) = match (snap.state, &snap.info) {
+        (FetchState::Loading, _) => ("…", "Loading", kit::Tone::Quiet),
+        (FetchState::Ok, Some(i)) if !i.ip.is_empty() => (i.ip.as_str(), "Online", kit::Tone::On),
+        (FetchState::Ok, _) => ("Not available", "No data", kit::Tone::Warn),
+        (FetchState::Err, _) => ("Not available", "Error", kit::Tone::Danger),
     };
-    model.ip_label.set_label(&ip_text);
-    model.status_badge.set_label(badge_text);
-    model
-        .status_badge
-        .set_css_classes(&["ip-badge", badge_class]);
+    model.ip_label.set_label(ip);
+    kit::set_badge(&model.status_badge, badge, tone);
 
     // Detail rows.
     let info = snap.info.clone().unwrap_or_default();
@@ -356,14 +283,13 @@ fn sync_view(model: &IpMenuWidgetModel) {
         label.set_label(if value.is_empty() { "—" } else { &value });
     }
 
-    // Footer buttons enabled only when there's an IP to act on.
+    // Copy needs an address; the browser button falls back to ipinfo.io.
     let has_ip = snap
         .info
         .as_ref()
         .map(|i| !i.ip.is_empty())
         .unwrap_or(false);
     model.copy_button.set_sensitive(has_ip);
-    model.open_button.set_sensitive(true); // open always works (falls back to ipinfo.io)
 }
 
 fn detail_value(caption: &str, info: &IpInfo) -> String {

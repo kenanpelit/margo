@@ -6,9 +6,11 @@
 //! started/stopped). Both dynamic parts refresh on a 1 s tick, gated to
 //! while the panel is actually mapped (per the lazy-poll convention).
 
+use crate::menus::kit;
 use mshell_cache::privacy_history::{PrivacyEvent, clear_history, privacy_history_store};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use reactive_graph::prelude::ReadUntracked;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::*;
 use relm4::{ComponentParts, ComponentSender, SimpleComponent, gtk};
 use std::time::Duration;
 
@@ -18,6 +20,8 @@ pub(crate) struct PrivacyMenuWidgetModel {
     live_box: gtk::Box,
     list: gtk::Box,
     empty: gtk::Label,
+    log_box: gtk::Box,
+    status: gtk::Label,
     // Cheap change-detection so we don't rebuild the lists every tick.
     last_sig: String,
 }
@@ -43,54 +47,55 @@ impl SimpleComponent for PrivacyMenuWidgetModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
-            add_css_class: "privacy-panel",
+            set_spacing: kit::GAP,
 
-            gtk::Box {
-                add_css_class: "privacy-panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Image {
-                    add_css_class: "privacy-panel-icon",
-                    set_icon_name: Some("security-high-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "privacy-panel-title",
-                    set_label: "Privacy",
-                    set_hexpand: true,
-                    set_xalign: 0.0,
-                },
-                gtk::Button {
-                    add_css_class: "privacy-clear-button",
-                    add_css_class: "ok-button-flat",
-                    set_icon_name: "user-trash-symbolic",
-                    set_tooltip_text: Some("Clear access log"),
-                    connect_clicked => PrivacyMenuWidgetInput::Clear,
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("security-high-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Privacy.display_name() },
+                #[template_child]
+                tools {
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "edit-clear-all-symbolic",
+                        set_tooltip_text: Some("Clear the access log"),
+                        update_property: &[gtk::accessible::Property::Label("Clear the access log")],
+                        connect_clicked => PrivacyMenuWidgetInput::Clear,
+                    },
                 },
             },
 
             #[name = "live_box"]
             gtk::Box {
-                add_css_class: "privacy-live",
+                set_css_classes: &kit::LIST,
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
             },
 
-            gtk::ScrolledWindow {
-                set_vexpand: true,
-                set_hscrollbar_policy: gtk::PolicyType::Never,
+            #[name = "empty"]
+            #[template]
+            kit::Note { set_label: "No microphone, camera or screen access yet." },
 
-                #[name = "list"]
-                gtk::Box {
-                    add_css_class: "privacy-log",
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 4,
+            // What happened, newest first.
+            #[name = "log_box"]
+            gtk::Box {
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: kit::GAP,
 
-                    #[name = "empty"]
-                    gtk::Label {
-                        add_css_class: "privacy-log-empty",
-                        set_label: "No sensor access recorded yet.",
+                #[template]
+                kit::Section { set_label: "Recent" },
+                #[name = "scroller"]
+                gtk::ScrolledWindow {
+                    set_hscrollbar_policy: gtk::PolicyType::Never,
+                    set_propagate_natural_height: true,
+
+                    #[name = "list"]
+                    gtk::Box {
+                        set_css_classes: &kit::LIST,
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_valign: gtk::Align::Start,
                     },
                 },
             },
@@ -103,11 +108,14 @@ impl SimpleComponent for PrivacyMenuWidgetModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let widgets = view_output!();
+        crate::menus::list_fit::mark_menu_list(&widgets.scroller, 420);
 
         let model = PrivacyMenuWidgetModel {
             live_box: widgets.live_box.clone(),
             list: widgets.list.clone(),
-            empty: widgets.empty.clone(),
+            empty: widgets.empty.as_ref().clone(),
+            log_box: widgets.log_box.clone(),
+            status: widgets.header.status.clone(),
             last_sig: String::new(),
         };
 
@@ -172,7 +180,7 @@ impl PrivacyMenuWidgetModel {
     }
 
     fn render(&self, live: &PrivacyLive, events: &[PrivacyEvent]) {
-        clear_children(&self.live_box);
+        kit::clear(&self.live_box);
         for (kind, apps) in [
             ("Microphone", &live.mic_apps),
             ("Camera", &live.cam_apps),
@@ -182,81 +190,35 @@ impl PrivacyMenuWidgetModel {
                 self.live_box.append(&live_row(kind, apps));
             }
         }
-        if !live.is_active() {
-            let idle = gtk::Label::new(Some("No sensors in use right now."));
-            idle.add_css_class("privacy-live-idle");
-            idle.set_xalign(0.0);
-            self.live_box.append(&idle);
-        }
-
-        clear_children(&self.list);
-        if events.is_empty() {
-            self.list.append(&self.empty);
+        self.live_box.set_visible(live.is_active());
+        self.status.set_label(if live.is_active() {
+            "In use now"
         } else {
-            for ev in events {
-                self.list.append(&log_row(ev));
-            }
+            "No sensor in use"
+        });
+
+        kit::clear(&self.list);
+        for ev in events {
+            self.list.append(&log_row(ev));
         }
+        self.log_box.set_visible(!events.is_empty());
+        self.empty
+            .set_visible(events.is_empty() && !live.is_active());
     }
 }
 
 // ── Row builders ─────────────────────────────────────────────────────────
 
 fn live_row(kind: &str, apps: &[String]) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    row.add_css_class("privacy-live-row");
-
-    let icon = gtk::Image::from_icon_name(kind_icon(kind));
-    icon.add_css_class("privacy-live-icon");
-    icon.add_css_class("active");
-    row.append(&icon);
-
-    let label = gtk::Label::new(Some(&format!("{kind}: {}", apps.join(", "))));
-    label.add_css_class("privacy-live-label");
-    label.set_xalign(0.0);
-    label.set_hexpand(true);
-    label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    row.append(&label);
-
-    row
+    let row = kit::row(kind_icon(kind), kind, &apps.join(", "));
+    row.icon.add_css_class("privacy-live-icon");
+    row.as_ref().clone()
 }
 
 fn log_row(ev: &PrivacyEvent) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    row.add_css_class("privacy-log-row");
-
-    let icon = gtk::Image::from_icon_name(ev.icon_name());
-    icon.add_css_class("privacy-log-icon");
-    row.append(&icon);
-
-    let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    col.set_hexpand(true);
-
-    let app = gtk::Label::new(Some(&ev.app));
-    app.add_css_class("privacy-log-app");
-    app.set_xalign(0.0);
-    app.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    col.append(&app);
-
-    let meta = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    let time = gtk::Label::new(Some(&ev.time));
-    time.add_css_class("privacy-log-time");
-    meta.append(&time);
-    let dot = gtk::Label::new(Some("•"));
-    dot.add_css_class("privacy-log-sep");
-    meta.append(&dot);
-    let action = gtk::Label::new(Some(&ev.action));
-    action.add_css_class("privacy-log-action");
-    action.add_css_class(if ev.action == "stopped" {
-        "stopped"
-    } else {
-        "started"
-    });
-    meta.append(&action);
-    col.append(&meta);
-
-    row.append(&col);
-    row
+    let row = kit::row(ev.icon_name(), &ev.app, &ev.time);
+    row.value.set_label(&ev.action);
+    row.as_ref().clone()
 }
 
 fn kind_icon(kind: &str) -> &'static str {
@@ -277,10 +239,4 @@ fn signature(live: &PrivacyLive, events: &[PrivacyEvent]) -> String {
         live.scr_apps.join(","),
         events.len(),
     )
-}
-
-fn clear_children(container: &gtk::Box) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
 }

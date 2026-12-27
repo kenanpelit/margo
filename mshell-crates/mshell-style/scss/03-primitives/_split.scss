@@ -24,4 +24,9 @@
 .ok-action-list button {
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-sm);
+
+  // It deletes or forgets (§13: red means gone).
+  &.danger {
+    color: var(--error-text);
+  }
 }

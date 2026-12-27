@@ -11,6 +11,7 @@
 //! Sizes are measured on the storage worker (nice 19, with a timeout) and
 //! cached for a few minutes; the header's Rescan measures again.
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use crate::storage::items::{ItemId, tilde};
@@ -72,7 +73,7 @@ impl Component for StorageMenuWidgetModel {
         gtk::Box {
             add_css_class: "storage-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -85,44 +86,45 @@ impl Component for StorageMenuWidgetModel {
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
+                    set_spacing: kit::GAP,
 
                     gtk::Label {
-                        add_css_class: "label-medium-bold",
+                        add_css_class: "ok-section",
                         set_label: "Filesystems",
                         set_xalign: 0.0,
                     },
                     #[local_ref]
                     fs_list -> gtk::Box {
-                        set_css_classes: &["ok-boxed-list", "storage-list"],
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
                     },
 
                     gtk::Label {
-                        add_css_class: "label-medium-bold",
+                        add_css_class: "ok-section",
                         set_label: "Free up space",
                         set_xalign: 0.0,
                     },
                     #[local_ref]
                     note -> gtk::Label {
-                        set_css_classes: &["label-small", "dim-label"],
+                        set_css_classes: &["ok-hint"],
                         set_xalign: 0.0,
                         set_wrap: true,
                     },
                     #[local_ref]
                     items_list -> gtk::Box {
-                        set_css_classes: &["ok-boxed-list", "storage-list"],
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
                     },
 
                     #[local_ref]
                     cache_title -> gtk::Label {
-                        add_css_class: "label-medium-bold",
+                        add_css_class: "ok-section",
                         set_xalign: 0.0,
+                        set_ellipsize: gtk::pango::EllipsizeMode::Middle,
                     },
                     #[local_ref]
                     cache_list -> gtk::Box {
-                        set_css_classes: &["ok-boxed-list", "storage-list"],
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
                     },
                 },
@@ -140,12 +142,11 @@ impl Component for StorageMenuWidgetModel {
             "drive-harddisk-symbolic",
             MenuWidget::Storage.display_name(),
         )
-        .with_subtitle()
-        .action("view-refresh-symbolic", "Measure again", move || {
+        .refresh("Measure again", move || {
             s_rescan.input(StorageMenuWidgetInput::Rescan);
         });
         let header_root = header.root().clone();
-        let subtitle = header.subtitle().cloned().unwrap_or_default();
+        let subtitle = header.subtitle().clone();
         let fs_list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let items_list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let cache_list = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -221,9 +222,11 @@ fn clear(b: &gtk::Box) {
 
 fn small(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
-    l.set_css_classes(&["label-small", "dim-label"]);
+    l.set_css_classes(&["ok-row-detail"]);
     l.set_xalign(0.0);
     l.set_wrap(true);
+    // A path is one long word.
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
     l
 }
 
@@ -341,9 +344,10 @@ fn item_row(
     row.add_css_class("storage-row");
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let title = gtk::Label::new(Some(it.id.title()));
-    title.add_css_class("label-medium");
+    title.add_css_class("ok-row-title");
     title.set_xalign(0.0);
     title.set_hexpand(true);
+    title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     head.append(&title);
     let size = gtk::Label::new(Some(&format!(
         "{}{}",
@@ -355,6 +359,7 @@ fn item_row(
     if it.plan.is_some() && !confirming {
         let b = gtk::Button::with_label("Clean");
         b.add_css_class("ok-button-surface");
+        b.set_valign(gtk::Align::Center);
         b.set_sensitive(!busy);
         let (s, id) = (sender.clone(), it.id);
         b.connect_clicked(move |_| s.input(StorageMenuWidgetInput::Ask(Pending::Item(id))));
@@ -430,7 +435,7 @@ fn confirm_strip(
     sender: &ComponentSender<StorageMenuWidgetModel>,
 ) -> gtk::Box {
     let strip = gtk::Box::new(gtk::Orientation::Vertical, 6);
-    strip.add_css_class("storage-confirm");
+    strip.add_css_class("ok-card");
     strip.append(&small(text));
     let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     buttons.set_halign(gtk::Align::End);

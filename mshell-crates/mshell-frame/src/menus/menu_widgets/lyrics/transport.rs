@@ -2,7 +2,7 @@
 //! next, and the per-track timing stepper (`−  +0.25 s  +`). Built
 //! imperatively and appended below the lines scroller (§5: the footer is its
 //! own region, never inside the scroller). It reuses the media player card's
-//! classes (`media-player-progress-row`, `ok-progress-bar`,
+//! classes (`media-player-progress-row`, `scale`,
 //! `media-player-controls`, `media-player-ctl-primary`) and its debounced
 //! seek plumbing, so both read and behave alike.
 
@@ -77,7 +77,6 @@ impl Transport {
             .label("0:00")
             .build();
         let scale = gtk::Scale::builder()
-            .css_classes(["ok-progress-bar"])
             .hexpand(true)
             .can_focus(false)
             .focus_on_click(false)

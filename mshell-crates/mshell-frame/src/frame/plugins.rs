@@ -63,7 +63,7 @@ impl Frame {
         root: &<Self as Component>::Root,
     ) {
         self.apply_plugin_layout(&name, widgets);
-        let content = Self::build_plugin_menu_content(&rows, sender);
+        let content = Self::build_plugin_menu_content(&name, &rows, sender);
         self.plugin_panel_menu
             .sender()
             .send(MenuInput::SetExternalContent(content))

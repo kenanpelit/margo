@@ -1,0 +1,42 @@
+@use "../02-functions/index" as *;
+// The one slider (DESIGN.md §5). The shell ships its whole stylesheet, there is
+// no Adwaita under it: without this a gtk::Scale has no track and no knob at
+// all. On the element, so a new slider cannot be left without a look.
+//
+// A bar that only shows a level is `.ok-progress-bar`: the same track, no knob.
+scale {
+  min-height: 0;
+  padding: var(--space-1);
+
+  trough {
+    min-height: 6px;
+    border-radius: var(--radius-pill);
+    // Reads on the panel and on a card alike.
+    background-color: tone(on-surface, press);
+  }
+  highlight {
+    min-height: 6px;
+    border-radius: var(--radius-pill);
+    background-color: var(--primary);
+  }
+  slider {
+    min-width: 14px;
+    min-height: 14px;
+    border-radius: var(--radius-pill);
+    background-color: var(--primary);
+    margin: calc(var(--space-1) * -1);
+    box-shadow: 0 1px 3px tone(on-surface, selected);
+  }
+  value {
+    margin-left: var(--space-3);
+    font-size: var(--font-sm);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  &:disabled {
+    highlight,
+    slider {
+      background-color: tone(on-surface, line);
+    }
+  }
+}

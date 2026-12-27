@@ -13,6 +13,7 @@
 //! Gauge colours come from CSS (`.network-rx` / `.network-tx` on the
 //! drawing area, read via `widget.color()`), never from Rust literals.
 
+use crate::menus::kit;
 use mshell_utils::speedtest::{
     self, Backend, Phase, SpeedEvent, SpeedResult, format_mbps, gauge_scale,
 };
@@ -65,17 +66,14 @@ impl Component for SpeedTestModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            gtk::Label {
-                add_css_class: "network-section-label",
-                set_label: "Speed test",
-                set_xalign: 0.0,
-            },
+            #[template]
+            kit::Section { set_label: "Speed test" },
             gtk::Box {
-                set_css_classes: &["network-traffic", "network-speedtest"],
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 8,
+                set_spacing: kit::GAP,
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
@@ -101,12 +99,13 @@ impl Component for SpeedTestModel {
                         },
                         #[name = "phase_label"]
                         gtk::Label {
-                            add_css_class: "label-small",
+                            set_wrap: true,
+                            add_css_class: "ok-row-detail",
                             set_xalign: 0.0,
                         },
                         #[name = "server_label"]
                         gtk::Label {
-                            add_css_class: "label-small",
+                            add_css_class: "ok-row-detail",
                             set_xalign: 0.0,
                             set_ellipsize: gtk::pango::EllipsizeMode::End,
                         },
@@ -115,7 +114,6 @@ impl Component for SpeedTestModel {
 
                 #[name = "stats_box"]
                 gtk::Box {
-                    add_css_class: "network-speedtest-stats",
                     set_orientation: gtk::Orientation::Horizontal,
                     set_homogeneous: true,
                     set_spacing: 4,
@@ -123,7 +121,7 @@ impl Component for SpeedTestModel {
 
                 #[name = "run_button"]
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "network-action-btn"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_hexpand: true,
                     set_label: "Run speed test",
                     connect_clicked[sender] => move |_| {
@@ -276,9 +274,9 @@ fn opt(v: Option<f64>, f: impl Fn(f64) -> String) -> String {
 fn stat(caption: &str, value: &str) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let c = gtk::Label::new(Some(caption));
-    c.add_css_class("network-traffic-label");
+    c.add_css_class("ok-row-detail");
     let v = gtk::Label::new(Some(value));
-    v.add_css_class("network-traffic-speed");
+    v.add_css_class("network-speed");
     b.append(&c);
     b.append(&v);
     b
@@ -329,7 +327,7 @@ fn sync(m: &SpeedTestModel, w: &SpeedTestModelWidgets) {
     } else if m.result.is_some() {
         "Done".to_string()
     } else {
-        "Measures the active route — over Mullvad that is the tunnel".to_string()
+        "Measures the active route. Over Mullvad that is the tunnel.".to_string()
     };
     w.phase_label.set_label(&phase);
     w.server_label.set_label(&m.server);

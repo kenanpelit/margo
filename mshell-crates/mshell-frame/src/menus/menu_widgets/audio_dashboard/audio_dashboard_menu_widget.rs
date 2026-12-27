@@ -7,6 +7,7 @@
 //! wayle_audio plumbing (default-device tracking, volume / mute watchers,
 //! device lists).
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::audio_dashboard::app_mixer::{AppMixerInit, AppMixerModel};
 use crate::menus::menu_widgets::audio_in::audio_in_menu_widget::{
     AudioInMenuWidgetInit, AudioInMenuWidgetModel,
@@ -51,20 +52,20 @@ impl Component for AudioDashboardMenuWidgetModel {
         gtk::Box {
             add_css_class: "audio-dashboard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header -> gtk::Box {},
 
             gtk::Label {
-                add_css_class: "audio-dashboard-section-label",
+                add_css_class: "ok-section",
                 set_label: "Output",
                 set_xalign: 0.0,
             },
             model.audio_out.widget().clone() {},
 
             gtk::Label {
-                add_css_class: "audio-dashboard-section-label",
+                add_css_class: "ok-section",
                 set_label: "Input",
                 set_xalign: 0.0,
             },

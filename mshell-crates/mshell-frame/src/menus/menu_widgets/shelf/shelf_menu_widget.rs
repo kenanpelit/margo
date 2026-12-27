@@ -10,6 +10,7 @@
 //! The shelf keeps references only: nothing here moves or deletes files.
 
 use super::dnd;
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use crate::shelf::{self, ShelfCommand, ShelfItem, ShelfState};
@@ -59,7 +60,7 @@ impl Component for ShelfMenuWidgetModel {
         gtk::Box {
             add_css_class: "shelf-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -75,7 +76,7 @@ impl Component for ShelfMenuWidgetModel {
                     set_icon_name: Some("folder-download-symbolic"),
                 },
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
+                    set_css_classes: &["ok-row-detail"],
                     set_label: "Drop files here to hold them. Drag them back out into any app.",
                     set_wrap: true,
                     set_xalign: 0.0,
@@ -120,7 +121,6 @@ impl Component for ShelfMenuWidgetModel {
     ) -> ComponentParts<Self> {
         let (s_copy, s_clear) = (sender.clone(), sender.clone());
         let header = PanelHeader::new("folder-download-symbolic", MenuWidget::Shelf.display_name())
-            .with_subtitle()
             .action("edit-copy-symbolic", "Copy all files", move || {
                 s_copy.input(ShelfMenuWidgetInput::CopyAll);
             })
@@ -128,7 +128,7 @@ impl Component for ShelfMenuWidgetModel {
                 s_clear.input(ShelfMenuWidgetInput::Clear);
             });
         let header_root = header.root().clone();
-        let subtitle = header.subtitle().cloned().unwrap_or_default();
+        let subtitle = header.subtitle().clone();
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
         let open = RevealGate::follow_mapped(&root);
@@ -335,7 +335,7 @@ fn row(
     } else {
         format!("Missing · {folder}")
     }));
-    detail.set_css_classes(&["label-small", "dim-label"]);
+    detail.set_css_classes(&["ok-row-detail"]);
     detail.set_xalign(0.0);
     detail.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     text.append(&detail);

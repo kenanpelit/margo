@@ -28,49 +28,23 @@
 // .ok-boxed-list, the segmented control, .menu-search entries); only
 // the pieces below are its own.
 
-.ufw-menu-widget {
-  padding: 0;
-}
-
-// ── Section label (Rules) ────────────────────────────────────
-// §1 caption: uppercase, xs, dim.
-.ufw-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-1);
-}
-
 // ── Banner: what's wrong + the one-click fix ─────────────────
 // Amber-washed when the firewall isn't enforcing (§2 warn), a calm
 // tonal card when it's only informational (no permission, §17).
 .ufw-banner {
-  background-color: var(--surface-container);
-  border-radius: var(--radius-md);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
   padding: var(--space-3);
 }
 .ufw-banner.warn {
   background-color: tone(warning, hover, surface-container);
 }
 
-// ── Inline confirm (turn off / remove a rule) ────────────────
-.ufw-confirm {
-  background-color: var(--surface-container);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-}
-
 // ── Add-rule form ────────────────────────────────────────────
 .ufw-add-form {
-  background-color: var(--surface-container);
-  border-radius: var(--radius-md);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
   padding: var(--space-3);
-  margin-bottom: var(--space-2);
-}
-.ufw-presets flowboxchild {
-  padding: 0;
 }
 
 // ── Rule list ────────────────────────────────────────────────
@@ -84,15 +58,4 @@
 }
 .ufw-rule-list.ok-boxed-list {
   background-color: var(--card-bg);
-}
-
-// ── Footer actions (Refresh / ufw(8)) ────────────────────────
-// Equal-width pair sitting on the panel --surface, where the default
-// --surface button fill is invisible (reads as bare text). Raise them
-// to a contrasting tier so they read unmistakably as buttons, and
-// re-apply the canonical primary hover/press wash (recipe #1, §5/§16).
-.ufw-footer-row > button {
-  min-width: var(--button-min-width);
-  background-color: var(--surface-container-high);
-  @include state-layer(var(--surface-container-high));
 }

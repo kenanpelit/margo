@@ -34,11 +34,13 @@
 //! highlight tracks reality with no re-probe.
 
 use crate::bars::bar_widgets::power::{PowerState, Profile, read_power_state, set_charge_limit};
+use crate::menus::kit;
 use crate::menus::menu_widgets::network::network_menu_widget::smooth_path;
 use crate::menus::menu_widgets::power::battery_history::{self, Point};
 use crate::menus::menu_widgets::power::usb_c_power::{self, UsbCPort};
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, PowerConfigStoreFields};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_idle::inhibitor::IdleInhibitor;
 use mshell_services::power_profile_service;
 use mshell_utils::battery::{spawn_battery_online_watcher, spawn_battery_watcher};
@@ -48,7 +50,7 @@ use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::prelude::{
     BoxExt, ButtonExt, DrawingAreaExt, DrawingAreaExtManual, OrientableExt, WidgetExt,
 };
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -61,9 +63,8 @@ pub(crate) struct PowerMenuWidgetModel {
     mpower_paused: bool,
     /// margo idle inhibitor currently engaged.
     idle_inhibited: bool,
-    hero_icon: gtk::Image,
-    hero_title: gtk::Label,
-    hero_subtitle: gtk::Label,
+    /// The header's icon, status line and badge.
+    header: Option<(gtk::Image, gtk::Label, gtk::Label)>,
     /// Battery detail rows (time remaining / power draw / health / capacity /
     /// cycles); rebuilt from state in `sync_view`, hidden with no battery.
     stats_box: gtk::Box,
@@ -76,7 +77,6 @@ pub(crate) struct PowerMenuWidgetModel {
     /// highlighted while mpower is automatic, `lock` while paused.
     auto_button: gtk::Button,
     lock_button: gtk::Button,
-    lock_icon: gtk::Image,
     idle_button: gtk::Button,
     /// Charge-limit section (hidden when the platform has no
     /// `charge_control_end_threshold`); preset buttons keyed by their %
@@ -162,124 +162,58 @@ impl Component for PowerMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "power-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("power-profile-balanced-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Power",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            // Battery level and state on a laptop, the profile on a desktop.
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                title { set_label: MenuWidget::Power.display_name() },
             },
 
-            // ── Hero ────────────────────────────────────────────
-            gtk::Box {
-                add_css_class: "power-hero",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 10,
-
-                #[local_ref]
-                hero_icon_widget -> gtk::Image {
-                    set_pixel_size: 32,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-
-                    #[local_ref]
-                    hero_title_widget -> gtk::Label {
-                        add_css_class: "label-large-bold",
-                        set_xalign: 0.0,
-                    },
-                    #[local_ref]
-                    hero_subtitle_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_xalign: 0.0,
-                    },
-                },
-            },
-
-            // ── Battery details (time / power / health / capacity) ──
+            // Battery details (time / power / health / capacity).
             #[local_ref]
-            stats_box -> gtk::Box {
-                add_css_class: "power-stats",
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
-            },
+            stats_box -> gtk::Box {},
 
-            gtk::Label {
-                add_css_class: "power-section-label",
-                set_label: "POWER PROFILE",
-                set_halign: gtk::Align::Start,
-            },
-
-            // ── Profile switcher ────────────────────────────────
+            #[template]
+            kit::Section { set_label: "Profile" },
             #[local_ref]
             profile_box -> gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
             },
 
-            gtk::Label {
-                add_css_class: "power-section-label",
-                set_label: "POWER CONTROLS",
-                set_halign: gtk::Align::Start,
-            },
-
-            // ── Power controls ──────────────────────────────────
+            #[template]
+            kit::Section { set_label: "Automation" },
             #[local_ref]
             controls_box -> gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
             },
 
-            // ── USB-C power (typec sysfs; hidden with nothing plugged) ──
+            // USB-C power (typec sysfs; hidden with nothing plugged).
             #[local_ref]
             usb_c_section -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
-                gtk::Label {
-                    add_css_class: "power-section-label",
-                    set_label: "USB-C POWER",
-                    set_halign: gtk::Align::Start,
-                },
+                set_spacing: kit::GAP,
+                #[template]
+                kit::Section { set_label: "USB-C power" },
                 #[local_ref]
-                usb_c_box -> gtk::Box {
-                    add_css_class: "power-stats",
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 4,
-                },
+                usb_c_box -> gtk::Box {},
             },
 
-            // ── Battery history (UPower; hidden without a battery) ──
+            // Battery history (UPower; hidden without a battery).
             #[local_ref]
             history_section -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
+                set_spacing: kit::GAP,
 
-                gtk::Label {
-                    add_css_class: "power-section-label",
-                    set_label: "BATTERY HISTORY",
-                    set_halign: gtk::Align::Start,
-                },
+                #[template]
+                kit::Section { set_label: "Battery history" },
                 gtk::Box {
-                    add_css_class: "power-history",
+                    add_css_class: "ok-card",
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 4,
                     #[local_ref]
@@ -290,24 +224,22 @@ impl Component for PowerMenuWidgetModel {
                     },
                     #[local_ref]
                     history_caption -> gtk::Label {
-                        add_css_class: "label-small",
+                        add_css_class: "ok-row-detail",
                         set_xalign: 0.0,
                     },
                 },
                 #[local_ref]
                 history_row -> gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 6,
+                    set_spacing: kit::TILE_GAP,
                     set_homogeneous: true,
                 },
             },
 
-            // ── Charge limit (kernel sysfs; hidden when unsupported) ──
+            // Charge limit (kernel sysfs; hidden when unsupported).
             #[local_ref]
             charge_section -> gtk::Box {
-                add_css_class: "power-charge-limit",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
+                set_spacing: kit::GAP,
             },
         }
     }
@@ -317,15 +249,12 @@ impl Component for PowerMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let hero_icon_widget = gtk::Image::from_icon_name("power-profile-balanced-symbolic");
-        let hero_title_widget = gtk::Label::new(Some("Power"));
-        let hero_subtitle_widget = gtk::Label::new(Some("…"));
-        let stats_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let stats_box = kit::list();
 
-        let profile_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let profile_box = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let mut profile_buttons: Vec<(Profile, gtk::Button)> = Vec::with_capacity(3);
         for profile in [Profile::PowerSaver, Profile::Balanced, Profile::Performance] {
-            let btn = make_profile_button(profile);
+            let btn = kit::tile(profile.icon(), profile.label());
             let s = sender.clone();
             btn.connect_clicked(move |_| s.input(PowerMenuWidgetInput::SetProfile(profile)));
             profile_box.append(&btn);
@@ -333,30 +262,30 @@ impl Component for PowerMenuWidgetModel {
         }
 
         // ── Power-control buttons ───────────────────────────────
-        let controls_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let controls_box = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
 
-        let (cycle_button, _, _) = make_control_button("media-playlist-shuffle-symbolic", "Cycle");
+        let cycle_button = kit::tile("media-playlist-shuffle-symbolic", "Cycle");
         {
             let s = sender.clone();
             cycle_button.connect_clicked(move |_| s.input(PowerMenuWidgetInput::CycleProfile));
         }
         controls_box.append(&cycle_button);
 
-        let (auto_button, _, _) = make_control_button("view-refresh-symbolic", "Auto");
+        let auto_button = kit::tile("view-refresh-symbolic", "Auto");
         {
             let s = sender.clone();
             auto_button.connect_clicked(move |_| s.input(PowerMenuWidgetInput::MpowerAuto));
         }
         controls_box.append(&auto_button);
 
-        let (lock_button, lock_icon, _) = make_control_button("changes-allow-symbolic", "Lock");
+        let lock_button = kit::tile("changes-allow-symbolic", "Lock");
         {
             let s = sender.clone();
             lock_button.connect_clicked(move |_| s.input(PowerMenuWidgetInput::MpowerLock));
         }
         controls_box.append(&lock_button);
 
-        let (idle_button, _, _) = make_control_button("coffee-symbolic", "Idle Toggle");
+        let idle_button = kit::tile("coffee-symbolic", "Keep awake");
         {
             let s = sender.clone();
             idle_button.connect_clicked(move |_| s.input(PowerMenuWidgetInput::ToggleIdleInhibit));
@@ -365,17 +294,14 @@ impl Component for PowerMenuWidgetModel {
 
         // ── Charge-limit section (kernel sysfs) ─────────────────
         let charge_section = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        let charge_title = gtk::Label::new(Some("CHARGE LIMIT"));
-        charge_title.set_css_classes(&["power-section-label"]);
-        charge_title.set_halign(gtk::Align::Start);
-        charge_section.append(&charge_title);
+        charge_section.append(&kit::section("Charge limit"));
 
-        let preset_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let preset_row = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         preset_row.set_homogeneous(true);
         let mut charge_buttons: Vec<(u8, gtk::Button)> = Vec::with_capacity(3);
         for pct in [60u8, 80, 100] {
             let btn = gtk::Button::with_label(&format!("{pct}%"));
-            btn.set_css_classes(&["ok-button-surface", "power-charge-preset"]);
+            btn.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
             let s = sender.clone();
             btn.connect_clicked(move |_| s.input(PowerMenuWidgetInput::SetChargeLimit(pct)));
             preset_row.append(&btn);
@@ -383,15 +309,11 @@ impl Component for PowerMenuWidgetModel {
         }
         charge_section.append(&preset_row);
 
-        let custom_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let custom_row = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let charge_spin = gtk::SpinButton::with_range(40.0, 100.0, 1.0);
         charge_spin.set_hexpand(true);
         let apply_button = gtk::Button::with_label("Apply");
-        // ok-button-cell → same size family as the profile / control / preset
-        // rows (DESIGN.md §21). .power-apply-btn raises it to
-        // --surface-container-high so it reads as a button on the panel
-        // --surface instead of bare text (recipe #1).
-        apply_button.set_css_classes(&["ok-button-surface", "ok-button-cell", "power-apply-btn"]);
+        apply_button.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
         {
             let s = sender.clone();
             let spin = charge_spin.clone();
@@ -404,7 +326,7 @@ impl Component for PowerMenuWidgetModel {
         charge_section.append(&custom_row);
 
         let usb_c_section = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        let usb_c_box = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let usb_c_box = kit::list();
 
         // ── Battery history (UPower GetHistory) ─────────────────
         let history_section = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -415,11 +337,11 @@ impl Component for PowerMenuWidgetModel {
             let pts = history_points.clone();
             history_area.set_draw_func(move |a, cr, w, h| draw_history(a, cr, w, h, &pts.borrow()));
         }
-        let history_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let history_row = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let mut history_buttons: Vec<(u32, gtk::Button)> = Vec::new();
         for hours in battery_history::PRESET_HOURS {
             let btn = gtk::Button::with_label(&battery_history::hours_label(hours));
-            btn.set_css_classes(&["ok-button-surface", "power-charge-preset"]);
+            btn.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
             btn.set_tooltip_text(Some(&format!(
                 "Show the last {}",
                 battery_history::hours_label(hours)
@@ -455,18 +377,15 @@ impl Component for PowerMenuWidgetModel {
         // quick-action coffee button drives.
         spawn_idle_inhibitor_watcher(&sender, || PowerMenuWidgetCommandOutput::IdleStateChanged);
 
-        let model = PowerMenuWidgetModel {
+        let mut model = PowerMenuWidgetModel {
             state: read_power_state(),
             mpower_paused: false,
             idle_inhibited: IdleInhibitor::global().get(),
-            hero_icon: hero_icon_widget.clone(),
-            hero_title: hero_title_widget.clone(),
-            hero_subtitle: hero_subtitle_widget.clone(),
+            header: None,
             stats_box: stats_box.clone(),
             profile_buttons,
             auto_button: auto_button.clone(),
             lock_button: lock_button.clone(),
-            lock_icon,
             idle_button: idle_button.clone(),
             charge_section: charge_section.clone(),
             charge_buttons,
@@ -485,6 +404,12 @@ impl Component for PowerMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        let header = &widgets.header;
+        model.header = Some((
+            header.icon.clone(),
+            header.status.clone(),
+            header.badge.clone(),
+        ));
         sync_view(&model);
         // The history loads when the menu opens (see `Shown`).
         let s = sender.clone();
@@ -702,85 +627,35 @@ fn draw_history(area: &gtk::DrawingArea, cr: &gtk::cairo::Context, w: i32, h: i3
     let _ = cr.stroke();
 }
 
-fn make_profile_button(profile: Profile) -> gtk::Button {
-    let inner = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .halign(gtk::Align::Center)
-        .build();
-    let img = gtk::Image::from_icon_name(profile.icon());
-    img.set_pixel_size(22);
-    inner.append(&img);
-    let label = gtk::Label::new(Some(profile.label()));
-    label.add_css_class("label-small-bold");
-    inner.append(&label);
-    gtk::Button::builder()
-        .child(&inner)
-        .css_classes(vec!["ok-button-surface", "power-profile-button"])
-        .hexpand(true)
-        .build()
-}
-
-/// A secondary "Power controls" button (Cycle / Lock Auto / Idle
-/// Toggle). Returns the button plus its icon + label so callers
-/// whose state changes at runtime can re-style them.
-fn make_control_button(icon: &str, text: &str) -> (gtk::Button, gtk::Image, gtk::Label) {
-    let inner = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .halign(gtk::Align::Center)
-        .build();
-    let img = gtk::Image::from_icon_name(icon);
-    img.set_pixel_size(20);
-    inner.append(&img);
-    let label = gtk::Label::new(Some(text));
-    label.add_css_class("label-small-bold");
-    inner.append(&label);
-    let button = gtk::Button::builder()
-        .child(&inner)
-        .css_classes(vec!["ok-button-surface", "power-control-button"])
-        .hexpand(true)
-        .build();
-    (button, img, label)
-}
-
 fn sync_view(model: &PowerMenuWidgetModel) {
     let s = &model.state;
     let profile = s.profile.unwrap_or(Profile::Unknown);
 
-    // Hero: battery-centric on a laptop, profile-centric on a
-    // desktop with no battery.
-    if s.battery_available {
-        if let Some(pct) = s.battery_percent {
-            model
-                .hero_icon
-                .set_icon_name(Some(battery_icon(pct, &s.battery_status)));
-            model.hero_title.set_label(&format!("{pct}%"));
-            model.hero_subtitle.set_label(&format!(
-                "{}  ·  {}",
-                if s.battery_status.is_empty() {
-                    "unknown"
-                } else {
-                    &s.battery_status
-                },
-                match s.power_source.as_str() {
-                    "ac" => "on AC",
-                    "battery" => "on battery",
-                    _ => "unknown source",
-                }
-            ));
+    // Battery-centric on a laptop, profile-centric without one.
+    if let Some((icon, status, badge)) = &model.header {
+        if s.battery_available {
+            let pct = s.battery_percent.unwrap_or_default();
+            icon.set_icon_name(Some(battery_icon(pct, &s.battery_status)));
+            badge.set_label(&format!("{pct}%"));
+            let state = match s.battery_status.as_str() {
+                "" => "Battery state unknown",
+                state => state,
+            };
+            status.set_label(&match s.power_source.as_str() {
+                "ac" => format!("{state} · on AC"),
+                "battery" => format!("{state} · on battery"),
+                _ => state.to_string(),
+            });
+        } else {
+            icon.set_icon_name(Some(profile.icon()));
+            badge.set_label("");
+            status.set_label("Desktop · no battery");
         }
-    } else {
-        model.hero_icon.set_icon_name(Some(profile.icon()));
-        model.hero_title.set_label(profile.label());
-        model.hero_subtitle.set_label("Desktop · no battery");
     }
 
     // Battery detail rows — rebuilt each sync; each row is omitted when the
     // firmware doesn't report it, and the whole block hides without a battery.
-    while let Some(child) = model.stats_box.first_child() {
-        model.stats_box.remove(&child);
-    }
+    kit::clear(&model.stats_box);
     model.stats_box.set_visible(s.battery_available);
     if s.battery_available {
         if let Some(secs) = s.time_remaining_secs {
@@ -816,9 +691,7 @@ fn sync_view(model: &PowerMenuWidgetModel) {
     }
 
     // USB-C power — one row per occupied port (role, watts / amps, PD).
-    while let Some(child) = model.usb_c_box.first_child() {
-        model.usb_c_box.remove(&child);
-    }
+    kit::clear(&model.usb_c_box);
     model
         .usb_c_section
         .set_visible(!model.usb_c_ports.is_empty());
@@ -828,75 +701,33 @@ fn sync_view(model: &PowerMenuWidgetModel) {
             .append(&stat_row(&port.title(), &port.summary()));
     }
 
-    // Battery history — laptop only; highlight the active timeframe chip.
+    // Battery history — laptop only.
     model.history_section.set_visible(s.battery_available);
     for (hours, btn) in &model.history_buttons {
-        let mut classes = vec!["ok-button-surface", "power-charge-preset"];
-        if *hours == model.history_hours {
-            classes.push("selected");
-        }
-        btn.set_css_classes(&classes);
+        btn.set_class_active("selected", *hours == model.history_hours);
     }
 
-    // Charge limit — show only where the kernel exposes it; highlight the
-    // matching preset and mirror the value into the custom spin.
+    // Charge limit — only where the kernel exposes it; the custom spin
+    // mirrors the value.
     model.charge_section.set_visible(s.charge_limit.is_some());
     if let Some(limit) = s.charge_limit {
         model.charge_spin.set_value(limit as f64);
         for (pct, btn) in &model.charge_buttons {
-            let mut classes = vec!["ok-button-surface", "power-charge-preset"];
-            if *pct == limit {
-                classes.push("selected");
-            }
-            btn.set_css_classes(&classes);
+            btn.set_class_active("selected", *pct == limit);
         }
     }
 
-    // Profile buttons — active one gets `.selected` + its
-    // colour-state class.
     for (p, btn) in &model.profile_buttons {
-        let mut classes = vec!["ok-button-surface", "power-profile-button"];
-        if Some(*p) == s.profile {
-            classes.push("selected");
-            classes.push(p.css_class());
-        }
-        btn.set_css_classes(&classes);
+        btn.set_class_active("selected", Some(*p) == s.profile);
     }
 
-    // Auto / Lock — mutually-exclusive mpower state. Auto is
-    // highlighted while automatic; Lock while paused (current
-    // profile pinned), with a closed-padlock glyph.
-    let (auto_classes, lock_classes): (&[&str], &[&str]) = if model.mpower_paused {
-        (
-            &["ok-button-surface", "power-control-button"],
-            &["ok-button-surface", "power-control-button", "selected"],
-        )
-    } else {
-        (
-            &["ok-button-surface", "power-control-button", "selected"],
-            &["ok-button-surface", "power-control-button"],
-        )
-    };
-    model.auto_button.set_css_classes(auto_classes);
-    model.lock_button.set_css_classes(lock_classes);
-    model.lock_icon.set_icon_name(Some(if model.mpower_paused {
-        "changes-prevent-symbolic"
-    } else {
-        "changes-allow-symbolic"
-    }));
-
-    // Idle Toggle — `.selected` while the inhibitor is engaged.
-    if model.idle_inhibited {
-        model.idle_button.set_css_classes(&[
-            "ok-button-surface",
-            "power-control-button",
-            "selected",
-        ]);
-    } else {
-        model
-            .idle_button
-            .set_css_classes(&["ok-button-surface", "power-control-button"]);
-    }
+    // Auto / Lock — mutually-exclusive mpower state: Lock pins the profile.
+    let paused = model.mpower_paused;
+    model.auto_button.set_class_active("selected", !paused);
+    model.lock_button.set_class_active("selected", paused);
+    model
+        .idle_button
+        .set_class_active("selected", model.idle_inhibited);
 }
 
 /// Pick a battery glyph from the MargoMaterial `battery-level-*`
@@ -1000,23 +831,10 @@ async fn set_profile(profile: Profile) {
 }
 
 /// A "label … value" detail row for the battery stats block.
-fn stat_row(label: &str, value: &str) -> gtk::Box {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    row.add_css_class("power-stat-row");
-
-    let name = gtk::Label::new(Some(label));
-    name.set_css_classes(&["label-small", "dim-label"]);
-    name.set_xalign(0.0);
-    name.set_hexpand(true);
-    name.set_halign(gtk::Align::Start);
-
-    let val = gtk::Label::new(Some(value));
-    val.set_css_classes(&["label-small"]);
-    val.set_halign(gtk::Align::End);
-
-    row.append(&name);
-    row.append(&val);
-    row
+fn stat_row(caption: &str, value: &str) -> gtk::Box {
+    let row = kit::row("", caption, "");
+    row.value.set_label(value);
+    row.as_ref().clone()
 }
 
 /// Format a duration in seconds as `Xh Ym` (or `Ym` under an hour).

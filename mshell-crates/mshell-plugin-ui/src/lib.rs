@@ -7,6 +7,8 @@
 //! wasm host when WASM plugins are actually enabled.
 
 #[cfg(feature = "wasm")]
+mod kit;
+#[cfg(feature = "wasm")]
 mod panel;
 
 #[cfg(feature = "wasm")]

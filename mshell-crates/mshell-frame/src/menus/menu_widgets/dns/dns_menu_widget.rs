@@ -36,7 +36,9 @@
 //! pkexec's graphical agent when `sudo -n` isn't available.
 
 use super::state::{DnsState, Mode, probe_dns_state};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::time::Duration;
@@ -77,17 +79,14 @@ const PRESETS: &[(&str, &str, &str, &str)] = &[
 
 pub(crate) struct DnsMenuWidgetModel {
     state: DnsState,
-    badge: gtk::Label,
-    vpn_line: gtk::Label,
-    blocky_line: gtk::Label,
-    dns_line: gtk::Label,
+    /// The header's status line and badge.
+    header: Option<(gtk::Label, gtk::Label)>,
     /// Action buttons keyed by their id so `sync_view` can flip
     /// the `.selected` class onto whichever matches the current
     /// mode.
     action_buttons: Vec<(String, gtk::Button)>,
-    /// Preset apply buttons keyed by preset id — text + class
-    /// toggle between "Apply" / "Active".
-    preset_apply_buttons: Vec<(String, gtk::Button)>,
+    /// A row per preset with its addresses; the one in use is marked.
+    preset_rows: Vec<(&'static str, gtk::Button, kit::Row)>,
     /// `true` once the poll loop has been spawned (on first reveal).
     poll_started: bool,
     /// A privileged action is in flight. Serialises toggles (osc-mullvad uses a
@@ -97,9 +96,8 @@ pub(crate) struct DnsMenuWidgetModel {
     /// Shared with the poll loop; gates the probes so they only run
     /// while the panel is visible.
     visible: RevealGate,
-    /// Embedded inside the VPN menu's DNS section: hide the VPN-redundant
-    /// chrome (hero header + VPN status line) and the Mullvad / Toggle
-    /// actions, keeping just Blocky / Default / presets.
+    /// Embedded inside the VPN menu's DNS section: only the presets; header
+    /// and mode are the host menu's.
     embedded: bool,
 }
 
@@ -147,124 +145,41 @@ impl Component for DnsMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "dns-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── Hero ────────────────────────────────────────────
-            gtk::Box {
-                add_css_class: "dns-hero",
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
-
-                gtk::Box {
-                    add_css_class: "panel-header",
-                    // Embedded in the VPN menu: the DNS expander label is the
-                    // header, so drop this title row (icon + "DNS / VPN" + badge).
-                    set_visible: !model.embedded,
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-
-                    gtk::Image {
-                        add_css_class: "panel-header-icon",
-                        set_icon_name: Some("network-vpn-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-
-                        gtk::Label {
-                            add_css_class: "panel-title",
-                            set_label: "DNS / VPN",
-                            set_xalign: 0.0,
-                        },
-                        gtk::Label {
-                            add_css_class: "label-small",
-                            set_label: "Switch between Mullvad, Blocky, and presets",
-                            set_xalign: 0.0,
-                        },
-                    },
-
-                    #[local_ref]
-                    badge_widget -> gtk::Label {
-                        add_css_class: "dns-badge",
-                        set_valign: gtk::Align::Center,
-                    },
-                },
-
-                #[local_ref]
-                vpn_line_widget -> gtk::Label {
-                    add_css_class: "label-small",
-                    set_xalign: 0.0,
-                    // VPN status is the host VPN menu's job when embedded.
-                    set_visible: !model.embedded,
-                },
-                #[local_ref]
-                blocky_line_widget -> gtk::Label {
-                    add_css_class: "label-small",
-                    set_xalign: 0.0,
-                    set_visible: !model.embedded,
-                },
-                #[local_ref]
-                dns_line_widget -> gtk::Label {
-                    add_css_class: "label-small",
-                    set_xalign: 0.0,
-                    set_wrap: true,
-                    set_wrap_mode: gtk::pango::WrapMode::WordChar,
-                    set_visible: !model.embedded,
+            // Embedded in the VPN menu only the presets are shown: header, mode
+            // and refresh are the host menu's.
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                set_visible: !model.embedded,
+                #[template_child]
+                icon { set_icon_name: Some("network-vpn-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Dns.display_name() },
+                #[template_child]
+                refresh {
+                    set_visible: true,
+                    connect_clicked => DnsMenuWidgetInput::RefreshNow,
                 },
             },
 
-            // ── Primary actions (empty + hidden when embedded — the host VPN
-            //    menu owns the Mullvad/Blocky/Default selector) ──────────────
             #[local_ref]
             actions_box -> gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
                 set_visible: !model.embedded,
             },
 
-            gtk::Separator {
-                set_orientation: gtk::Orientation::Horizontal,
+            #[template]
+            kit::Section {
+                set_label: "Resolver",
                 set_visible: !model.embedded,
             },
-
-            gtk::Label {
-                add_css_class: "label-medium-bold",
-                set_label: "DNS Presets",
-                set_xalign: 0.0,
-                set_visible: !model.embedded,
-            },
-
-            // ── 5 preset rows ───────────────────────────────────
             #[local_ref]
-            presets_box -> gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
-            },
-
-            // ── Footer ──────────────────────────────────────────
-            // Hidden when embedded in the VPN menu — that menu has its own
-            // Refresh, and the DNS section already refreshes on expand + polls
-            // while open, so a second "Refresh" button would just be confusing.
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
-                set_margin_top: 4,
-                set_visible: !model.embedded,
-
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Refresh",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(DnsMenuWidgetInput::RefreshNow);
-                    },
-                },
-            },
+            presets_box -> gtk::Box {},
         }
     }
 
@@ -274,15 +189,11 @@ impl Component for DnsMenuWidgetModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let embedded = params.embedded;
-        let badge_widget = gtk::Label::new(Some("Idle"));
-        let vpn_line_widget = gtk::Label::new(Some("VPN: off"));
-        let blocky_line_widget = gtk::Label::new(Some("Blocky: inactive"));
-        let dns_line_widget = gtk::Label::new(Some("DNS: —"));
 
         // Build action buttons row. Embedded in the VPN menu it renders only
         // the DNS presets — the Mullvad / Blocky / Default mode selector is
         // owned by the host VPN menu, which forwards `RunAction` to us.
-        let actions_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let actions_box = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let mut action_buttons: Vec<(String, gtk::Button)> = Vec::with_capacity(4);
         let actions: &[(&str, &str, &str)] = if embedded {
             &[]
@@ -295,38 +206,35 @@ impl Component for DnsMenuWidgetModel {
             ]
         };
         for &(id, label, icon) in actions {
-            let btn = make_action_button(label, icon);
+            let btn = kit::tile(icon, label);
             let s = sender.clone();
             let id_owned = id.to_string();
             btn.connect_clicked(move |_| s.input(DnsMenuWidgetInput::RunAction(id_owned.clone())));
             action_buttons.push((id.to_string(), btn));
         }
 
-        // Build preset rows + collect their apply buttons.
-        let presets_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        let mut preset_apply_buttons: Vec<(String, gtk::Button)> =
-            Vec::with_capacity(PRESETS.len());
+        // One row per preset; the row applies it.
+        let presets_box = kit::list();
+        let mut preset_rows = Vec::with_capacity(PRESETS.len());
         for (id, label, ips, icon) in PRESETS {
-            let (row, apply_btn) = make_preset_row(label, ips, icon);
+            let content = kit::row(icon, label, ips);
+            let row = kit::row_button(&content);
+            row.set_tooltip_text(Some("Use this resolver"));
             let s = sender.clone();
             let action = format!("provider:{id}");
-            apply_btn
-                .connect_clicked(move |_| s.input(DnsMenuWidgetInput::RunAction(action.clone())));
-            preset_apply_buttons.push((id.to_string(), apply_btn));
+            row.connect_clicked(move |_| s.input(DnsMenuWidgetInput::RunAction(action.clone())));
             presets_box.append(&row);
+            preset_rows.push((*ips, row, content));
         }
 
         // The poll loop is started lazily on first reveal — see
         // `ParentRevealChanged` — so a menu the user never opens runs
         // no DNS / sudo probes.
-        let model = DnsMenuWidgetModel {
+        let mut model = DnsMenuWidgetModel {
             state: DnsState::default(),
-            badge: badge_widget.clone(),
-            vpn_line: vpn_line_widget.clone(),
-            blocky_line: blocky_line_widget.clone(),
-            dns_line: dns_line_widget.clone(),
+            header: None,
             action_buttons: action_buttons.clone(),
-            preset_apply_buttons: preset_apply_buttons.clone(),
+            preset_rows,
             poll_started: false,
             action_busy: false,
             visible: RevealGate::new(false),
@@ -340,6 +248,7 @@ impl Component for DnsMenuWidgetModel {
         }
 
         let widgets = view_output!();
+        model.header = Some((widgets.header.status.clone(), widgets.header.badge.clone()));
         sync_view(&model);
 
         ComponentParts { model, widgets }
@@ -422,94 +331,25 @@ fn start_polling(sender: &ComponentSender<DnsMenuWidgetModel>, visible: RevealGa
     });
 }
 
-fn make_action_button(label: &str, icon: &str) -> gtk::Button {
-    let inner = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(2)
-        .halign(gtk::Align::Center)
-        .build();
-    inner.append(&gtk::Image::from_icon_name(icon));
-    let l = gtk::Label::new(Some(label));
-    l.add_css_class("label-small-bold");
-    inner.append(&l);
-    gtk::Button::builder()
-        .child(&inner)
-        // No .ok-button-cell — .dns-action styles these like the control-center
-        // power-profile segmented buttons (see _dns.scss); .ok-button-surface
-        // still supplies the .selected → --primary fill.
-        .css_classes(vec!["ok-button-surface", "dns-action"])
-        .hexpand(true)
-        .build()
-}
-
-fn make_preset_row(label: &str, ips: &str, icon: &str) -> (gtk::Box, gtk::Button) {
-    let row = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .css_classes(vec!["dns-preset-row"])
-        .build();
-    row.append(&gtk::Image::from_icon_name(icon));
-    let texts = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .hexpand(true)
-        .build();
-    let name = gtk::Label::new(Some(label));
-    name.add_css_class("label-medium-bold");
-    name.set_xalign(0.0);
-    texts.append(&name);
-    let ips_label = gtk::Label::new(Some(ips));
-    ips_label.add_css_class("label-small");
-    ips_label.set_xalign(0.0);
-    texts.append(&ips_label);
-    row.append(&texts);
-
-    let apply = gtk::Button::with_label("Apply");
-    // `dns-preset-apply` pins a fixed min-width so the button doesn't
-    // resize when its label toggles between "Apply" (5) and the wider
-    // "Active" (6) — every preset row's button then lines up.
-    apply.set_css_classes(&["ok-button-surface", "dns-preset-apply"]);
-    apply.set_valign(gtk::Align::Center);
-    row.append(&apply);
-    (row, apply)
-}
-
 fn sync_view(model: &DnsMenuWidgetModel) {
     let s = &model.state;
 
-    let (badge_text, badge_class) = match s.mode_id() {
-        Mode::Mullvad | Mode::Blocky | Mode::Mixed => ("Protected", "dns-badge-secure"),
-        Mode::Default => ("Auto", "dns-badge-default"),
-        Mode::Custom => ("Preset", "dns-badge-preset"),
-        Mode::Blocked => ("Blocked", "dns-badge-blocked"),
-        Mode::Idle => ("Idle", "dns-badge-idle"),
-    };
-    model.badge.set_label(badge_text);
-    model.badge.set_css_classes(&["dns-badge", badge_class]);
-
-    model.vpn_line.set_label(&format!(
-        "VPN: {}",
-        if s.blocked {
-            "blocked / revoked"
-        } else if s.vpn {
-            "connected"
-        } else {
-            "off"
-        }
-    ));
-    model.blocky_line.set_label(&format!(
-        "Blocky: {}",
-        if s.blocky { "active" } else { "inactive" }
-    ));
-    let dns_text = if s.display_dns.is_empty() {
-        "DNS: —".to_string()
-    } else {
-        format!(
-            "DNS: {}{}",
-            s.display_dns,
-            if s.auto_dns { " (auto)" } else { "" }
-        )
-    };
-    model.dns_line.set_label(&dns_text);
+    if let Some((status, badge)) = &model.header {
+        let (text, tone) = match s.mode_id() {
+            Mode::Mullvad | Mode::Blocky | Mode::Mixed => ("Protected", kit::Tone::On),
+            Mode::Default => ("Auto", kit::Tone::Quiet),
+            Mode::Custom => ("Preset", kit::Tone::Quiet),
+            Mode::Blocked => ("Blocked", kit::Tone::Danger),
+            Mode::Idle => ("Idle", kit::Tone::Quiet),
+        };
+        kit::set_badge(badge, text, tone);
+        // Which mode is on shows on the tiles; the resolver itself does not.
+        status.set_label(&match (s.display_dns.as_str(), s.auto_dns) {
+            ("", _) => "No resolver".to_string(),
+            (dns, true) => format!("{dns} (auto)"),
+            (dns, false) => dns.to_string(),
+        });
+    }
 
     let mode = s.mode_id();
     for (id, btn) in &model.action_buttons {
@@ -528,19 +368,8 @@ fn sync_view(model: &DnsMenuWidgetModel) {
         }
     }
 
-    for (id, btn) in &model.preset_apply_buttons {
-        let preset_ips = PRESETS
-            .iter()
-            .find(|(pid, _, _, _)| pid == id)
-            .map(|(_, _, ips, _)| *ips)
-            .unwrap_or("");
-        let active = s.matches_preset(preset_ips);
-        btn.set_label(if active { "Active" } else { "Apply" });
-        if active {
-            btn.add_css_class("selected");
-        } else {
-            btn.remove_css_class("selected");
-        }
+    for (ips, row, content) in &model.preset_rows {
+        kit::mark_active(row, content, s.matches_preset(ips));
     }
 }
 

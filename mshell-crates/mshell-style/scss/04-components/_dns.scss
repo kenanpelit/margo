@@ -4,10 +4,6 @@
 // settings) by reusing the same matugen tokens and the standard
 // radius / spacing scales.
 
-.dns-menu-widget {
-  padding: 0;
-}
-
 // ── Bar pill icon tinting ────────────────────────────────────
 .dns-bar-widget.secure image {
   color: var(--primary);
@@ -17,98 +13,4 @@
 }
 .dns-bar-widget.custom image {
   color: var(--on-surface-variant);
-}
-
-// ── Hero header card ────────────────────────────────────────
-.dns-hero {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  @include raised;
-}
-
-// ── Status badge (Protected / Auto / Preset / Blocked / Idle)
-.dns-badge {
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-  font-size: 0.85em;
-  @include raised;
-  color: var(--on-surface-variant);
-}
-.dns-badge.dns-badge-secure {
-  background-color: var(--primary);
-  color: var(--on-primary);
-}
-.dns-badge.dns-badge-default {
-  @include raised;
-  color: var(--on-surface-variant);
-}
-.dns-badge.dns-badge-preset {
-  background-color: var(--primary-container);
-  color: var(--on-primary-container);
-}
-.dns-badge.dns-badge-blocked {
-  background-color: var(--error-container);
-  color: var(--on-error-container);
-}
-.dns-badge.dns-badge-idle {
-  @include raised;
-  color: var(--text-muted);
-}
-
-// ── 4 primary action buttons (Mullvad / Blocky / Default / Toggle) ──
-// Styled like the control-center power-profile segmented buttons
-// (`.control-center-pp-btn`): compact --radius-lg buttons on
-// --surface-container, small icon + bold label, filling --primary when
-// selected. They carry `.ok-button-surface` (not `.ok-button-cell`) so
-// `.selected` supplies the primary fill.
-.dns-action {
-  background-color: var(--surface-container);
-  border-radius: var(--button-radius);
-  padding: var(--space-2) var(--space-3);
-  min-width: 0;
-  min-height: 0;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-  // Cancel button-base's `> *` inner padding (from .ok-button-surface) so the
-  // single space-2×space-3 padding matches the control-center pp button.
-  > * {
-    padding: 0;
-  }
-  image {
-    -gtk-icon-size: var(--icon-sm);
-  }
-  label {
-    font-size: var(--font-xs);
-    font-weight: 600;
-  }
-}
-.dns-action:not(.selected):hover {
-  @include wash(hover);
-}
-.dns-action.selected {
-  background-color: var(--primary);
-  color: var(--on-primary);
-}
-.dns-action.selected image,
-.dns-action.selected label {
-  color: var(--on-primary);
-}
-
-// ── Preset rows ─────────────────────────────────────────────
-.dns-preset-row {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  @include raised;
-  @include state-layer(var(--surface-container-high));
-}
-.dns-preset-row image {
-  -gtk-icon-size: 18px;
-}
-
-// Trailing Apply / Active toggle. Pin a fixed min-width so the button
-// keeps the same footprint in both states ("Apply" vs the wider
-// "Active") — otherwise every preset row's button reflows to a
-// different width and the right edge looks ragged.
-.dns-preset-apply {
-  min-width: 76px;
 }

@@ -102,12 +102,12 @@ fn build_tile_inner(icon_name: &str, title: &str, subtitle: &str, expandable: bo
 
     let title_label = gtk::Label::new(Some(title));
     title_label.add_css_class("control-center-tile-title");
-    title_label.set_halign(gtk::Align::Start);
+    title_label.set_xalign(0.0);
     title_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
 
     let subtitle_label = gtk::Label::new(Some(subtitle));
     subtitle_label.add_css_class("control-center-tile-subtitle");
-    subtitle_label.set_halign(gtk::Align::Start);
+    subtitle_label.set_xalign(0.0);
     subtitle_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
 
     label_box.append(&title_label);

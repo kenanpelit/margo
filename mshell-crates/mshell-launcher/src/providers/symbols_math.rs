@@ -220,7 +220,7 @@ pub(crate) fn subtitle(s: &MathSymbol) -> String {
         parts.push(format!("Lean: {}", lean.join(" ")));
     }
     parts.push(format!("U+{}", s.codepoint));
-    parts.join("  ·  ")
+    parts.join(" · ")
 }
 
 #[cfg(test)]

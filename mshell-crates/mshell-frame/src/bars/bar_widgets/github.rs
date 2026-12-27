@@ -407,7 +407,7 @@ pub(crate) fn tooltip(s: Option<&GithubSnapshot>) -> String {
             }
         }
     }
-    lines.push("Click: open inbox  ·  Right-click: refresh".into());
+    lines.push("Click: open inbox · Right-click: refresh".into());
     lines.join("\n")
 }
 

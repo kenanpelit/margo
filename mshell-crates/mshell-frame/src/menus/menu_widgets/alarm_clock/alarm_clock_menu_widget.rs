@@ -26,6 +26,7 @@
 use super::pomodoro_tab::PomodoroTab;
 use super::timers_tab::TimersTab;
 use crate::countdown::{self, CountdownUnit};
+use crate::menus::kit;
 use crate::pomodoro;
 use crate::stopwatch::{self, StopwatchState};
 use crate::timers;
@@ -33,6 +34,7 @@ use chrono::Local;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{Alarm, AlarmConfigStoreFields, ConfigStoreFields, Countdown};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_sounds::{alarm_is_ringing, stop_alarm};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::glib;
@@ -118,33 +120,15 @@ impl Component for AlarmClockMenuWidgetModel {
         gtk::Box {
             add_css_class: "alarm-clock-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("alarm-symbolic"),
-                },
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Alarm Clock",
-                    },
-                    #[local_ref]
-                    status_label_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                    },
-                },
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("alarm-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::AlarmClock.display_name() },
             },
 
             // ── "Stop ringing" banner ──
@@ -159,16 +143,13 @@ impl Component for AlarmClockMenuWidgetModel {
                     set_spacing: 8,
                     set_halign: gtk::Align::Center,
                     gtk::Image { set_icon_name: Some("alarm-symbolic") },
-                    gtk::Label { set_label: "Ringing — Stop" },
+                    gtk::Label { set_label: "Ringing. Tap to stop" },
                 },
             },
 
             // ── tab switcher ──
-            gtk::StackSwitcher {
-                add_css_class: "alarm-clock-tabs",
-                set_stack: Some(&tabs),
-                set_halign: gtk::Align::Fill,
-            },
+            #[template]
+            kit::Tabs { set_stack: Some(&tabs) },
 
             #[name = "tabs"]
             gtk::Stack {
@@ -178,33 +159,31 @@ impl Component for AlarmClockMenuWidgetModel {
                 // ───────────── Alarms tab ─────────────
                 add_titled[Some("alarms"), "Alarms"] = &gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 10,
+                    set_spacing: kit::GAP,
 
                     // alarm rows live here (rebuilt imperatively)
                     #[local_ref]
                     alarm_list_widget -> gtk::Box {
-                        add_css_class: "alarm-list",
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 6,
                     },
                     #[local_ref]
                     empty_hint_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Center,
-                        set_label: "No alarms yet — add one below.",
+                        add_css_class: "ok-note",
+                        set_label: "No alarms yet.",
                     },
 
-                    gtk::Separator { set_orientation: gtk::Orientation::Horizontal },
+                    #[template]
+                    kit::Section { set_label: "New alarm" },
 
                     // ── add row ──
                     gtk::Box {
-                        add_css_class: "alarm-add-row",
+                        add_css_class: "ok-card",
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,
 
                         gtk::Box {
                             set_spacing: 8,
-                            set_halign: gtk::Align::Center,
                             #[local_ref]
                             add_hour_widget -> gtk::SpinButton {
                                 add_css_class: "alarm-spin",
@@ -296,26 +275,25 @@ impl Component for AlarmClockMenuWidgetModel {
                 // ───────────── Countdown tab ─────────────
                 add_titled[Some("countdown"), "Countdown"] = &gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 10,
+                    set_spacing: kit::GAP,
 
                     #[local_ref]
                     countdown_list_widget -> gtk::Box {
-                        add_css_class: "alarm-list",
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 6,
                     },
                     #[local_ref]
                     countdown_empty_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Center,
-                        set_label: "No countdowns yet — add a date below.",
+                        add_css_class: "ok-note",
+                        set_label: "No countdowns yet.",
                     },
 
-                    gtk::Separator { set_orientation: gtk::Orientation::Horizontal },
+                    #[template]
+                    kit::Section { set_label: "New countdown" },
 
                     // ── add row ──
                     gtk::Box {
-                        add_css_class: "alarm-add-row",
+                        add_css_class: "ok-card",
                         set_orientation: gtk::Orientation::Vertical,
                         set_spacing: 8,
 
@@ -325,7 +303,6 @@ impl Component for AlarmClockMenuWidgetModel {
                         },
                         gtk::Box {
                             set_spacing: 8,
-                            set_halign: gtk::Align::Center,
                             #[local_ref]
                             cd_unit_widget -> gtk::DropDown {},
                             #[local_ref]
@@ -356,7 +333,6 @@ impl Component for AlarmClockMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let status_label_widget = gtk::Label::new(None);
         let ringing_banner_widget = gtk::Button::new();
         let alarm_list_widget = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let empty_hint_widget = gtk::Label::new(None);
@@ -393,11 +369,11 @@ impl Component for AlarmClockMenuWidgetModel {
             cd_sender.input(AlarmClockMenuWidgetInput::CountdownsChanged);
         });
 
-        let model = AlarmClockMenuWidgetModel {
+        let mut model = AlarmClockMenuWidgetModel {
             alarm_list: alarm_list_widget.clone(),
             empty_hint: empty_hint_widget.clone(),
             ringing_banner: ringing_banner_widget.clone(),
-            status_label: status_label_widget.clone(),
+            status_label: gtk::Label::default(),
             add_hour: add_hour_widget.clone(),
             add_minute: add_minute_widget.clone(),
             add_name: add_name_widget.clone(),
@@ -418,6 +394,7 @@ impl Component for AlarmClockMenuWidgetModel {
             _effects: effects,
         };
         let widgets = view_output!();
+        model.status_label = widgets.header.status.clone();
 
         // Build the repeat-day toggle chips for the add row.
         let mut day_toggles = Vec::with_capacity(7);
@@ -651,9 +628,7 @@ fn rebuild_list(
     model: &AlarmClockMenuWidgetModel,
     sender: &ComponentSender<AlarmClockMenuWidgetModel>,
 ) {
-    while let Some(child) = model.alarm_list.first_child() {
-        model.alarm_list.remove(&child);
-    }
+    kit::clear(&model.alarm_list);
 
     let alarms = config_manager().config().alarm().alarms().get_untracked();
     let enabled = alarms.iter().filter(|a| a.enabled).count();
@@ -664,6 +639,7 @@ fn rebuild_list(
         enabled
     ));
     model.empty_hint.set_visible(alarms.is_empty());
+    model.alarm_list.set_visible(!alarms.is_empty());
 
     for (idx, alarm) in alarms.iter().enumerate() {
         model.alarm_list.append(&alarm_row(idx, alarm, sender));
@@ -677,9 +653,7 @@ fn rebuild_countdown_list(
     model: &AlarmClockMenuWidgetModel,
     sender: &ComponentSender<AlarmClockMenuWidgetModel>,
 ) {
-    while let Some(child) = model.countdown_list.first_child() {
-        model.countdown_list.remove(&child);
-    }
+    kit::clear(&model.countdown_list);
 
     let items = config_manager()
         .config()
@@ -687,6 +661,7 @@ fn rebuild_countdown_list(
         .countdowns()
         .get_untracked();
     model.countdown_empty.set_visible(items.is_empty());
+    model.countdown_list.set_visible(!items.is_empty());
 
     let now = Local::now().naive_local();
     for (idx, c) in items.iter().enumerate() {
@@ -739,14 +714,14 @@ fn countdown_row(
         label => format!("{label} · {}", c.target),
     };
     let sub = gtk::Label::new(Some(&subtitle));
-    sub.add_css_class("label-small");
+    sub.add_css_class("ok-row-detail");
     sub.set_halign(gtk::Align::Start);
     sub.set_xalign(0.0);
     text.append(&sub);
     row.append(&text);
 
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-    delete.add_css_class("alarm-row-delete");
+    delete.add_css_class("ok-icon-button");
     delete.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&delete, "Delete countdown");
     {
@@ -796,14 +771,14 @@ fn alarm_row(
         (name, repeat) => format!("{name} · {repeat}"),
     };
     let sub = gtk::Label::new(Some(&subtitle));
-    sub.add_css_class("label-small");
+    sub.add_css_class("ok-row-detail");
     sub.set_halign(gtk::Align::Start);
     sub.set_xalign(0.0);
     text.append(&sub);
     row.append(&text);
 
     let delete = gtk::Button::from_icon_name("user-trash-symbolic");
-    delete.add_css_class("alarm-row-delete");
+    delete.add_css_class("ok-icon-button");
     delete.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&delete, "Delete alarm");
     {

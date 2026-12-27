@@ -62,7 +62,6 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
     let scale = gtk::Scale::with_range(gtk::Orientation::Horizontal, MIN, MAX, 5.0);
     // Shared slider look (6 px pill trough, --primary fill + knob); without a
     // class the Scale has no trough/highlight styling at all.
-    scale.add_css_class("settings-slider");
     scale.set_value(f64::from(current));
     scale.set_draw_value(false);
     scale.set_hexpand(compact);

@@ -6,12 +6,14 @@ use crate::common_widgets::revealer_row::revealer_row::{
 use crate::common_widgets::revealer_row::revealer_row_label::{
     RevealerRowLabelInit, RevealerRowLabelInput, RevealerRowLabelModel,
 };
+use crate::menus::kit;
 use crate::menus::menu_widgets::capture_keys::{
     CaptureTarget, ScreenshotKey, attach_to_menu_window, screenshot_key,
 };
 use crate::menus::menu_widgets::screenshot::delay_option::{DelayOption, DelayOptionsList};
 use crate::menus::menu_widgets::screenshot::region_tools::{self, RegionTool};
 use crate::menus::menu_widgets::screenshot::save_option::{SaveOptionRow, SaveOptionsList};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_screenshot::{
     CaptureArea, OutputTarget, ScreenshotRequest, ScreenshotResult, take_screenshot,
 };
@@ -66,38 +68,30 @@ impl Component for ScreenshotMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "screenshot-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                set_margin_bottom: 8,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("camera-photo-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Screenshot",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("camera-photo-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Screenshots.display_name() },
             },
 
-            model.delay_row.widget().clone() {},
-            model.save_row.widget().clone() {},
+            gtk::Box {
+                set_css_classes: &kit::LIST,
+                set_orientation: gtk::Orientation::Vertical,
+
+                model.delay_row.widget().clone() {},
+                model.save_row.widget().clone() {},
+            },
 
             gtk::Box {
-                set_margin_top: 8,
                 set_orientation: gtk::Orientation::Horizontal,
                 set_homogeneous: true,
-                set_spacing: 8,
+                set_spacing: kit::TILE_GAP,
 
                 #[template]
                 BigButton {
@@ -165,18 +159,13 @@ impl Component for ScreenshotMenuWidgetModel {
             },
 
             // ── Region tools: select an area → extract from it ──
-            gtk::Label {
-                add_css_class: "section-label-menu-widget",
-                set_label: "Extract from area",
-                set_xalign: 0.0,
-                set_margin_top: 16,
-            },
+            #[template]
+            kit::Section { set_label: "Extract from area" },
 
             gtk::Box {
-                set_margin_top: 8,
                 set_orientation: gtk::Orientation::Horizontal,
                 set_homogeneous: true,
-                set_spacing: 8,
+                set_spacing: kit::TILE_GAP,
 
                 #[template]
                 BigButton {
@@ -241,11 +230,10 @@ impl Component for ScreenshotMenuWidgetModel {
 
             // Keyboard-shortcut hint (the keys are wired in `init`).
             gtk::Label {
-                add_css_class: "label-small",
-                add_css_class: "dim-label",
+                add_css_class: "ok-hint",
                 set_label: "A all · M monitor · W window · R area · T text · Q code · P palette · Esc close",
-                set_halign: gtk::Align::Center,
-                set_margin_top: 12,
+                set_wrap: true,
+                set_xalign: 0.0,
             },
         }
     }

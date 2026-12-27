@@ -27,9 +27,8 @@
 // per the file's existing nesting note) — grouping the metrics
 // without a hard outline.
 .weather-detail-grid {
-  background: var(--field-bg);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2);
+  border-top: 1px solid var(--list-separator);
+  padding: var(--space-2) 0 0;
 }
 
 .weather-detail-caption {
@@ -61,12 +60,6 @@
 // outline ring. Inside the dashboard's surface-container weather
 // tile this nests as a raised inner surface; standalone it still
 // groups the hourly/detail rows without a "debug UI" border.
-.weather-container {
-  @include raised;
-  border-radius: var(--radius-md);
-  padding: var(--space-2);
-  transition: background var(--motion-fast) var(--ease-standard);
-}
 // ── Bar pill ────────────────────────────────────────────────────
 // Current temperature is the focal value (inherits the bar text
 // colour). Today's high / low ride alongside as a quieter secondary

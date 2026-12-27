@@ -11,8 +11,10 @@
 
 use super::forwards::{ForwardsInput, ForwardsModel};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
 use crate::ssh::{self, SshHost};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::time::Duration;
@@ -72,32 +74,23 @@ impl Component for SshSessionsMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "ssh-sessions-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("utilities-terminal-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_label: "SSH Sessions",
-                },
-                gtk::Label {
-                    add_css_class: "ssh-sessions-count",
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("utilities-terminal-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::SshSessions.display_name() },
+                #[template_child]
+                status {
                     #[watch]
-                    set_label: &active_summary(&model.active),
-                    #[watch]
-                    set_visible: !model.active.is_empty(),
+                    set_label: &if model.active.is_empty() {
+                        String::new()
+                    } else {
+                        active_summary(&model.active)
+                    },
                 },
             },
 
@@ -115,7 +108,6 @@ impl Component for SshSessionsMenuWidgetModel {
                 add_css_class: mshell_common::autofocus::CLASS,
                 #[watch]
                 set_visible: !model.show_forwards,
-                add_css_class: "ssh-sessions-search",
                 set_placeholder_text: Some("Filter hosts…"),
                 connect_changed[sender] => move |e| {
                     sender.input(SshSessionsMenuWidgetInput::Search(e.text().to_string()));
@@ -131,8 +123,7 @@ impl Component for SshSessionsMenuWidgetModel {
 
                 #[local_ref]
                 content -> gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 2,
+                    set_valign: gtk::Align::Start,
                 },
             },
         }
@@ -146,7 +137,7 @@ impl Component for SshSessionsMenuWidgetModel {
         // The active-session poll loop is started lazily on first reveal
         // (see `ParentRevealChanged`), not here — so a menu the user never
         // opens forks no `pgrep`.
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
+        let content = kit::list();
         let s = sender.clone();
         let tabs = Segmented::new(
             &["Hosts", "Forwards"],
@@ -172,7 +163,7 @@ impl Component for SshSessionsMenuWidgetModel {
         };
         let widgets = view_output!();
 
-        rebuild(&model.content, &model.hosts, &model.active, "", &sender);
+        rebuild(&model.content, &model.hosts, &model.active, "");
 
         // The filter is focused on open by the frame
         // (`mshell_common::autofocus`) — not on `map`, which also fires when
@@ -185,13 +176,7 @@ impl Component for SshSessionsMenuWidgetModel {
         match message {
             SshSessionsMenuWidgetInput::Search(term) => {
                 self.filter = term;
-                rebuild(
-                    &self.content,
-                    &self.hosts,
-                    &self.active,
-                    &self.filter,
-                    &sender,
-                );
+                rebuild(&self.content, &self.hosts, &self.active, &self.filter);
             }
             SshSessionsMenuWidgetInput::ShowForwards(on) => {
                 self.show_forwards = on;
@@ -213,20 +198,14 @@ impl Component for SshSessionsMenuWidgetModel {
     fn update_cmd(
         &mut self,
         message: Self::CommandOutput,
-        sender: ComponentSender<Self>,
+        _sender: ComponentSender<Self>,
         _root: &Self::Root,
     ) {
         match message {
             SshSessionsMenuWidgetCommandOutput::Active(active) => {
                 if active != self.active {
                     self.active = active;
-                    rebuild(
-                        &self.content,
-                        &self.hosts,
-                        &self.active,
-                        &self.filter,
-                        &sender,
-                    );
+                    rebuild(&self.content, &self.hosts, &self.active, &self.filter);
                 }
             }
         }
@@ -278,16 +257,8 @@ fn matches_filter(h: &SshHost, needle: &str) -> bool {
 /// (Re)build the host list: active hosts first, then inactive; filtered
 /// and capped. Active connections not matching any config host are
 /// surfaced as ad-hoc rows so a live session is never hidden.
-fn rebuild(
-    container: &gtk::Box,
-    hosts: &[SshHost],
-    active: &[String],
-    filter: &str,
-    sender: &ComponentSender<SshSessionsMenuWidgetModel>,
-) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
+fn rebuild(container: &gtk::Box, hosts: &[SshHost], active: &[String], filter: &str) {
+    kit::clear(container);
     let needle = filter.trim().to_ascii_lowercase();
 
     let mut act: Vec<(SshHost, bool)> = Vec::new();
@@ -324,83 +295,40 @@ fn rebuild(
     let total = combined.len();
 
     if total == 0 {
-        let empty = gtk::Label::new(Some(if needle.is_empty() {
+        container.append(&kit::note(if needle.is_empty() {
             "No hosts in ~/.ssh/config"
         } else {
             "No matching hosts"
         }));
-        empty.add_css_class("label-small");
-        empty.set_halign(gtk::Align::Start);
-        container.append(&empty);
         return;
     }
 
     for (host, is_active) in combined.iter().take(MAX_ROWS) {
-        container.append(&make_row(host, *is_active, sender));
+        container.append(&make_row(host, *is_active));
     }
     if total > MAX_ROWS {
-        let more = gtk::Label::new(Some(&format!("+{} more — refine search", total - MAX_ROWS)));
-        more.add_css_class("label-small");
-        more.set_halign(gtk::Align::Start);
-        more.set_margin_top(4);
-        container.append(&more);
+        container.append(&kit::note(&format!(
+            "{} more. Type to narrow the list.",
+            total - MAX_ROWS
+        )));
     }
 }
 
-/// One host row: status dot + name / subtitle. Click connects.
-fn make_row(
-    host: &SshHost,
-    is_active: bool,
-    sender: &ComponentSender<SshSessionsMenuWidgetModel>,
-) -> gtk::Button {
-    let btn = gtk::Button::new();
-    btn.set_css_classes(if is_active {
-        &["ssh-host-row", "active"]
-    } else {
-        &["ssh-host-row"]
-    });
-
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-
-    let dot = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    dot.set_css_classes(if is_active {
-        &["ssh-status-dot", "active"]
-    } else {
-        &["ssh-status-dot"]
-    });
-    dot.set_valign(gtk::Align::Center);
-    row.append(&dot);
-
-    let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    text.set_hexpand(true);
-    let name = gtk::Label::new(Some(&host.name));
-    name.add_css_class("ssh-host-name");
-    name.set_halign(gtk::Align::Start);
-    name.set_xalign(0.0);
-    text.append(&name);
+/// One host row. Click connects.
+fn make_row(host: &SshHost, is_active: bool) -> gtk::Button {
     let sub = host.subtitle();
-    if !sub.is_empty() && sub != host.name {
-        let sub_l = gtk::Label::new(Some(&sub));
-        sub_l.add_css_class("ssh-host-sub");
-        sub_l.set_halign(gtk::Align::Start);
-        sub_l.set_xalign(0.0);
-        sub_l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        text.append(&sub_l);
-    }
-    row.append(&text);
-
-    let go = gtk::Image::from_icon_name("go-next-symbolic");
-    go.add_css_class("ssh-host-go");
-    go.set_valign(gtk::Align::Center);
-    row.append(&go);
-
-    btn.set_child(Some(&row));
-
+    let detail = if sub == host.name { "" } else { sub.as_str() };
+    let content = kit::row("server-symbolic", &host.name, detail);
+    let btn = kit::row_button(&content);
+    btn.set_tooltip_text(Some(if is_active {
+        "Connected. Click to open another session"
+    } else {
+        "Connect"
+    }));
+    kit::mark_active(&btn, &content, is_active);
     let name = host.name.clone();
-    let _ = sender; // reserved for a future close-on-connect output
     btn.connect_clicked(move |_| {
         ssh::connect(&name);
     });
-
     btn
 }

@@ -30,10 +30,6 @@
 }
 
 // ── Panel ─────────────────────────────────────────────────
-.alarm-clock-menu-widget {
-  padding: var(--space-1);
-}
-
 // "Ringing — Stop" banner: error-container surface, full-width.
 .alarm-ringing-banner {
   padding: var(--space-2) var(--space-3);
@@ -51,48 +47,11 @@
   }
 }
 
-// Tab switcher spans the panel width.
-.alarm-clock-tabs {
-  margin-bottom: var(--space-1);
-  > button {
-    min-width: 0;
-  }
-}
-
-// ── Alarm rows ────────────────────────────────────────────
-.alarm-row {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: var(--surface-container);
-  transition: opacity var(--motion-fast) var(--ease-standard);
-
-  // Dim a disabled alarm so the enabled ones read first.
-  &.alarm-row-off {
-    label,
-    image {
-        color: var(--text-muted);
-    }
-  }
-}
-
 .alarm-row-time {
   font-size: 1.25rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface);
-}
-
-.alarm-row-delete {
-  background: transparent;
-  color: var(--on-surface-variant);
-  &:hover {
-    color: var(--error-text);
-  }
-}
-
-// ── Add row ───────────────────────────────────────────────
-.alarm-add-row {
-  padding: var(--space-2) var(--space-1) var(--space-1);
 }
 
 .alarm-spin {
@@ -112,8 +71,7 @@
     @include wash(hover, surface-container-high);
   }
   &:checked {
-    background-color: var(--primary);
-    color: var(--on-primary);
+    @include choice-selected;
   }
 }
 
@@ -129,11 +87,6 @@
   color: var(--on-surface);
 }
 
-// ── Timers tab (one-line quick timers & reminders) ────────
-.alarm-timers {
-  padding: var(--space-1) 0;
-}
-
 // The live "Rings at 14:35 (in 10 min) — tea" line under the entry.
 .alarm-timer-preview {
   color: var(--on-surface-variant);
@@ -143,23 +96,8 @@
   color: var(--error-text);
 }
 
-// A thin capsule under each countdown, as the Pomodoro tab's bar.
 .alarm-timer-progress {
-  min-height: 3px;
   margin-top: var(--space-1);
-
-  trough {
-    min-height: 3px;
-    background-color: var(--surface-container-high);
-    border-radius: var(--radius-pill);
-    border: none;
-  }
-  progress {
-    min-height: 3px;
-    border-radius: var(--radius-pill);
-    background-color: var(--primary);
-    border: none;
-  }
 }
 
 // ── Pomodoro (bar pill + tab) ─────────────────────────────
@@ -194,10 +132,8 @@
 }
 
 .alarm-pomodoro-phase {
-  font-size: var(--font-2xs);
+  font-size: var(--font-sm);
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--on-surface-variant);
   transition: color var(--motion-fast) var(--ease-standard);
 }
@@ -208,30 +144,8 @@
   color: var(--success);
 }
 
-// Same inset capsule as the CPU dashboard bars.
-.alarm-pomodoro-progress {
-  min-height: 6px;
-
-  trough {
-    min-height: 6px;
-    background-color: var(--surface-container-high);
-    border-radius: var(--radius-pill);
-    border: none;
-  }
-  progress {
-    min-height: 6px;
-    border-radius: var(--radius-pill);
-    background-color: var(--primary);
-    border: none;
-    transition: background-color var(--motion-medium) var(--ease-standard);
-  }
-}
-.alarm-pomodoro.on-break .alarm-pomodoro-progress progress {
-  background-color: var(--success);
-}
-
-.alarm-pomodoro-hint {
-  color: var(--text-muted);
+.alarm-pomodoro.on-break .alarm-pomodoro-progress trough progress {
+  background: var(--success);
 }
 
 // ── Eye Care pill (20-20-20) ──────────────────────────────
@@ -256,5 +170,10 @@
 }
 .eyecare-bar-widget.off image,
 .eyecare-bar-widget.away image {
+  color: var(--text-muted);
+}
+
+// An alarm that is off: the words step back, the switch says why.
+.alarm-row.alarm-row-off label {
   color: var(--text-muted);
 }

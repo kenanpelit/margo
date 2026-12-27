@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// How wide a menu is. Three widths for all of them, so menus opened one after
+/// the other keep their edges; which one a menu gets depends on what is in it.
+/// The few surfaces that are laid out by themselves (launcher, dashboard,
+/// wallpapers, Settings) have a width of their own. The user can set any width
+/// per menu in Settings → Widgets.
+pub mod width {
+    /// A short list or a few switches.
+    pub const NARROW: i32 = 420;
+    /// Most menus.
+    pub const NORMAL: i32 = 540;
+    /// Text to read or two columns.
+    pub const WIDE: i32 = 720;
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, Store, Patch, JsonSchema)]
 #[serde(default)]
 pub struct Menus {
@@ -144,7 +158,7 @@ pub(super) fn default_plugin_panel_menu() -> Menu {
         position: Position::TopRight,
         // Content is the injected WASM panel, not config widgets.
         widgets: vec![],
-        minimum_width: 420,
+        minimum_width: width::NORMAL,
         maximum_height: 560,
     }
 }
@@ -302,7 +316,7 @@ pub(super) fn default_bluetooth_menu() -> Menu {
     Menu {
         position: Position::Top,
         widgets: vec![MenuWidget::Bluetooth],
-        minimum_width: 400,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -311,7 +325,7 @@ pub(super) fn default_agents_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Agents],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -320,7 +334,7 @@ pub(super) fn default_qr_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Qr],
-        minimum_width: 360,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -329,7 +343,7 @@ pub(super) fn default_host_monitor_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::HostMonitor],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -338,7 +352,7 @@ pub(super) fn default_github_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Github],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -347,7 +361,7 @@ pub(super) fn default_color_picker_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::ColorPicker],
-        minimum_width: 400,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -356,7 +370,7 @@ pub(super) fn default_translate_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Translate],
-        minimum_width: 420,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -365,7 +379,7 @@ pub(super) fn default_vpn_indicator_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::VpnIndicator],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -374,7 +388,7 @@ pub(super) fn default_mtune_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Mtune],
-        minimum_width: 500,
+        minimum_width: width::NARROW,
         maximum_height: 760,
     }
 }
@@ -383,7 +397,7 @@ pub(super) fn default_system_update_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::SystemUpdate],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 620,
     }
 }
@@ -392,7 +406,7 @@ pub(super) fn default_valent_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Valent],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 620,
     }
 }
@@ -401,7 +415,7 @@ pub(super) fn default_keep_awake_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::KeepAwake],
-        minimum_width: 320,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -410,7 +424,7 @@ pub(super) fn default_weather_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Weather],
-        minimum_width: 380,
+        minimum_width: width::WIDE,
         maximum_height: 0,
     }
 }
@@ -419,7 +433,7 @@ pub(super) fn default_twilight_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Twilight],
-        minimum_width: 360,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -431,7 +445,7 @@ pub(super) fn default_keybinds_menu() -> Menu {
         // Wide enough for the two-column "combo | description" rows
         // without wrapping common labels; capped height so the long
         // shortcut list scrolls instead of overflowing the screen.
-        minimum_width: 720,
+        minimum_width: width::WIDE,
         maximum_height: 720,
     }
 }
@@ -443,7 +457,7 @@ pub(super) fn default_alarmclock_menu() -> Menu {
         // Roomy enough for the alarm rows (time + repeat-day chips +
         // delete) and the stopwatch hero; capped height so a long
         // alarm list scrolls instead of overflowing the screen.
-        minimum_width: 420,
+        minimum_width: width::NORMAL,
         maximum_height: 640,
     }
 }
@@ -461,7 +475,7 @@ pub(super) fn default_control_center_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::ControlCenter],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 720,
     }
 }
@@ -470,7 +484,7 @@ pub(super) fn default_usb_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Usb],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -480,7 +494,7 @@ pub(super) fn default_shelf_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Shelf],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -490,7 +504,7 @@ pub(super) fn default_storage_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Storage],
-        minimum_width: 380,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -500,7 +514,7 @@ pub(super) fn default_flatpak_bg_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::FlatpakBackground],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -510,7 +524,7 @@ pub(super) fn default_downloads_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Downloads],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -520,7 +534,7 @@ pub(super) fn default_screen_time_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::ScreenTime],
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 0,
     }
 }
@@ -529,7 +543,7 @@ pub(super) fn default_crashes_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::Crashes],
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 640,
     }
 }
@@ -540,7 +554,7 @@ pub(super) fn default_ssh_menu() -> Menu {
         widgets: vec![MenuWidget::SshSessions],
         // Roomy enough for "host + user@hostname:port" rows; capped
         // height so a large ~/.ssh/config scrolls.
-        minimum_width: 460,
+        minimum_width: width::NORMAL,
         maximum_height: 720,
     }
 }
@@ -551,7 +565,7 @@ pub(super) fn default_discord_voice_menu() -> Menu {
     Menu {
         position: Position::TopRight,
         widgets: vec![MenuWidget::DiscordVoice],
-        minimum_width: 420,
+        minimum_width: width::NARROW,
         maximum_height: 640,
     }
 }
@@ -563,7 +577,7 @@ pub(super) fn default_privacy_menu() -> Menu {
         // Roomy enough for the "in use now" rows + the access-log list
         // (icon + app + time + started/stopped); capped so a long log
         // scrolls instead of overflowing the screen.
-        minimum_width: 380,
+        minimum_width: width::NARROW,
         maximum_height: 560,
     }
 }
@@ -572,7 +586,7 @@ pub(super) fn default_cpu_dashboard_menu() -> Menu {
     Menu {
         position: Position::Top,
         widgets: vec![MenuWidget::CpuDashboard],
-        minimum_width: 380,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -581,7 +595,7 @@ pub(super) fn default_audio_dashboard_menu() -> Menu {
     Menu {
         position: Position::Top,
         widgets: vec![MenuWidget::AudioDashboard],
-        minimum_width: 400,
+        minimum_width: width::NORMAL,
         maximum_height: 0,
     }
 }
@@ -596,7 +610,7 @@ impl Default for Menus {
                     MenuWidget::Spacer(SpacerConfig { size: 20 }),
                     MenuWidget::Weather,
                 ],
-                minimum_width: 410,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             clipboard_menu: Menu {
@@ -607,13 +621,13 @@ impl Default for Menus {
                 // (890/550 ≈ φ) that is also the golden section of a
                 // 1440-tall screen (890/1440 ≈ 1/φ). Tune in Settings
                 // → Widgets → Clipboard for other monitor heights.
-                minimum_width: 550,
+                minimum_width: width::WIDE,
                 maximum_height: 890,
             },
             notification_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Notifications],
-                minimum_width: 410,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             screenshot_menu: Menu {
@@ -623,7 +637,7 @@ impl Default for Menus {
                     MenuWidget::Divider,
                     MenuWidget::ScreenRecording,
                 ],
-                minimum_width: 410,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             app_launcher_menu: Menu {
@@ -644,25 +658,25 @@ impl Default for Menus {
             ufw_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Ufw],
-                minimum_width: 410,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             dns_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Dns],
-                minimum_width: 420,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             vpn_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Vpn],
-                minimum_width: 430,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             ai_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Ai],
-                minimum_width: 460,
+                minimum_width: width::WIDE,
                 maximum_height: 560,
             },
             agents_menu: default_agents_menu(),
@@ -672,31 +686,31 @@ impl Default for Menus {
             podman_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Podman],
-                minimum_width: 540,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             notes_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Notes],
-                minimum_width: 480,
+                minimum_width: width::WIDE,
                 maximum_height: 0,
             },
             ip_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Ip],
-                minimum_width: 380,
+                minimum_width: width::NARROW,
                 maximum_height: 0,
             },
             network_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Network],
-                minimum_width: 460,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             power_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Power],
-                minimum_width: 360,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             bluetooth_menu: default_bluetooth_menu(),
@@ -728,20 +742,20 @@ impl Default for Menus {
             media_player_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::MediaPlayer],
-                minimum_width: 380,
+                minimum_width: width::NARROW,
                 maximum_height: 0,
             },
             mtune_menu: default_mtune_menu(),
             lyrics_menu: Menu {
                 position: Position::TopRight,
                 widgets: vec![MenuWidget::Lyrics],
-                minimum_width: 420,
+                minimum_width: width::NORMAL,
                 maximum_height: 560,
             },
             session_menu: Menu {
                 position: Position::Top,
                 widgets: vec![MenuWidget::Session],
-                minimum_width: 420,
+                minimum_width: width::NORMAL,
                 maximum_height: 0,
             },
             settings_menu: Menu {
@@ -766,7 +780,7 @@ impl Default for Menus {
                 // currently-active row highlighted.
                 position: Position::Top,
                 widgets: vec![MenuWidget::MargoLayout],
-                minimum_width: 280,
+                minimum_width: width::NARROW,
                 maximum_height: 0,
             },
             left_menu_expansion_type: VerticalMenuExpansion::AlwaysExpanded,
@@ -796,7 +810,7 @@ impl Default for Menu {
         Self {
             position: Position::Left,
             widgets: Vec::new(),
-            minimum_width: 410,
+            minimum_width: width::NORMAL,
             maximum_height: 0,
         }
     }
@@ -813,6 +827,35 @@ impl Default for ScreenshareMenu {
         Self {
             position: Position::Left,
         }
+    }
+}
+
+#[cfg(test)]
+mod width_tests {
+    use super::*;
+
+    /// Large panels with a width of their own (DESIGN.md §5 "Widths"), and the
+    /// dock, whose menu is as wide as its words.
+    const LARGE: &[&str] = &[
+        "app_launcher_menu",
+        "wallpaper_menu",
+        "settings_menu",
+        "dock_menu",
+    ];
+
+    #[test]
+    fn a_menu_has_one_of_three_widths() {
+        let menus = yaml_serde::to_value(Menus::default()).expect("serialises");
+        let menus = menus.as_mapping().expect("a mapping");
+        let odd: Vec<_> = menus
+            .iter()
+            .filter_map(|(name, menu)| Some((name.as_str()?, menu.get("minimum_width")?.as_i64()?)))
+            .filter(|(name, width)| {
+                let steps = [width::NARROW, width::NORMAL, width::WIDE];
+                !LARGE.contains(name) && !steps.iter().any(|step| i64::from(*step) == *width)
+            })
+            .collect();
+        assert!(odd.is_empty(), "neither 420, 540 nor 720: {odd:?}");
     }
 }
 

@@ -1,8 +1,6 @@
 @use "../02-functions/index" as *;
 // Notes Hub menu widget — scratchpad / notes / todos tabs.
 
-.notes-menu-widget { padding: 0; }
-
 // ── Bar pill ──────────────────────────────────────────────
 .notes-bar-widget.has-pending image {
   color: var(--primary);
@@ -35,8 +33,8 @@
 // Surfaces over borders (DESIGN.md §0.1): the editing well reads
 // via a tonal surface step, not a hard outline ring.
 .notes-scratchpad {
-  border-radius: var(--radius-md);
-  @include raised;
+  border-radius: var(--card-radius);
+  background-color: var(--card-bg);
 }
 .notes-scratchpad text {
   background-color: transparent;

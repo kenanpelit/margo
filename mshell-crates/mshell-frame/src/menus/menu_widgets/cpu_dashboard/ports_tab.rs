@@ -8,6 +8,7 @@ use super::ports::{Exposure, PortRow, ProtoFilter, parse_ss, port_matches, sort_
 use super::procs::{KillResult, proc_start, send_signal};
 use super::ui;
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
@@ -94,9 +95,8 @@ impl Component for PortsTabModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "cpu-dashboard-tab",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             gtk::SearchEntry {
                 add_css_class: "menu-search",
@@ -112,13 +112,13 @@ impl Component for PortsTabModel {
             },
 
             gtk::Box {
-                add_css_class: "cpu-dashboard-confirm",
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
                 #[watch]
                 set_visible: model.pending.is_some(),
                 gtk::Label {
-                    add_css_class: "label-medium-bold",
+                    add_css_class: "ok-row-title",
                     set_xalign: 0.0,
                     set_wrap: true,
                     #[watch]
@@ -131,18 +131,18 @@ impl Component for PortsTabModel {
                     set_spacing: 6,
                     set_homogeneous: true,
                     gtk::Button {
-                        set_css_classes: &["ok-button-surface", "label-small"],
+                        set_css_classes: &["ok-button-surface", "ok-button-cell"],
                         set_label: "Cancel",
                         connect_clicked => PortsTabInput::CancelKill,
                     },
                     gtk::Button {
-                        set_css_classes: &["ok-button-surface", "label-small"],
+                        set_css_classes: &["ok-button-surface", "ok-button-cell"],
                         set_label: "Terminate",
                         set_tooltip_text: Some("SIGTERM: ask the process to quit"),
                         connect_clicked => PortsTabInput::ConfirmKill(false),
                     },
                     gtk::Button {
-                        set_css_classes: &["ok-button-error", "label-small"],
+                        set_css_classes: &["ok-button-error", "ok-button-cell"],
                         set_label: "Force kill",
                         set_tooltip_text: Some("SIGKILL: stop it immediately"),
                         connect_clicked => PortsTabInput::ConfirmKill(true),
@@ -156,7 +156,7 @@ impl Component for PortsTabModel {
                 #[watch]
                 set_visible: !model.status.is_empty(),
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
+                    add_css_class: "ok-hint",
                     set_hexpand: true,
                     set_xalign: 0.0,
                     set_wrap: true,
@@ -164,7 +164,7 @@ impl Component for PortsTabModel {
                     set_label: &model.status,
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "label-small"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Use admin",
                     set_tooltip_text: Some("Send the signal through pkexec"),
                     #[watch]
@@ -349,7 +349,7 @@ impl PortsTabModel {
         }
         let single = |text: &str| {
             let list = gtk::ListBox::new();
-            list.set_css_classes(&["ok-boxed-list", "compact", "cpu-dashboard-list"]);
+            list.set_css_classes(&kit::LIST);
             list.set_selection_mode(gtk::SelectionMode::None);
             list.append(&ui::placeholder_row(text));
             list
@@ -391,13 +391,13 @@ impl PortsTabModel {
                 continue;
             }
             let caption = gtk::Label::builder()
-                .label(exposure.label().to_uppercase())
-                .css_classes(["cpu-dashboard-section-label"])
+                .label(exposure.label())
+                .css_classes(["ok-section"])
                 .xalign(0.0)
                 .build();
             self.groups.append(&caption);
             let list = gtk::ListBox::new();
-            list.set_css_classes(&["ok-boxed-list", "compact", "cpu-dashboard-list"]);
+            list.set_css_classes(&kit::LIST);
             list.set_selection_mode(gtk::SelectionMode::None);
             for r in in_group {
                 list.append(&port_row(r, sender));

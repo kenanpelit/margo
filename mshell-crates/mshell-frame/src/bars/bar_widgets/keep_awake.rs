@@ -200,7 +200,7 @@ fn countdown_text(active: bool, remaining: Option<Duration>) -> String {
 }
 
 fn tooltip(active: bool, remaining: Option<Duration>) -> String {
-    let footer = "\n\nClick: durations  ·  Right-click: off";
+    let footer = "\n\nClick: durations · Right-click: off";
     let head = match (active, remaining) {
         (false, _) => "Keep Awake: off".to_string(),
         (true, Some(d)) => format!("Keep Awake: {} left", format_remaining(d)),

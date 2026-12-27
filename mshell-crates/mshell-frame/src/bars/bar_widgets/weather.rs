@@ -254,9 +254,9 @@ impl WeatherModel {
             let hint = if matches!(status, WeatherStatus::Loaded) {
                 ""
             } else {
-                "  ·  cached (offline)"
+                " · cached (offline)"
             };
-            self.tooltip = format!("{summary}{hint}\nClick: open  ·  Right-click: high / low");
+            self.tooltip = format!("{summary}{hint}\nClick: open · Right-click: high / low");
             return;
         }
 

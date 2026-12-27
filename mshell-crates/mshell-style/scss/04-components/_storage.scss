@@ -28,15 +28,3 @@
 .storage-note {
   color: var(--warning);
 }
-.storage-confirm {
-  margin-top: var(--space-1);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background-color: tone(error, tint, surface-container);
-}
-progressbar.storage-bar.warn > trough > progress {
-  background-color: var(--warning);
-}
-progressbar.storage-bar.danger > trough > progress {
-  background-color: var(--error);
-}

@@ -8,17 +8,19 @@
 
 use super::sleep_section::{self, SleepEvent, SleepSection};
 use crate::keep_awake::{KeepAwakeSession, format_remaining, lid_row_subtitle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, IdleStoreFields};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_idle::inhibitor::IdleInhibitor;
 use mshell_idle::lid_guard::LidGuard;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{
-    BoxExt, ButtonExt, FlowBoxChildExt, ObjectExt, OrientableExt, WidgetExt,
+    BoxExt, ButtonExt, CastNone, FlowBoxChildExt, ObjectExt, OrientableExt, WidgetExt,
 };
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::time::Duration;
 
 /// Preset durations (minutes, label). `None` minutes (the ∞ tile) is
@@ -39,6 +41,10 @@ pub(crate) struct KeepAwakeMenuWidgetModel {
     status_label: gtk::Label,
     extend_button: gtk::Button,
     off_button: gtk::Button,
+    /// Holds the two; gone (with its gap) while nothing runs.
+    running: gtk::Box,
+    /// The ∞ tile, marked while a session without an end runs.
+    endless: gtk::Button,
     /// "Keep running with the lid closed" switch (`idle.inhibit_lid_switch`).
     lid_switch: gtk::Switch,
     lid_switch_signal: glib::SignalHandlerId,
@@ -84,100 +90,69 @@ impl Component for KeepAwakeMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "keep-awake-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("eye-symbolic"),
-                },
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Keep Awake",
-                    },
-                    #[local_ref]
-                    status_label_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                    },
-                },
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("eye-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::KeepAwake.display_name() },
             },
 
             // Duration grid.
             #[name = "grid"]
             gtk::FlowBox {
-                add_css_class: "keep-awake-grid",
                 set_selection_mode: gtk::SelectionMode::None,
                 set_homogeneous: true,
-                set_min_children_per_line: 3,
+                set_min_children_per_line: 4,
                 set_max_children_per_line: 4,
-                set_row_spacing: 6,
-                set_column_spacing: 6,
+                set_row_spacing: kit::TILE_GAP as u32,
+                set_column_spacing: kit::TILE_GAP as u32,
             },
 
             // Running-session controls.
+            #[name = "running"]
             gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
                 #[local_ref]
                 extend_button_widget -> gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    add_css_class: "ok-button-cell",
-                    set_label: "+30m",
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
+                    set_label: "+30 min",
                     set_tooltip_text: Some("Extend the running session"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(KeepAwakeMenuWidgetInput::Extend);
-                    },
+                    connect_clicked => KeepAwakeMenuWidgetInput::Extend,
                 },
                 #[local_ref]
                 off_button_widget -> gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    add_css_class: "ok-button-cell",
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Turn off",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(KeepAwakeMenuWidgetInput::Off);
-                    },
+                    connect_clicked => KeepAwakeMenuWidgetInput::Off,
                 },
             },
 
             // Lid guard (logind handle-lid-switch inhibitor) opt-in.
             gtk::Box {
-                add_css_class: "keep-awake-lid-row",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_valign: gtk::Align::Center,
-                    set_hexpand: true,
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Keep running with the lid closed",
-                    },
-                    #[local_ref]
-                    lid_subtitle_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
+                set_css_classes: &kit::LIST,
+                set_orientation: gtk::Orientation::Vertical,
+                #[name = "lid_row"]
+                #[template]
+                kit::Row {
+                    #[template_child]
+                    icon { set_icon_name: Some("system-lock-screen-symbolic") },
+                    #[template_child]
+                    title { set_label: "Keep running with the lid closed" },
+                    #[template_child]
+                    detail {
+                        set_ellipsize: gtk::pango::EllipsizeMode::None,
                         set_wrap: true,
                     },
-                },
-                #[local_ref]
-                lid_switch_widget -> gtk::Switch {
-                    set_valign: gtk::Align::Center,
+                    #[local_ref]
+                    lid_switch_widget -> gtk::Switch {
+                        set_valign: gtk::Align::Center,
+                    },
                 },
             },
         }
@@ -188,10 +163,8 @@ impl Component for KeepAwakeMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let status_label_widget = gtk::Label::new(None);
         let extend_button_widget = gtk::Button::new();
         let off_button_widget = gtk::Button::new();
-        let lid_subtitle_widget = gtk::Label::new(None);
         let lid_switch_widget = gtk::Switch::new();
         mshell_common::a11y::name(&lid_switch_widget, "Keep running with the lid closed");
         lid_switch_widget.set_active(
@@ -209,13 +182,15 @@ impl Component for KeepAwakeMenuWidgetModel {
             })
         };
 
-        let model = KeepAwakeMenuWidgetModel {
-            status_label: status_label_widget.clone(),
+        let mut model = KeepAwakeMenuWidgetModel {
+            status_label: gtk::Label::default(),
             extend_button: extend_button_widget.clone(),
             off_button: off_button_widget.clone(),
+            running: gtk::Box::default(),
+            endless: gtk::Button::default(),
             lid_switch: lid_switch_widget.clone(),
             lid_switch_signal,
-            lid_subtitle: lid_subtitle_widget.clone(),
+            lid_subtitle: gtk::Label::default(),
             tick_started: false,
             revealed: RevealGate::new(false),
             sleep: SleepSection::new({
@@ -224,6 +199,9 @@ impl Component for KeepAwakeMenuWidgetModel {
             }),
         };
         let widgets = view_output!();
+        model.status_label = widgets.header.status.clone();
+        model.lid_subtitle = widgets.lid_row.detail.clone();
+        model.running = widgets.running.clone();
 
         // Build the duration tiles (presets + ∞).
         for (mins, label) in PRESETS {
@@ -231,7 +209,9 @@ impl Component for KeepAwakeMenuWidgetModel {
                 .grid
                 .insert(&duration_tile(label, Some(*mins), &sender), -1);
         }
-        widgets.grid.insert(&duration_tile("∞", None, &sender), -1);
+        let endless = duration_tile("∞", None, &sender);
+        model.endless = endless.child().and_downcast().unwrap_or_default();
+        widgets.grid.insert(&endless, -1);
         root.append(&model.sleep.root);
 
         sync(&model);
@@ -322,7 +302,7 @@ fn sync(model: &KeepAwakeMenuWidgetModel) {
     let remaining = KeepAwakeSession::global().remaining();
 
     let status = if !active {
-        "Off — your screen sleeps normally".to_string()
+        "Off · the screen sleeps as usual".to_string()
     } else if let Some(left) = remaining {
         format!("Active · {} left", format_remaining(left))
     } else {
@@ -335,6 +315,10 @@ fn sync(model: &KeepAwakeMenuWidgetModel) {
         .extend_button
         .set_visible(active && remaining.is_some());
     model.off_button.set_visible(active);
+    model.running.set_visible(active);
+    model
+        .endless
+        .set_class_active("selected", active && remaining.is_none());
 
     // Lid guard row: mirror the setting (it can change from Settings)
     // without re-firing our own handler, and explain its live state.
@@ -362,9 +346,8 @@ fn duration_tile(
     minutes: Option<u64>,
     sender: &ComponentSender<KeepAwakeMenuWidgetModel>,
 ) -> gtk::FlowBoxChild {
-    let btn = gtk::Button::with_label(label);
-    btn.set_css_classes(&["ok-button-surface", "keep-awake-tile"]);
-    btn.set_hexpand(true);
+    let btn = kit::tile("", label);
+    btn.add_css_class("text");
     {
         let sender = sender.clone();
         btn.connect_clicked(move |_| {

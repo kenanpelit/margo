@@ -7,13 +7,15 @@
 //! Everything routes through `mctl twilight …` (see [`crate::twilight`])
 //! — the rich schedule-preset editor lives in Settings → Display.
 
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
 use crate::twilight::{self, TwilightStatus};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{
     BoxExt, ButtonExt, FlowBoxChildExt, OrientableExt, RangeExt, ScaleExt, WidgetExt,
 };
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::time::{Duration, Instant};
 
 /// Poll cadence while the panel is open.
@@ -57,8 +59,8 @@ pub(crate) enum TwilightMenuWidgetInput {
     ParentRevealChanged(bool),
     /// Poll result.
     Refresh(TwilightStatus),
-    /// Header toggle — flip the filter on/off.
-    Toggle,
+    /// The header switch.
+    SetEnabled(bool),
     /// Switch the source mode (`geo` / `manual` / `static` / `schedule`).
     SetMode(&'static str),
     /// Slider moved — debounce into a live `preview`.
@@ -91,123 +93,91 @@ impl Component for TwilightMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "twilight-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon {
                     #[watch]
                     set_icon_name: Some(model.status.icon()),
                 },
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        set_halign: gtk::Align::Start,
-                        set_label: "Twilight",
-                    },
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        #[watch]
-                        set_label: &status_line(&model.status),
-                    },
+                #[template_child]
+                title { set_label: MenuWidget::Twilight.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: &status_line(&model.status),
                 },
-                gtk::Button {
-                    set_valign: gtk::Align::Center,
+                #[template_child]
+                toggle {
+                    set_visible: true,
                     #[watch]
-                    set_css_classes: if model.status.enabled {
-                        &["ok-button-surface", "selected"]
-                    } else {
-                        &["ok-button-surface"]
-                    },
-                    #[watch]
-                    set_label: if model.status.enabled { "On" } else { "Off" },
-                    connect_clicked[sender] => move |_| {
-                        sender.input(TwilightMenuWidgetInput::Toggle);
+                    set_active: model.status.enabled,
+                    connect_active_notify[sender] => move |s| {
+                        sender.input(TwilightMenuWidgetInput::SetEnabled(s.is_active()));
                     },
                 },
             },
 
-            // Source-mode selector — power-profile-style icon tiles
-            // (built imperatively in `init`, kept in `mode_buttons`).
+            // Source-mode tiles (built in `init`, kept in `mode_buttons`).
             #[local_ref]
             mode_box -> gtk::Box {
-                add_css_class: "twilight-mode-row",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
             },
 
-            // Temperature slider — previews live (pins until Reset).
-            gtk::Label {
-                add_css_class: "twilight-section-label",
-                set_halign: gtk::Align::Start,
-                set_label: "Temperature",
-            },
-            gtk::Scale {
-                add_css_class: "twilight-temp-scale",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_hexpand: true,
-                // Set range/value BEFORE wiring the handler so seeding
-                // the slider on open doesn't fire a spurious preview.
-                set_range: (1000.0, 6500.0),
-                set_increments: (100.0, 500.0),
-                set_value: 4000.0,
-                set_draw_value: true,
-                // Whole kelvin only — no spurious "3035.7" decimal.
-                set_digits: 0,
-                set_value_pos: gtk::PositionType::Right,
-                connect_value_changed[sender] => move |s| {
-                    sender.input(TwilightMenuWidgetInput::TempChanged(s.value() as u32));
+            // Temperature slider: previews live (pins until Reset).
+            #[template]
+            kit::Section { set_label: "Temperature" },
+            gtk::Box {
+                add_css_class: "ok-card",
+                #[name = "temperature"]
+                gtk::Scale {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_hexpand: true,
+                    // Set range/value BEFORE wiring the handler so seeding
+                    // the slider on open doesn't fire a spurious preview.
+                    set_range: (1000.0, 6500.0),
+                    set_increments: (100.0, 500.0),
+                    set_value: 4000.0,
+                    set_draw_value: true,
+                    // Whole kelvin only, no spurious "3035.7" decimal.
+                    set_digits: 0,
+                    set_value_pos: gtk::PositionType::Right,
+                    connect_value_changed[sender] => move |s| {
+                        sender.input(TwilightMenuWidgetInput::TempChanged(s.value() as u32));
+                    },
                 },
             },
 
-            // Schedule presets — populated imperatively in `init` (a
-            // chip per preset that previews its temperature/gamma).
-            // Hidden when there are no presets on disk.
+            // Schedule presets, filled in `init`: a tile each that previews its
+            // temperature and gamma. Hidden when there are none on disk.
             #[name = "presets_section"]
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
+                set_spacing: kit::GAP,
                 set_visible: false,
 
-                gtk::Label {
-                    add_css_class: "twilight-section-label",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Presets",
-                },
+                #[template]
+                kit::Section { set_label: "Presets" },
                 #[name = "presets_grid"]
                 gtk::FlowBox {
-                    add_css_class: "twilight-preset-grid",
                     set_selection_mode: gtk::SelectionMode::None,
                     set_homogeneous: true,
-                    // Two-line value tiles need more width than the old
-                    // name-only pills, so cap at 3 per line.
-                    set_min_children_per_line: 2,
+                    set_min_children_per_line: 3,
                     set_max_children_per_line: 3,
-                    set_row_spacing: 6,
-                    set_column_spacing: 6,
+                    set_row_spacing: kit::TILE_GAP as u32,
+                    set_column_spacing: kit::TILE_GAP as u32,
                 },
             },
 
             gtk::Button {
-                add_css_class: "ok-button-surface",
-                add_css_class: "ok-button-cell",
+                set_css_classes: &["ok-button-surface", "ok-button-cell"],
                 set_label: "Resume schedule",
                 set_tooltip_text: Some("Drop any preview and follow the schedule again"),
-                connect_clicked[sender] => move |_| {
-                    sender.input(TwilightMenuWidgetInput::Reset);
-                },
+                connect_clicked => TwilightMenuWidgetInput::Reset,
             },
         }
     }
@@ -225,7 +195,7 @@ impl Component for TwilightMenuWidgetModel {
         // Source-mode tiles (icon + label), built like the power-profile
         // buttons so each carries an icon; `mode_box` is consumed by the
         // `#[local_ref]` in the view.
-        let mode_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let mode_box = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         let mut mode_buttons: Vec<(&'static str, gtk::Button)> = Vec::with_capacity(4);
         for (mode, icon, label) in [
             ("geo", "weather-sunset-symbolic", "Auto"),
@@ -233,7 +203,7 @@ impl Component for TwilightMenuWidgetModel {
             ("static", "nightlight-symbolic", "Static"),
             ("schedule", "timer-symbolic", "Schedule"),
         ] {
-            let btn = make_mode_button(icon, label);
+            let btn = kit::tile(icon, label);
             let s = sender.clone();
             btn.connect_clicked(move |_| s.input(TwilightMenuWidgetInput::SetMode(mode)));
             mode_box.append(&btn);
@@ -251,6 +221,9 @@ impl Component for TwilightMenuWidgetModel {
             revealed: RevealGate::new(false),
         };
         let widgets = view_output!();
+        widgets
+            .temperature
+            .set_format_value_func(|_, kelvin| format!("{kelvin:.0} K"));
         model.sync_modes();
 
         // Fill the preset grid from disk; hide the section if empty.
@@ -282,8 +255,11 @@ impl Component for TwilightMenuWidgetModel {
             TwilightMenuWidgetInput::Refresh(s) => {
                 self.status = s;
             }
-            TwilightMenuWidgetInput::Toggle => {
-                let on = !self.status.enabled;
+            TwilightMenuWidgetInput::SetEnabled(on) => {
+                // The switch also moves when it only follows a poll.
+                if on == self.status.enabled {
+                    return;
+                }
                 self.status.enabled = on;
                 self.settle_until = Instant::now() + SETTLE;
                 twilight::run(vec![
@@ -394,11 +370,7 @@ impl TwilightMenuWidgetModel {
     fn refresh_active_chip(&self) {
         let active = active_preset_index(&self.presets, &self.status.mode);
         for (i, btn) in self.preset_buttons.iter().enumerate() {
-            if Some(i) == active {
-                btn.add_css_class("active");
-            } else {
-                btn.remove_css_class("active");
-            }
+            btn.set_class_active("selected", Some(i) == active);
         }
     }
 
@@ -406,11 +378,7 @@ impl TwilightMenuWidgetModel {
     /// on the plain surface).
     fn sync_modes(&self) {
         for (mode, btn) in &self.mode_buttons {
-            if *mode == self.status.mode {
-                btn.set_css_classes(&["ok-button-surface", "twilight-mode-button", "selected"]);
-            } else {
-                btn.set_css_classes(&["ok-button-surface", "twilight-mode-button"]);
-            }
+            btn.set_class_active("selected", *mode == self.status.mode);
         }
     }
 }
@@ -456,29 +424,13 @@ fn preset_chip(
     p: &twilight::Preset,
     sender: &ComponentSender<TwilightMenuWidgetModel>,
 ) -> (gtk::FlowBoxChild, gtk::Button) {
-    let btn = gtk::Button::new();
-    btn.add_css_class("twilight-preset-chip");
-    btn.set_hexpand(true);
-
-    let inner = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    inner.set_halign(gtk::Align::Center);
-
-    let name = gtk::Label::new(Some(&p.name));
-    name.add_css_class("twilight-preset-name");
-    inner.append(&name);
-
-    // The value line: temperature always, plus the schedule time when
-    // the preset carries one (schedule presets do). This is what the
-    // user reads to pick a slot — no longer tooltip-only.
-    let value_text = match p.time.as_deref() {
+    // The temperature, and the time when the preset has one (schedule presets
+    // do): what one reads to pick a slot.
+    let value = match p.time.as_deref() {
         Some(t) if !t.is_empty() => format!("{} K · {}", p.temp_k, t),
         _ => format!("{} K", p.temp_k),
     };
-    let value = gtk::Label::new(Some(&value_text));
-    value.add_css_class("twilight-preset-value");
-    inner.append(&value);
-
-    btn.set_child(Some(&inner));
+    let btn = kit::tile_with_value("", &p.name, &value);
     btn.set_tooltip_text(Some(&format!(
         "{} K · {}% gamma{}",
         p.temp_k,
@@ -502,32 +454,10 @@ fn preset_chip(
     (child, btn)
 }
 
-/// A source-mode tile — a vertical icon + label button matching the
-/// power-profile buttons. The `.selected` state is applied later by
-/// [`TwilightMenuWidgetModel::sync_modes`].
-fn make_mode_button(icon: &str, label: &str) -> gtk::Button {
-    let inner = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .spacing(4)
-        .halign(gtk::Align::Center)
-        .build();
-    let img = gtk::Image::from_icon_name(icon);
-    img.set_pixel_size(22);
-    inner.append(&img);
-    let lbl = gtk::Label::new(Some(label));
-    lbl.add_css_class("label-small-bold");
-    inner.append(&lbl);
-    gtk::Button::builder()
-        .child(&inner)
-        .css_classes(vec!["ok-button-surface", "twilight-mode-button"])
-        .hexpand(true)
-        .build()
-}
-
 /// "4200 K · Night · Schedule" — non-empty parts joined with " · ".
 fn status_line(s: &TwilightStatus) -> String {
     if !s.enabled {
-        return "Off — colours unfiltered".to_string();
+        return "Off · colours unfiltered".to_string();
     }
     let mut parts: Vec<String> = Vec::new();
     if let Some(k) = s.current_temp_k {

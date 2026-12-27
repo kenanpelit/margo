@@ -15,6 +15,7 @@
 //! nagging. Reachable from the Settings → Setup button, `mshellctl
 //! wizard`, and (once, gated by the sentinel) the first-launch auto-open.
 
+use crate::menus::kit;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{
     BarsStoreFields, ConfigStoreFields, GeneralStoreFields, HorizontalBarStoreFields,
@@ -185,7 +186,7 @@ impl SimpleComponent for WizardMenuWidgetModel {
         gtk::Box {
             add_css_class: "wizard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 16,
+            set_spacing: kit::GAP,
             set_hexpand: true,
             // Fills the 640 px wizard menu minus the container's 20 px
             // side margins. `hexpand` already stretches it; this floor

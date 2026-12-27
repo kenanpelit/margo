@@ -22,6 +22,7 @@ use super::activity::ActivityView;
 use crate::bars::bar_widgets::github::{CONTRIB_POLL, ContribResult, GITHUB_POLL};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::github::{self, CiState, GhError, GithubSnapshot, Notification, PullRequest, Review};
+use crate::menus::kit;
 use crate::menus::menu_widgets::agents::agents_menu_widget::open_url;
 use crate::menus::menu_widgets::agents::keyed_rows::{KeyedList, KeyedRow};
 use crate::menus::menu_widgets::panel_header::PanelHeader;
@@ -103,7 +104,7 @@ impl Component for GithubMenuWidgetModel {
         gtk::Box {
             add_css_class: "github-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -125,17 +126,12 @@ impl Component for GithubMenuWidgetModel {
                 },
             },
 
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_halign: gtk::Align::End,
-                set_margin_top: 6,
-                #[local_ref]
-                footer -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Open on GitHub",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(GithubMenuWidgetInput::OpenFooter);
-                    },
+            #[local_ref]
+            footer -> gtk::Button {
+                set_css_classes: &["ok-button-surface", "ok-button-cell"],
+                set_label: "Open on GitHub",
+                connect_clicked[sender] => move |_| {
+                    sender.input(GithubMenuWidgetInput::OpenFooter);
                 },
             },
         }
@@ -196,15 +192,14 @@ impl Component for GithubMenuWidgetModel {
         let tabs_root = tabs.root().clone();
         let (s_mark, s_refresh) = (sender.clone(), sender.clone());
         let header = PanelHeader::new("github-symbolic", MenuWidget::Github.display_name())
-            .with_meta()
             .action("object-select-symbolic", "Mark all as read", move || {
                 s_mark.input(GithubMenuWidgetInput::MarkAllRead);
             })
-            .action("view-refresh-symbolic", "Refresh", move || {
+            .refresh("Refresh", move || {
                 s_refresh.input(GithubMenuWidgetInput::Refresh);
             });
         let header_root = header.root().clone();
-        let meta = header.meta().cloned().unwrap_or_default();
+        let meta = header.meta().clone();
         let status = hint("");
         let error = gtk::Label::new(None);
         error.set_css_classes(&["label-small-error"]);
@@ -408,7 +403,7 @@ impl GithubMenuWidgetModel {
                 Tab::Inbox => match &s.notifications {
                     Err(e) => error = Some(e.message()),
                     Ok(_) if unread.is_empty() => {
-                        hint = Some("All caught up — no unread notifications");
+                        hint = Some("All caught up, nothing unread");
                     }
                     Ok(_) => {
                         let items: Vec<(Notification, i64)> =
@@ -462,11 +457,11 @@ fn clear(container: &gtk::Box) {
     }
 }
 
+/// A line about the list, in the card the list would be in.
 fn hint(text: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    l.set_css_classes(&["label-small", "dim-label"]);
-    l.set_halign(gtk::Align::Start);
-    l
+    let label = kit::note(text);
+    label.set_visible(!text.is_empty());
+    label
 }
 
 fn boxed_list() -> gtk::Box {
@@ -606,7 +601,7 @@ impl PrListRow {
         match &item.0 {
             PrItem::Repo { .. } => {
                 let l = gtk::Label::new(None);
-                l.set_css_classes(&["github-group-label"]);
+                l.set_css_classes(&["ok-section"]);
                 l.set_halign(gtk::Align::Start);
                 l.set_xalign(0.0);
                 l.set_ellipsize(gtk::pango::EllipsizeMode::Middle);

@@ -112,7 +112,7 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
             #[name = "edit_button"]
             gtk::MenuButton {
                 add_css_class: "ok-icon-button",
-                set_icon_name: "view-more-symbolic",
+                set_icon_name: "view-more-horizontal-symbolic",
                 set_valign: gtk::Align::Center,
                 set_tooltip_text: Some("Name and cycling"),
 

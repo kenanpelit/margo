@@ -1,3 +1,4 @@
+use crate::menus::kit;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
@@ -50,248 +51,249 @@ impl Component for CurrentModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "weather-container",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            gtk::Label {
-                add_css_class: "label-large-bold",
-                set_halign: gtk::Align::Start,
-                set_label: "Current Conditions",
-            },
+            #[template]
+            kit::Section { set_label: "Now" },
 
-            // ── Hero: big icon + temperature + worded condition + feels-like ──
             gtk::Box {
-                add_css_class: "weather-hero",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "current-weather-icon",
-                    #[watch]
-                    set_icon_name: Some(get_weather_icon_name(
-                        &model.current_weather.condition,
-                        model.current_weather.is_day,
-                    )),
-                },
-
+                add_css_class: "ok-card",
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: 10,
+                // ── Hero: big icon + temperature + worded condition + feels-like ──
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_valign: gtk::Align::Center,
-                    set_hexpand: true,
+                    add_css_class: "weather-hero",
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 12,
 
-                    gtk::Label {
-                        add_css_class: "label-xl-bold",
-                        set_halign: gtk::Align::Start,
+                    gtk::Image {
+                        add_css_class: "current-weather-icon",
                         #[watch]
-                        set_label: get_temperature_string(
-                            &model.current_weather.temperature,
-                            &model.temperature_unit
-                        ).as_str(),
-                    },
-
-                    gtk::Label {
-                        add_css_class: "weather-condition-label",
-                        set_halign: gtk::Align::Start,
-                        #[watch]
-                        set_label: condition_label(
+                        set_icon_name: Some(get_weather_icon_name(
                             &model.current_weather.condition,
                             model.current_weather.is_day,
-                        ),
+                        )),
                     },
 
-                    gtk::Label {
-                        add_css_class: "label-small",
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_valign: gtk::Align::Center,
+                        set_hexpand: true,
+
+                        gtk::Label {
+                            add_css_class: "label-xl-bold",
+                            set_halign: gtk::Align::Start,
+                            #[watch]
+                            set_label: get_temperature_string(
+                                &model.current_weather.temperature,
+                                &model.temperature_unit
+                            ).as_str(),
+                        },
+
+                        gtk::Label {
+                            add_css_class: "weather-condition-label",
+                            set_halign: gtk::Align::Start,
+                            #[watch]
+                            set_label: condition_label(
+                                &model.current_weather.condition,
+                                model.current_weather.is_day,
+                            ),
+                        },
+
+                        gtk::Label {
+                            add_css_class: "label-small",
+                            set_halign: gtk::Align::Start,
+                            #[watch]
+                            set_label: format!(
+                                "Feels like {}",
+                                get_temperature_string(
+                                    &model.current_weather.feels_like,
+                                    &model.temperature_unit
+                                )
+                            ).as_str(),
+                        },
+                    },
+                },
+
+                // ── Two-column "label : value" detail grid (OpenWeather-style,
+                //    rendered with margo's own label tokens). 4 cols × 4 rows. ──
+                gtk::Grid {
+                    add_css_class: "weather-detail-grid",
+                    set_column_homogeneous: true,
+                    set_row_spacing: 6,
+                    set_column_spacing: 10,
+
+                    attach[0, 0, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
                         set_halign: gtk::Align::Start,
+                        set_label: "Humidity",
+                    },
+                    attach[1, 0, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: get_percent_string(&model.current_weather.humidity).as_str(),
+                    },
+                    attach[2, 0, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Pressure",
+                    },
+                    attach[3, 0, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: get_pressure_string(
+                            &model.current_weather.pressure,
+                            &model.temperature_unit,
+                        ).as_str(),
+                    },
+
+                    attach[0, 1, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Wind",
+                    },
+                    attach[1, 1, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
                         #[watch]
                         set_label: format!(
-                            "Feels like {}",
-                            get_temperature_string(
-                                &model.current_weather.feels_like,
-                                &model.temperature_unit
-                            )
+                            "{} {} {}",
+                            get_wind_speed(&model.current_weather.wind_speed, &model.temperature_unit),
+                            wind_speed_unit_short(&model.temperature_unit),
+                            wind_direction_label(&model.current_weather.wind_direction),
+                        ).as_str(),
+                    },
+                    attach[2, 1, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Gusts",
+                    },
+                    attach[3, 1, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: format!(
+                            "{} {}",
+                            get_wind_speed(&model.current_weather.wind_gust, &model.temperature_unit),
+                            wind_speed_unit_short(&model.temperature_unit),
+                        ).as_str(),
+                    },
+
+                    attach[0, 2, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "UV index",
+                    },
+                    attach[1, 2, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: model.current_weather.uv_index.get().to_string().as_str(),
+                    },
+                    attach[2, 2, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Visibility",
+                    },
+                    attach[3, 2, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: get_visibility_string(
+                            &model.current_weather.visibility,
+                            &model.temperature_unit,
+                        ).as_str(),
+                    },
+
+                    attach[0, 3, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Cloud",
+                    },
+                    attach[1, 3, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: get_percent_string(&model.current_weather.cloud_cover).as_str(),
+                    },
+                    attach[2, 3, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-caption",
+                        set_halign: gtk::Align::Start,
+                        set_label: "Precip",
+                    },
+                    attach[3, 3, 1, 1] = &gtk::Label {
+                        add_css_class: "weather-detail-value",
+                        set_halign: gtk::Align::End,
+                        #[watch]
+                        set_label: get_precipitation_string(
+                            &model.current_weather.precipitation,
+                            &model.temperature_unit,
                         ).as_str(),
                     },
                 },
-            },
 
-            // ── Two-column "label : value" detail grid (OpenWeather-style,
-            //    rendered with margo's own label tokens). 4 cols × 4 rows. ──
-            gtk::Grid {
-                add_css_class: "weather-detail-grid",
-                set_column_homogeneous: true,
-                set_row_spacing: 6,
-                set_column_spacing: 10,
-
-                attach[0, 0, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Humidity",
-                },
-                attach[1, 0, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: get_percent_string(&model.current_weather.humidity).as_str(),
-                },
-                attach[2, 0, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Pressure",
-                },
-                attach[3, 0, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: get_pressure_string(
-                        &model.current_weather.pressure,
-                        &model.temperature_unit,
-                    ).as_str(),
-                },
-
-                attach[0, 1, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Wind",
-                },
-                attach[1, 1, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: format!(
-                        "{} {} {}",
-                        get_wind_speed(&model.current_weather.wind_speed, &model.temperature_unit),
-                        wind_speed_unit_short(&model.temperature_unit),
-                        wind_direction_label(&model.current_weather.wind_direction),
-                    ).as_str(),
-                },
-                attach[2, 1, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Gusts",
-                },
-                attach[3, 1, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: format!(
-                        "{} {}",
-                        get_wind_speed(&model.current_weather.wind_gust, &model.temperature_unit),
-                        wind_speed_unit_short(&model.temperature_unit),
-                    ).as_str(),
-                },
-
-                attach[0, 2, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "UV index",
-                },
-                attach[1, 2, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: model.current_weather.uv_index.get().to_string().as_str(),
-                },
-                attach[2, 2, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Visibility",
-                },
-                attach[3, 2, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: get_visibility_string(
-                        &model.current_weather.visibility,
-                        &model.temperature_unit,
-                    ).as_str(),
-                },
-
-                attach[0, 3, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Cloud",
-                },
-                attach[1, 3, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: get_percent_string(&model.current_weather.cloud_cover).as_str(),
-                },
-                attach[2, 3, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-caption",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Precip",
-                },
-                attach[3, 3, 1, 1] = &gtk::Label {
-                    add_css_class: "weather-detail-value",
-                    set_halign: gtk::Align::End,
-                    #[watch]
-                    set_label: get_precipitation_string(
-                        &model.current_weather.precipitation,
-                        &model.temperature_unit,
-                    ).as_str(),
-                },
-            },
-
-            // ── Sunrise / sunset row ──
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-
+                // ── Sunrise / sunset row ──
                 gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_label: "Sunrise",
-                    },
+                    set_orientation: gtk::Orientation::Horizontal,
 
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_halign: gtk::Align::Center,
-
-                        gtk::Image {
-                            add_css_class: "current-weather-detail-icon",
-                            set_icon_name: Some("weather-sunrise-symbolic"),
-                            set_margin_end: 8,
-                        },
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_hexpand: true,
 
                         gtk::Label {
-                            add_css_class: "label-small-bold",
-                            #[watch]
-                            set_label: model.sunrise_time.as_str(),
+                            add_css_class: "label-small",
+                            set_label: "Sunrise",
+                        },
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_halign: gtk::Align::Center,
+
+                            gtk::Image {
+                                add_css_class: "current-weather-detail-icon",
+                                set_icon_name: Some("weather-sunrise-symbolic"),
+                                set_margin_end: 8,
+                            },
+
+                            gtk::Label {
+                                add_css_class: "label-small-bold",
+                                #[watch]
+                                set_label: model.sunrise_time.as_str(),
+                            }
                         }
-                    }
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        set_label: "Sunset",
                     },
 
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_halign: gtk::Align::Center,
-
-                        gtk::Image {
-                            add_css_class: "current-weather-detail-icon",
-                            set_icon_name: Some("weather-sunset-symbolic"),
-                            set_margin_end: 8,
-                        },
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_hexpand: true,
 
                         gtk::Label {
-                            add_css_class: "label-small-bold",
-                            #[watch]
-                            set_label: model.sunset_time.as_str(),
+                            add_css_class: "label-small",
+                            set_label: "Sunset",
+                        },
+
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_halign: gtk::Align::Center,
+
+                            gtk::Image {
+                                add_css_class: "current-weather-detail-icon",
+                                set_icon_name: Some("weather-sunset-symbolic"),
+                                set_margin_end: 8,
+                            },
+
+                            gtk::Label {
+                                add_css_class: "label-small-bold",
+                                #[watch]
+                                set_label: model.sunset_time.as_str(),
+                            }
                         }
                     }
                 }
-            }
+            },
         }
     }
 

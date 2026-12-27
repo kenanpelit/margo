@@ -12,6 +12,7 @@
 use crate::bars::bar_widgets::host_monitor::{
     HOST_MONITOR_POLL, HostSnapshot, monitor_config, state_text,
 };
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::MonitoredHost;
@@ -74,7 +75,7 @@ impl Component for HostMonitorMenuWidgetModel {
         gtk::Box {
             add_css_class: "host-monitor-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -115,7 +116,7 @@ impl Component for HostMonitorMenuWidgetModel {
 
             #[local_ref]
             status_widget -> gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-note"],
                 set_xalign: 0.0,
                 set_wrap: true,
                 set_visible: false,
@@ -123,7 +124,7 @@ impl Component for HostMonitorMenuWidgetModel {
 
             #[local_ref]
             hint_widget -> gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-note"],
                 set_xalign: 0.0,
                 set_wrap: true,
             },
@@ -167,16 +168,16 @@ impl Component for HostMonitorMenuWidgetModel {
 
         let (s_add, s_refresh) = (sender.clone(), sender.clone());
         let header = PanelHeader::new("server-symbolic", MenuWidget::HostMonitor.display_name())
-            .with_meta()
             .action("list-add-symbolic", "Add a host", move || {
                 s_add.input(HostMonitorMenuWidgetInput::ToggleForm);
             })
-            .action("view-refresh-symbolic", "Check now", move || {
+            .refresh("Check now", move || {
                 s_refresh.input(HostMonitorMenuWidgetInput::Refresh);
             });
         let header_root = header.root().clone();
-        let meta = header.meta().cloned().unwrap_or_default();
+        let meta = header.meta().clone();
         let form_widget = gtk::Revealer::new();
+        kit::closed_revealer(&form_widget);
         let host_widget = gtk::Entry::new();
         let label_widget = gtk::Entry::new();
         let status_widget = gtk::Label::new(None);
@@ -208,7 +209,7 @@ impl Component for HostMonitorMenuWidgetModel {
                     // Pick up a hand-edited host list.
                     self.render(&sender);
                 } else {
-                    self.form.set_reveal_child(false);
+                    kit::reveal(&self.form, false);
                     self.set_status("");
                 }
                 return;
@@ -219,7 +220,7 @@ impl Component for HostMonitorMenuWidgetModel {
             }
             HostMonitorMenuWidgetInput::ToggleForm => {
                 let open = !self.form.reveals_child();
-                self.form.set_reveal_child(open);
+                kit::reveal(&self.form, open);
                 if open {
                     self.host.grab_focus();
                 }
@@ -238,7 +239,7 @@ impl Component for HostMonitorMenuWidgetModel {
                             .update_config(move |c| c.network.host_monitor.hosts.push(entry));
                         self.host.set_text("");
                         self.label.set_text("");
-                        self.form.set_reveal_child(false);
+                        kit::reveal(&self.form, false);
                         self.set_status(&format!("Added {host}"));
                         HOST_MONITOR_POLL.refresh_now();
                     }
@@ -354,7 +355,7 @@ fn row(r: &HostStatus, sender: &ComponentSender<HostMonitorMenuWidgetModel>) -> 
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     text.append(&title);
     let sub = gtk::Label::new(Some(&subtitle(r)));
-    sub.set_css_classes(&["label-small", "dim-label"]);
+    sub.set_css_classes(&["ok-row-detail"]);
     sub.set_xalign(0.0);
     sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
     text.append(&sub);

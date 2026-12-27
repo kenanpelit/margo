@@ -1,9 +1,5 @@
-//! Reusable §12 panel header (DESIGN.md §12 "Header region").
-//!
-//! [`PanelHeader`] builds the one header row every panel uses: a leading
-//! symbolic glyph, a SemiBold title that takes the slack (optionally with
-//! a dim status line under it), optional dim trailing metadata, and
-//! circular icon actions pinned right, each with an accessible name:
+//! The menu header for menus that build it in code (DESIGN.md §5 "The menu
+//! skeleton"). The parts and their order are [`kit::Header`]'s:
 //!
 //! ```text
 //! [▤]  Dashboard            Fri · May 22   (⚙)
@@ -15,11 +11,12 @@
 //! hero) with a live date as metadata and the Settings gear. The date
 //! ticks once a minute (it only flips at midnight; no need for 1 Hz).
 
+use crate::menus::kit;
 use mshell_settings::open_settings;
 use relm4::{
-    ComponentParts, ComponentSender, SimpleComponent,
+    ComponentParts, ComponentSender, SimpleComponent, WidgetTemplate,
     gtk::{
-        self, Orientation,
+        self,
         glib::{self, SourceId},
         prelude::*,
     },
@@ -70,115 +67,85 @@ pub(crate) fn greeting_for(hour: u8, user: Option<&str>) -> String {
     }
 }
 
-/// The §12 header row. Build it, keep the handles you update (title,
-/// metadata, status line), and put [`Self::root`] at the
-/// top of the panel (`#[local_ref] header -> gtk::Box {}` in a `view!`).
+/// [`kit::Header`] built in code: keep the handles you update and put
+/// [`Self::root`] at the top of the panel (`#[local_ref] header -> gtk::Box {}`
+/// in a `view!`). Where the header stands in the `view!` itself, use the
+/// template instead.
 pub(crate) struct PanelHeader {
-    root: gtk::Box,
-    title: gtk::Label,
-    meta: Option<gtk::Label>,
-    subtitle: Option<gtk::Label>,
+    header: kit::Header,
 }
 
 impl PanelHeader {
-    /// Leading `icon` + `title`, nothing else yet. Pass the menu's
+    /// `icon` + `title`, nothing else yet. Pass the menu's
     /// `MenuWidget::display_name()` as the title so the header and
     /// Settings → Menus never name the panel differently.
     pub(crate) fn new(icon: &str, title: &str) -> Self {
-        Self::fill(gtk::Box::new(Orientation::Horizontal, 0), icon, title)
+        let header = kit::Header::init(());
+        header.icon.set_icon_name(Some(icon));
+        header.title.set_label(title);
+        Self { header }
     }
 
-    /// Build the header into an existing (empty) box — a component whose
-    /// root *is* the header.
-    pub(crate) fn fill(root: gtk::Box, icon: &str, title: &str) -> Self {
-        root.add_css_class("panel-header");
-        root.set_orientation(Orientation::Horizontal);
-        root.set_hexpand(true);
-        root.set_spacing(12);
-        root.set_valign(gtk::Align::Center);
-
-        let image = gtk::Image::from_icon_name(icon);
-        image.add_css_class("panel-header-icon");
-        image.set_valign(gtk::Align::Center);
-        root.append(&image);
-
-        let title_label = gtk::Label::new(Some(title));
-        title_label.add_css_class("panel-title");
-        title_label.set_halign(gtk::Align::Start);
-        title_label.set_valign(gtk::Align::Center);
-        title_label.set_hexpand(true);
-        title_label.set_xalign(0.0);
-        root.append(&title_label);
-
-        Self {
-            root,
-            title: title_label,
-            meta: None,
-            subtitle: None,
-        }
-    }
-
-    /// A dim status line under the title (the title and it share the
-    /// slack; e.g. USB's "2 drives · 1 mounted").
-    pub(crate) fn with_subtitle(mut self) -> Self {
-        let column = gtk::Box::new(Orientation::Vertical, 0);
-        column.set_hexpand(true);
-        column.set_valign(gtk::Align::Center);
-        self.title.set_hexpand(false);
-        self.root.remove(&self.title);
-        column.append(&self.title);
-        let subtitle = gtk::Label::new(None);
-        subtitle.add_css_class("label-small");
-        subtitle.set_halign(gtk::Align::Start);
-        subtitle.set_xalign(0.0);
-        column.append(&subtitle);
-        // Right after the leading icon.
-        self.root
-            .insert_child_after(&column, self.root.first_child().as_ref());
-        self.subtitle = Some(subtitle);
-        self
-    }
-
-    /// Dim trailing metadata (`--outline` tier), before the actions —
-    /// a date, a plan name, "3 unread".
-    pub(crate) fn with_meta(mut self) -> Self {
-        let meta = gtk::Label::new(None);
-        meta.add_css_class("panel-header-meta");
-        meta.set_halign(gtk::Align::End);
-        meta.set_valign(gtk::Align::Center);
-        self.root.append(&meta);
-        self.meta = Some(meta);
-        self
-    }
-
-    /// Append a circular icon action. `name` is its accessible name and
-    /// tooltip (§13.8 — an icon-only button needs one).
+    /// An action only this menu has. `name` is its accessible name and tooltip
+    /// (§13.8 — an icon-only button needs one).
     pub(crate) fn action(self, icon: &str, name: &str, on_click: impl Fn() + 'static) -> Self {
-        let button = gtk::Button::from_icon_name(icon);
-        mshell_common::a11y::name(&button, name);
-        button.add_css_class("panel-action-btn");
-        button.set_valign(gtk::Align::Center);
+        let button = kit::header_button(icon, name);
         button.connect_clicked(move |_| on_click());
-        self.root.append(&button);
+        self.header.tools.append(&button);
         self
+    }
+
+    /// The same for a button the menu keeps (to hide it, to swap its icon):
+    /// one from [`kit::header_button`].
+    pub(crate) fn tool(self, button: &impl IsA<gtk::Widget>) -> Self {
+        self.header.tools.append(button);
+        self
+    }
+
+    /// Read again what the menu shows. `name` says what that is.
+    pub(crate) fn refresh(self, name: &str, on_click: impl Fn() + 'static) -> Self {
+        Self::slot(&self.header.refresh, name, on_click);
+        self
+    }
+
+    /// Open the settings that belong to this menu.
+    pub(crate) fn settings(self, name: &str, on_click: impl Fn() + 'static) -> Self {
+        Self::slot(&self.header.gear, name, on_click);
+        self
+    }
+
+    fn slot(button: &gtk::Button, name: &str, on_click: impl Fn() + 'static) {
+        button.set_tooltip_text(Some(name));
+        mshell_common::a11y::name(button, name);
+        button.set_visible(true);
+        button.connect_clicked(move |_| on_click());
     }
 
     pub(crate) fn root(&self) -> &gtk::Box {
-        &self.root
+        self.header.as_ref()
+    }
+
+    pub(crate) fn icon(&self) -> &gtk::Image {
+        &self.header.icon
     }
 
     pub(crate) fn title(&self) -> &gtk::Label {
-        &self.title
+        &self.header.title
     }
 
-    /// The metadata label ([`Self::with_meta`]).
-    pub(crate) fn meta(&self) -> Option<&gtk::Label> {
-        self.meta.as_ref()
+    /// The trailing label: a count, a date, a state word.
+    pub(crate) fn meta(&self) -> &gtk::Label {
+        &self.header.badge
     }
 
-    /// The status line ([`Self::with_subtitle`]).
-    pub(crate) fn subtitle(&self) -> Option<&gtk::Label> {
-        self.subtitle.as_ref()
+    /// The line under the title.
+    pub(crate) fn subtitle(&self) -> &gtk::Label {
+        &self.header.status
+    }
+
+    /// The switch at the end; hidden until the menu shows it.
+    pub(crate) fn toggle(&self) -> &gtk::Switch {
+        &self.header.toggle
     }
 }
 
@@ -241,12 +208,10 @@ impl SimpleComponent for PanelHeaderModel {
         // Opening Settings runs the frame's toggle_menu, which already
         // hides this panel — so no CloseMenu emit is needed (same trap the
         // clipboard gear hit: a CloseMenu after would slam Settings shut).
-        let widgets = PanelHeader::fill(root, "view-grid-symbolic", &model.title)
-            .with_meta()
-            .action("settings-symbolic", "Settings", open_settings);
-        if let Some(meta) = widgets.meta() {
-            meta.set_label(&model.date_label);
-        }
+        let widgets = PanelHeader::new("view-grid-symbolic", &model.title)
+            .settings("Settings", open_settings);
+        widgets.meta().set_label(&model.date_label);
+        root.append(widgets.root());
 
         ComponentParts { model, widgets }
     }
@@ -264,9 +229,7 @@ impl SimpleComponent for PanelHeaderModel {
 
     fn update_view(&self, widgets: &mut Self::Widgets, _sender: ComponentSender<Self>) {
         widgets.title().set_label(&self.title);
-        if let Some(meta) = widgets.meta() {
-            meta.set_label(&self.date_label);
-        }
+        widgets.meta().set_label(&self.date_label);
     }
 }
 

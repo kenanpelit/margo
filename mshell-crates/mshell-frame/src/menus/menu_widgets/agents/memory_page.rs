@@ -5,6 +5,7 @@
 
 use crate::agents::memory::MemoryFile;
 use crate::agents::sessions;
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, WidgetExt};
 use std::rc::Rc;
@@ -43,11 +44,11 @@ pub(crate) fn rebuild_memory(
             continue;
         }
         let l = gtk::Label::new(Some(title));
-        l.add_css_class("section-label-menu-widget");
+        l.add_css_class("ok-section");
         l.set_halign(gtk::Align::Start);
         container.append(&l);
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        list.set_css_classes(&["ok-boxed-list", "compact", "agents-session-list"]);
+        list.set_css_classes(&kit::LIST);
         for f in group {
             list.append(&row(f, on_open.clone()));
         }

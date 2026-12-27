@@ -22,6 +22,7 @@
 
 use super::transport::{Transport, TransportState};
 use crate::lyrics::{self, Lyrics, LyricsSource, PlayClock, Resolution, TrackKey, offsets, ui};
+use crate::menus::kit;
 use futures::StreamExt;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_common::{WatcherToken, watch_cancellable};
@@ -30,6 +31,7 @@ use mshell_config::schema::config::{
     BarWidgetsStoreFields, BarsStoreFields, ConfigStoreFields, LyricsBarWidgetStoreFields,
     MenuStoreFields, MenusStoreFields,
 };
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::media_service;
 use mshell_utils::media::spawn_media_players_watcher;
 use reactive_graph::traits::{Get, GetUntracked, Track};
@@ -151,54 +153,26 @@ impl Component for LyricsMenuWidgetModel {
         gtk::Box {
             add_css_class: "lyrics-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
             set_hexpand: true,
             set_vexpand: true,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("lyrics-symbolic"),
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("lyrics-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Lyrics.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: &model.now_playing(),
                 },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        #[watch]
-                        set_label: if model.title.is_empty() { "Lyrics" } else { &model.title },
-                        set_xalign: 0.0,
-                        set_ellipsize: pango::EllipsizeMode::End,
-                    },
-
-                    gtk::Label {
-                        add_css_class: "lyrics-menu-artist",
-                        #[watch]
-                        set_label: &model.artist,
-                        #[watch]
-                        set_visible: !model.artist.trim().is_empty(),
-                        set_xalign: 0.0,
-                        set_ellipsize: pango::EllipsizeMode::End,
-                    },
-                },
-
-                // Manual re-fetch — bypasses the cache and re-hits lrclib.
-                gtk::Button {
-                    add_css_class: "lyrics-refresh",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Re-fetch lyrics"),
+                #[template_child]
+                refresh {
+                    set_tooltip_text: Some("Fetch the lyrics again"),
                     #[watch]
                     set_visible: model.has_player,
-                    set_icon_name: "view-refresh-symbolic",
                     connect_clicked => LyricsMenuWidgetInput::Refresh,
                 },
             },
@@ -222,11 +196,8 @@ impl Component for LyricsMenuWidgetModel {
             },
 
             #[name = "status"]
-            gtk::Label {
-                add_css_class: "lyrics-status",
-                set_halign: gtk::Align::Center,
-                set_valign: gtk::Align::Center,
-                set_vexpand: true,
+            #[template]
+            kit::Note {
                 #[watch]
                 set_label: model.status_message().unwrap_or(""),
                 #[watch]
@@ -758,6 +729,15 @@ impl LyricsMenuWidgetModel {
             }
             _ => {}
         }
+    }
+
+    /// "Title · Artist" of the track the lyrics belong to.
+    fn now_playing(&self) -> String {
+        [self.title.trim(), self.artist.trim()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" · ")
     }
 
     /// Re-pick the display player, follow its position, refresh title/artist,

@@ -8,6 +8,7 @@
 //! on instead.
 
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use crate::screen_time::engine::format_duration;
@@ -57,7 +58,7 @@ impl Component for ScreenTimeMenuWidgetModel {
         gtk::Box {
             add_css_class: "screen-time-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -65,17 +66,16 @@ impl Component for ScreenTimeMenuWidgetModel {
             #[name = "off_box"]
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 8,
+                set_spacing: kit::GAP,
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
-                    set_label: "Screen time is off. When on, mshell counts how long each app has the keyboard focus (paused while you are away or the session is locked) and keeps the days in $XDG_STATE_HOME/margo/screen-time.json.",
+                    set_css_classes: &["ok-note"],
+                    set_label: "Counts how long each app has the keyboard, not while you are away or the screen is locked. The days stay on this computer.",
                     set_wrap: true,
                     set_xalign: 0.0,
                 },
                 gtk::Button {
-                    add_css_class: "ok-button-primary",
+                    set_css_classes: &["ok-button-primary", "ok-button-cell"],
                     set_label: "Turn on",
-                    set_halign: gtk::Align::Start,
                     connect_clicked[sender] => move |_| {
                         sender.input(ScreenTimeMenuWidgetInput::Enable);
                     },
@@ -85,11 +85,11 @@ impl Component for ScreenTimeMenuWidgetModel {
             #[name = "on_box"]
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 10,
+                set_spacing: kit::GAP,
 
                 #[local_ref]
                 range_row -> gtk::Box {
-                    set_halign: gtk::Align::Start,
+                    set_homogeneous: true,
                 },
 
                 #[local_ref]
@@ -132,10 +132,9 @@ impl Component for ScreenTimeMenuWidgetModel {
         let header = PanelHeader::new(
             "preferences-system-time-symbolic",
             MenuWidget::ScreenTime.display_name(),
-        )
-        .with_subtitle();
+        );
         let header_root = header.root().clone();
-        let subtitle = header.subtitle().cloned().unwrap_or_default();
+        let subtitle = header.subtitle().clone();
         let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let days = gtk::Box::new(gtk::Orientation::Horizontal, 6);
 
@@ -268,7 +267,7 @@ impl ScreenTimeMenuWidgetModel {
             }
             col.append(&bar);
             let l = gtk::Label::new(Some(weekday_short(*d)));
-            l.set_css_classes(&["label-small", "dim-label"]);
+            l.set_css_classes(&["ok-row-detail"]);
             col.append(&l);
             self.days.append(&col);
         }
@@ -286,7 +285,7 @@ impl ScreenTimeMenuWidgetModel {
         }
         if apps.is_empty() {
             let l = gtk::Label::new(Some("Nothing recorded yet."));
-            l.set_css_classes(&["label-small", "dim-label"]);
+            l.set_css_classes(&["ok-row-detail"]);
             l.set_margin_top(8);
             l.set_margin_bottom(8);
             self.list.append(&l);

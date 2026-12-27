@@ -103,7 +103,7 @@ impl Component for SystemStatusModel {
             // Card title — matches the Overview / Connectivity / Sound
             // tiles so the right column shares one titled rhythm.
             gtk::Label {
-                add_css_class: "system-status-header",
+                add_css_class: "ok-section",
                 set_label: "System",
                 set_halign: gtk::Align::Start,
             },

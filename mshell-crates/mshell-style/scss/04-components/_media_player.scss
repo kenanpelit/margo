@@ -7,9 +7,9 @@
 // mirror of the active MPRIS player.
 
 .media-player-menu-widget {
-  border-radius: var(--radius-md);
-  @include raised;
-  padding: var(--space-2);
+  border-radius: var(--card-radius);
+  background-color: var(--card-bg);
+  padding: var(--space-3);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
@@ -39,7 +39,6 @@
   font-weight: 600;
   color: var(--on-surface);
   line-height: 1.25;
-  letter-spacing: -0.01em;
 }
 
 // Artist — dimmed secondary line.
@@ -59,14 +58,6 @@
   font-size: var(--font-2xs);
   color: var(--on-surface-variant);
   font-variant-numeric: tabular-nums;
-}
-
-// Slim seek bar — 4 px trough stays proportional to the compact
-// info column; don't fight 03-primitives/_progress_bar.scss,
-// only set the height and ensure full-width fill.
-.media-player-menu-widget .ok-progress-bar {
-  trough { min-height: 4px; border-radius: var(--radius-pill); }
-  highlight { min-height: 4px; border-radius: var(--radius-pill); }
 }
 
 // ── Controls row ─────────────────────────────────────────────

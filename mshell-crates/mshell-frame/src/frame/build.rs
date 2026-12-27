@@ -12,6 +12,8 @@
 //! every imported type resolve through `use super::*`.
 
 use super::*;
+use crate::menus::kit;
+use crate::menus::menu_widgets::panel_header::PanelHeader;
 
 impl Frame {
     pub(super) fn add_to_stack(
@@ -169,18 +171,25 @@ impl Frame {
             return;
         };
         let layout = mshell_plugins::PluginStore::new().load_state().panel(&key);
-        if layout.min_width > 0 {
-            self.plugin_panel_menu
-                .sender()
-                .send(MenuInput::SetMinimumWidth(layout.min_width))
-                .ok();
-        }
-        if layout.max_height > 0 {
-            self.plugin_panel_menu
-                .sender()
-                .send(MenuInput::SetMaximumHeight(layout.max_height))
-                .ok();
-        }
+        // The panel is shared: a plugin without a size of its own gets the
+        // configured one, not what the plugin before it asked for.
+        let defaults = config_manager()
+            .config()
+            .menus()
+            .plugin_panel_menu()
+            .get_untracked();
+        let own = |value: i32, default: i32| if value > 0 { value } else { default };
+        let menu = self.plugin_panel_menu.sender();
+        menu.send(MenuInput::SetMinimumWidth(own(
+            layout.min_width,
+            defaults.minimum_width,
+        )))
+        .ok();
+        menu.send(MenuInput::SetMaximumHeight(own(
+            layout.max_height,
+            defaults.maximum_height,
+        )))
+        .ok();
         let new_pos = position_from_kebab(&layout.position);
         if new_pos != self.plugin_panel_position {
             let widget: Widget = self.plugin_panel_menu.widget().clone().upcast();
@@ -205,42 +214,33 @@ impl Frame {
         }
     }
 
-    /// Build the content widget for a declarative plugin menu: a vertical list
-    /// of command-row buttons (icon + label). Clicking a row runs its `exec`
+    /// Build the content widget for a declarative plugin menu: the header every
+    /// menu has, then a card of command rows. Clicking a row runs its `exec`
     /// and closes the menu. Hosted in the first-class plugin menu surface.
     pub(super) fn build_plugin_menu_content(
+        name: &str,
         rows: &[CustomMenuRow],
         sender: &ComponentSender<Self>,
     ) -> Widget {
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        list.add_css_class("plugin-menu-list");
+        let root = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        let header = PanelHeader::new("application-x-addon-symbolic", &plugin_title(name));
+        root.append(header.root());
+
+        let list = kit::list();
         for row in rows {
             let label = row.label.trim();
             if label.is_empty() && row.exec.trim().is_empty() {
                 continue;
-            }
-            let btn = gtk::Button::new();
-            btn.add_css_class("plugin-menu-row");
-            if row.severity.trim() == "danger" {
-                btn.add_css_class("plugin-menu-row-danger");
-            }
-            btn.set_has_frame(false);
-            let hb = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            if !row.icon.trim().is_empty() {
-                let img = gtk::Image::from_icon_name(row.icon.trim());
-                img.set_pixel_size(16);
-                hb.append(&img);
             }
             let text = if label.is_empty() {
                 row.exec.trim()
             } else {
                 label
             };
-            let lbl = gtk::Label::new(Some(text));
-            lbl.set_halign(gtk::Align::Start);
-            lbl.set_hexpand(true);
-            hb.append(&lbl);
-            btn.set_child(Some(&hb));
+            let btn = kit::row_button(&kit::row(row.icon.trim(), text, ""));
+            if row.severity.trim() == "danger" {
+                btn.add_css_class("danger");
+            }
             let cmd = row.exec.clone();
             let env = row.secret_env.clone();
             let sender = sender.clone();
@@ -250,6 +250,37 @@ impl Frame {
             });
             list.append(&btn);
         }
-        list.upcast()
+        root.append(&list);
+        root.upcast()
+    }
+}
+
+/// The name a menu shows for a widget key: `plugin:network-speed:rate` is
+/// "Network Speed".
+fn plugin_title(key: &str) -> String {
+    let rest = key.strip_prefix("plugin:").unwrap_or(key);
+    let id = rest.split(':').next().unwrap_or(rest);
+    id.split(['-', '_'])
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut letters = word.chars();
+            letters
+                .next()
+                .map(|first| first.to_uppercase().chain(letters).collect::<String>())
+                .unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plugin_title;
+
+    #[test]
+    fn a_plugin_key_reads_as_a_name() {
+        assert_eq!(plugin_title("plugin:network-speed:rate"), "Network Speed");
+        assert_eq!(plugin_title("plugin:todo"), "Todo");
+        assert_eq!(plugin_title("my_menu"), "My Menu");
     }
 }

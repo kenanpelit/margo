@@ -3,7 +3,6 @@
 // One sheet: artwork and typography lead; the browser is a single quiet well.
 .mtune-menu-widget {
   color: var(--on-surface);
-  padding: var(--space-4);
 
   scrolledwindow { background-color: transparent; }
   .mtune-round:disabled, .mtune-toggle:disabled { opacity: 0.38; } // design-lint: allow-opacity disabled
@@ -26,13 +25,6 @@
   font-size: var(--font-2xs);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
-}
-.mtune-menu-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--on-surface-variant);
 }
 .mtune-menu-status { font-size: var(--font-xs); color: var(--on-surface-variant); }
 .mtune-stream-error { font-size: var(--font-xs); color: var(--error-text); }

@@ -19,74 +19,10 @@
   color: var(--error-text);
 }
 
-// ── System Updates panel ──────────────────────────────────────
-// The panel content for MenuType::SystemUpdate: a header row, a
-// per-source summary line, the scrollable grouped table, then the
-// full-width Update button. Follows DESIGN.md — surface-container
-// card, on-surface-variant for secondary text, radius-md/-sm
-// scale, tabular numerals for versions.
-.system-update-menu-widget {
-  padding: var(--space-1);
-}
-
-// Source toggle row — Repo / AUR / Flatpak switches sitting on
-// a faint surface chip so the controls read as one grouped band.
-.system-update-sources {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-pill);
-  background-color: var(--surface-container);
-
-  .system-update-source label {
-    font-size: var(--font-2xs);
-    font-weight: 600;
-    letter-spacing: 0.03em;
-    color: var(--on-surface-variant);
-  }
-}
-
-.system-update-list {
-  padding: 2px 0;
-}
-
-// Source group header (Repo / AUR / Flatpak) — matches the
-// dashboard section-label treatment so headings read uniformly.
-.system-update-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-2);
-  margin-bottom: 2px;
-
-  // Drop the leading gap on the very first header so the table
-  // hugs the summary line above it.
-  &:first-child {
-    margin-top: 0;
-  }
-}
-
-// One pending package: name on the left, `old → new` on the
-// right. Flat by default (it isn't actionable); a faint surface
-// tint on hover keeps the row legible while scanning.
-.system-update-row {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  transition: background-color var(--motion-fast) var(--ease-standard);
-
-  &:hover {
-    @include wash(hover);
-  }
-}
-
-.system-update-name {
-  font-size: var(--font-bar);
-  color: var(--on-surface);
-}
 
 .system-update-version {
-  font-family: monospace;
-  font-size: var(--font-2xs);
+  font-family: var(--font-family-monospace);
+  font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
 }
@@ -122,7 +58,7 @@
 }
 
 .system-update-log {
-  font-family: monospace;
+  font-family: var(--font-family-monospace);
   font-size: var(--font-2xs);
   color: var(--on-surface-variant);
 }
@@ -136,7 +72,7 @@
   background-color: var(--surface-container);
 
   label {
-    font-family: monospace;
+    font-family: var(--font-family-monospace);
     font-size: var(--font-2xs);
   }
 
@@ -158,17 +94,5 @@
 }
 
 .system-update-menu-widget label.danger {
-  color: var(--error-text);
-}
-
-// arch-audit badge on the pill + the Security tab's severity headers:
-// the §2 ladder (calm inherits, warn amber, danger error).
-.system-update-audit.warn,
-.system-update-section-label.warn {
-  color: var(--warning);
-}
-
-.system-update-audit.danger,
-.system-update-section-label.danger {
   color: var(--error-text);
 }

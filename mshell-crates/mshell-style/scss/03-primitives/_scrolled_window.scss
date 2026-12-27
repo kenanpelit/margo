@@ -7,7 +7,8 @@ scrolledwindow {
   }
 }
 
-scrolledwindow trough slider {
+// The scrollbar's own: a gtk::Scale inside a scroller keeps its knob.
+scrolledwindow > scrollbar trough slider {
   all: unset;
 }
 

@@ -86,7 +86,6 @@ impl Component for AppVolumeRowModel {
 
             #[name = "scale"]
             gtk::Scale {
-                add_css_class: "ok-progress-bar",
                 set_hexpand: true,
                 set_margin_end: 8,
                 set_can_focus: false,

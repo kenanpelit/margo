@@ -1,9 +1,10 @@
+// A hairline between two blocks that a gap alone does not part.
 separator.horizontal {
-  min-height: 2px;
-  background-color: var(--outline);
+  min-height: 1px;
+  background-color: var(--list-separator);
 }
 
 separator.vertical {
-  min-width: 2px;
-  background-color: var(--outline);
+  min-width: 1px;
+  background-color: var(--list-separator);
 }

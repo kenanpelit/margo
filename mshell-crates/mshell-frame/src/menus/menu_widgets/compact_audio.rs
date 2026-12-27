@@ -73,7 +73,7 @@ impl Component for CompactAudioModel {
             // Card title — matches the Overview / Connectivity tiles
             // so the right column's cards share one titled rhythm.
             gtk::Label {
-                add_css_class: "compact-audio-header",
+                add_css_class: "ok-section",
                 set_label: "Sound",
                 set_halign: gtk::Align::Start,
             },
@@ -97,7 +97,6 @@ impl Component for CompactAudioModel {
                 },
                 #[name = "out_scale"]
                 gtk::Scale {
-                    add_css_class: "compact-audio-slider",
                     set_hexpand: true,
                     set_range: (0.0, 1.0),
                     set_draw_value: false,
@@ -134,7 +133,6 @@ impl Component for CompactAudioModel {
                 },
                 #[name = "in_scale"]
                 gtk::Scale {
-                    add_css_class: "compact-audio-slider",
                     set_hexpand: true,
                     set_range: (0.0, 1.0),
                     set_draw_value: false,

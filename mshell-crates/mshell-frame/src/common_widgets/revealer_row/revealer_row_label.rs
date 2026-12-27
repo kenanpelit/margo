@@ -25,7 +25,7 @@ impl SimpleComponent for RevealerRowLabelModel {
     view! {
         #[name = "label"]
         gtk::Label {
-            add_css_class: "label-medium-bold",
+            add_css_class: "ok-row-title",
             set_halign: gtk::Align::Start,
             set_hexpand: true,
             set_ellipsize: pango::EllipsizeMode::End,

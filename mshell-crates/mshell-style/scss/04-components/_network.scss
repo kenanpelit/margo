@@ -1,67 +1,18 @@
 @use "../02-functions/index" as *;
-// Network Console menu widget — wifi list + controls.
+// Network: the bar pill's live arrows, the graphs and the speed test. Header,
+// rows, cards and badges come from the menu kit.
 
-.network-menu-widget { padding: 0; }
-
-// ── Section labels (Activity / Available networks) ────────
-// §1 caption: uppercase, xs, dim. Groups sections tonally so the old
-// hard `GtkSeparator` lines are gone (§0.1 surfaces over borders).
-.network-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-1);
-}
-
-// ── Traffic graphs (network-indicator port) ───────────────
-// RX rides the primary accent, TX the secondary, so the two
-// directions read apart at a glance. The DrawingArea's cairo
-// draw reads its resolved `color`, so these classes set both
-// the icon/label tint AND the graph stroke/fill colour.
+// Download rides the primary accent, upload the secondary. A DrawingArea reads
+// its resolved `color`, so the class sets the icon and the graph together.
 .network-rx { color: var(--primary); }
 .network-tx { color: var(--secondary); }
 
-// Bar-pill live activity arrows — bright on traffic, dim when idle.
+// Bar-pill live activity arrows: bright on traffic, dim when idle.
 .network-arrow {
   transition: opacity var(--motion-fast) var(--ease-standard);
   &.idle { opacity: 0.28; } // design-lint: allow-opacity icon, no traffic
 }
 
-// Activity card — groups the RX/TX sparklines on one calm tonal surface
-// instead of letting them float on the panel (§0.1 / §12 content group).
-.network-traffic {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background-color: var(--surface-container);
-}
-
-.network-traffic-label {
-  font-size: var(--font-bar);
-  font-weight: 600;
-  color: var(--on-surface-variant);
-}
-
-.network-traffic-speed {
-  font-family: monospace;
-  font-size: var(--font-bar);
-  font-variant-numeric: tabular-nums;
-
-  // Muted when the direction is idle (below the activity threshold).
-  &.idle { color: var(--text-muted); }
-}
-
-// Muted rolling-window peak, sits left of the live speed.
-.network-traffic-peak {
-  font-family: monospace;
-  font-size: var(--font-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-  margin-right: var(--space-2);
-}
-
-// ── Bar pill ──────────────────────────────────────────────
 .network-bar-widget.online image {
   color: var(--primary);
 }
@@ -69,160 +20,27 @@
   color: var(--on-surface-variant);
 }
 
-// Live `↓ … ↑ …` throughput text — the default bar display.
-// Tabular numerals keep the width from jittering as the digits
-// change once a second; the slightly-smaller monospace font
-// fits two figures into a bar-pill footprint.
-// Speed readout is intentionally a touch smaller than the
-// shared --font-bar size — figures like "12.3 MB/s" are wide and
-// the monospace face needs the extra breathing room to not push
-// the rest of the bar around as throughput ticks.
-// Each direction's readout carries `.network-rx` (primary) /
-// `.network-tx` (secondary) for colour, and `.idle` to dim when
-// that direction is quiet — so ↓ and ↑ read apart at a glance and
-// the live one pops.
+// Tabular numerals keep the width still as the digits change once a second.
+// The bar's readout is a touch smaller than --font-bar: "12.3 MB/s" is wide.
+.network-speed,
 .network-speed-label {
-  font-family: monospace;
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
   font-size: var(--font-sm);
+  font-weight: 600;
+}
+.network-speed {
+  color: var(--on-surface);
+  &.idle { color: var(--text-muted); }
+}
+.network-speed-label {
   transition: color var(--motion-fast) var(--ease-standard);
-
   &.idle { color: var(--text-muted); }
 }
 
-// ── Hero card ────────────────────────────────────────────
-.network-hero {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  @include raised;
-}
-
-// ── Wi-Fi switch row (Adwaita ActionRow) ─────────────────
-// The radio toggle as one clean carded row — title left, switch right —
-// replacing the old crammed "label + switch + 3 buttons" strip.
-.network-wifi-row {
-  padding: var(--space-2) var(--space-3);
-  min-height: var(--row-min-height);
-  border-radius: var(--radius-md);
-  background-color: var(--surface-container);
-}
-.network-row-title {
-  font-weight: 600;
-  color: var(--on-surface);
-}
-
-// ── Secondary actions ────────────────────────────────────
-// Disconnect + Home VPN as an equal-width pair (§1 size-equality): each
-// hexpands to share the row, with a min-width floor so neither collapses.
-// They sit directly on the panel --surface, where the default --surface
-// button fill is invisible (reads as bare text). Raise them to a
-// contrasting tier so they read unmistakably as buttons, and re-apply the
-// canonical primary hover/press wash (DESIGN.md §5/§16).
-.network-action-row > button {
-  min-width: var(--button-min-width);
-  background-color: var(--surface-container-high);
-  @include state-layer(var(--surface-container-high));
-}
-
-// ── Connectivity badge ───────────────────────────────────
-.network-badge {
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-  font-size: var(--font-xs);
-  @include raised;
-  color: var(--on-surface-variant);
-}
-.network-badge.network-badge-online {
-  background-color: var(--primary);
-  color: var(--on-primary);
-}
-.network-badge.network-badge-limited {
-  background-color: var(--primary-container);
-  color: var(--on-primary-container);
-}
-.network-badge.network-badge-offline {
-  background-color: var(--error-container);
-  color: var(--on-error-container);
-}
-.network-badge.network-badge-unknown {
-  color: var(--text-muted);
-}
-
-// ── Network list ─────────────────────────────────────────
-// Keep the list + its scroller transparent so any unfilled scroll slack
-// reads as the panel surface, never an opaque dark band (DESIGN.md §5).
-.network-list,
-.network-menu-widget scrolledwindow {
-  background-color: transparent;
-}
-
-// Clickable Wi-Fi rows: list-item shape (--radius-sm) on a
-// raised surface, with a calm tonal hover state-layer that
-// eases in (DESIGN.md §5 device rows / §7 state-on-interactive).
-.network-list row {
-  padding: 0;
-  border-radius: var(--radius-sm);
-  margin-bottom: var(--space-1);
-  background-color: var(--surface-container-high);
-  @include state-layer(var(--surface-container-high));
-}
-.network-list row:last-child {
-  margin-bottom: 0;
-}
-
-// Connected network — soft --primary-container wash (the scheme-harmonious
-// "this is your network" highlight, matching the control-center active
-// tile); name / detail / icons lift to --on-primary-container. The recolor
-// is scoped to the text box + row images so the trailing button keeps its
-// own state styling.
-.network-list row.connected {
-  background-color: var(--primary-container);
-}
-.network-list row.connected .network-ap-text label,
-.network-list row.connected > box > image,
-.network-list row.connected // ── Speed test card ──────────────────────────────────────
-// Lives in the same --surface-container card as the traffic graphs
-// (.network-traffic); the gauge ring takes its colour from
-// .network-rx / .network-tx on the drawing area.
+// The live reading beside the speed-test ring.
 .network-speedtest-value {
-  font-family: monospace;
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-lg);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   color: var(--on-surface);
-}
-.network-speedtest-stats label {
-  font-size: var(--font-xs);
-}
-
-// Hotspot clients reuse the AP-row card but are informational, not
-// clickable — keep the rest surface on hover (no interactive wash).
-.network-list.network-hotspot-clients row:hover {
-  background-color: var(--surface-container-high);
-}
-
-.network-lock {
-  color: var(--on-primary-container);
-}
-
-// Connect / Connected share one fixed width so every row's button lines up
-// and the label swap never reflows the row (DESIGN.md §5 toggle-label).
-.network-connect-btn {
-  padding: var(--button-padding);
-  min-width: 100px;
-  min-height: var(--button-min-height);
-  border-radius: var(--button-radius);
-}
-
-// Hotspot clients reuse the AP-row card but are informational, not
-// clickable — keep the rest surface on hover (no interactive wash).
-.network-list.network-hotspot-clients row:hover {
-  background-color: var(--surface-container-high);
-}
-
-.network-lock {
-  -gtk-icon-size: 14px;
-  opacity: 0.7; // design-lint: allow-opacity icon
 }

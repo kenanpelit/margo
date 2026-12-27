@@ -1,9 +1,11 @@
+use crate::menus::kit;
 use crate::menus::menu_widgets::weather::current::{CurrentInit, CurrentInput, CurrentModel};
 use crate::menus::menu_widgets::weather::daily::{DailyInit, DailyInput, DailyModel};
 use crate::menus::menu_widgets::weather::hourly::{HourlyInit, HourlyInput, HourlyModel};
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields, SavedLocation};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::weather_service;
 use mshell_utils::weather::{load_weather_cache, spawn_weather_watcher};
 use reactive_graph::traits::Get;
@@ -104,7 +106,7 @@ impl Component for WeatherModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
             // Fill the column slot in both axes: the dashboard makes
             // Weather the left column's anchor (last child + fill), so
             // the card must stretch to the shared bottom edge — wrapping
@@ -112,22 +114,41 @@ impl Component for WeatherModel {
             set_hexpand: true,
             set_vexpand: true,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("weather-clear-day-symbolic"),
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("weather-clear-day-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Weather.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: model.location.as_str(),
                 },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Weather",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
+                // One page at a time in the clock menu; the Weather menu shows
+                // all of them.
+                #[template_child]
+                tools {
+                    #[watch]
+                    set_visible: !model.all_in_one,
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "go-previous-symbolic",
+                        set_tooltip_text: Some("Previous"),
+                        update_property: &[gtk::accessible::Property::Label("Previous")],
+                        #[watch]
+                        set_sensitive: model.previous_button_sensitive,
+                        connect_clicked => WeatherInput::PreviousClicked,
+                    },
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "go-next-symbolic",
+                        set_tooltip_text: Some("Next"),
+                        update_property: &[gtk::accessible::Property::Label("Next")],
+                        #[watch]
+                        set_sensitive: model.next_button_sensitive,
+                        connect_clicked => WeatherInput::NextClicked,
+                    },
                 },
             },
 
@@ -189,86 +210,26 @@ impl Component for WeatherModel {
 
             add_named[Some("loaded")] = &gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 10,
+                set_spacing: kit::GAP,
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 8,
-
-                    // Saved-location switcher — only shown when the user
-                    // has bookmarked ≥2 places. Picking one rewrites the
-                    // active query; the live set_location effect refetches.
-                    #[name = "location_switcher"]
-                    gtk::DropDown {
-                        add_css_class: "ok-button-surface",
-                        set_valign: gtk::Align::Center,
-                        set_model: Some(&model.location_names),
-                        #[watch]
-                        set_visible: model.saved_locations.len() >= 2,
-                        #[watch]
-                        #[block_signal(loc_handler)]
-                        set_selected: model.active_location_idx,
-                        connect_selected_notify[sender] => move |dd| {
-                            sender.input(WeatherInput::LocationSelected(dd.selected() as usize));
-                        } @loc_handler,
-                    },
-
-                    gtk::Label {
-                        add_css_class: "label-small-bold-variant",
-                        #[watch]
-                        set_label: model.location.as_str(),
-                        set_hexpand: true,
-                        set_xalign: 0.0
-                    },
-
-                    // Paging controls — hidden in the all-in-one
-                    // (standalone) variant where every section is shown.
-                    gtk::Button {
-                        set_tooltip_text: Some("Previous"),
-                        update_property: &[gtk::accessible::Property::Label("Previous")],
-                        add_css_class: "ok-button-surface",
-                        set_hexpand: false,
-                        set_vexpand: false,
-                        #[watch]
-                        set_visible: !model.all_in_one,
-                        #[watch]
-                        set_sensitive: model.previous_button_sensitive,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WeatherInput::PreviousClicked);
-                        },
-
-                        gtk::Image {
-                            set_hexpand: true,
-                            set_vexpand: true,
-                            set_halign: gtk::Align::Center,
-                            set_valign: gtk::Align::Center,
-                            set_icon_name: Some("go-previous-symbolic"),
-                        },
-                    },
-
-                    gtk::Button {
-                        set_tooltip_text: Some("Next"),
-                        update_property: &[gtk::accessible::Property::Label("Next")],
-                        add_css_class: "ok-button-surface",
-                        set_hexpand: false,
-                        set_vexpand: false,
-                        #[watch]
-                        set_visible: !model.all_in_one,
-                        #[watch]
-                        set_sensitive: model.next_button_sensitive,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WeatherInput::NextClicked);
-                        },
-
-                        gtk::Image {
-                            set_hexpand: true,
-                            set_vexpand: true,
-                            set_halign: gtk::Align::Center,
-                            set_valign: gtk::Align::Center,
-                            set_icon_name: Some("go-next-symbolic"),
-                        },
-                    },
+                // Saved-location switcher — only shown when the user
+                // has bookmarked ≥2 places. Picking one rewrites the
+                // active query; the live set_location effect refetches.
+                #[name = "location_switcher"]
+                gtk::DropDown {
+                    add_css_class: "ok-button-surface",
+                    set_valign: gtk::Align::Center,
+                    set_model: Some(&model.location_names),
+                    #[watch]
+                    set_visible: model.saved_locations.len() >= 2,
+                    #[watch]
+                    #[block_signal(loc_handler)]
+                    set_selected: model.active_location_idx,
+                    connect_selected_notify[sender] => move |dd| {
+                        sender.input(WeatherInput::LocationSelected(dd.selected() as usize));
+                    } @loc_handler,
                 },
+
 
                 // Dashboard (paged) variant: one page at a time.
                 #[name = "stack"]
@@ -285,7 +246,7 @@ impl Component for WeatherModel {
                 #[name = "sections"]
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 10,
+                    set_spacing: kit::GAP,
                     set_hexpand: true,
                     #[watch]
                     set_visible: model.all_in_one,

@@ -1,5 +1,6 @@
 use super::request_queue::{PickerQueue, Pushed};
 use crate::common_widgets::big_button::BigButton;
+use crate::menus::kit;
 use mshell_screenshot::{ScreenSelectAreaRequest, ScreenSelection, select_screen};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, glib};
@@ -67,23 +68,14 @@ impl Component for ScreenshareMenuWidgetModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 12,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("camera-video-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Choose what to share",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("camera-video-symbolic") },
+                #[template_child]
+                title { set_label: "Share the screen" },
+                #[template_child]
+                status { set_label: "Choose what the app may see" },
             },
 
             // Who is asking: for a ScreenCast the chooser is the only

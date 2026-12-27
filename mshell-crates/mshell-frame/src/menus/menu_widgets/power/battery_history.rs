@@ -113,7 +113,7 @@ pub(crate) fn summary(points: &[Point]) -> String {
     let (lo, hi) = points.iter().fold((first.pct, first.pct), |(lo, hi), p| {
         (lo.min(p.pct), hi.max(p.pct))
     });
-    format!("Low {lo:.0}%  ·  High {hi:.0}%")
+    format!("Low {lo:.0}% · High {hi:.0}%")
 }
 
 #[proxy(
@@ -286,6 +286,6 @@ mod tests {
     fn summary_reports_low_and_high() {
         assert_eq!(summary(&[]), "");
         let pts = to_points(THINKPAD, 1793809911, 3600);
-        assert_eq!(summary(&pts), "Low 65%  ·  High 78%");
+        assert_eq!(summary(&pts), "Low 65% · High 78%");
     }
 }

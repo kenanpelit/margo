@@ -125,7 +125,6 @@ impl Component for MpdPlayerModel {
 
                         #[name = "scale"]
                         gtk::Scale {
-                            add_css_class: "ok-progress-bar",
                             set_hexpand: true,
                             set_can_focus: false,
                             set_focus_on_click: false,

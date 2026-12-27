@@ -39,6 +39,7 @@ use crate::agents::{
     request_refresh,
 };
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::menu_widgets::agents::library_section::LibUi;
 use crate::menus::menu_widgets::agents::memory_page::rebuild_memory;
 use crate::menus::menu_widgets::agents::plugins_page::rebuild_plugins;
@@ -129,7 +130,7 @@ impl Component for AgentsMenuWidgetModel {
         gtk::Box {
             add_css_class: "agents-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             // ── §12 panel header ──
             #[local_ref]
@@ -300,16 +301,15 @@ impl Component for AgentsMenuWidgetModel {
         let tabs_root = tabs.root().clone();
         let s = sender.clone();
         let header = PanelHeader::new("ai-agents-symbolic", MenuWidget::Agents.display_name())
-            .with_meta()
             .action("list-add-symbolic", "New Claude Code session", {
                 let s = sender.clone();
                 move || s.input(AgentsMenuWidgetInput::ToggleNew)
             })
-            .action("view-refresh-symbolic", "Refresh", move || {
+            .refresh("Refresh", move || {
                 s.input(AgentsMenuWidgetInput::Refresh);
             });
         let header_root = header.root().clone();
-        let plan_label = header.meta().cloned().unwrap_or_default();
+        let plan_label = header.meta().clone();
         let s = sender.clone();
         let s2 = sender.clone();
         let s3 = sender.clone();

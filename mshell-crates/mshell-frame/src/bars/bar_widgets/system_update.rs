@@ -361,7 +361,7 @@ fn audit_classes(report: Option<&UpdateReport>) -> Vec<&'static str> {
 }
 
 fn tooltip(report: Option<&UpdateReport>) -> String {
-    let footer = "\n\nClick: open panel  ·  Right-click: re-check";
+    let footer = "\n\nClick: open panel · Right-click: re-check";
     let Some(r) = report else {
         return format!("Updates: checking…{footer}");
     };

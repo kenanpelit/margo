@@ -77,28 +77,18 @@
 }
 
 .cpu-dashboard-hero {
-  background-color: var(--surface-container);
+  background-color: var(--card-bg);
   color: var(--on-surface);
-  border-radius: var(--radius-md);
-  // Surfaces over borders (DESIGN.md §0.1): the calm hero is a plain
-  // surface-container card — no outline ring. The inset ring returns
-  // only as a *severity* cue in warn / danger below.
-  padding: var(--space-4);
+  border-radius: var(--card-radius);
+  padding: var(--space-3);
   // Severity escalation (calm → warn → danger) eases across the
   // selection-speed motion window (DESIGN.md §Motion).
-  transition: background-color var(--motion-medium) var(--ease-standard),
-              color var(--motion-medium) var(--ease-standard),
-              box-shadow var(--motion-medium) var(--ease-standard);
+  transition: background-color var(--motion-medium) var(--ease-standard);
 
-  &.warn {
-    background-color: var(--primary-container);
-    color: var(--on-primary-container);
-    box-shadow: inset 0 0 0 1px var(--primary);
-  }
+  // Warm is said by the temperature's own colour; only what needs a hand on it
+  // colours the card.
   &.danger {
-    background-color: var(--error-container);
-    color: var(--on-error-container);
-    box-shadow: inset 0 0 0 1px var(--error);
+    background-color: tone(error, hover, surface-container);
   }
 }
 
@@ -111,10 +101,7 @@
 }
 
 .cpu-dashboard-hero-caption {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--font-xs);
   color: var(--text-muted);
 }
 
@@ -124,15 +111,6 @@
   font-size: var(--font-2xs);
   font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
-}
-
-.cpu-dashboard-section-label {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-1);
 }
 
 // ── Per-core heat-grid ─────────────────────────────────────────
@@ -179,7 +157,6 @@
 
 // Tiny dim core index ("c0") at the top of a tile — a marker, not a value.
 .cpu-dashboard-core-num {
-  font-family: monospace;
   font-size: var(--font-2xs);
   color: var(--text-muted);
 }
@@ -190,14 +167,6 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface);
-}
-
-// CPU identity line (model · cores/threads), above the hero.
-.cpu-dashboard-model {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--on-surface-variant);
 }
 
 // User vs System split readout under the hero.
@@ -213,8 +182,6 @@
 // draw func paints a gradient area + baseline inside it.
 .cpu-dashboard-sparkline {
   color: var(--primary);
-  background-color: var(--surface-container);
-  border-radius: var(--radius-sm);
 }
 
 // Memory/swap row caption (RAM / Swap) — secondary tier label.
@@ -224,9 +191,8 @@
   color: var(--on-surface-variant);
 }
 
-// "used / total" detail readout (secondary, tabular mono).
+// "used / total" detail readout (secondary, tabular figures).
 .cpu-dashboard-stat-detail {
-  font-family: monospace;
   font-size: var(--font-xs);
   font-variant-numeric: tabular-nums;
   color: var(--on-surface-variant);
@@ -241,57 +207,18 @@
   color: var(--on-surface);
 }
 
-// ProgressBar tinting for per-core + RAM bars. GTK4 paints
-// `progressbar > trough > progress` — we restyle both layers
-// so the bar reads as a clean inset capsule even when filled
-// to severity tints.
-.cpu-dashboard-bar {
-  min-height: 6px;
-
-  trough {
-    min-height: 6px;
-    background-color: var(--surface-container-high);
-    border-radius: var(--radius-pill);
-    border: none;
-  }
-  progress {
-    min-height: 6px;
-    border-radius: var(--radius-pill);
-    background-color: var(--primary);
-    border: none;
-    transition: background-color var(--motion-medium) var(--ease-standard);
-  }
-  // calm intentionally has no override — bars use the primary
-  // accent by default so the surface still reads colourful at
-  // low load. warn keeps the same accent (it *is* the colour
-  // scheme colour); danger switches to red.
-  &.danger progress { background-color: var(--error); }
-}
-
 // ── Tabs: Processes / Ports / Drives ───────────────────────────
 // List tabs reuse the §5 boxed-list (.ok-boxed-list.compact) for the
 // rows; these rules only cover the dashboard-specific bits.
 
 // Keep the list + its scroller transparent so slack under a short list
 // reads as the panel surface, not a dark band (DESIGN.md §5).
-.cpu-dashboard-menu-widget scrolledwindow,
-.cpu-dashboard-list {
-  background-color: transparent;
-}
 
 // Sort / protocol / fan-level rows: `common_widgets::segmented`'s
 // ButtonRow look — equal-width surface buttons, the active one
 // `.selected` (same shape as the VPN network-mode row).
 .cpu-dashboard-sort-row > button {
   min-width: 0;
-}
-
-// Inline kill confirm: a calm card, the destructive choice carries the
-// error ladder on its own button (.ok-button-error), not the card.
-.cpu-dashboard-confirm {
-  background-color: var(--surface-container);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
 }
 
 // "By app" grouping: the window row is a header, its processes indent.

@@ -673,7 +673,7 @@ impl BluetoothSettingsModel {
             let label_text = if dev.name.is_empty() {
                 dev.mac.clone()
             } else {
-                format!("{}  ·  {}", dev.name, dev.mac)
+                format!("{} · {}", dev.name, dev.mac)
             };
             let label = gtk::Label::builder()
                 .label(&label_text)

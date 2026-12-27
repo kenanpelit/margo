@@ -12,20 +12,6 @@
 
 @use "../02-functions/index" as *;
 
-.power-menu-widget { padding: 0; }
-
-// ── Section labels (Power profile / Power controls / Charge limit) ──
-// §1 caption: uppercase, xs, dim. Groups the button rows tonally so the
-// old hard `GtkSeparator` lines are gone (§0.1 surfaces over borders).
-.power-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-1);
-}
-
 // ── Bar pill icon tint ───────────────────────────────────
 .power-bar-widget.profile-performance image {
   color: var(--warning);
@@ -35,128 +21,7 @@
 }
 // balanced / unknown keep the default on-surface tone.
 
-// ── Hero card ────────────────────────────────────────────
-.power-hero {
-  padding: var(--space-3);
-  // Flat radius language: the battery hero and the button rows below
-  // are siblings (not nested), so they share one corner — --radius-sm,
-  // matching the profile / control buttons. No 16-vs-12 mismatch.
-  border-radius: var(--radius-sm);
-  @include raised;
-}
-
-// ── Battery history graph (UPower) ───────────────────────
-// Same tonal card + corner as the hero above (siblings share one
-// corner). The curve takes its colour from the DrawingArea's CSS
-// `color`, like the network sparklines, so it follows matugen.
-.power-history {
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  @include raised;
-}
 .power-history-graph {
   color: var(--primary);
 }
 
-// ── Profile switcher buttons ─────────────────────────────
-// list-item shape; selection backdrop fades in, and the unset
-// (non-selected) state carries a calm tonal hover (DESIGN.md
-// §7 state-on-interactive / §Motion).
-.power-profile-button {
-  // The uniform Adwaita action button (DESIGN.md §21) — geometry from the
-  // central component tokens so the three profile buttons in the row are
-  // exact size-equal siblings.
-  padding: var(--space-1) var(--space-3);
-  min-width: var(--button-min-width);
-  min-height: var(--button-min-height);
-  border-radius: var(--button-radius);
-  transition: background-color var(--motion-medium) var(--ease-standard),
-              color var(--motion-medium) var(--ease-standard);
-}
-.power-profile-button:not(.selected):hover {
-  @include wash(hover);
-}
-
-// ── Power-control buttons (Cycle / Lock Auto / Idle) ─────
-// Plain surface buttons; `.selected` (from `ok-button-surface`)
-// carries the active-state tint for Lock Auto / Idle Toggle.
-.power-control-button {
-  // Same central button geometry as .power-profile-button so the whole
-  // power widget stays one size-equal family (DESIGN.md §21).
-  padding: var(--space-1) var(--space-3);
-  min-width: var(--button-min-width);
-  min-height: var(--button-min-height);
-  border-radius: var(--button-radius);
-  transition: background-color var(--motion-fast) var(--ease-standard);
-}
-
-// Charge-limit presets (60 / 80 / 100 %) — styled like the control-center
-// power-profile segmented buttons (`.control-center-pp-btn`): compact
-// --radius-lg buttons on --surface-container, small bold labels, filling
-// --primary when selected (via .ok-button-surface.selected).
-// Charge-limit Apply button — sits on the panel --surface next to the
-// custom spin, where the default --surface fill is invisible (reads as
-// bare text). Raise it to a contrasting tier so it reads as a button,
-// with the canonical primary hover/press wash (recipe #1, §5/§16).
-.power-apply-btn {
-  background-color: var(--surface-container-high);
-  @include state-layer(var(--surface-container-high));
-}
-
-.power-charge-preset {
-  background-color: var(--surface-container);
-  border-radius: var(--button-radius);
-  padding: var(--space-2) var(--space-3);
-  min-width: 0;
-  min-height: 0;
-  // Cancel the button-base `> *` inner padding that .ok-button-surface adds —
-  // otherwise the label carries a second 8×12 ring and the preset is ~16px
-  // bigger than the control-center pp button it should match. With this, both
-  // are a single 8×12 padding + radius-lg box.
-  > * {
-    padding: 0;
-  }
-  label {
-    font-size: var(--font-xs);
-    font-weight: 600;
-  }
-}
-.power-control-button:not(.selected):hover {
-  @include wash(hover);
-}
-// Active button: tinted backdrop per profile. The `.selected`
-// class is always paired with one `.profile-*` class by
-// `sync_view`, so these compound selectors only ever match the
-// current profile's button.
-.power-profile-button.selected.profile-performance {
-  // --warning is measured to be read on the page, so the page reads on it.
-  background-color: var(--warning);
-  color: var(--surface);
-}
-.power-profile-button.selected.profile-performance image,
-.power-profile-button.selected.profile-performance label {
-  color: var(--surface);
-}
-.power-profile-button.selected.profile-balanced {
-  background-color: var(--primary);
-  color: var(--on-primary);
-}
-.power-profile-button.selected.profile-balanced image,
-.power-profile-button.selected.profile-balanced label {
-  color: var(--on-primary);
-}
-.power-profile-button.selected.profile-saver {
-  background-color: var(--tertiary);
-  color: var(--on-tertiary);
-}
-.power-profile-button.selected.profile-saver image,
-.power-profile-button.selected.profile-saver label {
-  color: var(--on-tertiary);
-}
-
-// The power profile owns the menu's accent fill; what is chosen further down
-// (controls, chart range, charge limit) is a secondary choice.
-button.ok-button-surface.power-control-button.selected,
-button.ok-button-surface.power-charge-preset.selected {
-  @include choice-selected;
-}

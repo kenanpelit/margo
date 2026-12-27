@@ -1,6 +1,7 @@
 //! Native radio browser. All service work runs on the service Tokio runtime;
 //! Relm commands deliver results and the model rejects stale directory responses.
 use super::*;
+use crate::menus::kit;
 use radio_state::station_current;
 use std::cell::RefCell;
 
@@ -99,13 +100,13 @@ impl RadioPanel {
         host.append(&status_row);
 
         let content = gtk::Box::new(gtk::Orientation::Vertical, 12);
-        content.append(&label("Saved stations", "mtune-menu-section-label"));
+        content.append(&label("Saved stations", "ok-section"));
         let saved = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        saved.set_css_classes(&["ok-boxed-list", "compact"]);
+        saved.set_css_classes(&kit::LIST);
         content.append(&saved);
-        content.append(&label("Directory results", "mtune-menu-section-label"));
+        content.append(&label("Directory results", "ok-section"));
         let results = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        results.set_css_classes(&["ok-boxed-list", "compact"]);
+        results.set_css_classes(&kit::LIST);
         queue::keyboard_rows(&saved);
         queue::keyboard_rows(&results);
         content.append(&results);

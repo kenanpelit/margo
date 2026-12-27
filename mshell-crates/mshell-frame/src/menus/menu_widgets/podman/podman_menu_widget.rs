@@ -43,7 +43,9 @@
 
 use super::host_services::{HostPort, HostService, host_services, proc_unit};
 use crate::bars::bar_widgets::podman::{PodmanSummary, fetch_podman_summary};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::cell::RefCell;
@@ -185,47 +187,25 @@ impl Component for PodmanMenuWidgetModel {
         gtk::Box {
             add_css_class: "podman-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("cube-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Podman",
-                    set_hexpand: true,
-                    set_xalign: 0.0,
-                },
-
-                #[local_ref]
-                header_counter_widget -> gtk::Label {
-                    add_css_class: "podman-counter",
-                    set_valign: gtk::Align::Center,
-                },
-
-                gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_icon_name: "view-refresh-symbolic",
-                    set_tooltip_text: Some("Refresh"),
-                    set_valign: gtk::Align::Center,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(PodmanMenuWidgetInput::RefreshNow);
-                    },
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("cube-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Podman.display_name() },
+                #[template_child]
+                refresh {
+                    set_visible: true,
+                    connect_clicked => PodmanMenuWidgetInput::RefreshNow,
                 },
             },
 
             #[local_ref]
             status_widget -> gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-row-detail"],
                 set_xalign: 0.0,
                 set_wrap: true,
                 set_visible: false,
@@ -241,11 +221,8 @@ impl Component for PodmanMenuWidgetModel {
             },
 
             // ── Tabs ───────────────────────────────────────────
-            #[name = "stack_switcher"]
-            gtk::StackSwitcher {
-                set_stack: Some(&stack),
-                set_halign: gtk::Align::Start,
-            },
+            #[template]
+            kit::Tabs { set_stack: Some(&stack) },
 
             #[name = "stack"]
             gtk::Stack {
@@ -261,7 +238,8 @@ impl Component for PodmanMenuWidgetModel {
 
                     #[local_ref]
                     containers_list_widget -> gtk::ListBox {
-                        add_css_class: "podman-row-list",
+                        set_css_classes: &["ok-boxed-list", "compact", "podman-row-list"],
+                        set_valign: gtk::Align::Start,
                         set_selection_mode: gtk::SelectionMode::None,
                     },
                 },
@@ -274,7 +252,8 @@ impl Component for PodmanMenuWidgetModel {
 
                     #[local_ref]
                     images_list_widget -> gtk::ListBox {
-                        add_css_class: "podman-row-list",
+                        set_css_classes: &["ok-boxed-list", "compact", "podman-row-list"],
+                        set_valign: gtk::Align::Start,
                         set_selection_mode: gtk::SelectionMode::None,
                     },
                 },
@@ -287,7 +266,8 @@ impl Component for PodmanMenuWidgetModel {
 
                     #[local_ref]
                     pods_list_widget -> gtk::ListBox {
-                        add_css_class: "podman-row-list",
+                        set_css_classes: &["ok-boxed-list", "compact", "podman-row-list"],
+                        set_valign: gtk::Align::Start,
                         set_selection_mode: gtk::SelectionMode::None,
                     },
                 },
@@ -300,7 +280,8 @@ impl Component for PodmanMenuWidgetModel {
 
                     #[local_ref]
                     host_list_widget -> gtk::ListBox {
-                        add_css_class: "podman-row-list",
+                        set_css_classes: &["ok-boxed-list", "compact", "podman-row-list"],
+                        set_valign: gtk::Align::Start,
                         set_selection_mode: gtk::SelectionMode::None,
                     },
                 },
@@ -313,7 +294,6 @@ impl Component for PodmanMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let header_counter_widget = gtk::Label::new(Some("0 / 0"));
         let containers_list_widget = gtk::ListBox::new();
         let images_list_widget = gtk::ListBox::new();
         let pods_list_widget = gtk::ListBox::new();
@@ -324,9 +304,9 @@ impl Component for PodmanMenuWidgetModel {
         // The poll loop is started lazily on first reveal — see
         // `ParentRevealChanged` — so a menu the user never opens spawns
         // no `podman` subprocesses.
-        let model = PodmanMenuWidgetModel {
+        let mut model = PodmanMenuWidgetModel {
             state: PodmanPanelState::default(),
-            header_counter: header_counter_widget.clone(),
+            header_counter: gtk::Label::default(),
             containers_list: containers_list_widget.clone(),
             images_list: images_list_widget.clone(),
             pods_list: pods_list_widget.clone(),
@@ -339,6 +319,7 @@ impl Component for PodmanMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        model.header_counter = widgets.header.badge.clone();
         crate::menus::list_fit::mark_menu_list(&widgets.fill_list, 460);
         crate::menus::list_fit::mark_menu_list(&widgets.fill_list1, 460);
         crate::menus::list_fit::mark_menu_list(&widgets.fill_list2, 460);
@@ -585,13 +566,12 @@ fn make_container_row(
         .hexpand(true)
         .build();
     let name = gtk::Label::new(Some(&c.name));
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     name.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&name);
     let image_label = gtk::Label::new(Some(&c.image));
-    image_label.add_css_class("label-small");
-    image_label.add_css_class("dim-label");
+    image_label.add_css_class("ok-row-detail");
     image_label.set_xalign(0.0);
     image_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&image_label);
@@ -624,8 +604,7 @@ fn make_container_row(
 
     if !c.status.is_empty() {
         let status_line = gtk::Label::new(Some(&c.status));
-        status_line.add_css_class("label-small");
-        status_line.add_css_class("dim-label");
+        status_line.add_css_class("ok-row-detail");
         status_line.set_xalign(0.0);
         status_line.set_wrap(true);
         detail.append(&status_line);
@@ -783,7 +762,7 @@ fn link_chip(
     chip.set_css_classes(&["podman-port-chip"]);
     chip.set_valign(gtk::Align::Center);
     chip.set_tooltip_text(Some(&format!(
-        "Open {url}\nClick: open in browser  ·  Right-click: copy URL"
+        "Open {url}\nClick: open in browser · Right-click: copy URL"
     )));
     chip.update_property(&[gtk::accessible::Property::Label(&format!("Open {url}"))]);
     let s = sender.clone();
@@ -841,13 +820,12 @@ fn make_host_row(
         .hexpand(true)
         .build();
     let name = gtk::Label::new(Some(&svc.name));
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     name.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&name);
     let detail = gtk::Label::new(Some(&svc.detail));
-    detail.add_css_class("label-small");
-    detail.add_css_class("dim-label");
+    detail.add_css_class("ok-row-detail");
     detail.set_xalign(0.0);
     detail.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&detail);
@@ -949,13 +927,12 @@ fn make_image_row(
         .build();
     let title = format!("{}:{}", img.repository, img.tag);
     let name = gtk::Label::new(Some(&title));
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     name.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&name);
     let size_label = gtk::Label::new(Some(&mshell_utils::units::bytes(img.size_bytes)));
-    size_label.add_css_class("label-small");
-    size_label.add_css_class("dim-label");
+    size_label.add_css_class("ok-row-detail");
     size_label.set_xalign(0.0);
     texts.append(&size_label);
     outer.append(&texts);
@@ -1001,13 +978,12 @@ fn make_pod_row(p: &PodRow, sender: &ComponentSender<PodmanMenuWidgetModel>) -> 
         .hexpand(true)
         .build();
     let name = gtk::Label::new(Some(&p.name));
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     name.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&name);
     let detail = gtk::Label::new(Some(&format!("{} containers", p.container_count)));
-    detail.add_css_class("label-small");
-    detail.add_css_class("dim-label");
+    detail.add_css_class("ok-row-detail");
     detail.set_xalign(0.0);
     texts.append(&detail);
     outer.append(&texts);

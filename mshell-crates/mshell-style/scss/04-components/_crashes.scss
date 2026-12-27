@@ -2,41 +2,6 @@
 // errors switch (`.ok-segmented`, the shared primitive), and the rows in
 // one boxed-list card (§5). Tokens only (§1); severity per §2.
 
-.crashes-menu-widget {
-  padding: var(--space-1);
-}
-
-// Keep the list + scroller transparent so a short list doesn't paint a
-// dark band (§5 "dark band" rule).
-.crashes-menu scrolledwindow,
-.crashes-list {
-  background-color: transparent;
-}
-.crashes-list.ok-boxed-list {
-  background-color: var(--card-bg);
-}
-
-.crashes-row-title {
-  font-weight: 600;
-  color: var(--on-surface);
-}
-
-.crashes-row-subtitle {
-  font-size: var(--font-sm);
-  color: var(--on-surface-variant);
-}
-
-// Loading / empty / no-service line (§17): calm and dim. An error tints
-// with the danger ladder instead.
-.crashes-status {
-  color: var(--on-surface-variant);
-  padding: var(--space-2);
-
-  &.danger {
-    color: var(--error-text);
-  }
-}
-
 // Journal priority chip — severity ladder (§2).
 .crashes-priority {
   font-size: var(--font-2xs);
@@ -52,12 +17,4 @@
   &.danger {
     color: var(--error-text);
   }
-}
-
-// Per-program mute: a quiet icon button; muted = selected fill.
-// Diagnose (AI agent in a terminal): the same quiet icon button.
-.crashes-mute,
-.crashes-diagnose {
-  min-width: 0;
-  padding: var(--space-1);
 }

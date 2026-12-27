@@ -890,7 +890,7 @@ impl SymbolsProvider {
                 symbols_math::subtitle(m),
                 score,
             );
-            it.description = format!("{}  ·  {payload}", it.description);
+            it.description = format!("{} · {payload}", it.description);
             items.push(it);
         }
         items

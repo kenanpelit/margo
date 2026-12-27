@@ -12,6 +12,7 @@
 //! lazily. The back arrow slides back to `"main"` and emits the matching
 //! hidden input.
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::audio_in::audio_in_revealed_content::{
     AudioInRevealedContentInit, AudioInRevealedContentInput, AudioInRevealedContentModel,
 };
@@ -150,7 +151,7 @@ impl Component for ControlCenterMenuWidgetModel {
         gtk::Box {
             add_css_class: "control-center-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 16,
+            set_spacing: kit::GAP,
         }
     }
 

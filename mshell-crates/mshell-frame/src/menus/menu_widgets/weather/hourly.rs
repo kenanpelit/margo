@@ -1,3 +1,4 @@
+use crate::menus::kit;
 use crate::menus::menu_widgets::weather::hourly_item::build_hourly_item;
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
@@ -5,7 +6,7 @@ use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
 use mshell_utils::scroll_extensions::wire_vertical_to_horizontal;
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, RelmRemoveAllExt, RelmWidgetExt, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmRemoveAllExt, gtk};
 use wayle_weather::{HourlyForecast, TemperatureUnit};
 
 pub(crate) struct HourlyModel {
@@ -56,28 +57,31 @@ impl Component for HourlyModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "weather-container",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
-            gtk::Label {
-                add_css_class: "label-large-bold",
-                set_label: "Hourly Conditions",
-            },
+            #[template]
+            kit::Section { set_label: "Next hours" },
 
-            #[name = "scroll_window"]
-            gtk::ScrolledWindow {
-                set_vscrollbar_policy: gtk::PolicyType::Never,
-                set_hscrollbar_policy: gtk::PolicyType::External,
-                set_hexpand: true,
-                set_vexpand: true,
+            gtk::Box {
+                add_css_class: "ok-card",
+                set_orientation: gtk::Orientation::Vertical,
+                set_spacing: 8,
+                #[name = "scroll_window"]
+                gtk::ScrolledWindow {
+                    set_vscrollbar_policy: gtk::PolicyType::Never,
+                    set_hscrollbar_policy: gtk::PolicyType::External,
+                    set_hexpand: true,
+                    set_vexpand: true,
 
-                #[name = "widget_container"]
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 32,
-                    set_align: gtk::Align::Center,
-                }
+                    #[name = "widget_container"]
+                    gtk::Box {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_spacing: 8,
+                        set_homogeneous: true,
+                        set_hexpand: true,
+                    }
+                },
             },
         }
     }

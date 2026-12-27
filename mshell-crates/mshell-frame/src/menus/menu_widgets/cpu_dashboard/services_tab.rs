@@ -12,6 +12,7 @@ use super::services::{
 };
 use super::ui;
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, PinnedUnit};
@@ -142,9 +143,8 @@ impl Component for ServicesTabModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "cpu-dashboard-tab",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
@@ -158,7 +158,7 @@ impl Component for ServicesTabModel {
                 #[local_ref]
                 scope_widget -> gtk::Box {},
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "label-small"],
+                    set_css_classes: &["ok-icon-button"],
                     set_icon_name: "list-add-symbolic",
                     set_tooltip_text: Some("Pin this unit"),
                     connect_clicked => ServicesTabInput::Add,
@@ -166,7 +166,7 @@ impl Component for ServicesTabModel {
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
                 #[watch]
@@ -183,7 +183,7 @@ impl Component for ServicesTabModel {
                 set_propagate_natural_height: true,
                 #[local_ref]
                 list -> gtk::ListBox {
-                    set_css_classes: &["ok-boxed-list", "compact", "cpu-dashboard-list"],
+                    set_css_classes: &kit::LIST,
                     set_selection_mode: gtk::SelectionMode::None,
                 },
             },
@@ -428,7 +428,7 @@ impl ServicesTabModel {
                 ("Stop", Verb::Stop)
             };
             let main = gtk::Button::with_label(label);
-            main.set_css_classes(&["ok-button-surface", "label-small"]);
+            main.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
             main.set_valign(gtk::Align::Center);
             main.set_sensitive(installed && !busy);
             let s = sender.clone();

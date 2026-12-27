@@ -133,10 +133,8 @@ bars:
     - !Spacer 8
 menus:
   clipboard_menu:
-    minimum_width: 720
     maximum_height: 1080
   notification_menu:
-    minimum_width: 520
     maximum_height: 1200
   screenshot_menu:
     position: Top
@@ -152,17 +150,13 @@ menus:
     - !Spacer
       size: 16
     - Ip
-  vpn_menu:
-    minimum_width: 520
   ai_menu:
-    minimum_width: 640
     maximum_height: 1080
   agents_menu:
-    minimum_width: 640
+    minimum_width: 720
     maximum_height: 1920
   notes_menu:
     position: Top
-    minimum_width: 540
   bluetooth_menu:
     position: TopRight
   cpu_dashboard_menu:
@@ -171,15 +165,12 @@ menus:
     position: TopRight
   keep_awake_menu:
     position: Top
-    minimum_width: 450
   weather_menu:
     position: Top
-    minimum_width: 680
     maximum_height: 780
   twilight_menu:
     position: Top
   keybinds_menu:
-    minimum_width: 820
     maximum_height: 1440
   alarmclock_menu:
     position: Top
@@ -189,11 +180,7 @@ menus:
     maximum_height: 640
   media_player_menu:
     position: TopLeft
-    minimum_width: 460
-  mtune_menu:
-    minimum_width: 420
   lyrics_menu:
-    minimum_width: 540
     maximum_height: 920
   session_menu:
     position: Bottom

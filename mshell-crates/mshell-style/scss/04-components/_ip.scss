@@ -1,48 +1,7 @@
 @use "../02-functions/index" as *;
 // Public IP menu widget — hero card + detail rows.
 
-.ip-menu-widget { padding: 0; }
-
 // ── Bar pill error tint ──────────────────────────────────
 .ip-bar-widget.error image {
   color: var(--error-text);
-}
-
-// ── Hero card ────────────────────────────────────────────
-.ip-hero {
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  @include raised;
-}
-.ip-ip-address {
-  font-family: monospace;
-  font-size: 1.25em;
-  font-weight: 700;
-}
-
-// ── Status badge ─────────────────────────────────────────
-.ip-badge {
-  padding: 2px var(--space-3);
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-  font-size: 0.85em;
-  @include raised;
-  color: var(--on-surface-variant);
-}
-.ip-badge.ip-badge-ok {
-  background-color: var(--primary);
-  color: var(--on-primary);
-}
-.ip-badge.ip-badge-loading {
-  @include raised;
-  color: var(--text-muted);
-}
-.ip-badge.ip-badge-err {
-  background-color: var(--error-container);
-  color: var(--on-error-container);
-}
-
-// ── Detail rows ──────────────────────────────────────────
-.ip-detail-row {
-  padding: var(--space-1) var(--space-1);
 }

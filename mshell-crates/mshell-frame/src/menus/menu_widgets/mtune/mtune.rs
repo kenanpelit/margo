@@ -3,6 +3,7 @@
 //! controls the generic MPRIS media menu can't offer. Talks only to
 //! `mtune_service()` (→ `org.margo.Tune`).
 
+use crate::menus::kit;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -148,7 +149,7 @@ impl Component for MtuneMenuWidgetModel {
         gtk::Box {
             add_css_class: "mtune-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 16,
+            set_spacing: kit::GAP,
             set_hexpand: true,
 
             #[name = "header_host"]
@@ -171,10 +172,10 @@ impl Component for MtuneMenuWidgetModel {
                     set_hexpand: true,
                     set_spacing: 4,
                     gtk::Label {
-                        add_css_class: "mtune-menu-section-label",
+                        add_css_class: "ok-row-detail",
                         set_xalign: 0.0,
                         #[watch]
-                        set_label: if model.is_live { "LIVE RADIO" } else if model.playing { "NOW PLAYING" } else { "READY TO LISTEN" },
+                        set_label: if model.is_live { "Live radio" } else if model.playing { "Now playing" } else { "Ready to listen" },
                     },
                     gtk::Label {
                         add_css_class: "mtune-menu-title",
@@ -234,7 +235,6 @@ impl Component for MtuneMenuWidgetModel {
 
                 #[name = "seek"]
                 gtk::Scale {
-                    add_css_class: "ok-progress-bar",
                     set_hexpand: true,
                     set_can_focus: true,
                     set_tooltip_text: Some("Seek in track"),
@@ -424,12 +424,6 @@ impl Component for MtuneMenuWidgetModel {
                 set_spacing: 8,
                 set_vexpand: true,
 
-                gtk::Label {
-                    add_css_class: "mtune-menu-section-label",
-                    set_xalign: 0.0,
-                    set_label: "Queue",
-                },
-
                 #[name = "queue_filter_entry"]
                 gtk::SearchEntry {
                     add_css_class: mshell_common::autofocus::CLASS,
@@ -461,9 +455,10 @@ impl Component for MtuneMenuWidgetModel {
                 },
 
                 gtk::Label {
-                    add_css_class: "mtune-menu-status",
+                    add_css_class: "ok-note",
                     set_xalign: 0.0,
-                    set_label: "Queue is empty — choose a folder or open a playlist.",
+                    set_wrap: true,
+                    set_label: "The queue is empty. Choose a folder or open a playlist.",
                     #[watch]
                     set_visible: model.queue_len == 0,
                 },
@@ -486,7 +481,7 @@ impl Component for MtuneMenuWidgetModel {
                 set_spacing: 8,
 
                 gtk::Label {
-                    add_css_class: "mtune-menu-section-label",
+                    add_css_class: "ok-section",
                     set_xalign: 0.0,
                     set_label: "Library",
                 },
@@ -523,7 +518,7 @@ impl Component for MtuneMenuWidgetModel {
                 set_spacing: 8,
 
                 gtk::Label {
-                    add_css_class: "mtune-menu-section-label",
+                    add_css_class: "ok-section",
                     set_xalign: 0.0,
                     set_label: "Playlists",
                 },
@@ -672,6 +667,8 @@ impl Component for MtuneMenuWidgetModel {
             SegmentedStyle::Capsule,
             move |i| s.input(MtuneMenuInput::Tab(i)),
         );
+        tabs.root().set_hexpand(true);
+        tabs.root().set_homogeneous(true);
         widgets.tabs_host.append(tabs.root());
         // Classes are updated by the same model-owned selection on every change.
         model.radio_panel = Some(radio::RadioPanel::new(&widgets.radio_host, &sender));

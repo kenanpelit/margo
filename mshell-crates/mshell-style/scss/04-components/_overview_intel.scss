@@ -23,15 +23,6 @@
   padding-bottom: var(--space-2);
 }
 
-.overview-intel-header {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  // Title/content split — DESIGN.md §card header margin.
-  margin-bottom: var(--space-2);
-}
-
 // Leading signal dot. Calm state is a quiet neutral; warn/danger
 // pull the same accent as the line beside it so the whole row
 // reads as one signal (severity class is set in Rust alongside the

@@ -9,6 +9,7 @@ use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::app_launcher::launcher_row::{
     match_accent_value, resolve_primary_var, set_match_accent,
 };
@@ -158,7 +159,7 @@ fn configured_list_max_height() -> i32 {
 ///
 /// The keys, on one quiet line under the list.
 const HINT_LINE: &str =
-    "↵ copy  ·  Ctrl+P pin  ·  Del remove  ·  Tab / 1-4 tabs  ·  type or / to search  ·  Esc close";
+    "↵ copy · Ctrl+P pin · Del remove · Tab / 1-4 tabs · type or / to search · Esc close";
 
 /// How long the list is held at its top after it opens or repopulates:
 /// past the menu's reveal animation.
@@ -329,12 +330,12 @@ impl RowWidgets {
 
         let time = row_time(row.timestamp, day_start);
         let meta = match &row.preview {
-            EntryPreview::Text(_) => format!("{time}  ·  {}", text_size(row.chars, row.lines)),
+            EntryPreview::Text(_) => format!("{time} · {}", text_size(row.chars, row.lines)),
             EntryPreview::Image { .. } | EntryPreview::ImagePending { .. } => {
-                format!("{time}  ·  Image")
+                format!("{time} · Image")
             }
             EntryPreview::Binary { mime_type, size } => format!(
-                "{time}  ·  {mime_type}  ·  {}",
+                "{time} · {mime_type} · {}",
                 mshell_utils::units::bytes(*size as u64)
             ),
         };
@@ -534,44 +535,27 @@ impl Component for ClipboardModel {
         gtk::Box {
             add_css_class: "clipboard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // Panel header (DESIGN.md §12): leading clipboard glyph +
-            // a display-size SemiBold title, with circular icon action
-            // buttons (clear-all / settings) trailing.
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "clipboard-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("edit-paste-symbolic"),
-                },
-
-                gtk::Label {
-                    add_css_class: "clipboard-title",
-                    set_halign: gtk::Align::Start,
-                    set_valign: gtk::Align::Center,
-                    set_label: "Clipboard History",
-                    set_hexpand: true,
-                },
-
-                gtk::Button {
-                    add_css_class: "clipboard-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: "trash-symbolic",
-                    set_tooltip_text: Some("Clear all"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(ClipboardInput::DeleteAllClicked);
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("edit-paste-symbolic") },
+                #[template_child]
+                title { set_label: "Clipboard History" },
+                #[template_child]
+                tools {
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "trash-symbolic",
+                        set_tooltip_text: Some("Clear all"),
+                        update_property: &[gtk::accessible::Property::Label("Clear all")],
+                        connect_clicked => ClipboardInput::DeleteAllClicked,
                     },
                 },
-
-                gtk::Button {
-                    add_css_class: "clipboard-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: "settings-symbolic",
-                    set_tooltip_text: Some("Clipboard settings"),
+                #[template_child]
+                gear {
+                    set_visible: true,
                     connect_clicked[sender] => move |_| {
                         sender.input(ClipboardInput::OpenSettings);
                     },
@@ -584,9 +568,8 @@ impl Component for ClipboardModel {
                 add_css_class: crate::common_widgets::segmented::TRACK_CLASS,
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 4,
-                // Centre the tab pill in the panel regardless of width
-                // (was Start = left-aligned).
-                set_halign: gtk::Align::Center,
+                // As wide as the menu, like the tabs of every menu.
+                set_homogeneous: true,
 
                 gtk::Button {
                     #[watch]
@@ -632,7 +615,7 @@ impl Component for ClipboardModel {
             #[name = "search_entry"]
             gtk::Entry {
                 add_css_class: "ok-entry",
-                add_css_class: "clipboard-search",
+                add_css_class: "menu-search",
                 set_primary_icon_name: Some("system-search-symbolic"),
                 set_placeholder_text: Some("Search clipboard"),
                 set_hexpand: true,
@@ -924,7 +907,7 @@ impl Component for ClipboardModel {
                 return;
             };
             let section = day_section(item.borrow::<EntryView>().timestamp, header_day.get());
-            label.set_label(&format!("{}  ·  {}", section.title(), header.n_items()));
+            label.set_label(&format!("{} · {}", section.title(), header.n_items()));
         });
 
         let list_view = gtk::ListView::new(
@@ -1660,7 +1643,7 @@ fn text_size(chars: usize, lines: usize) -> String {
         format!("{chars} chars")
     };
     if lines > 1 {
-        format!("{chars}  ·  {lines} lines")
+        format!("{chars} · {lines} lines")
     } else {
         chars
     }
@@ -1727,6 +1710,6 @@ mod tests {
     fn text_size_reads_naturally() {
         assert_eq!(text_size(1, 1), "1 char");
         assert_eq!(text_size(248, 1), "248 chars");
-        assert_eq!(text_size(1234, 14), "1.2k chars  ·  14 lines");
+        assert_eq!(text_size(1234, 14), "1.2k chars · 14 lines");
     }
 }

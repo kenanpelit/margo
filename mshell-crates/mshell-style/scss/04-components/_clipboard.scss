@@ -12,74 +12,6 @@
 //   * `--space-*` / `--font-*` tokens everywhere; no hardcoded colours
 //   * motion via `--motion-fast` / `--ease-standard`
 
-// ── Panel header ─────────────────────────────────────────────────
-// Leading clipboard glyph at the dim variant tier — title stays
-// the focal point (§0.6 one icon family).
-.clipboard-header-icon {
-  color: var(--on-surface-variant);
-  -gtk-icon-size: var(--icon-md);
-}
-
-// Display-size title: SemiBold, --font-md (same as .panel-title).
-.clipboard-title {
-  font-size: var(--font-md);
-  font-weight: 600;
-  color: var(--on-surface);
-}
-
-// Circular icon action buttons (clear-all / settings): perfect circle,
-// resting transparent, hover = canonical 14% primary state-layer.
-// Mirrors .panel-action-btn and .audio-dashboard-mute-button.
-.clipboard-action-btn {
-  all: unset;
-  min-width: var(--button-circle-size);
-  min-height: var(--button-circle-size);
-  border-radius: var(--radius-pill);
-  background-color: transparent;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-
-  image {
-    color: var(--on-surface-variant);
-    -gtk-icon-size: var(--icon-md);
-  }
-
-  &:hover {
-    @include wash(hover);
-
-    image {
-      color: var(--on-surface);
-    }
-  }
-
-  &:active {
-    @include wash(press);
-  }
-}
-
-// ── Search entry ──────────────────────────────────────────────────
-// Always shown. Calm pill query surface — the DELIBERATE panel-scoped pill
-// exception (DESIGN.md §12; every other search is an --entry-radius
-// Adwaita entry). .ok-entry zeroes GTK chrome; this gives it the panel
-// pill shape + a quiet tonal fill one step above the panel. Focus ring is
-// the ONLY visible border — idle reads borderless.
-.clipboard-search {
-  @include raised;
-  border-radius: var(--radius-pill);
-  min-height: 40px;
-  padding: 0 var(--space-4);
-  font-size: var(--font-md);
-  transition: box-shadow var(--motion-fast) var(--ease-standard);
-
-  image {
-    color: var(--on-surface-variant);
-    margin-right: var(--space-2);
-  }
-
-  &:focus-within {
-    box-shadow: inset 0 0 0 2px var(--primary);
-  }
-}
-
 // ── Key hints ─────────────────────────────────────────────────────
 // One quiet line under the list: present for whoever looks for it,
 // never louder than the entries.
@@ -117,10 +49,10 @@
 // Dim band the ListView draws above each day (Today · Yesterday ·
 // This week · Earlier, with a count). Not a row: no hover/selection.
 .clipboard-section-header {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  color: var(--on-surface-variant);
-  padding: var(--space-3) var(--space-3) var(--space-1);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: var(--space-3) var(--space-1) var(--space-1);
   background: transparent;
 }
 
@@ -163,7 +95,6 @@
 
       .clipboard-item {
         @include wash(press);
-        box-shadow: inset 3px 0 0 var(--primary);
       }
     }
   }

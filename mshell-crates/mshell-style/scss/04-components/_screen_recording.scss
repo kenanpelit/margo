@@ -1,8 +1,7 @@
 .screen-recording-menu-indicator-box {
-  background-color: transparent;
-  border: 2px solid var(--outline);
-  border-radius: var(--radius-sm);
-  padding: var(--space-5);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  padding: var(--space-3);
 }
 
 .screen-recording-menu-indicator-image {

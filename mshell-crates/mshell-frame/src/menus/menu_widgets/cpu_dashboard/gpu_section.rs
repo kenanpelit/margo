@@ -11,6 +11,7 @@ use super::gpu::{
 };
 use super::keyed_rows::KeyedRows;
 use super::ui;
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use mshell_utils::units;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
@@ -71,22 +72,20 @@ impl Component for GpuSectionModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
             set_visible: model.igpu.is_some(),
 
-            gtk::Label {
-                add_css_class: "cpu-dashboard-section-label",
-                set_label: "GPU",
-                set_halign: gtk::Align::Start,
-            },
+            #[template]
+            kit::Section { set_label: "GPU" },
             #[name = "gt_box"]
             gtk::Box {
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 6,
+                set_spacing: 8,
             },
             #[local_ref]
             proc_list -> gtk::ListBox {
-                set_css_classes: &["ok-boxed-list", "compact", "cpu-dashboard-list"],
+                set_css_classes: &kit::LIST,
                 set_selection_mode: gtk::SelectionMode::None,
                 #[watch]
                 set_visible: !model.procs.is_empty(),

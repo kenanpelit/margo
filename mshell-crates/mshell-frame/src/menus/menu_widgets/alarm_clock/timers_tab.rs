@@ -5,6 +5,7 @@
 //! the launcher's `timer` prefix and `mshellctl timer` always agree; the
 //! menu repaints from the timers' change channel.
 
+use crate::menus::kit;
 use crate::timers::{self, PRESETS, Timer, TimerKind, format};
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, WidgetExt};
@@ -30,8 +31,7 @@ struct RowReadout {
 
 impl TimersTab {
     pub(super) fn new() -> Self {
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 10);
-        root.add_css_class("alarm-timers");
+        let root = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
 
         // ── quick entry ──
         let entry_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -56,12 +56,11 @@ impl TimersTab {
         root.append(&preview);
 
         // ── presets ──
-        let presets = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        let presets = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         presets.set_homogeneous(true);
         for (secs, label) in PRESETS {
-            let b = gtk::Button::with_label(label);
-            b.add_css_class("ok-button-surface");
-            b.add_css_class("ok-button-cell");
+            let b = kit::tile("", label);
+            b.add_css_class("text");
             b.set_tooltip_text(Some(&format!(
                 "Start a {} timer (text in the box above becomes its label)",
                 format::format_in(*secs)
@@ -85,11 +84,9 @@ impl TimersTab {
         }
         root.append(&presets);
 
-        root.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-
         // ── pending timers ──
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        list.add_css_class("alarm-list");
+        let list = kit::list();
+        list.set_valign(gtk::Align::Start);
         let scroller = gtk::ScrolledWindow::new();
         scroller.set_hscrollbar_policy(gtk::PolicyType::Never);
         scroller.set_propagate_natural_height(true);
@@ -97,9 +94,7 @@ impl TimersTab {
         crate::menus::list_fit::mark_menu_list(&scroller, 280);
         root.append(&scroller);
 
-        let empty = gtk::Label::new(Some("No timers — type one above or tap a preset."));
-        empty.add_css_class("label-small");
-        empty.set_halign(gtk::Align::Center);
+        let empty = kit::note("No timers. Type one above or tap a preset.");
         root.append(&empty);
 
         let broken = gtk::Label::new(None);
@@ -250,7 +245,7 @@ fn timer_row(timer: Timer, now: i64) -> (gtk::Box, RowReadout) {
         label => format!("{label} · {rings}"),
     };
     let sub = gtk::Label::new(Some(&subtitle));
-    sub.add_css_class("label-small");
+    sub.add_css_class("ok-row-detail");
     sub.set_halign(gtk::Align::Start);
     sub.set_xalign(0.0);
     sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
@@ -263,7 +258,7 @@ fn timer_row(timer: Timer, now: i64) -> (gtk::Box, RowReadout) {
     row.append(&text);
 
     let cancel = gtk::Button::from_icon_name("window-close-symbolic");
-    cancel.add_css_class("alarm-row-delete");
+    cancel.add_css_class("ok-icon-button");
     cancel.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&cancel, "Cancel timer");
     let id = timer.id;

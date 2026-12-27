@@ -11,6 +11,7 @@
 //! without the full widget's duplicate date/time hero.
 
 use super::calendar_data;
+use crate::menus::kit;
 use chrono::{Local, NaiveDate};
 use relm4::{
     Component, ComponentParts, ComponentSender,
@@ -73,11 +74,8 @@ impl Component for CalendarGridModel {
             set_hexpand: true,
 
             // ── Tab switcher ─────────────────────────────────
-            gtk::StackSwitcher {
-                add_css_class: "calendar-tabs",
-                set_halign: gtk::Align::Center,
-                set_stack: Some(&tabs),
-            },
+            #[template]
+            kit::Tabs { set_stack: Some(&tabs) },
 
             #[name = "tabs"]
             gtk::Stack {

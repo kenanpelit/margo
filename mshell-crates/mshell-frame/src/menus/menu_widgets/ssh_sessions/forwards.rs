@@ -5,6 +5,7 @@
 //! form to add one. States are polled every few seconds, only while the
 //! menu is open.
 
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, NetworkConfigStoreFields, SshForward};
@@ -107,12 +108,12 @@ impl Component for ForwardsModel {
             #[local_ref]
             list_widget -> gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
-                set_css_classes: &["ok-boxed-list", "compact"],
+                set_css_classes: &kit::LIST,
             },
 
             #[local_ref]
             status_widget -> gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-hint"],
                 set_xalign: 0.0,
                 set_wrap: true,
             },
@@ -194,6 +195,7 @@ impl Component for ForwardsModel {
         let list_widget = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let status_widget = gtk::Label::new(None);
         let form_widget = gtk::Revealer::new();
+        kit::closed_revealer(&form_widget);
         let name_widget = gtk::Entry::new();
         let host_widget = gtk::Entry::new();
         let local_port_widget = gtk::Entry::new();
@@ -308,7 +310,7 @@ impl Component for ForwardsModel {
                 }
             }
             ForwardsInput::ToggleForm => {
-                self.form.set_reveal_child(!self.form.reveals_child());
+                kit::reveal(&self.form, !self.form.reveals_child());
                 if self.form.reveals_child() {
                     self.name.grab_focus();
                 }
@@ -336,7 +338,7 @@ impl Component for ForwardsModel {
                         for e in [&self.name, &self.host, &self.local_port, &self.remote_port] {
                             e.set_text("");
                         }
-                        self.form.set_reveal_child(false);
+                        kit::reveal(&self.form, false);
                     }
                 }
             }
@@ -402,7 +404,7 @@ impl ForwardsModel {
 
 fn hint(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
-    l.set_css_classes(&["label-small", "dim-label"]);
+    l.set_css_classes(&["ok-hint"]);
     l.set_xalign(0.0);
     l.set_wrap(true);
     l.set_margin_top(8);
@@ -429,12 +431,12 @@ fn row(f: &SshForward, state: ForwardState, sender: &ComponentSender<ForwardsMod
     let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
     text.set_hexpand(true);
     let title = gtk::Label::new(Some(&f.name));
-    title.add_css_class("ssh-host-name");
+    title.add_css_class("ok-row-title");
     title.set_xalign(0.0);
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     text.append(&title);
     let sub = gtk::Label::new(Some(&subtitle(f, state)));
-    sub.add_css_class("ssh-host-sub");
+    sub.add_css_class("ok-row-detail");
     if matches!(state, ForwardState::Retrying { .. } | ForwardState::Failed) {
         sub.add_css_class("warn");
     }

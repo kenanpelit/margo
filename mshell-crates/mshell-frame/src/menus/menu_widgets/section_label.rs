@@ -27,9 +27,8 @@ impl SimpleComponent for SectionLabelModel {
     view! {
         #[root]
         gtk::Label {
-            add_css_class: "section-label-menu-widget",
+            add_css_class: "ok-section",
             set_label: &model.text,
-            set_halign: gtk::Align::Start,
             set_xalign: 0.0,
         }
     }

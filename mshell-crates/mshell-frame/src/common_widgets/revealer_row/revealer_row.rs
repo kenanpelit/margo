@@ -56,18 +56,19 @@ where
     view! {
         #[root]
         gtk::Box {
+            add_css_class: "revealer-row",
             set_orientation: Orientation::Vertical,
 
             gtk::Box {
                 set_orientation: Orientation::Horizontal,
+                set_spacing: 8,
 
                 gtk::Button {
                     set_tooltip_text: Some("Toggle"),
                     update_property: &[gtk::accessible::Property::Label("Toggle")],
-                    set_css_classes: &["ok-button-surface", "ok-button-medium", "ok-button-no-disabled", "revealer-row-chip"],
+                    set_css_classes: &["ok-icon-button", "revealer-row-chip"],
                     set_hexpand: false,
                     set_vexpand: false,
-                    set_margin_end: 10,
                     #[watch]
                     set_sensitive: model.action_button_sensitive,
                     connect_clicked[sender] => move |_| {
@@ -89,7 +90,7 @@ where
                 gtk::Button {
                     set_tooltip_text: Some("Show details"),
                     update_property: &[gtk::accessible::Property::Label("Show details")],
-                    set_css_classes: &["ok-button-surface", "ok-button-medium-thin", "revealer-row-chip"],
+                    set_css_classes: &["ok-icon-button"],
                     set_hexpand: false,
                     set_vexpand: false,
                     connect_clicked[sender] => move |_| {
@@ -108,7 +109,7 @@ where
                         set_vexpand: true,
                         set_halign: gtk::Align::Center,
                         set_valign: gtk::Align::Center,
-                        set_icon_name: Some("menu-right-symbolic")
+                        set_icon_name: Some("go-next-symbolic")
                     },
                 },
             },

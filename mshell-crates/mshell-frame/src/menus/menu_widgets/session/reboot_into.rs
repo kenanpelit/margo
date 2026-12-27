@@ -7,6 +7,7 @@
 //! The section is a header button that reveals the list; the list is read
 //! each time it opens (never while the menu is closed).
 
+use crate::menus::kit;
 use mshell_utils::boot_next::{self, BootEntry, BootList, BootTarget, ListError, efiboot};
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, WidgetExt};
@@ -242,11 +243,7 @@ impl RebootInto {
                     return;
                 }
                 self.show_status("", false);
-                self.list.set_css_classes(&[
-                    "ok-boxed-list",
-                    "compact",
-                    "session-reboot-into-list",
-                ]);
+                self.list.set_css_classes(&kit::LIST);
                 for e in offered {
                     let (row, main) = entry_row(list, e);
                     let (on, num) = (self.on.clone(), e.num);

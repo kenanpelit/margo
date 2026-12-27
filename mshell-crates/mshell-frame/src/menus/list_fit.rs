@@ -38,7 +38,7 @@
 use mshell_config::schema::menu_widgets::MenuWidget;
 use relm4::gtk;
 use relm4::gtk::glib;
-use relm4::gtk::prelude::ObjectExt;
+use relm4::gtk::prelude::{CastNone, ObjectExt, WidgetExt};
 use std::cell::RefCell;
 
 /// The list's `max_content_height`: the menu's configured height when one is
@@ -108,10 +108,28 @@ thread_local! {
     static COLLECTING: RefCell<Option<Vec<MarkedList>>> = const { RefCell::new(None) };
 }
 
+/// Hide `sw` while its content is hidden (an empty list): a scroller with
+/// nothing in it still takes the gap between two blocks. A page of a stack
+/// stays, or its tab would go with it.
+fn follow_content(sw: &gtk::ScrolledWindow) {
+    let content = match sw.child().and_downcast::<gtk::Viewport>() {
+        Some(viewport) => viewport.child(),
+        None => sw.child(),
+    };
+    let is_page = sw.parent().is_some_and(|p| p.is::<gtk::Stack>());
+    if let (Some(content), false) = (content, is_page) {
+        content
+            .bind_property("visible", sw, "visible")
+            .sync_create()
+            .build();
+    }
+}
+
 /// Mark `sw` as a menu list with built-in cap `default_cap`. Call it from the
 /// widget's `init`; the menu being built registers it.
 pub(crate) fn mark_menu_list(sw: &gtk::ScrolledWindow, default_cap: i32) {
     sw.set_max_content_height(default_cap.max(sw.min_content_height()));
+    follow_content(sw);
     let registered = COLLECTING.with(|c| match c.borrow_mut().as_mut() {
         Some(lists) => {
             lists.push(MarkedList {

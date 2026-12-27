@@ -3,23 +3,12 @@
 // / Reboot / Shutdown). Reboot and Shutdown carry a warning tint
 // so the destructive actions read at a glance.
 
-.session-menu-widget { padding: 0; }
-
 // The post-arm countdown / cancel hint ("Shutdown in 3…  (Esc to
 // cancel)"). Reference info, not a focal point — drop it to the dim
 // outline token (same as .clipboard-hint and the launcher binds
 // strip) so it recedes instead of shouting in bright --on-surface.
 .session-status {
   color: var(--text-muted);
-}
-
-.session-button {
-  // The uniform Adwaita action button — central geometry, one family with
-  // the power / DNS / UFW action rows (DESIGN.md §21).
-  padding: var(--button-padding);
-  min-width: var(--button-min-width);
-  min-height: var(--button-min-height);
-  border-radius: var(--button-radius);
 }
 
 // Destructive actions — tint the icon so they stand apart from the
@@ -31,22 +20,6 @@
 }
 .session-button.session-shutdown image {
   color: var(--error-text);
-}
-
-// Keyboard focus = the active selection. As you step through the tiles
-// (number keys land focus, Tab / arrows walk it) the focused option fills
-// with the matugen --primary accent — the same treatment as
-// `.ok-button-surface.selected` — so the highlight tracks the wallpaper
-// palette. Declared after the per-action icon tints above: equal
-// specificity, so source order lets --on-primary win here and keep the
-// glyph + label legible on the accent fill (including reboot/shutdown).
-.session-button:focus {
-  background-color: var(--primary);
-
-  image,
-  label {
-    color: var(--on-primary);
-  }
 }
 
 // "Reboot into…" (session.reboot_into): a header row that reveals the UEFI
@@ -86,7 +59,6 @@
   &:hover {
     @include wash(hover);
   }
-
 
   &:disabled {
     opacity: 0.38; // design-lint: allow-opacity disabled

@@ -13,6 +13,7 @@ use super::procs::{
 };
 use super::ui;
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
 use mshell_services::margo_service;
 use mshell_utils::units;
@@ -98,9 +99,8 @@ impl Component for ProcessesTabModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "cpu-dashboard-tab",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             gtk::SearchEntry {
                 add_css_class: "menu-search",
@@ -120,7 +120,7 @@ impl Component for ProcessesTabModel {
                     set_hexpand: true,
                 },
                 gtk::ToggleButton {
-                    set_css_classes: &["ok-button-surface", "label-small"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "By app",
                     set_tooltip_text: Some("Group processes under the app window they belong to"),
                     connect_toggled[sender] => move |b| {
@@ -132,13 +132,13 @@ impl Component for ProcessesTabModel {
 
             // Inline confirm (§8b danger: irreversible actions confirm first).
             gtk::Box {
-                add_css_class: "cpu-dashboard-confirm",
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
                 #[watch]
                 set_visible: model.pending.is_some(),
                 gtk::Label {
-                    add_css_class: "label-medium-bold",
+                    add_css_class: "ok-row-title",
                     set_xalign: 0.0,
                     set_wrap: true,
                     #[watch]
@@ -149,18 +149,18 @@ impl Component for ProcessesTabModel {
                     set_spacing: 6,
                     set_homogeneous: true,
                     gtk::Button {
-                        set_css_classes: &["ok-button-surface", "label-small"],
+                        set_css_classes: &["ok-button-surface", "ok-button-cell"],
                         set_label: "Cancel",
                         connect_clicked => ProcessesTabInput::CancelKill,
                     },
                     gtk::Button {
-                        set_css_classes: &["ok-button-surface", "label-small"],
+                        set_css_classes: &["ok-button-surface", "ok-button-cell"],
                         set_label: "Terminate",
                         set_tooltip_text: Some("SIGTERM: ask the process to quit"),
                         connect_clicked => ProcessesTabInput::ConfirmKill(false),
                     },
                     gtk::Button {
-                        set_css_classes: &["ok-button-error", "label-small"],
+                        set_css_classes: &["ok-button-error", "ok-button-cell"],
                         set_label: "Force kill",
                         set_tooltip_text: Some("SIGKILL: stop it immediately (unsaved work is lost)"),
                         connect_clicked => ProcessesTabInput::ConfirmKill(true),
@@ -174,7 +174,7 @@ impl Component for ProcessesTabModel {
                 #[watch]
                 set_visible: !model.status.is_empty(),
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
+                    add_css_class: "ok-hint",
                     set_hexpand: true,
                     set_xalign: 0.0,
                     set_wrap: true,
@@ -182,7 +182,7 @@ impl Component for ProcessesTabModel {
                     set_label: &model.status,
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "label-small"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Use admin",
                     set_tooltip_text: Some("Send the signal through pkexec"),
                     #[watch]
@@ -199,13 +199,13 @@ impl Component for ProcessesTabModel {
                 set_propagate_natural_height: true,
                 #[local_ref]
                 list -> gtk::ListBox {
-                    set_css_classes: &["ok-boxed-list", "compact", "cpu-dashboard-list"],
+                    set_css_classes: &kit::LIST,
                     set_selection_mode: gtk::SelectionMode::None,
                 },
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
                 #[watch]
@@ -602,7 +602,7 @@ fn live_row(view: &RowView, sender: &ComponentSender<ProcessesTabModel>) -> Live
     match view {
         RowView::Placeholder(_) => {
             let label = gtk::Label::builder()
-                .css_classes(["label-small", "dim-label"])
+                .css_classes(["ok-row-detail"])
                 .xalign(0.0)
                 .wrap(true)
                 .build();

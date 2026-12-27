@@ -21,6 +21,7 @@
 use super::form::{self, FormUi, PROTOS, Verdict};
 use super::view::{self, BannerAction};
 use crate::bars::bar_widgets::ufw::service;
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use mshell_config::schema::menu_widgets::MenuWidget;
@@ -141,7 +142,7 @@ impl Component for UfwMenuWidgetModel {
             add_css_class: "ufw-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
         }
     }
 
@@ -243,7 +244,7 @@ impl Component for UfwMenuWidgetModel {
             In::Banner(BannerAction::LoadRules) => {}
             In::ToggleForm => {
                 let open = !self.ui.form_reveal.reveals_child();
-                self.ui.form_reveal.set_reveal_child(open);
+                kit::reveal(&self.ui.form_reveal, open);
                 if open {
                     self.ui.form.port.grab_focus();
                 }
@@ -488,7 +489,7 @@ impl UfwMenuWidgetModel {
         let snap = &self.snap;
         let placeholder = |text: &str| {
             let l = gtk::Label::new(Some(text));
-            l.set_css_classes(&["label-small", "dim-label"]);
+            l.set_css_classes(&["ok-row-detail"]);
             l.set_xalign(0.0);
             l.set_wrap(true);
             list.append(&plain_row(&l));
@@ -571,13 +572,13 @@ fn title_block(title: &str, subtitle: &str) -> gtk::Box {
     b.set_hexpand(true);
     b.set_valign(gtk::Align::Center);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
+    t.add_css_class("ok-row-title");
     t.set_xalign(0.0);
     t.set_ellipsize(gtk::pango::EllipsizeMode::End);
     b.append(&t);
     if !subtitle.is_empty() {
         let s = gtk::Label::new(Some(subtitle));
-        s.set_css_classes(&["label-small", "dim-label"]);
+        s.set_css_classes(&["ok-row-detail"]);
         s.set_xalign(0.0);
         s.set_wrap(true);
         s.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -597,10 +598,10 @@ fn setting_row(
     texts.set_hexpand(true);
     texts.set_valign(gtk::Align::Center);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("label-medium-bold");
+    t.add_css_class("ok-row-title");
     t.set_xalign(0.0);
     texts.append(&t);
-    subtitle.set_css_classes(&["label-small", "dim-label"]);
+    subtitle.set_css_classes(&["ok-row-detail"]);
     subtitle.set_xalign(0.0);
     subtitle.set_wrap(true);
     texts.append(subtitle);
@@ -612,7 +613,7 @@ fn setting_row(
 
 fn section_label(text: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(text));
-    l.add_css_class("ufw-section-label");
+    l.add_css_class("ok-section");
     l.set_halign(gtk::Align::Start);
     l.set_hexpand(true);
     l
@@ -623,20 +624,22 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
     use UfwMenuWidgetInput as In;
     let s = sender.clone();
     let header = PanelHeader::new("firewall-symbolic", MenuWidget::Ufw.display_name())
-        .with_subtitle()
-        .action("view-refresh-symbolic", "Refresh", move || {
-            s.input(In::Refresh)
-        });
-    let subtitle = header.subtitle().cloned().unwrap_or_default();
-    let switch = gtk::Switch::new();
-    switch.set_valign(gtk::Align::Center);
+        .action("help-browser-symbolic", "The ufw manual page", || {
+            let url = "https://manpages.ubuntu.com/manpages/noble/man8/ufw.8.html";
+            if let Err(e) = mshell_process::desktop::open(url) {
+                tracing::warn!(error = %e, url, "ufw: open failed");
+            }
+        })
+        .refresh("Refresh", move || s.input(In::Refresh));
+    let subtitle = header.subtitle().clone();
+    let switch = header.toggle().clone();
+    switch.set_visible(true);
     mshell_common::a11y::name(&switch, "Firewall on");
     let s = sender.clone();
     let switch_handler = switch.connect_state_set(move |_, on| {
         s.input(In::SetEnabled(on));
         glib::Propagation::Stop
     });
-    header.root().append(&switch);
     root.append(header.root());
 
     // Banner.
@@ -654,7 +657,7 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
 
     // Settings rows.
     let settings = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    settings.set_css_classes(&["ok-boxed-list", "compact"]);
+    settings.set_css_classes(&kit::LIST);
     let boot_sub = gtk::Label::new(Some(
         "Load the rules when the computer starts (ufw.service)",
     ));
@@ -678,7 +681,7 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
 
     // Inline confirm.
     let confirm = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    confirm.add_css_class("ufw-confirm");
+    confirm.add_css_class("ok-card");
     confirm.set_visible(false);
     let confirm_text = gtk::Label::new(None);
     confirm_text.add_css_class("label-medium-bold");
@@ -705,7 +708,7 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
     let rules_title = section_label("Rules");
     rules_head.append(&rules_title);
     let add_toggle = gtk::Button::from_icon_name("list-add-symbolic");
-    add_toggle.add_css_class("ok-button-flat");
+    add_toggle.add_css_class("ok-icon-button");
     mshell_common::a11y::name(&add_toggle, "Add a rule");
     let s = sender.clone();
     add_toggle.connect_clicked(move |_| s.input(In::ToggleForm));
@@ -730,11 +733,12 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
     let form_reveal = gtk::Revealer::new();
     form_reveal.set_transition_type(gtk::RevealerTransitionType::SlideDown);
     form_reveal.set_child(Some(&form.root));
+    kit::closed_revealer(&form_reveal);
     root.append(&form_reveal);
 
     // Rule list.
     let list = gtk::ListBox::new();
-    list.set_css_classes(&["ufw-rule-list", "ok-boxed-list", "compact"]);
+    list.set_css_classes(&["ok-boxed-list", "compact", "ufw-rule-list"]);
     list.set_selection_mode(gtk::SelectionMode::None);
     let scroller = gtk::ScrolledWindow::new();
     scroller.set_hscrollbar_policy(gtk::PolicyType::Never);
@@ -743,27 +747,6 @@ fn build(root: &gtk::Box, sender: &ComponentSender<UfwMenuWidgetModel>) -> Ui {
     scroller.set_child(Some(&list));
     crate::menus::list_fit::mark_menu_list(&scroller, LIST_CAP);
     root.append(&scroller);
-
-    // Footer.
-    let footer = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-    footer.add_css_class("ufw-footer-row");
-    footer.set_margin_top(16);
-    footer.set_homogeneous(true);
-    let refresh = gtk::Button::with_label("Refresh");
-    refresh.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
-    let s = sender.clone();
-    refresh.connect_clicked(move |_| s.input(In::Refresh));
-    footer.append(&refresh);
-    let man = gtk::Button::with_label("ufw(8)");
-    man.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
-    man.connect_clicked(|_| {
-        let url = "https://manpages.ubuntu.com/manpages/noble/man8/ufw.8.html";
-        if let Err(e) = mshell_process::desktop::open(url) {
-            tracing::warn!(error = %e, url, "ufw: open failed");
-        }
-    });
-    footer.append(&man);
-    root.append(&footer);
 
     Ui {
         subtitle,

@@ -19,6 +19,7 @@
 use super::{QrRequest, clipboard_text, take_request, wifi_code};
 use crate::common_widgets::qr_view::QrView;
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_utils::qr::QrMatrix;
@@ -97,7 +98,7 @@ impl Component for QrMenuWidgetModel {
         gtk::Box {
             add_css_class: "qr-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -150,16 +151,12 @@ impl Component for QrMenuWidgetModel {
                 set_wrap: true,
             },
 
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_halign: gtk::Align::End,
-                #[local_ref]
-                copy_btn_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Copy image",
-                    set_tooltip_text: Some("Copy the code to the clipboard as a PNG"),
-                    connect_clicked => QrMenuWidgetInput::CopyImage,
-                },
+            #[local_ref]
+            copy_btn_widget -> gtk::Button {
+                set_css_classes: &["ok-button-surface", "ok-button-cell"],
+                set_label: "Copy image",
+                set_tooltip_text: Some("Copy the code to the clipboard as a PNG"),
+                connect_clicked => QrMenuWidgetInput::CopyImage,
             },
         }
     }
@@ -192,6 +189,7 @@ impl Component for QrMenuWidgetModel {
         let view_root = view.root().clone();
         let copy_btn_widget = gtk::Button::new();
         let status_widget = gtk::Label::new(None);
+        kit::hide_when_empty(&status_widget);
         let model = QrMenuWidgetModel {
             tab: Tab::Text,
             generation: 0,

@@ -12,6 +12,7 @@
 //! never rebuilds the list under a slider being dragged.
 
 use crate::discord::{self, DiscordCommand};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use mshell_config::config_manager::config_manager;
@@ -79,7 +80,7 @@ impl Component for DiscordVoiceMenuWidgetModel {
         gtk::Box {
             add_css_class: "discord-voice-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_root -> gtk::Box {},
@@ -87,7 +88,7 @@ impl Component for DiscordVoiceMenuWidgetModel {
             // Status / empty / auth line (DESIGN §17 tones: dim, neutral).
             #[name = "status_label"]
             gtk::Label {
-                set_css_classes: &["label-small", "dim-label"],
+                set_css_classes: &["ok-note"],
                 set_xalign: 0.0,
                 set_wrap: true,
             },
@@ -132,7 +133,7 @@ impl Component for DiscordVoiceMenuWidgetModel {
 
                             #[name = "guild_label"]
                             gtk::Label {
-                                set_css_classes: &["label-small", "dim-label"],
+                                set_css_classes: &["ok-row-detail"],
                                 set_xalign: 0.0,
                                 set_ellipsize: gtk::pango::EllipsizeMode::End,
                             },
@@ -195,7 +196,6 @@ impl Component for DiscordVoiceMenuWidgetModel {
                     },
                     #[name = "mic_scale"]
                     gtk::Scale {
-                        add_css_class: "ok-progress-bar",
                         set_orientation: gtk::Orientation::Horizontal,
                         set_range: (0.0, 100.0),
                         set_increments: (5.0, 10.0),
@@ -206,7 +206,7 @@ impl Component for DiscordVoiceMenuWidgetModel {
                 },
 
                 gtk::Label {
-                    add_css_class: "section-label-menu-widget",
+                    add_css_class: "ok-section",
                     set_label: "Participants",
                     set_xalign: 0.0,
                 },
@@ -232,13 +232,13 @@ impl Component for DiscordVoiceMenuWidgetModel {
                 set_visible: false,
 
                 gtk::Label {
-                    add_css_class: "section-label-menu-widget",
+                    add_css_class: "ok-section",
                     set_label: "Saved channels",
                     set_xalign: 0.0,
                 },
                 #[name = "saved_list"]
                 gtk::Box {
-                    set_css_classes: &["ok-boxed-list", "compact", "discord-voice-saved"],
+                    set_css_classes: &kit::LIST,
                     set_orientation: gtk::Orientation::Vertical,
                 },
             },
@@ -499,7 +499,7 @@ fn saved_row(
         c.guild_name.as_str()
     };
     let sub = gtk::Label::new(Some(server));
-    sub.set_css_classes(&["label-small", "dim-label"]);
+    sub.set_css_classes(&["ok-row-detail"]);
     sub.set_xalign(0.0);
     sub.set_ellipsize(gtk::pango::EllipsizeMode::End);
     text.append(&sub);
@@ -543,7 +543,6 @@ fn build_row(
     row.append(&state_icon);
     let scale = with_volume.then(|| {
         let s = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 200.0, 5.0);
-        s.add_css_class("ok-progress-bar");
         s.set_hexpand(true);
         s.set_draw_value(false);
         s.add_mark(100.0, gtk::PositionType::Bottom, None);

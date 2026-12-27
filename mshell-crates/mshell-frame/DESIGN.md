@@ -229,7 +229,7 @@ Tune a component here — never per-widget — and every surface follows:
 | `--button-padding` | `--space-1 --space-3` | button inner padding |
 | `--button-bg` / `--button-fg` | surface-container-high / on-surface | resting fill on page surfaces |
 | `--button-circle-size` | 40px | icon-only circular actions (panel header, media) |
-| `--row-min-height` / `-compact` | 48 / 40 | boxed-list rows (relaxed / compact density) |
+| `--row-min-height` / `-compact` | 48 / 28 | boxed-list rows (relaxed / compact density; the compact one is 44 with its padding) |
 | `--row-padding` | `--space-2 --space-3` | boxed-list row inset |
 | `--list-radius` / `--list-separator` | `--radius-md` / `--outline-variant` | boxed-list card corner + hairlines |
 | `--card-radius` / `--card-bg` / `--card-padding` | `--radius-md` / surface-container / `--space-4` | cards & tiles |
@@ -427,6 +427,71 @@ Menus are `MenuType` surfaces in the frame's menu stack — they open
 (If you find a Popover inside a bar widget, that's legacy — convert
 it to a menu.)
 
+### The menu skeleton
+Every menu and every plugin panel is the same thing with other words in it:
+
+```
+[icon]  Title                    badge  (tools) (⟳) (⚙) (switch)
+        what it is about right now
+( tab | tab | tab )
+Section
+┌ card: rows, or a graph, or a form ┐
+[ tile ] [ tile ] [ tile ]
+hint
+```
+
+The parts are in `menus/kit.rs`, their look in `03-primitives/_menu_kit.scss`.
+A menu picks parts and fills in words; its own file in `04-components` only
+styles what no other menu has (a graph, a cover, a dial).
+
+| Part | For |
+|---|---|
+| `kit::Header` (`view!`), `PanelHeader` (code) | the top, on the panel and not in a card. The title is `MenuWidget::display_name()`, so the menu and Settings use one name. The slots have a fixed order: the same action is in the same place everywhere |
+| `kit::Tabs`, `Segmented` | views of one menu, as wide as the menu |
+| `kit::Section` | the name of a card, a sentence and not capitals |
+| `kit::LIST` / `kit::list()` | the one flat card of rows. Never a card in a card |
+| `kit::Row`, `kit::row_button`, `kit::mark_active` | icon, title, detail, value. The row is the button. The one in use has a wash **and** a check |
+| `kit::more` | "⋯": what is done rarely |
+| `.ok-card` | a card that is not a list: a graph, a form, a question |
+| `kit::tile`, `kit::tile_with_value` | equal choices side by side |
+| `kit::Note` | nothing here yet, or a line of advice (`.warn`, `.danger`) |
+| `.ok-hint` | keys and small print under the last block |
+| `kit::reveal` | a part that opens; closed it takes no gap. An empty list hides its scroller too (`mark_menu_list` sees to it) |
+
+- **One rhythm**: `kit::GAP` (12) between blocks, `kit::TILE_GAP` (8) between
+  equal things side by side. The menu gives the outer inset, a menu's root has
+  none.
+- **Say it once**: what the header says is not repeated in a row, and a tab is
+  not followed by a section of the same name.
+- **A menu stays short**: the first view holds what is worth a glance, the rest
+  has a tab (the CPU dashboard keeps cores, GPU and fan on "Hardware").
+- **Figures** are `.numeric` (tabular) in the interface font. The fixed-width
+  face, `--font-family-monospace`, is for text that is read letter by letter:
+  code, a path, a version, a key.
+- **A label that may be cut** (`ellipsize`) has no `letter-spacing`: GTK leaves
+  it out of the measure, and the word loses its end in a box that fits it
+  ("Hotsp…").
+
+**Plugin panels** name roles (`plugin-card`, `plugin-row`, `plugin-tile`), never
+a look. `mshell-plugin-ui/src/kit.rs` maps the roles onto the classes above, so
+an old plugin follows the design without a rebuild. A class it does not know is
+the plugin's own and stays.
+
+### Widths
+Three (`width::{NARROW, NORMAL, WIDE}` in the config schema), so menus opened
+one after the other keep their edges:
+
+| Width | For |
+|---|---|
+| 420 | a few short rows or tiles |
+| 540 | the usual one |
+| 720 | two columns, long lines, a timeline |
+
+Large panels (launcher, mdash, wallpaper, the wizard) have their own. The user
+can change each width in Settings. Content that does not fit makes GTK widen the
+menu; the log then names the part (`menu content is wider than the menu`), and
+the part is fixed, not the width.
+
 ### Card chrome
 Reuse the `quick-settings-menu` CSS class on the menu's `css_class`
 (in `menus/menu.rs`) to get the shared surface-variant card stack.
@@ -452,10 +517,9 @@ these components — don't rebuild the row.** The AudioDashboard menu,
 for instance, is just AudioOut + AudioIn revealer rows stacked.
 
 ### Device / list rows
-- A row is a flat `gtk::Button` with `…-device-row` class, hover =
-  14% primary wash, `all: unset` base.
-- The **active** entry shows a `check-symbolic` in `--primary`.
-  Clicking a row makes it the active one.
+- A row is a button in the card (`kit::row_button`); hover is the usual wash.
+- The **active** entry has a wash and a trailing `object-select-symbolic` check
+  (`kit::mark_active`). Clicking a row makes it the active one.
 
 ### Boxed-lists (the Adwaita grouped-row standard)
 A set of *related* rows (form rows, switch rows, device lists, revealer
@@ -471,10 +535,12 @@ children are the rows):
   top/bottom corners automatically (`:first-child`/`:last-child`).
 - Row anatomy = Adwaita ActionRow: SemiBold title `--on-surface`, dim
   subtitle `--on-surface-variant`, control trailing,
-  `--row-min-height` 48 (Settings, relaxed) or `.compact` 40 (menus).
-- In a menu the name of a row and its value are `--font-md` (`label-medium`),
-  the second line is `--font-sm` (`label-small`), in every menu alike. Only a
-  dense table keeps a smaller column (the versions in System Update).
+  `--row-min-height` 48 (Settings, relaxed) or `.compact` 44 (menus: 28 and the
+  padding).
+- In a menu the name of a row and its value are `--font-md` (`.ok-row-title`,
+  `.ok-row-value`), the second line is `--font-sm` (`.ok-row-detail`), in every
+  menu alike. Only a dense table keeps a smaller column (the versions in System
+  Update).
 - Hover keeps the canonical wash (`wash(hover)`); selected keeps
   `--surface-container-high` + check glyph (above).
 
@@ -869,11 +935,8 @@ A panel opens with a real header, not just a section label:
  leading   SemiBold title (hexpand)            circular actions
 ```
 
-- **Title**: SemiBold (`font-weight: 600`), `--on-surface`, **`--font-md`
-  (16)** — a touch above body weight, *not* a display banner. A bigger
-  size (`--font-lg`/`xl`/`xxl`) reads oversized once the header lands on
-  the narrow menus (UFW, Bluetooth, …), so the title stays calm and the
-  leading icon + tonal weight carry the "this is a header" cue.
+- **Title**: SemiBold (`font-weight: 600`), `--on-surface`, `--font-lg` (18):
+  one step over the rows (`--font-md`), *not* a display banner.
 - **Leading icon**: symbolic, outline family, same stroke as the rest
   (§0.6) — never a filled glyph.
 - **Action buttons** (trailing): icon-only, **perfect circle**
@@ -881,12 +944,11 @@ A panel opens with a real header, not just a section label:
   §0.9 target), resting
   transparent, hover = the canonical 14% primary state-layer (§4/§5).
   Never a naked floating icon, never raised button chrome.
-- **Reuse the widget, don't rebuild it.** `menu_widgets/panel_header.rs`
-  has the one builder, `PanelHeader::new(icon, title)` with
-  `.with_subtitle()` (dim status line under the title),
-  `.with_meta()` (dim `--outline` trailing metadata) and
-  `.action(icon, name, on_click)` (circular `.panel-action-btn`, always
-  with an accessible name); put `header.root()` at the top of the panel.
+- **Reuse the widget, don't rebuild it** (L23). In a `view!` it is
+  `kit::Header`; in code it is `PanelHeader::new(icon, title)`
+  (`menu_widgets/panel_header.rs`) with `.subtitle()`, `.meta()`,
+  `.action(icon, name, on_click)` and `.refresh(name, on_click)`, always with an
+  accessible name; put `header.root()` at the top of the panel.
   Title = the menu's `MenuWidget::display_name()`, so the header and
   Settings → Menus agree. The `MenuWidget::PanelHeader { title }` config
   widget is built on it: leading glyph + title + a live date as metadata
@@ -911,11 +973,10 @@ track**, not N separate buttons.
   on any palette. This is the §1-sanctioned "border when adjacent tiers
   are too close" case. The 4px inset keeps the active fill clear of the
   ring.
-- **Active segment**: `--secondary-container` fill +
-  `--text-on-tag` text (a palette's own secondary can be a second accent); a
-  pill, like the track it sits in.
-  This is the soft-toggle tier §1 already sanctions — a calm filled
-  selection, **not** a `--primary` flood (controlled saturation, no
+- **Active segment**: chosen the way everything is chosen (`choice-selected`:
+  a tint and a hairline, `--on-surface` text); a pill, like the track it sits
+  in.
+  A calm selection, **not** a `--primary` flood (controlled saturation, no
   neon) and **not** the §3 live-state icon tint (that's for
   "connected / on"; a segmented choice is a *selection*).
 - **Inactive segments**: transparent, `--on-surface-variant` text;
@@ -986,7 +1047,7 @@ decoration.
 **Reference implementation:** the clipboard menu
 (`menu_widgets/clipboard/`, `04-components/_clipboard.scss`) and the
 dashboard, whose header is the reusable `MenuWidget::PanelHeader`
-(`menu_widgets/panel_header.rs`, `04-components/_panel_header.scss`).
+(`menu_widgets/panel_header.rs`, `03-primitives/_menu_kit.scss`).
 
 ---
 
@@ -1281,6 +1342,8 @@ NOT appear" with the grep that finds it.
 | L20 | hard | No colour mixed by hand (§1 "Tones") | `color-mix(` outside `01-tokens` / `02-functions`: use `tone()` / `wash()`. |
 | L21 | hard | Animation lengths have a name (§1 "Motion") | a number in `set_transition_duration` / `transition_duration(…)` in mshell Rust. |
 | L22 | hard | Controls of a settings row share their width (§5) | `set_width_request` on a list or text field inside `Row { … }`. |
+| L23 | hard | A menu's header comes from the kit (§5 "The menu skeleton") | `"panel-header"`, `"panel-title"`, `"panel-status"`, … in `mshell-frame/src` outside `menus/kit.rs`. |
+| L24 | hard | One fixed-width face, the user's (§5 "Figures") | `font-family: monospace` in a component: use `var(--font-family-monospace)`; for figures `tabular-nums` is enough. |
 
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it
@@ -1315,9 +1378,9 @@ distinct treatment. Build with these in mind and verify each visually.
 |---|---|---|---|---|---|---|---|---|
 | **Button** (`.ok-button-*`) | tonal surface | +`--motion-fast` state-layer wash | brief darker wash | visible focus ring | n/a | 38% opacity, no hover | spinner in place of label, width pinned | danger ladder (§2) if it's a failed action |
 | **Bar pill** (§4) | glanceable status | subtle wash | — | ring | live = `--primary` tint (§3) | dim | — | warn/danger glyph + tint (§2) |
-| **List / device row** (§5) | transparent | 14% primary wash | — | ring | `--surface-container-high` + `check-symbolic` in `--primary` | dim, non-activatable | skeleton/placeholder row | inline error line (§17) |
+| **List / device row** (§5) | transparent | 14% primary wash | — | ring | wash + `object-select-symbolic` check in `--primary` (`kit::mark_active`) | dim, non-activatable | skeleton/placeholder row | inline error line (§17) |
 | **Reorder row** (§5) | row + grip | grip → grab cursor, full opacity | `.dragging` (0.4) | ring on row | — | ↑/↓ disabled at ends | — | — |
-| **Segmented control** (§12) | capsule, dim segments | wash | — | ring | active = `--secondary-container` + hairline | dim | — | — |
+| **Segmented control** (§12) | capsule, dim segments | wash | — | ring | active = a tint and a hairline (`choice-selected`) | dim | — | — |
 | **Search field** (§12) | pill, dim placeholder | — | — | ring + slightly raised | has-query state | — | inline "searching…" if async | "no results" empty state (§17) |
 | **Card / tile** (§5/§7) | `--surface-container` | raise to `-high` if interactive | — | ring if focusable | `-high` base | reduced opacity | placeholder content | severity tint (§2) |
 | **Toggle / switch** | pill track | wash | — | ring | on = `--primary` | dim | — | — |
@@ -1357,7 +1420,10 @@ existing part. Reuse keeps the system coherent (§0) and is faster.
 | Component | Lives in | Use when | Don't use when |
 |---|---|---|---|
 | **RevealerRow** | `common_widgets/revealer_row/` | status row that expands to details/devices (§5) | a plain non-expanding row (use a device row) |
-| **PanelHeader** | `menus/menu_widgets/panel_header.rs` (`PanelHeader::new(..).with_meta().action(..)`, §12) | spacious panel title + circular actions | a compact menu (no hero header); never a hand-written `.panel-header` box |
+| **The menu kit** | `menus/kit.rs` + `03-primitives/_menu_kit.scss` (§5 "The menu skeleton") | every menu: header, tabs, section, list card, row, tile, note, "⋯" | a settings page (`row.rs`) |
+| **PanelHeader** | `menus/menu_widgets/panel_header.rs` (§12) | `kit::Header` for a menu that is built in code | a `view!` (use `kit::Header`); never a hand-written header |
+| **Plugin roles** | `mshell-plugin-ui/src/kit.rs` | what a plugin names → the kit's classes | styling one plugin: its own class, in `_plugins.scss` |
+| **Slider, level bar** | `03-primitives/_scale.scss`, `_progress_bar.scss` | every `gtk::Scale` and `gtk::ProgressBar`: styled as elements, nothing to add; `.warn` / `.danger` on a bar for the severity (§2) | a per-menu slider or bar look; a thinner line is the one exception (a toast's timeout, the media line) |
 | **Segmented control** | `common_widgets/segmented.rs` + `03-primitives/_segmented.scss` (`.ok-segmented` / `.ok-segment`) | `Capsule`: 2–4 mutually exclusive views in a panel (clipboard, agents, GitHub, crashes); `ButtonRow`: a compact value picker (CPU sort / protocol / fan level) | many options (use a list/dropdown); never a per-menu `*-tabs` SCSS copy |
 | **Split button, action list** | `common_widgets/split_button.rs` (`arrow`, `action_list`) | variants of one action (System Update); a popover of plain actions (todo export) | unrelated actions beside a main one |
 | **Settings row** | `mshell-settings/src/row.rs` (§5) | every row of a settings page | a menu row (`.ok-boxed-list`) |
@@ -1446,8 +1512,8 @@ Every button resolves on three axes — don't invent one-off button styles:
   | Class | For |
   |---|---|
   | `ok-button-primary` | the one thing the surface is for. At most **one** (§13.2); many pages have none |
-  | `ok-button-surface` | every other action. `.selected` = the surface's main choice (accent fill) |
-  | `ok-button-surface ok-choice` | a range, a preset, a mode beside a main choice: `.selected` is a tint and a hairline, so the accent stays with the main one |
+  | `ok-button-surface` | every other action. `.selected` = the chosen one: a tint and a hairline, so the accent stays with the one filled button |
+  | `ok-button-surface ok-tile` | one of a few equal choices side by side: a profile, a mode, a preset (`kit::tile`) |
   | `ok-button-error` | deletes, forgets, resets. Red text on a red wash; solid only under the pointer. Never `primary` |
   | `ok-button-flat` | tools in a header or a row, text or icon; no fill until hover |
   | `+ ok-button-small` | an action inside a list row ("Connect") |
@@ -1554,9 +1620,9 @@ one exists. Reuse this tile for any new quick toggle — don't hand-roll a butto
 **New bar pill (opens a menu):** §4 pill shape → §6 all 11 wiring
 points → §8 register as Menu → §10 IPC verb → §11 build+verify.
 
-**New menu content:** §5 reuse revealer-row / quick-settings card →
-§3 active tint if stateful → §1 tokens only. Related rows? group them
-in a `.ok-boxed-list.compact` (§5). Scrollable list? §5 keep
+**New menu content:** §5 "The menu skeleton": `kit::Header`, then sections
+with one card each → §3 active tint if stateful → §1 tokens only. Related
+rows? group them in `kit::LIST` (§5). Scrollable list? §5 keep
 the ListBox + scroller transparent and size-to-content (no dark band).
 Async data? define all five §17 states (loading/empty/error/no-perm/
 no-service). Define every §16 state (esp. focus + disabled).

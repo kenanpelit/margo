@@ -4,6 +4,7 @@
 //! Flatpak), each row showing `name  old → new`, plus Refresh and
 //! Update buttons. Probing lives in [`crate::system_update`].
 
+use crate::menus::kit;
 use crate::system_update::audit::{Advisory, AuditState, Severity};
 use crate::system_update::history::{self, HistorySource, Transaction};
 use crate::system_update::news::{self, NewsItem};
@@ -18,6 +19,7 @@ use mshell_config::schema::config::{
     BarWidgetsStoreFields, BarsStoreFields, ConfigStoreFields, SystemUpdateBarWidgetStoreFields,
     SystemUpdateMode,
 };
+use mshell_config::schema::menu_widgets::MenuWidget;
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::glib;
 use relm4::gtk::prelude::{AccessibleExtManual, BoxExt, ButtonExt, OrientableExt, WidgetExt};
@@ -162,50 +164,26 @@ impl Component for SystemUpdateMenuWidgetModel {
         gtk::Box {
             add_css_class: "system-update-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("software-update-available-symbolic"),
-                },
-
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("software-update-available-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::SystemUpdate.display_name() },
+                #[template_child]
+                status {
                     #[watch]
                     set_label: &header_label(model.report.as_ref(), model.refreshing),
                 },
-
-                gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Refresh"),
+                #[template_child]
+                refresh {
+                    set_visible: true,
                     #[watch]
                     set_sensitive: !model.refreshing,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(SystemUpdateMenuWidgetInput::Refresh);
-                    },
-                    gtk::Image { set_icon_name: Some("view-refresh-symbolic") },
+                    connect_clicked => SystemUpdateMenuWidgetInput::Refresh,
                 },
-            },
-
-            // Per-source summary chips.
-            gtk::Label {
-                add_css_class: "label-small",
-                set_halign: gtk::Align::Start,
-                set_xalign: 0.0,
-                #[watch]
-                set_visible: model.report.as_ref().is_some_and(|r| !r.is_empty()),
-                #[watch]
-                set_label: &summary_line(model.report.as_ref()),
             },
 
             // Arch news heads-up — posts since the last full upgrade.
@@ -246,8 +224,7 @@ impl Component for SystemUpdateMenuWidgetModel {
 
                 #[name = "news_list"]
                 gtk::Box {
-                    add_css_class: "ok-boxed-list",
-                    add_css_class: "compact",
+                    set_css_classes: &kit::LIST,
                     set_orientation: gtk::Orientation::Vertical,
                 },
             },
@@ -256,15 +233,18 @@ impl Component for SystemUpdateMenuWidgetModel {
             // right in the panel (DESIGN.md: surfaces over borders,
             // pill chips). Toggling persists to config + re-probes.
             gtk::Box {
-                add_css_class: "system-update-sources",
+                set_css_classes: &["ok-card", "system-update-sources"],
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 14,
-                set_halign: gtk::Align::Start,
+                set_spacing: 16,
+                set_homogeneous: true,
 
                 gtk::Box {
-                    add_css_class: "system-update-source",
-                    set_spacing: 6,
-                    gtk::Label { set_label: "Repo" },
+                    set_spacing: 8,
+                    set_halign: gtk::Align::Center,
+                    gtk::Label {
+                        add_css_class: "ok-row-title",
+                        set_label: "Repo",
+                    },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         set_active: model.sources.repo,
@@ -275,9 +255,12 @@ impl Component for SystemUpdateMenuWidgetModel {
                     },
                 },
                 gtk::Box {
-                    add_css_class: "system-update-source",
-                    set_spacing: 6,
-                    gtk::Label { set_label: "AUR" },
+                    set_spacing: 8,
+                    set_halign: gtk::Align::Center,
+                    gtk::Label {
+                        add_css_class: "ok-row-title",
+                        set_label: "AUR",
+                    },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         set_active: model.sources.aur,
@@ -288,9 +271,12 @@ impl Component for SystemUpdateMenuWidgetModel {
                     },
                 },
                 gtk::Box {
-                    add_css_class: "system-update-source",
-                    set_spacing: 6,
-                    gtk::Label { set_label: "Flatpak" },
+                    set_spacing: 8,
+                    set_halign: gtk::Align::Center,
+                    gtk::Label {
+                        add_css_class: "ok-row-title",
+                        set_label: "Flatpak",
+                    },
                     gtk::Switch {
                         set_valign: gtk::Align::Center,
                         set_active: model.sources.flatpak,
@@ -303,11 +289,8 @@ impl Component for SystemUpdateMenuWidgetModel {
             },
 
             // ── Tabs (the podman panel's StackSwitcher pattern) ──
-            #[name = "stack_switcher"]
-            gtk::StackSwitcher {
-                set_stack: Some(&stack),
-                set_halign: gtk::Align::Start,
-            },
+            #[template]
+            kit::Tabs { set_stack: Some(&stack) },
 
             #[name = "stack"]
             gtk::Stack {
@@ -327,9 +310,8 @@ impl Component for SystemUpdateMenuWidgetModel {
 
                     #[name = "list"]
                     gtk::Box {
-                        add_css_class: "system-update-list",
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 2,
+                        set_spacing: kit::GAP,
                     },
                 },
 
@@ -470,9 +452,8 @@ impl Component for SystemUpdateMenuWidgetModel {
 
                     #[name = "audit_list"]
                     gtk::Box {
-                        add_css_class: "system-update-list",
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 2,
+                        set_spacing: kit::GAP,
                     },
                 },
 
@@ -484,9 +465,8 @@ impl Component for SystemUpdateMenuWidgetModel {
 
                     #[name = "history_list"]
                     gtk::Box {
-                        add_css_class: "system-update-list",
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 2,
+                        set_spacing: kit::GAP,
                     },
                 },
             },
@@ -1232,34 +1212,21 @@ fn rebuild_news(
 
 fn header_label(report: Option<&UpdateReport>, refreshing: bool) -> String {
     if refreshing {
-        return "System Updates — checking…".to_string();
+        return "Checking…".to_string();
     }
     match report {
-        Some(r) if r.error.is_some() => "System Updates — error".to_string(),
-        Some(r) if r.total() == 0 => "System Updates — up to date".to_string(),
-        Some(r) => format!("System Updates — {} pending", r.total()),
-        None => "System Updates".to_string(),
+        Some(r) if r.error.is_some() => "The check failed".to_string(),
+        Some(r) if r.total() == 0 => "Up to date".to_string(),
+        Some(r) => match r.download_bytes.filter(|b| *b > 0) {
+            Some(bytes) => format!(
+                "{} pending · {} to download",
+                r.total(),
+                mshell_utils::units::bytes(bytes)
+            ),
+            None => format!("{} pending", r.total()),
+        },
+        None => String::new(),
     }
-}
-
-fn summary_line(report: Option<&UpdateReport>) -> String {
-    let Some(r) = report else {
-        return String::new();
-    };
-    let mut parts: Vec<String> = [Source::Repo, Source::Aur, Source::Flatpak]
-        .into_iter()
-        .filter_map(|s| {
-            let c = r.count(s);
-            (c > 0).then(|| format!("{}: {c}", s.label()))
-        })
-        .collect();
-    if let Some(bytes) = r.download_bytes.filter(|b| *b > 0) {
-        parts.push(format!(
-            "~{} to download",
-            mshell_utils::units::bytes(bytes)
-        ));
-    }
-    parts.join("   ·   ")
 }
 
 /// Rebuild the grouped update table: a section header per source
@@ -1303,12 +1270,12 @@ fn rebuild_list(
             list.append(&aur_review_row(sender));
         }
 
+        let group = kit::list();
         for e in entries {
             let row = gtk::Box::builder()
                 .orientation(gtk::Orientation::Horizontal)
                 .spacing(8)
                 .build();
-            row.add_css_class("system-update-row");
 
             let name = gtk::Label::builder()
                 .label(&e.name)
@@ -1316,7 +1283,7 @@ fn rebuild_list(
                 .hexpand(true)
                 .xalign(0.0)
                 .build();
-            name.add_css_class("system-update-name");
+            name.add_css_class("ok-row-title");
             row.append(&name);
 
             let ver = match (&e.old_version, &e.new_version) {
@@ -1329,14 +1296,17 @@ fn rebuild_list(
                     .label(&ver)
                     .halign(gtk::Align::End)
                     .xalign(1.0)
+                    .ellipsize(gtk::pango::EllipsizeMode::Middle)
+                    .tooltip_text(&ver)
                     .build();
                 ver_label.add_css_class("system-update-version");
                 row.append(&ver_label);
             }
             row.append(&hide_button(&e.name, true, sender));
 
-            list.append(&row);
+            group.append(&row);
         }
+        list.append(&group);
     }
 }
 
@@ -1354,14 +1324,13 @@ fn section_header(
     sender: &ComponentSender<SystemUpdateMenuWidgetModel>,
 ) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    row.add_css_class("system-update-section-header");
     let label = gtk::Label::builder()
         .label(format!("{} ({count})", source.label()))
         .halign(gtk::Align::Start)
         .hexpand(true)
         .xalign(0.0)
         .build();
-    label.add_css_class("system-update-section-label");
+    label.add_css_class("ok-section");
     row.append(&label);
     let switch = gtk::Switch::new();
     switch.set_valign(gtk::Align::Center);
@@ -1441,20 +1410,19 @@ fn rebuild_history(
         let n = t.changes.len();
         let header = gtk::Label::builder()
             .label(format!(
-                "{when}  ·  {n} package{}",
+                "{when} · {n} package{}",
                 if n == 1 { "" } else { "s" }
             ))
             .halign(gtk::Align::Start)
             .xalign(0.0)
             .build();
-        header.add_css_class("system-update-section-label");
+        header.add_css_class("ok-section");
         list.append(&header);
 
         let group = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .build();
-        group.add_css_class("ok-boxed-list");
-        group.add_css_class("compact");
+        group.set_css_classes(&kit::LIST);
         for c in &t.changes {
             let row = gtk::Box::builder()
                 .orientation(gtk::Orientation::Horizontal)
@@ -1467,7 +1435,7 @@ fn rebuild_history(
                 .xalign(0.0)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .build();
-            name.add_css_class("system-update-name");
+            name.add_css_class("ok-row-title");
             row.append(&name);
             let ver = match (&c.old, &c.new) {
                 (Some(o), Some(n)) => format!("{o} → {n}"),
@@ -1533,8 +1501,7 @@ fn rebuild_configs(
     let group = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
-    group.add_css_class("ok-boxed-list");
-    group.add_css_class("compact");
+    group.set_css_classes(&kit::LIST);
     for (i, f) in files.iter().enumerate() {
         let inner = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
@@ -1546,7 +1513,7 @@ fn rebuild_configs(
             .hexpand(true)
             .ellipsize(gtk::pango::EllipsizeMode::Start)
             .build();
-        path.add_css_class("system-update-name");
+        path.add_css_class("ok-row-title");
         inner.append(&path);
         let kind = gtk::Label::new(Some(f.kind.label()));
         kind.add_css_class("system-update-version");
@@ -1705,12 +1672,11 @@ fn append_hidden_section(
         .halign(gtk::Align::Start)
         .xalign(0.0)
         .build();
-    header.add_css_class("system-update-section-label");
+    header.add_css_class("ok-section");
     let group = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .build();
-    group.add_css_class("ok-boxed-list");
-    group.add_css_class("compact");
+    group.set_css_classes(&kit::LIST);
     let row = |name: &str, tag: &str| {
         let r = gtk::Box::builder()
             .orientation(gtk::Orientation::Horizontal)
@@ -1720,10 +1686,14 @@ fn append_hidden_section(
             .label(name)
             .xalign(0.0)
             .hexpand(true)
+            .ellipsize(gtk::pango::EllipsizeMode::End)
             .build();
-        n.add_css_class("system-update-name");
+        n.add_css_class("ok-row-title");
         r.append(&n);
-        let t = gtk::Label::new(Some(tag));
+        let t = gtk::Label::builder()
+            .label(tag)
+            .ellipsize(gtk::pango::EllipsizeMode::Middle)
+            .build();
         t.add_css_class("system-update-version");
         r.append(&t);
         r
@@ -1807,14 +1777,13 @@ fn rebuild_audit(
             .halign(gtk::Align::Start)
             .xalign(0.0)
             .build();
-        header.add_css_class("system-update-section-label");
+        header.add_css_class("ok-section");
         header.add_css_class(sev.css_class());
         list.append(&header);
         let rows = gtk::Box::builder()
             .orientation(gtk::Orientation::Vertical)
             .build();
-        rows.add_css_class("ok-boxed-list");
-        rows.add_css_class("compact");
+        rows.set_css_classes(&kit::LIST);
         for a in group {
             let inner = gtk::Box::builder()
                 .orientation(gtk::Orientation::Vertical)
@@ -1830,13 +1799,14 @@ fn rebuild_audit(
                 .hexpand(true)
                 .ellipsize(gtk::pango::EllipsizeMode::End)
                 .build();
-            name.add_css_class("system-update-name");
+            name.add_css_class("ok-row-title");
             top.append(&name);
             let fix = gtk::Label::new(Some(&match &a.fixed {
                 Some(v) => format!("fixed in {v}"),
                 None => "no fix yet".to_string(),
             }));
             fix.add_css_class("system-update-version");
+            fix.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
             top.append(&fix);
             inner.append(&top);
             let detail = gtk::Label::builder()
@@ -1878,12 +1848,5 @@ fn cve_summary(issues: &[String]) -> String {
 }
 
 fn info_label(text: &str) -> gtk::Label {
-    let l = gtk::Label::builder()
-        .label(text)
-        .halign(gtk::Align::Start)
-        .xalign(0.0)
-        .wrap(true)
-        .build();
-    l.add_css_class("label-small");
-    l
+    kit::note(text)
 }

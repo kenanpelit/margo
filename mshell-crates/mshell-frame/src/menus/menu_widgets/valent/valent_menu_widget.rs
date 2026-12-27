@@ -10,9 +10,11 @@
 //! sits below.
 
 use super::phone_mirror::PhoneMirrorModel;
+use crate::menus::kit;
 use crate::valent::{self, Device, ValentReport};
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, ValentDeviceOverride, ValentStoreFields};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::*;
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, gtk};
@@ -85,113 +87,95 @@ impl Component for ValentMenuWidgetModel {
         gtk::Box {
             add_css_class: "valent-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
-            // Header: icon + title + settings + switcher + refresh.
-            gtk::Box {
-                add_css_class: "valent-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("phone-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Valent.display_name() },
+                #[template_child]
+                tools {
+                    #[name = "settings_button"]
+                    gtk::MenuButton {
+                        add_css_class: "panel-action-btn",
+                        set_tooltip_text: Some("Valent settings"),
+                        set_icon_name: "settings-symbolic",
 
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("phone-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_label: "Valent Connect",
-                },
-
-                #[name = "settings_button"]
-                gtk::MenuButton {
-                    add_css_class: "ok-button-surface",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Valent settings"),
-                    set_icon_name: "emblem-system-symbolic",
-
-                    #[wrap(Some)]
-                    set_popover = &gtk::Popover {
-                        gtk::Box {
-                            add_css_class: "valent-settings-popover",
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 10,
-                            set_margin_start: 10,
-                            set_margin_end: 10,
-                            set_margin_top: 10,
-                            set_margin_bottom: 10,
-
+                        #[wrap(Some)]
+                        set_popover = &gtk::Popover {
                             gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 8,
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_label: "Poll interval (s)",
-                                    set_halign: gtk::Align::Start,
-                                    set_hexpand: true,
-                                },
-                                #[name = "poll_interval_spin"]
-                                gtk::SpinButton {
-                                    set_valign: gtk::Align::Center,
-                                    set_adjustment: &gtk::Adjustment::new(5.0, 5.0, 300.0, 5.0, 5.0, 0.0),
-                                    connect_value_changed[sender] => move |s| {
-                                        sender.input(ValentMenuWidgetInput::PollIntervalChanged(
-                                            s.value().round() as u32,
-                                        ));
+                                add_css_class: "valent-settings-popover",
+                                set_orientation: gtk::Orientation::Vertical,
+                                set_spacing: 10,
+                                set_margin_start: 10,
+                                set_margin_end: 10,
+                                set_margin_top: 10,
+                                set_margin_bottom: 10,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 8,
+                                    gtk::Label {
+                                        add_css_class: "label-small",
+                                        set_label: "Poll interval (s)",
+                                        set_halign: gtk::Align::Start,
+                                        set_hexpand: true,
+                                    },
+                                    #[name = "poll_interval_spin"]
+                                    gtk::SpinButton {
+                                        set_valign: gtk::Align::Center,
+                                        set_adjustment: &gtk::Adjustment::new(5.0, 5.0, 300.0, 5.0, 5.0, 0.0),
+                                        connect_value_changed[sender] => move |s| {
+                                            sender.input(ValentMenuWidgetInput::PollIntervalChanged(
+                                                s.value().round() as u32,
+                                            ));
+                                        },
                                     },
                                 },
-                            },
 
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_spacing: 8,
-                                gtk::Label {
-                                    add_css_class: "label-small",
-                                    set_label: "Show battery %",
-                                    set_halign: gtk::Align::Start,
-                                    set_hexpand: true,
-                                },
-                                #[name = "battery_percent_switch"]
-                                gtk::Switch {
-                                    set_valign: gtk::Align::Center,
-                                    connect_active_notify[sender] => move |s| {
-                                        sender.input(ValentMenuWidgetInput::ShowBatteryPercentChanged(
-                                            s.is_active(),
-                                        ));
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 8,
+                                    gtk::Label {
+                                        add_css_class: "label-small",
+                                        set_label: "Show battery %",
+                                        set_halign: gtk::Align::Start,
+                                        set_hexpand: true,
+                                    },
+                                    #[name = "battery_percent_switch"]
+                                    gtk::Switch {
+                                        set_valign: gtk::Align::Center,
+                                        connect_active_notify[sender] => move |s| {
+                                            sender.input(ValentMenuWidgetInput::ShowBatteryPercentChanged(
+                                                s.is_active(),
+                                            ));
+                                        },
                                     },
                                 },
                             },
                         },
                     },
-                },
-
-                gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Other devices"),
-                    #[watch]
-                    set_visible: model
-                        .report
-                        .as_ref()
-                        .is_some_and(|r| r.devices.len() > 1),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(ValentMenuWidgetInput::ToggleSwitcher);
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "view-list-symbolic",
+                        set_tooltip_text: Some("Other devices"),
+                        update_property: &[gtk::accessible::Property::Label("Other devices")],
+                        #[watch]
+                        set_visible: model
+                            .report
+                            .as_ref()
+                            .is_some_and(|r| r.devices.len() > 1),
+                        connect_clicked => ValentMenuWidgetInput::ToggleSwitcher,
                     },
-                    gtk::Image { set_icon_name: Some("view-list-symbolic") },
                 },
-
-                gtk::Button {
-                    add_css_class: "ok-button-surface",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Refresh"),
+                #[template_child]
+                refresh {
+                    set_visible: true,
                     #[watch]
                     set_sensitive: !model.refreshing,
-                    connect_clicked[sender] => move |_| {
-                        sender.input(ValentMenuWidgetInput::Refresh);
-                    },
-                    gtk::Image { set_icon_name: Some("view-refresh-symbolic") },
+                    connect_clicked => ValentMenuWidgetInput::Refresh,
                 },
             },
 
@@ -755,7 +739,7 @@ fn name_row(
             .hexpand(true)
             .xalign(0.0)
             .build();
-        name.add_css_class("label-medium-bold");
+        name.add_css_class("ok-row-title");
         row.append(&name);
 
         let rename_btn = gtk::Button::from_icon_name("document-edit-symbolic");
@@ -850,7 +834,7 @@ fn pairing_card(device: &Device, sender: &ComponentSender<ValentMenuWidgetModel>
         .halign(gtk::Align::Start)
         .xalign(0.0)
         .build();
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     card.append(&name);
 
     // Valent exposes only `pair` / `unpair` — there is no separate
@@ -1056,7 +1040,7 @@ fn stat_row(icon: &str, label: &str, value: &str) -> gtk::Box {
         .halign(gtk::Align::Start)
         .xalign(0.0)
         .build();
-    cap.add_css_class("valent-stat-caption");
+    cap.add_css_class("ok-row-detail");
     let val = gtk::Label::builder()
         .label(value)
         .halign(gtk::Align::Start)

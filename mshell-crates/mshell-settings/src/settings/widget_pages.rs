@@ -291,7 +291,7 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
         WidgetEntry::Menu {
             kind: MenuKind::Network,
             stack_name: "network",
-            label: "Network Console",
+            label: "Network",
             icon: "network-workgroup-symbolic",
         },
         // Notes Hub = the Markdown folder / AI options above the menu geometry.
@@ -336,7 +336,7 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
         WidgetEntry::Menu {
             kind: MenuKind::Power,
             stack_name: "power",
-            label: "Power Profile",
+            label: "Power",
             icon: "power-profile-balanced-symbolic",
         },
         WidgetEntry::Menu {
@@ -576,7 +576,7 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
         WidgetEntry::Menu {
             kind: MenuKind::VpnIndicator,
             stack_name: "vpn_indicator",
-            label: "VPN Indicator",
+            label: "VPN Tunnels",
             icon: "network-vpn-symbolic",
         },
         // Rich pages with their own controllers.

@@ -455,7 +455,7 @@ pub fn warn_conflicts_toast() {
     let body = format!(
         "{n} shortcut{} bound more than once: {}. Open Settings → Keybinds to resolve.",
         if n == 1 { "" } else { "s" },
-        combos.join("  ·  "),
+        combos.join(" · "),
     );
     mshell_process::desktop::notify(
         mshell_process::desktop::Notice::new("mshell", "Keybind conflict", body)
@@ -476,7 +476,7 @@ fn conflict_summary_text() -> String {
         "{} shortcut{} bound more than once — {}. First match wins, so the others do nothing.",
         conflicts.len(),
         if conflicts.len() == 1 { "" } else { "s" },
-        combos.join("   ·   "),
+        combos.join("  ·  "),
     )
 }
 

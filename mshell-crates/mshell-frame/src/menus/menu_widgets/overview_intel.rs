@@ -106,7 +106,7 @@ impl Component for OverviewIntelModel {
             // hero above; a label header is a different thing and
             // anchors the card.)
             gtk::Label {
-                add_css_class: "overview-intel-header",
+                add_css_class: "ok-section",
                 set_label: "At a glance",
                 set_halign: gtk::Align::Start,
             },

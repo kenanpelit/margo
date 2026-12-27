@@ -184,7 +184,7 @@ fn temp_text(s: &TwilightStatus) -> String {
 }
 
 fn tooltip(s: &TwilightStatus) -> String {
-    let footer = "\n\nClick: open  ·  Right-click: toggle";
+    let footer = "\n\nClick: open · Right-click: toggle";
     let head = if !s.enabled {
         "Twilight: off".to_string()
     } else {

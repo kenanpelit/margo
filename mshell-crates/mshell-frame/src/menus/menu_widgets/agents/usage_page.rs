@@ -12,6 +12,7 @@ use crate::agents::local_stats::compact_count;
 use crate::agents::{
     HISTORY_DAYS, HistorySnapshot, ProviderLimits, UsageSnapshot, history, pricing, sessions,
 };
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::*;
 
@@ -252,7 +253,7 @@ pub(crate) fn label(text: &str, classes: &[&str]) -> gtk::Label {
 
 fn section(title: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(title));
-    l.add_css_class("section-label-menu-widget");
+    l.add_css_class("ok-section");
     l.set_halign(gtk::Align::Start);
     l.set_xalign(0.0);
     l
@@ -260,7 +261,7 @@ fn section(title: &str) -> gtk::Label {
 
 fn boxed_list() -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    b.set_css_classes(&["ok-boxed-list", "compact"]);
+    b.set_css_classes(&kit::LIST);
     b
 }
 
@@ -366,9 +367,9 @@ fn overview_card(container: &gtk::Box, s: &UsageSnapshot) {
     status.append(&lamp);
     let status_text = label(
         if o.stale {
-            "SOME READINGS ARE OLD"
+            "Some readings are old"
         } else {
-            "LIMITS LIVE"
+            "Limits live"
         },
         &["agents-hero-status"],
     );

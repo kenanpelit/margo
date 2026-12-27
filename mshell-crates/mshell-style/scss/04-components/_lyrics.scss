@@ -5,25 +5,6 @@
 // scrolling column with the active line lit in the matugen accent; the pill
 // (`lyrics-bar-widget`) mirrors just the current line in the bar.
 
-.lyrics-menu-widget {
-  border-radius: var(--radius-md);
-  @include raised;
-  padding: var(--space-2);
-}
-
-.lyrics-menu-artist {
-  font-size: var(--font-sm);
-  color: var(--on-surface-variant);
-  line-height: 1.25;
-}
-
-// Empty states (nothing playing / loading / no lyrics).
-.lyrics-status {
-  font-size: var(--font-sm);
-  color: var(--on-surface-variant);
-  padding: var(--space-4) var(--space-2);
-}
-
 // Terse source/state pill under the header ("Synced · lrclib.net", …) — the
 // calm capsule the musiclyrics panel shows. `-ok` accents it when lyrics are
 // actually present.
@@ -38,28 +19,6 @@
   &.lyrics-status-badge-ok {
     background-color: var(--primary-container);
     color: var(--on-primary-container);
-  }
-}
-
-// Circular flat re-fetch button in the header.
-.lyrics-refresh {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0;
-  border-radius: var(--radius-pill);
-  background-color: transparent;
-  transition: background-color var(--motion-fast) var(--ease-standard);
-
-  image {
-    -gtk-icon-size: 16px;
-    color: var(--on-surface-variant);
-  }
-
-  &:hover {
-    @include wash(hover);
-  }
-  &:active {
-    @include wash(press);
   }
 }
 

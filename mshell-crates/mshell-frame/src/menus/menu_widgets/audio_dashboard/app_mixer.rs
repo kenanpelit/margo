@@ -10,6 +10,7 @@
 //! stops, so a clear-and-relaunch rebuild is the right tool (no
 //! factory / virtualization needed).
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::audio_dashboard::app_volume_row::{
     AppVolumeRowInit, AppVolumeRowModel,
 };
@@ -60,14 +61,14 @@ impl Component for AppMixerModel {
             set_visible: model.has_streams,
 
             gtk::Label {
-                add_css_class: "audio-dashboard-section-label",
+                add_css_class: "ok-section",
                 set_xalign: 0.0,
                 set_label: if model.recording { "Recording" } else { "Playing" },
             },
 
             #[name = "rows_box"]
             gtk::Box {
-                set_css_classes: &["ok-boxed-list", "compact"],
+                set_css_classes: &kit::LIST,
                 set_orientation: gtk::Orientation::Vertical,
             },
         }

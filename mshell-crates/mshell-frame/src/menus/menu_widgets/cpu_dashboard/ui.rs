@@ -21,7 +21,7 @@ pub(crate) fn plain_row(child: &impl gtk::prelude::IsA<gtk::Widget>) -> gtk::Lis
 pub(crate) fn placeholder_row(text: &str) -> gtk::ListBoxRow {
     let label = gtk::Label::builder()
         .label(text)
-        .css_classes(["label-small", "dim-label"])
+        .css_classes(["ok-row-detail"])
         .xalign(0.0)
         .wrap(true)
         .build();
@@ -50,13 +50,13 @@ pub(crate) fn live_title_block() -> LiveTitle {
         .valign(gtk::Align::Center)
         .build();
     let title = gtk::Label::builder()
-        .css_classes(["label-medium-bold"])
+        .css_classes(["ok-row-title"])
         .xalign(0.0)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .build();
     block.append(&title);
     let subtitle = gtk::Label::builder()
-        .css_classes(["label-small", "dim-label"])
+        .css_classes(["ok-row-detail"])
         .xalign(0.0)
         .ellipsize(gtk::pango::EllipsizeMode::End)
         .visible(false)
@@ -126,7 +126,7 @@ pub(crate) fn value_label(text: &str, width_chars: i32, extra_class: &str) -> gt
 /// Icon-only flat action button with an accessible name (§15 L12).
 pub(crate) fn icon_button(icon: &str, name: &str) -> gtk::Button {
     let btn = gtk::Button::from_icon_name(icon);
-    btn.add_css_class("ok-button-flat");
+    btn.add_css_class("ok-icon-button");
     btn.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&btn, name);
     btn

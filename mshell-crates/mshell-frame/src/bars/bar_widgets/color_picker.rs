@@ -44,7 +44,7 @@ impl SimpleComponent for ColorPickerModel {
             set_halign: gtk::Align::Center,
             set_valign: gtk::Align::Center,
             // §4.6: summary + interaction hints.
-            set_tooltip_text: Some("Color Picker  ·  Click: pick a colour  ·  Right-click: recent colours and editor"),
+            set_tooltip_text: Some("Color Picker · Click: pick a colour · Right-click: recent colours and editor"),
 
             gtk::Button {
                 set_css_classes: &["ok-button-surface", "ok-bar-widget"],

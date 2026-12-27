@@ -273,7 +273,7 @@ pub(crate) fn tooltip(rows: &[HostStatus], unavailable: Option<&str>) -> String 
             lines.push(format!("{} — {}", r.display(), state_text(&r.state)));
         }
     }
-    lines.push("Click: open  ·  Right-click: check now".into());
+    lines.push("Click: open · Right-click: check now".into());
     lines.join("\n")
 }
 
@@ -313,7 +313,7 @@ mod tests {
         ];
         assert_eq!(
             tooltip(&rows, None),
-            "Host Monitor: 1 host down\nNAS — Up · 2 ms\n10.0.0.9 — Down · No reply\nClick: open  ·  Right-click: check now"
+            "Host Monitor: 1 host down\nNAS — Up · 2 ms\n10.0.0.9 — Down · No reply\nClick: open · Right-click: check now"
         );
         assert!(tooltip(&[], None).starts_with("Host Monitor: no hosts yet"));
         assert!(tooltip(&rows, Some("ping is not installed")).contains("not installed"));

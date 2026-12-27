@@ -4,8 +4,7 @@
 //! one active, keyboard-focusable with a visible ring):
 //!
 //! * [`SegmentedStyle::Capsule`] — the §12 panel view switch: one
-//!   `.ok-segmented` capsule track, the active segment on
-//!   `--secondary-container` (clipboard, agents, GitHub, crashes).
+//!   `.ok-segmented` capsule track (clipboard, agents, GitHub, crashes).
 //! * [`SegmentedStyle::ButtonRow`] — a compact value picker: equal-width
 //!   `.ok-button-surface` buttons, the active one `.selected` (CPU
 //!   dashboard sort / protocol / fan level, like the VPN mode row).
@@ -31,10 +30,8 @@ pub(crate) fn segment_classes(style: SegmentedStyle, active: bool) -> &'static [
     match (style, active) {
         (SegmentedStyle::Capsule, false) => &["ok-segment"],
         (SegmentedStyle::Capsule, true) => &["ok-segment", "active"],
-        (SegmentedStyle::ButtonRow, false) => &["ok-button-surface", "label-small", "ok-choice"],
-        (SegmentedStyle::ButtonRow, true) => {
-            &["ok-button-surface", "label-small", "ok-choice", "selected"]
-        }
+        (SegmentedStyle::ButtonRow, false) => &["ok-button-surface", "label-small"],
+        (SegmentedStyle::ButtonRow, true) => &["ok-button-surface", "label-small", "selected"],
     }
 }
 

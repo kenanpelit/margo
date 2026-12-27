@@ -44,14 +44,14 @@ const KINDS: &[Kind] = &[
         classes: &["ok-button-surface"],
         icon: None,
         selected: Selected::Class,
-        usage: "Every other action. Selected: the surface's main choice.",
+        usage: "Every other action. Selected: a tint and a line, never the accent.",
     },
     Kind {
-        name: "Choice",
-        classes: &["ok-button-surface", "ok-choice"],
+        name: "Tile",
+        classes: &["ok-button-surface", "ok-tile"],
         icon: None,
         selected: Selected::Class,
-        usage: "A range, a preset, a mode beside a main choice.",
+        usage: "One of a few equal choices side by side: a profile, a mode.",
     },
     Kind {
         name: "Danger",
@@ -139,6 +139,7 @@ pub fn build() -> gtk::Widget {
     section(&page, "Fields", &fields());
     section(&page, "Views", &segmented());
     section(&page, "Rows", &rows());
+    section(&page, "Menu", &menu());
     section(&page, "Text", &text());
     section(&page, "Corners", &corners());
 
@@ -351,6 +352,147 @@ fn rows() -> gtk::Box {
     both.append(&settings);
     both.append(&menu);
     both
+}
+
+/// The parts of a menu (mshell-frame `menus/kit.rs`), in the order they have in
+/// every one of them.
+fn menu() -> gtk::Box {
+    let line = |spacing| gtk::Box::new(gtk::Orientation::Horizontal, spacing);
+    let words = |title: (&str, &str), below: (&str, &str)| {
+        let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        b.set_hexpand(true);
+        b.set_valign(gtk::Align::Center);
+        b.append(&label(title.0, title.1));
+        b.append(&label(below.0, below.1));
+        b
+    };
+    let image = |name: &str, class: &str| {
+        let i = gtk::Image::from_icon_name(name);
+        i.add_css_class(class);
+        i.set_valign(gtk::Align::Center);
+        i
+    };
+    let tool = |icon: &str, name: &str, class: &str| {
+        let b = gtk::Button::from_icon_name(icon);
+        b.add_css_class(class);
+        mshell_common::a11y::name(&b, name);
+        hold(&b, gtk::StateFlags::NORMAL);
+        b
+    };
+
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 12);
+    panel.add_css_class("gallery-page");
+
+    let header = line(12);
+    header.add_css_class("panel-header");
+    header.append(&image("network-wireless-symbolic", "panel-header-icon"));
+    header.append(&words(
+        ("The menu's name", "panel-title"),
+        ("What it is about right now", "panel-status"),
+    ));
+    for (text, tone) in [
+        ("Off", ""),
+        ("Online", "on"),
+        ("Old", "warn"),
+        ("Failed", "danger"),
+    ] {
+        let badge = label(text, "ok-badge");
+        if !tone.is_empty() {
+            badge.add_css_class(tone);
+        }
+        badge.set_valign(gtk::Align::Center);
+        header.append(&badge);
+    }
+    header.append(&tool(
+        "view-refresh-symbolic",
+        "Refresh",
+        "panel-action-btn",
+    ));
+    panel.append(&header);
+
+    panel.append(&label("A section", "ok-section"));
+    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    list.set_css_classes(&["ok-boxed-list", "compact"]);
+    for (name, active) in [("The one in use", true), ("Another", false)] {
+        let row = line(12);
+        row.append(&image("folder-symbolic", "ok-row-icon"));
+        row.append(&words(
+            (name, "ok-row-title"),
+            ("What it is", "ok-row-detail"),
+        ));
+        row.append(&label("Value", "ok-row-value"));
+        if active {
+            row.append(&image("object-select-symbolic", "ok-row-check"));
+        }
+        let button = gtk::Button::builder().child(&row).build();
+        button.set_can_target(false);
+        button.set_can_focus(false);
+        if active {
+            button.add_css_class("active");
+        }
+        list.append(&button);
+    }
+    let split = line(0);
+    split.add_css_class("ok-row-split");
+    let main = gtk::Button::builder()
+        .child(&label(
+            "One action, and small ones beside it",
+            "ok-row-title",
+        ))
+        .build();
+    main.set_css_classes(&["ok-row-main"]);
+    main.set_hexpand(true);
+    main.set_can_target(false);
+    main.set_can_focus(false);
+    split.append(&main);
+    split.append(&tool(
+        "view-more-horizontal-symbolic",
+        "More",
+        "ok-icon-button",
+    ));
+    list.append(&split);
+    panel.append(&list);
+
+    let tiles = line(8);
+    tiles.set_homogeneous(true);
+    for (name, value, on) in [
+        ("Morning", "2400 K", false),
+        ("Day", "6500 K", true),
+        ("Evening", "2300 K", false),
+    ] {
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        content.set_valign(gtk::Align::Center);
+        for (text, class) in [(name, "label-small"), (value, "ok-tile-value")] {
+            let l = label(text, class);
+            l.set_xalign(0.5);
+            content.append(&l);
+        }
+        let tile = gtk::Button::builder().child(&content).build();
+        tile.set_css_classes(&["ok-button-surface", "ok-tile"]);
+        if on {
+            tile.add_css_class("selected");
+        }
+        tile.set_can_target(false);
+        tile.set_can_focus(false);
+        tiles.append(&tile);
+    }
+    panel.append(&tiles);
+
+    let card = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    card.add_css_class("ok-card");
+    card.append(&label(
+        "A card that is not a list: a graph, a form",
+        "ok-row-detail",
+    ));
+    let level = gtk::Scale::with_range(gtk::Orientation::Horizontal, 0.0, 100.0, 1.0);
+    level.set_value(60.0);
+    level.set_can_target(false);
+    level.set_can_focus(false);
+    card.append(&level);
+    panel.append(&card);
+    panel.append(&label("Nothing here yet, or a line of advice.", "ok-note"));
+    panel.append(&label("Enter copy · Esc close", "ok-hint"));
+    panel
 }
 
 /// One action, and the other ways to do it behind the arrow.

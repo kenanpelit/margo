@@ -553,6 +553,11 @@ impl Component for NotificationModel {
             }
         }
 
+        // An empty row would still cost its gap at the foot of the card.
+        for row in [&widgets.code_container, &widgets.actions_container] {
+            row.set_visible(row.first_child().is_some());
+        }
+
         ComponentParts { model, widgets }
     }
 

@@ -3,10 +3,6 @@
 // ladder (DESIGN.md §2): all up = --success, any down = --error; the
 // round-trip time steps --success / --warning / --error. Tokens only (§1).
 
-.host-monitor-menu-widget {
-  padding: 0;
-}
-
 .host-monitor-menu-widget scrolledwindow,
 .host-monitor-list {
   background-color: transparent;

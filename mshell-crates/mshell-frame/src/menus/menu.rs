@@ -1,5 +1,6 @@
 use crate::menus::builder::build_widget;
 use crate::menus::list_fit::{MenuLists, lists_follow_menu_height};
+use crate::menus::menu_column::MenuColumn;
 use crate::menus::menu_widgets::agents::agents_menu_widget::{
     AgentsMenuWidgetInput, AgentsMenuWidgetModel,
 };
@@ -250,10 +251,10 @@ pub(crate) struct MenuModel {
     /// config-driven `widget_kinds`. Screenshare can't do this (it must
     /// exist before the portal reply lands), so it stays eager.
     lazy_wizard: bool,
-    /// `true` for the plugin-panel menu: `maximum_height` then SETS a fixed
-    /// content height (min == max), not just a cap — so the gear's height
-    /// control actually resizes the surface instead of only clamping a tall
-    /// one. Other menus keep grow-to-fit.
+    /// `maximum_height` then SETS a fixed content height (min == max), not just a
+    /// cap — so the gear's height control actually resizes the surface instead of
+    /// only clamping a tall one. For a plugin panel it follows from the content
+    /// (`SetExternalContent`). Other menus keep grow-to-fit.
     fixed_height: bool,
     /// A `MdashSelectTab` that arrived before the content was built.
     pending_mdash_tab: Option<(mshell_config::schema::dashboard::DashboardTab, bool)>,
@@ -420,11 +421,16 @@ impl Component for MenuModel {
             // is Automatic (GTK's `min/max_content_*` are no-ops with
             // the Never policy, see gtkscrolledwindow.c:1896).
 
-            #[name = "widget_container"]
-            gtk::Box {
-                set_margin_all: 20,
-                set_orientation: gtk::Orientation::Vertical,
-                set_hexpand: false,
+            MenuColumn {
+                #[watch]
+                set_width: model.minimum_width,
+
+                #[name = "widget_container"]
+                set_child = &gtk::Box {
+                    set_margin_all: 16,
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_hexpand: false,
+                }
             }
         }
     }
@@ -799,7 +805,7 @@ impl Component for MenuModel {
         // stable size instead of jumping as the user steps through pages.
         let (minimum_width, maximum_height) = match params.menu_type {
             MenuType::Wizard => (640, 720),
-            _ => (410, 0),
+            _ => (mshell_config::schema::config::width::NORMAL, 0),
         };
         let model = MenuModel {
             widget_controllers: Vec::new(),
@@ -827,7 +833,6 @@ impl Component for MenuModel {
                     | MenuType::Ai
                     | MenuType::Vpn
                     | MenuType::AppLauncher
-                    | MenuType::Translate
             ),
             _effects: effects,
         };
@@ -917,6 +922,10 @@ impl Component for MenuModel {
             MenuInput::BroadcastReveal => {
                 self.reveal_broadcast_pending = false;
                 let visible = self.revealed;
+                // On the way out: what a menu shows often comes after it opened.
+                if !visible {
+                    self.report_overflow(&widgets.widget_container);
+                }
                 // Let widgets that care know they are being revealed
                 for controller in &self.widget_controllers {
                     if let Some(controller) =
@@ -1299,6 +1308,17 @@ impl Component for MenuModel {
                 // Content is externally owned and now live — skip the
                 // config-driven lazy build on reveal.
                 self.built = true;
+                // A panel with something that scrolls fills the height it was
+                // given; one with a few rows is as tall as they are.
+                self.fixed_height = widgets
+                    .widget_container
+                    .compute_expand(gtk::Orientation::Vertical);
+                pin_scroller_bounds(
+                    &widgets.scrolled_window,
+                    self.minimum_width,
+                    self.maximum_height,
+                    self.fixed_height,
+                );
             }
             MenuInput::AddHyprlandScreenshareWidget => {
                 let controller = Box::new(
@@ -1418,6 +1438,22 @@ impl MenuModel {
         }
     }
 
+    /// GTK widens a menu whose content does not fit, and it no longer lines
+    /// up with the others (§5 "Widths"). Say which one it was.
+    fn report_overflow(&self, content: &gtk::Box) {
+        use relm4::gtk::prelude::*;
+        let (needs, _, _, _) = content.measure(gtk::Orientation::Horizontal, -1);
+        if needs > self.minimum_width {
+            tracing::warn!(
+                menu = %self.css_class,
+                needs,
+                width = self.minimum_width,
+                at = %widest_part(content.upcast_ref()),
+                "menu content is wider than the menu"
+            );
+        }
+    }
+
     /// Cap the content's list scrollers for the current height (see
     /// `list_fit`). Free when nothing changed since the last fit.
     fn fit_lists(&mut self) {
@@ -1429,6 +1465,29 @@ impl MenuModel {
 impl Debug for MenuModel {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("MenuModel").finish()
+    }
+}
+
+/// The way down to what asks for the width of `root`: each step the child that
+/// needs the most, until none of them needs nearly that much by itself.
+fn widest_part(root: &gtk::Widget) -> String {
+    use relm4::gtk::prelude::*;
+    let needs = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+    let mut path = Vec::new();
+    let mut at = root.clone();
+    loop {
+        let limit = needs(&at) * 9 / 10;
+        let widest = std::iter::successors(at.first_child(), |c| c.next_sibling())
+            // Its own flag: `is_visible` asks the parents too, and a menu on its
+            // way out has a hidden one.
+            .filter(|c| c.get_visible())
+            .max_by_key(&needs);
+        match widest {
+            Some(child) if needs(&child) >= limit => at = child,
+            _ => return path.join(" > "),
+        }
+        let classes = at.css_classes().join(".");
+        path.push(format!("{}.{classes}", at.css_name()));
     }
 }
 

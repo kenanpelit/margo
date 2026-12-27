@@ -190,7 +190,7 @@ fn count_label(text: &str) -> gtk::Label {
 
 fn tooltip(r: &Ribbon) -> String {
     format!(
-        "Scroller: {} columns · {} hidden left · {} hidden right\n\nClick a column: focus it  ·  Scroll: move focus",
+        "Scroller: {} columns · {} hidden left · {} hidden right\n\nClick a column: focus it · Scroll: move focus",
         r.segments.len(),
         r.hidden_left,
         r.hidden_right

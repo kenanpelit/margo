@@ -11,6 +11,7 @@
 //! bogus spike). When no tunnel exists the card shows a dim "No tunnel"
 //! line instead of flat graphs.
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::network::network_menu_widget::{
     draw_graph, peak_text, push_capped, set_idle,
 };
@@ -54,22 +55,19 @@ impl Component for VpnThroughputModel {
         #[root]
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
             #[name = "title"]
-            gtk::Label {
-                add_css_class: "vpn-section-label",
-                set_label: "Tunnel traffic",
-                set_xalign: 0.0,
-            },
+            #[template]
+            kit::Section { set_label: "Tunnel traffic" },
             gtk::Box {
-                add_css_class: "network-traffic",
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Vertical,
                 set_spacing: 8,
 
                 #[name = "empty_label"]
                 gtk::Label {
-                    set_css_classes: &["label-small", "dim-label"],
+                    add_css_class: "ok-row-detail",
                     set_label: "No tunnel — connect to see its traffic",
                     set_xalign: 0.0,
                     set_visible: false,
@@ -88,19 +86,19 @@ impl Component for VpnThroughputModel {
                             set_spacing: 6,
                             gtk::Image {
                                 add_css_class: "network-rx",
-                                set_icon_name: Some("network-receive-symbolic"),
+                                set_icon_name: Some("go-down-symbolic"),
                             },
                             gtk::Label {
-                                add_css_class: "network-traffic-label",
+                                add_css_class: "ok-row-detail",
                                 set_label: "Download",
                                 set_hexpand: true,
                                 set_xalign: 0.0,
                             },
                             #[name = "rx_peak"]
-                            gtk::Label { add_css_class: "network-traffic-peak" },
+                            gtk::Label { add_css_class: "ok-row-detail" },
                             #[name = "rx_speed"]
                             gtk::Label {
-                                set_css_classes: &["network-traffic-speed", "network-rx"],
+                                set_css_classes: &["network-speed"],
                                 set_label: "0 B/s",
                             },
                         },
@@ -119,19 +117,19 @@ impl Component for VpnThroughputModel {
                             set_spacing: 6,
                             gtk::Image {
                                 add_css_class: "network-tx",
-                                set_icon_name: Some("network-transmit-symbolic"),
+                                set_icon_name: Some("go-up-symbolic"),
                             },
                             gtk::Label {
-                                add_css_class: "network-traffic-label",
+                                add_css_class: "ok-row-detail",
                                 set_label: "Upload",
                                 set_hexpand: true,
                                 set_xalign: 0.0,
                             },
                             #[name = "tx_peak"]
-                            gtk::Label { add_css_class: "network-traffic-peak" },
+                            gtk::Label { add_css_class: "ok-row-detail" },
                             #[name = "tx_speed"]
                             gtk::Label {
-                                set_css_classes: &["network-traffic-speed", "network-tx"],
+                                set_css_classes: &["network-speed"],
                                 set_label: "0 B/s",
                             },
                         },

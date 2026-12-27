@@ -9,39 +9,6 @@
 
 // ── Panel root ─────────────────────────────────────────────────────────────────
 // Outer vertical box: `set_spacing: 16` in Rust + padding from this class.
-.control-center-menu-widget {
-  padding: var(--space-4);
-}
-
-// ── Header ─────────────────────────────────────────────────────────────────────
-// Horizontal row: avatar | username + uptime | → action buttons
-.control-center-header {
-  // gap set to 12 in Rust (set_spacing); nothing extra needed here.
-
-  // Trailing action quartet (lock / power / settings / edit). The shared
-  // .panel-action-btn is sized for the dashboard gear (40×40, --icon-md);
-  // that reads as oversized for a row of four compact header actions. Pull
-  // them to a 32×32 / --icon-sm footprint so they sit as quiet trailing
-  // controls — more specific than _panel_header.scss so this wins.
-  .panel-action-btn {
-    min-width: 34px;
-    min-height: 34px;
-    padding: 0;
-    border-radius: var(--radius-pill);
-    color: var(--on-surface-variant);
-    transition: background-color var(--motion-fast) var(--ease-standard),
-                color var(--motion-fast) var(--ease-standard);
-
-    image {
-      -gtk-icon-size: var(--icon-sm);
-    }
-
-    &:hover {
-      background-color: var(--surface-container-high);
-      color: var(--on-surface);
-    }
-  }
-}
 
 // Battery chip — compact pill (icon + %) sitting before the action
 // quartet. Quiet `--surface-container-high` so it reads as info, not a
@@ -81,7 +48,7 @@
 .control-center-power-profile {
   .control-center-pp-btn {
     all: unset;
-    background: var(--surface-container);
+    background: var(--card-bg);
     border-radius: var(--button-radius);
     padding: var(--space-2) var(--space-3);
     color: var(--on-surface-variant);
@@ -98,9 +65,7 @@
     }
 
     &.active {
-      background: var(--primary);
-      color: var(--on-primary);
-      @include state-layer-selected;
+      @include choice-selected;
     }
   }
 }
@@ -160,30 +125,6 @@
   letter-spacing: -0.01em;
 }
 
-// Slim GTK4 Scale — mirrors .audio-dashboard-slider (6px trough).
-.control-center-slider {
-  trough {
-    min-height: 6px;
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-container-high);
-  }
-  highlight {
-    min-height: 6px;
-    border-radius: var(--radius-pill);
-    background-color: var(--primary);
-  }
-  slider {
-    min-width: 14px;
-    min-height: 14px;
-    border-radius: var(--radius-pill);
-    background-color: var(--primary);
-    margin: calc(var(--space-1) * -1);
-    // Tonal lift so the knob reads off the track — theme-aware token mix,
-    // not a hardcoded rgba black (DESIGN.md §0).
-    box-shadow: 0 1px 3px tone(on-surface, selected);
-  }
-}
-
 // ── Tile grid ─────────────────────────────────────────────────────────────────
 // `row_spacing` / `column_spacing` set to 8 in Rust; we add nothing.
 .control-center-grid {
@@ -237,7 +178,6 @@
   font-size: calc(var(--font-sm) + 1px);
   font-weight: 600;
   color: var(--on-surface);
-  letter-spacing: 0.005em;
   transition: color var(--motion-fast) var(--ease-standard);
 }
 
@@ -256,7 +196,6 @@
 // state-layer primary tint.
 .control-center-tile {
   transition: background var(--motion-fast) var(--ease-standard);
-
 
   &.active {
     background: var(--primary-container);

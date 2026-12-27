@@ -68,7 +68,7 @@ impl Component for ConnectivityModel {
             // Card title — keeps the right column's cards reading with
             // the same titled rhythm as the Overview / System tiles.
             gtk::Label {
-                add_css_class: "connectivity-header",
+                add_css_class: "ok-section",
                 set_label: "Connected",
                 set_halign: gtk::Align::Start,
             },

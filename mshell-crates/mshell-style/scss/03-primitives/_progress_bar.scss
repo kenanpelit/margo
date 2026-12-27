@@ -1,20 +1,39 @@
+@use "../02-functions/index" as *;
+// A level one reads and does not drag: the slider's track without its knob
+// (_scale.scss). On the element, like the slider: without a rule of its own a
+// gtk::ProgressBar paints nothing at all. `.ok-progress-bar` gives a slider that
+// is only a readout (the OSD) the same look.
+//
+// `.warn` and `.danger` are the severity ladder (DESIGN.md §2).
+progressbar,
 .ok-progress-bar {
   all: unset;
-}
 
-.ok-progress-bar trough {
-  all: unset;
-  background: var(--primary-container);
-  min-height: 8px;
-  border-radius: var(--radius-pill);
-}
-.ok-progress-bar trough slider {
-  all: unset;
-}
+  trough {
+    all: unset;
+    background: tone(on-surface, press);
+    min-height: 6px;
+    border-radius: var(--radius-pill);
+  }
 
-.ok-progress-bar trough highlight {
-  all: unset;
-  min-width: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--on-primary-container);
+  trough slider {
+    all: unset;
+  }
+
+  trough highlight,
+  trough progress {
+    all: unset;
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--primary);
+    transition: background-color var(--motion-medium) var(--ease-standard);
+  }
+
+  &.warn trough progress {
+    background: var(--warning);
+  }
+  &.danger trough progress {
+    background: var(--error);
+  }
 }

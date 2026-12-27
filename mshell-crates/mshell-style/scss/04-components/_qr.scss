@@ -4,10 +4,6 @@
 // painted dark-on-light in Rust (a QR code only scans that way); this file
 // only shapes the card around it. Tokens only (DESIGN.md §1).
 
-.qr-menu-widget {
-  padding: 0;
-}
-
 // The light code sits on a tile so it reads as one object on the panel.
 .qr-view {
   padding: var(--space-3);

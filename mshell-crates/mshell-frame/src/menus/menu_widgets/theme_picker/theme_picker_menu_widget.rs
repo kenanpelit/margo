@@ -1,3 +1,4 @@
+use crate::menus::kit;
 use crate::menus::menu_widgets::theme_picker::bundle_card::bundle_card;
 use crate::menus::menu_widgets::theme_picker::theme_card::{
     ThemeCardInput, ThemeCardModel, ThemeCardOutput,
@@ -12,7 +13,7 @@ use reactive_graph::prelude::Get;
 use reactive_graph::traits::GetUntracked;
 use relm4::factory::FactoryVecDeque;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeFilter {
@@ -74,44 +75,33 @@ impl Component for ThemePickerMenuWidgetModel {
             add_css_class: "theme-picker-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_margin_all: 24,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("palette-symbolic"),
-                },
-
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Color Scheme",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                },
-
-                #[name = "theme_filter_dropdown"]
-                gtk::DropDown {
-                    set_width_request: 120,
-                    set_valign: gtk::Align::Center,
-                    set_halign: gtk::Align::End,
-                    set_model: Some(&model.theme_filters),
-                    #[watch]
-                    #[block_signal(filter_handler)]
-                    set_selected: ThemeFilter::all()
-                        .iter()
-                        .position(|f| f == &model.active_theme_filter)
-                        .unwrap_or(0) as u32,
-                    connect_selected_notify[sender] => move |dd| {
-                        let idx = dd.selected() as usize;
-                        if let Some(filter) = ThemeFilter::all().get(idx) {
-                            sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(*filter));
-                        }
-                    } @filter_handler,
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("palette-symbolic") },
+                #[template_child]
+                title { set_label: "Color Scheme" },
+                #[template_child]
+                tools {
+                    #[name = "theme_filter_dropdown"]
+                    gtk::DropDown {
+                        set_width_request: 120,
+                        set_valign: gtk::Align::Center,
+                        set_halign: gtk::Align::End,
+                        set_model: Some(&model.theme_filters),
+                        #[watch]
+                        #[block_signal(filter_handler)]
+                        set_selected: ThemeFilter::all()
+                            .iter()
+                            .position(|f| f == &model.active_theme_filter)
+                            .unwrap_or(0) as u32,
+                        connect_selected_notify[sender] => move |dd| {
+                            let idx = dd.selected() as usize;
+                            if let Some(filter) = ThemeFilter::all().get(idx) {
+                                sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(*filter));
+                            }
+                        } @filter_handler,
+                    },
                 },
             },
 

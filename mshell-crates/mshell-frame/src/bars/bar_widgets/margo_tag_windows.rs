@@ -204,7 +204,7 @@ fn render(root: &gtk::Box, model: &MargoTagWindowsModel) {
         } else {
             w.title.trim()
         };
-        button.set_tooltip_text(Some(&format!("{}  ·  {title}\n\nClick: focus", w.app_id)));
+        button.set_tooltip_text(Some(&format!("{} · {title}\n\nClick: focus", w.app_id)));
         mshell_common::a11y::name(&button, &format!("Focus {title}"));
         let id = w.id.to_string();
         button.connect_clicked(move |_| {

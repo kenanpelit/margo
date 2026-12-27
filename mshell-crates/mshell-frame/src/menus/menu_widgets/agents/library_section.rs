@@ -120,7 +120,7 @@ impl LibrarySection {
         on_ui: Rc<dyn Fn(LibUi)>,
     ) -> Self {
         let title = gtk::Label::new(Some("All sessions"));
-        title.add_css_class("section-label-menu-widget");
+        title.add_css_class("ok-section");
         title.set_halign(gtk::Align::Start);
         container.append(&title);
         let tools = gtk::Box::new(gtk::Orientation::Vertical, 6);
@@ -176,7 +176,7 @@ impl LibrarySection {
         container.append(&tools);
 
         let confirm = gtk::Box::new(gtk::Orientation::Vertical, 6);
-        confirm.add_css_class("agents-confirm");
+        confirm.add_css_class("ok-card");
         let confirm_label = gtk::Label::new(None);
         confirm_label.set_css_classes(&["label-medium-bold"]);
         confirm_label.set_xalign(0.0);

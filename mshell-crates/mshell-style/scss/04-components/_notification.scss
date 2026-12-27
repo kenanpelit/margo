@@ -20,16 +20,16 @@
 // migrated from ok-button-surface → panel-action-btn icon button).
 
 // ── Individual notification card ─────────────────────────────────────
-// Raised tonal surface (--surface-container-high) so each notification
+// The card ground (--card-bg, §5) so each notification
 // reads as a discrete tile when stacked — separation comes from the
 // tonal tier ALONE, never a per-card blurred box-shadow. The history
 // list is non-virtualized (a GtkBox of N cards), so a 12 px-blur shadow
 // on every card meant hundreds of blur passes on scroll/hover and a
 // sluggish menu. Flat (like the clipboard rows) keeps it responsive.
 .notification {
-  @include raised;
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  padding: var(--space-3);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
@@ -117,8 +117,7 @@
 }
 
 // ── Per-app collapsible group header ─────────────────────────────────
-// Matches .audio-dashboard-section-label semantics: uppercase, xs,
-// semibold, --on-surface-variant. The whole row is the activatable
+// Reads like every section label (.ok-section). The whole row is the activatable
 // surface (click → toggle), so it gets the canonical hover wash.
 .notification-group-header {
   border-radius: var(--radius-sm);
@@ -131,11 +130,9 @@
   }
 
   .notification-group-title {
-    font-size: var(--font-xs);
+    font-size: var(--font-sm);
     font-weight: 600;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--on-surface-variant);
+    color: var(--text-muted);
   }
 }
 

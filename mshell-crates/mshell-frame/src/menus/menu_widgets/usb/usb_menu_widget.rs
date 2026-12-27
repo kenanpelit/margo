@@ -12,6 +12,7 @@
 //! elsewhere show up too); nothing polls. Outcomes are reported as
 //! toasts. udisks asks polkit, so the shell's polkit agent may prompt.
 
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::{RevealGate, watch_stream};
 use crate::removable_drives::{self, Crypt, Drive, DrivesState, Volume};
@@ -62,7 +63,7 @@ impl Component for UsbMenuWidgetModel {
         gtk::Box {
             add_css_class: "usb-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
             // ── §12 panel header ──
             #[local_ref]
@@ -94,10 +95,9 @@ impl Component for UsbMenuWidgetModel {
         let header = PanelHeader::new(
             "drive-removable-media-symbolic",
             MenuWidget::Usb.display_name(),
-        )
-        .with_subtitle();
+        );
         let header_root = header.root().clone();
-        let status_label_widget = header.subtitle().cloned().unwrap_or_default();
+        let status_label_widget = header.subtitle().clone();
         let content = gtk::Box::new(gtk::Orientation::Vertical, 8);
 
         // Subscribed only while the menu is open: a closed menu keeps no
@@ -240,6 +240,7 @@ impl UsbMenuWidgetModel {
             self.content
                 .append(&drive_card(d, self.unlocking.as_deref(), sender));
         }
+        self.content.set_visible(!self.state.drives.is_empty());
     }
 }
 
@@ -277,7 +278,7 @@ pub(crate) fn volume_subtitle(v: &Volume) -> String {
     } else {
         format!("{} {}", format_size(v.size), v.fs_type)
     };
-    format!("{fs}  ·  {state}")
+    format!("{fs} · {state}")
 }
 
 fn drive_card(
@@ -297,12 +298,12 @@ fn drive_card(
     let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
     texts.set_hexpand(true);
     let name = gtk::Label::new(Some(&d.name));
-    name.add_css_class("label-medium-bold");
+    name.add_css_class("ok-row-title");
     name.set_xalign(0.0);
     name.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&name);
     let sub = gtk::Label::new(Some(&format_size(d.size)));
-    sub.set_css_classes(&["label-small", "dim-label"]);
+    sub.set_css_classes(&["ok-row-detail"]);
     sub.set_xalign(0.0);
     texts.append(&sub);
     head.append(&texts);
@@ -342,7 +343,7 @@ fn volume_row(v: &Volume, sender: &ComponentSender<UsbMenuWidgetModel>) -> gtk::
     title.set_ellipsize(gtk::pango::EllipsizeMode::End);
     texts.append(&title);
     let sub = gtk::Label::new(Some(&volume_subtitle(v)));
-    sub.set_css_classes(&["label-small", "dim-label"]);
+    sub.set_css_classes(&["ok-row-detail"]);
     sub.set_xalign(0.0);
     sub.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     texts.append(&sub);
@@ -475,19 +476,19 @@ mod tests {
     fn subtitles() {
         assert_eq!(
             volume_subtitle(&vol(Crypt::None, "vfat", &["/run/media/k/S"])),
-            "14.9 GiB vfat  ·  /run/media/k/S"
+            "14.9 GiB vfat · /run/media/k/S"
         );
         assert_eq!(
             volume_subtitle(&vol(Crypt::Locked, "crypto_LUKS", &[])),
-            "14.9 GiB  ·  Encrypted · locked"
+            "14.9 GiB · Encrypted · locked"
         );
         assert_eq!(
             volume_subtitle(&vol(Crypt::Unlocked("/b/dm".into()), "ext4", &[])),
-            "14.9 GiB ext4  ·  Unlocked · not mounted"
+            "14.9 GiB ext4 · Unlocked · not mounted"
         );
         assert_eq!(
             volume_subtitle(&vol(Crypt::None, "", &[])),
-            "14.9 GiB  ·  Not mounted"
+            "14.9 GiB · Not mounted"
         );
     }
 

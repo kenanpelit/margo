@@ -5,10 +5,6 @@
 // swatches. Colours on screen are the user's data (painted in Rust);
 // everything around them is tokens.
 
-.color-picker-menu-widget {
-  padding: var(--space-1);
-}
-
 // Swatch chrome: the drawing area is clipped to this corner (nested in a
 // card-level surface, so --radius-xs / sm per DESIGN.md §1 nesting).
 .color-swatch {
@@ -43,14 +39,6 @@
   color: var(--text-muted);
 }
 
-.color-picker-section-label {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-}
-
 .color-picker-history {
   background-color: transparent;
 }
@@ -67,9 +55,4 @@
   border-radius: var(--radius-sm);
   padding: 2px;
   @include state-layer();
-}
-
-.color-picker-empty {
-  font-size: var(--font-xs);
-  color: var(--on-surface-variant);
 }

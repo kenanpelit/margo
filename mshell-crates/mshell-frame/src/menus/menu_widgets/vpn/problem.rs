@@ -72,7 +72,7 @@ impl ProblemBanner {
         }
         for &fix in &p.fixes {
             let b = gtk::Button::with_label(fix.label());
-            b.set_css_classes(&["ok-button-surface", "dns-action"]);
+            b.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
             let on_fix = on_fix.clone();
             b.connect_clicked(move |_| on_fix(fix));
             self.fixes.append(&b);

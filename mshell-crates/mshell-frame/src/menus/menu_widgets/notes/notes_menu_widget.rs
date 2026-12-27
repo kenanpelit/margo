@@ -39,6 +39,7 @@ use super::notes_tab::NotesTab;
 use super::todos_tab::TodosTab;
 use crate::bars::bar_widgets::notes::{new_id, notes_store};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use mshell_config::toast::{ToastEvent, ToastSeverity, push_toast};
 use relm4::gtk::glib;
@@ -207,7 +208,7 @@ impl Component for NotesMenuWidgetModel {
         gtk::Box {
             add_css_class: "notes-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
             #[local_ref]
             header_widget -> gtk::Box {},
@@ -253,11 +254,12 @@ impl Component for NotesMenuWidgetModel {
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
         let s = sender.clone();
-        let header = PanelHeader::new("notes-symbolic", "Notes Hub")
-            .with_meta()
-            .action("view-refresh-symbolic", "Reload from disk", move || {
+        let header = PanelHeader::new("notes-symbolic", "Notes Hub").refresh(
+            "Reload from disk",
+            move || {
                 s.input(NotesMenuWidgetInput::ReloadFromDisk);
-            });
+            },
+        );
         let header_widget = header.root().clone();
         let labels: Vec<&str> = TABS.iter().map(|(_, l)| *l).collect();
         let s = sender.clone();
@@ -674,14 +676,12 @@ impl NotesMenuWidgetModel {
 fn sync_view(model: &NotesMenuWidgetModel, sender: &ComponentSender<NotesMenuWidgetModel>) {
     let s = &model.state;
     let open = s.todos.iter().filter(|t| !t.completed).count();
-    if let Some(meta) = model.header.meta() {
-        meta.set_label(&format!(
-            "{} notes · {} / {} todos",
-            s.active_note_count(),
-            open,
-            s.todos.len()
-        ));
-    }
+    model.header.subtitle().set_label(&format!(
+        "{} notes · {} / {} todos",
+        s.active_note_count(),
+        open,
+        s.todos.len()
+    ));
 
     // Scratchpad — block the changed signal so the programmatic
     // `set_text` doesn't pump back into debounce-save.

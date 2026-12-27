@@ -76,17 +76,8 @@ button.ok-button-surface {
     background-color: var(--surface);
   }
 }
-.ok-button-surface.selected {
-  color: var(--on-primary);
-  background-color: var(--primary);
-  image, label {
-    color: var(--on-primary);
-  }
-}
+.ok-button-surface.selected,
 button.ok-button-surface.selected {
-  @include state-layers('--primary', '--on-primary');
-}
-button.ok-button-surface.ok-choice.selected {
   @include choice-selected;
 }
 button.ok-button-surface.ok-button-no-disabled {

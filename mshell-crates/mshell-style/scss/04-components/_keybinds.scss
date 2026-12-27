@@ -11,50 +11,6 @@
   color: var(--on-surface);
 }
 
-// ── Panel ─────────────────────────────────────────────────
-.keybinds-menu-widget {
-  padding: var(--space-1);
-}
-
-.keybinds-header-icon {
-  color: var(--primary);
-}
-
-// Filter field — compact Adwaita entry (DESIGN.md §1: --entry-radius;
-// the pill / xl idiom is panel-scoped only).
-.keybinds-search {
-  border-radius: var(--entry-radius);
-  background-color: var(--surface-container);
-  padding: var(--space-1) var(--space-3);
-}
-
-// Category header above each shortcut group (DESIGN.md §1 section
-// label: small, SemiBold, tracked, on-surface-variant).
-.keybinds-section-label {
-  font-size: var(--font-2xs);
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-  margin-top: var(--space-2);
-  margin-bottom: 2px;
-}
-
-// One shortcut row: combo cluster (left) + description (right).
-.keybinds-row {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-
-  &:hover {
-    background-color: var(--surface-container);
-  }
-}
-
-.keybinds-desc {
-  font-size: var(--font-bar);
-  color: var(--on-surface-variant);
-}
-
 // ── Key-combo chips ───────────────────────────────────────
 // Soft-tinted keycaps. Each modifier gets its own Material hue so a
 // combo reads at a glance; the trigger key is a neutral surface cap.

@@ -1,3 +1,4 @@
+use crate::menus::kit;
 use crate::menus::menu_widgets::clipboard::clipboard::kbd_chip;
 use crate::menus::menu_widgets::wallpaper::parallelogram::ParallelogramPaintable;
 use gtk4_layer_shell::{KeyboardMode, LayerShell};
@@ -11,6 +12,7 @@ use mshell_config::schema::config::{
     ConfigStoreFields, MatugenStoreFields, ThemeStoreFields, WallpaperStoreFields,
 };
 use mshell_config::schema::content_fit::ContentFit;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_config::schema::themes::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes,
 };
@@ -204,39 +206,16 @@ impl Component for WallpaperMenuWidgetModel {
                 set_margin_all: 24,
                 set_spacing: 16,
 
-                // ── §12 panel header ──
-                gtk::Box {
-                    add_css_class: "panel-header",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-
-                    gtk::Image {
-                        add_css_class: "panel-header-icon",
-                        set_valign: gtk::Align::Center,
-                        set_icon_name: Some("wallpaper-symbolic"),
-                    },
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                        set_halign: gtk::Align::Start,
-
-                        gtk::Label {
-                            add_css_class: "panel-title",
-                            set_label: "Wallpaper",
-                            set_xalign: 0.0,
-                        },
-
-                    gtk::Label {
-                        add_css_class: "label-small",
+                #[template]
+                kit::Header {
+                    #[template_child]
+                    icon { set_icon_name: Some("wallpaper-symbolic") },
+                    #[template_child]
+                    title { set_label: MenuWidget::Wallpaper.display_name() },
+                    #[template_child]
+                    status {
                         #[watch]
                         set_label: model.wallpaper_directory.as_str(),
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: true,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    },
                     },
                 },
 

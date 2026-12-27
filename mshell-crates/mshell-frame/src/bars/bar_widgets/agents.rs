@@ -459,7 +459,7 @@ fn tooltip(s: Option<&UsageSnapshot>, sessions: Option<&SessionsSnapshot>) -> St
             ));
         }
     }
-    lines.push("Click: open AI agents  ·  Right-click: refresh limits".into());
+    lines.push("Click: open AI agents · Right-click: refresh limits".into());
     lines.join("\n")
 }
 

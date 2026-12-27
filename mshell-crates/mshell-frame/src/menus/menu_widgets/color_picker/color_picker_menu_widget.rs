@@ -14,6 +14,7 @@
 //!   picked colour lands at the front of Recent and becomes the selection.
 
 use super::color::{ColorForm, Rgba};
+use crate::menus::kit;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use mshell_cache::color_history::{
     ColorHistoryStateStoreFields, clear as clear_history, color_history_store,
@@ -150,7 +151,7 @@ impl Component for ColorPickerMenuWidgetModel {
         gtk::Box {
             add_css_class: "color-picker-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 12,
+            set_spacing: kit::GAP,
 
             // ── §12 panel header ──
             #[local_ref]
@@ -167,15 +168,14 @@ impl Component for ColorPickerMenuWidgetModel {
 
                 #[local_ref]
                 fields -> gtk::Box {
-                    add_css_class: "ok-boxed-list",
-                    add_css_class: "compact",
+                    set_css_classes: &kit::LIST,
                     set_orientation: gtk::Orientation::Vertical,
                     set_hexpand: true,
                 },
             },
 
             gtk::Label {
-                add_css_class: "color-picker-section-label",
+                add_css_class: "ok-section",
                 set_label: "Recent",
                 set_halign: gtk::Align::Start,
             },
@@ -193,7 +193,7 @@ impl Component for ColorPickerMenuWidgetModel {
 
             #[local_ref]
             history_empty -> gtk::Label {
-                add_css_class: "color-picker-empty",
+                add_css_class: "ok-note",
                 set_label: "No colours picked yet. Use the eyedropper to pick one from the screen.",
                 set_wrap: true,
                 set_xalign: 0.0,
@@ -220,7 +220,7 @@ impl Component for ColorPickerMenuWidgetModel {
             },
         )
         .action(
-            "edit-clear-history-symbolic",
+            "edit-clear-all-symbolic",
             "Clear recent colours",
             move || {
                 clear_sender.input(ColorPickerMenuWidgetInput::ClearHistory);

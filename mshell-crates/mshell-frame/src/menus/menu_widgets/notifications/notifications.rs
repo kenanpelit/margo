@@ -14,6 +14,7 @@
 //! its `Notif` children *only while expanded*. Clicking a header toggles
 //! expansion and re-splices the store (cheap; widgets stay virtualized).
 
+use crate::menus::kit;
 use mshell_common::notification::{
     APP_ICON_SIZE, BODY_IMAGE_SIZE, INLINE_REPLY_KEY, apply_body_text, apply_progress, build_image,
     detect_code, format_notification_time,
@@ -24,12 +25,13 @@ use mshell_config::schema::config::{
     ConfigStoreFields, GeneralStoreFields, MenuStoreFields, MenusStoreFields,
     NotificationsStoreFields,
 };
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::notification_service;
 use mshell_utils::notifications::{spawn_dnd_watcher, spawn_notifications_watcher};
 use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gio, glib};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -179,47 +181,39 @@ impl Component for NotificationsModel {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: 12,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Do Not Disturb"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(NotificationsInput::DndClicked);
-                    },
-
-                    gtk::Image {
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("notification-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Notifications.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: if model.dnd { "Do Not Disturb is on" } else { "" },
+                },
+                #[template_child]
+                tools {
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        #[watch]
+                        set_class_active: ("selected", model.dnd),
                         #[watch]
                         set_icon_name: if model.dnd {
-                            Some("notification-disabled-symbolic")
+                            "notification-disabled-symbolic"
                         } else {
-                            Some("notification-symbolic")
+                            "notification-symbolic"
                         },
+                        set_tooltip_text: Some("Do Not Disturb"),
+                        update_property: &[gtk::accessible::Property::Label("Do Not Disturb")],
+                        connect_clicked => NotificationsInput::DndClicked,
                     },
-                },
-
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_halign: gtk::Align::Start,
-                    set_label: "Notification History",
-                    set_hexpand: true,
-                },
-
-                gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Clear all"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(NotificationsInput::ClearAllClicked);
-                    },
-
-                    gtk::Image {
-                        set_icon_name: Some("edit-clear-all-symbolic"),
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "edit-clear-all-symbolic",
+                        set_tooltip_text: Some("Clear all"),
+                        update_property: &[gtk::accessible::Property::Label("Clear all")],
+                        connect_clicked => NotificationsInput::ClearAllClicked,
                     },
                 },
             },
@@ -942,6 +936,11 @@ fn bind_card(
             });
             rw.actions_container.append(&btn);
         }
+    }
+
+    // An empty row would still cost its gap at the foot of the card.
+    for row in [&rw.code_container, &rw.actions_container] {
+        row.set_visible(row.first_child().is_some());
     }
 
     // Update the live handler context.

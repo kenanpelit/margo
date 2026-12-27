@@ -199,7 +199,7 @@ impl PortSwitcherModel {
         for port in &self.ports {
             let chip = gtk::Button::builder()
                 .label(port.description.as_str())
-                .css_classes(["ok-button-surface", "ok-button-small", "ok-choice"])
+                .css_classes(["ok-button-surface", "ok-button-small"])
                 .hexpand(true)
                 .sensitive(port.available)
                 .build();

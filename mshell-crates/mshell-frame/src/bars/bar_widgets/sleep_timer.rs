@@ -148,7 +148,7 @@ async fn sleep_or_forever(delay: Option<Duration>) {
 fn tooltip(left: Option<i64>) -> String {
     match left {
         Some(s) => format!(
-            "Sleep timer: {} left\n\nClick: sleep timer  ·  Right-click: cancel",
+            "Sleep timer: {} left\n\nClick: sleep timer · Right-click: cancel",
             plan::format_clock(s)
         ),
         None => "Sleep timer: off".to_string(),

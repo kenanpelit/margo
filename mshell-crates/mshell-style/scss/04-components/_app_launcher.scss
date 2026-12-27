@@ -110,7 +110,7 @@
 
 // ~ / = glyph: mono so both states are the same width.
 .app-launcher-exact-mode {
-  font-family: monospace;
+  font-family: var(--font-family-monospace);
   font-size: var(--font-sm);
   font-weight: 700;
 }
@@ -145,7 +145,6 @@
   // + `--on-primary` foreground; we don't need a width-changing
   // weight bump on top.
   font-weight: 500;
-  letter-spacing: 0.02em;
   min-height: 0;
   transition: background-color var(--motion-fast) var(--ease-standard),
               color var(--motion-fast) var(--ease-standard);
@@ -266,11 +265,11 @@ scrolledwindow.app-launcher-list {
   &.row-calculator {
     .app-launcher-item-title {
       font-size: var(--font-xl);
-      font-family: monospace;
+      font-family: var(--font-family-monospace);
       font-feature-settings: "tnum";
     }
     .app-launcher-item-sub {
-      font-family: monospace;
+      font-family: var(--font-family-monospace);
     }
   }
 
@@ -344,7 +343,7 @@ scrolledwindow.app-launcher-list {
 // faded mono-numeric label — Ctrl+N activates the matching row.
 .app-launcher-quick-key {
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-family-monospace);
   font-feature-settings: "tnum";
   // Metadata / quick-key hint → dimmest, smallest scale tier (§1.6).
   font-size: var(--font-2xs);
@@ -403,9 +402,8 @@ scrolledwindow.app-launcher-list {
   .app-launcher-item-title,
   .label-medium-bold {
     color: var(--text-muted);
-    font-size: var(--font-2xs);
-    font-weight: 700;
-    letter-spacing: 0.08em;
+    font-size: var(--font-sm);
+    font-weight: 600;
   }
 }
 
@@ -514,7 +512,7 @@ scrolledwindow.app-launcher-list {
 
     // Calc result / file path / code → monospace + tabular figures.
     &.mono {
-      font-family: monospace;
+      font-family: var(--font-family-monospace);
       font-feature-settings: "tnum";
       font-size: var(--font-lg);
       color: var(--on-surface);

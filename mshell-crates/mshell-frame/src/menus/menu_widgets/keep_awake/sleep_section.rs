@@ -2,6 +2,7 @@
 //! 90 min), a live countdown with −5 / +5 min and Cancel while running, and
 //! the end-action choice. The timer itself is [`crate::sleep_timer`].
 
+use crate::menus::kit;
 use crate::sleep_timer::{self, plan};
 use mshell_config::schema::config::SleepEndAction;
 use relm4::gtk;
@@ -27,40 +28,19 @@ pub(crate) struct SleepSection {
 
 impl SleepSection {
     pub(crate) fn new(emit: impl Fn(SleepEvent) + Clone + 'static) -> Self {
-        let root = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        root.add_css_class("sleep-timer-section");
+        let root = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
 
-        let head = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let icon = gtk::Image::from_icon_name("weather-clear-night-symbolic");
-        icon.add_css_class("sleep-timer-icon");
-        icon.set_valign(gtk::Align::Center);
-        let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        text.set_hexpand(true);
-        let title = gtk::Label::new(Some("Sleep timer"));
-        title.add_css_class("label-medium-bold");
-        title.set_halign(gtk::Align::Start);
-        let status = gtk::Label::new(None);
-        status.add_css_class("label-small");
-        status.add_css_class("sleep-timer-status");
-        status.set_halign(gtk::Align::Start);
-        status.set_xalign(0.0);
-        status.set_wrap(true);
-        text.append(&title);
-        text.append(&status);
-        head.append(&icon);
-        head.append(&text);
-        root.append(&head);
+        root.append(&kit::section("Sleep timer"));
 
         let presets = gtk::FlowBox::new();
-        presets.add_css_class("keep-awake-grid");
         presets.set_selection_mode(gtk::SelectionMode::None);
         presets.set_homogeneous(true);
         presets.set_min_children_per_line(5);
         presets.set_max_children_per_line(5);
-        presets.set_column_spacing(6);
+        presets.set_column_spacing(kit::TILE_GAP as u32);
         for m in plan::PRESETS {
-            let btn = gtk::Button::with_label(&format!("{m}m"));
-            btn.set_css_classes(&["ok-button-surface", "keep-awake-tile"]);
+            let btn = kit::tile("", &format!("{m}m"));
+            btn.add_css_class("text");
             btn.set_tooltip_text(Some(&format!("Pause media in {m} minutes")));
             let e = emit.clone();
             btn.connect_clicked(move |_| e(SleepEvent::Start(m)));
@@ -71,7 +51,7 @@ impl SleepSection {
         }
         root.append(&presets);
 
-        let running = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let running = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         running.set_homogeneous(true);
         let step = plan::STEP_MINUTES;
         for (label, ev) in [
@@ -88,11 +68,10 @@ impl SleepSection {
         }
         root.append(&running);
 
-        let action_row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-        let action_label = gtk::Label::new(Some("When it ends"));
-        action_label.add_css_class("label-small");
-        action_label.set_hexpand(true);
-        action_label.set_halign(gtk::Align::Start);
+        let action_row = kit::row("weather-clear-night-symbolic", "When it ends", "");
+        let status = action_row.detail.clone();
+        status.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        status.set_wrap(true);
         let labels: Vec<&str> = SleepEndAction::ALL.iter().map(|a| a.label()).collect();
         let action = gtk::DropDown::from_strings(&labels);
         action.set_valign(gtk::Align::Center);
@@ -106,9 +85,10 @@ impl SleepSection {
                 )));
             })
         };
-        action_row.append(&action_label);
         action_row.append(&action);
-        root.append(&action_row);
+        let list = kit::list();
+        list.append(action_row.as_ref());
+        root.append(&list);
 
         let section = Self {
             root,
@@ -149,7 +129,7 @@ pub(crate) fn handle(ev: SleepEvent) {
 
 fn status_text(left: Option<i64>, action: SleepEndAction) -> String {
     match left {
-        None => "Pause media after a while — for falling asleep to a lesson, radio or video".into(),
+        None => "Pause media after a while".into(),
         Some(s) => {
             let then = match action {
                 SleepEndAction::Nothing => "media pauses",

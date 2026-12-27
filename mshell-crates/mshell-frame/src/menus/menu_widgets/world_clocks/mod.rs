@@ -13,6 +13,7 @@
 
 pub(crate) mod logic;
 
+use crate::menus::kit;
 use chrono::{Datelike, Local, Utc};
 use logic::HourCell;
 use mshell_common::scoped_effects::EffectScope;
@@ -67,12 +68,12 @@ impl Component for WorldClocksModel {
         gtk::Box {
             add_css_class: "world-clocks",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
             gtk::Box {
                 set_spacing: 8,
                 gtk::Label {
-                    add_css_class: "world-clocks-section-label",
+                    add_css_class: "ok-section",
                     set_label: "World clocks",
                     set_hexpand: true,
                     set_halign: gtk::Align::Start,
@@ -101,8 +102,7 @@ impl Component for WorldClocksModel {
                     },
                     #[local_ref]
                     results_widget -> gtk::Box {
-                        add_css_class: "ok-boxed-list",
-                        add_css_class: "compact",
+                        set_css_classes: &kit::LIST,
                         set_orientation: gtk::Orientation::Vertical,
                         set_visible: false,
                     },
@@ -111,13 +111,12 @@ impl Component for WorldClocksModel {
 
             #[local_ref]
             rows_widget -> gtk::Box {
-                add_css_class: "ok-boxed-list",
-                add_css_class: "compact",
+                set_css_classes: &kit::LIST,
                 set_orientation: gtk::Orientation::Vertical,
             },
             #[local_ref]
             empty_widget -> gtk::Label {
-                add_css_class: "world-clocks-empty",
+                add_css_class: "ok-note",
                 set_label: "Add a city to compare times.",
                 set_halign: gtk::Align::Center,
             },
@@ -132,6 +131,7 @@ impl Component for WorldClocksModel {
         let rows_widget = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let empty_widget = gtk::Label::new(None);
         let search_revealer_widget = gtk::Revealer::new();
+        kit::closed_revealer(&search_revealer_widget);
         let search_widget = gtk::SearchEntry::new();
         let results_widget = gtk::Box::new(gtk::Orientation::Vertical, 0);
 
@@ -173,7 +173,7 @@ impl Component for WorldClocksModel {
             WorldClocksInput::Refresh => rebuild(self, &sender),
             WorldClocksInput::ToggleSearch => {
                 let open = !self.search_revealer.reveals_child();
-                self.search_revealer.set_reveal_child(open);
+                kit::reveal(&self.search_revealer, open);
                 if open {
                     self.search.grab_focus();
                 } else {
@@ -188,7 +188,7 @@ impl Component for WorldClocksModel {
                     }
                 });
                 self.search.set_text("");
-                self.search_revealer.set_reveal_child(false);
+                kit::reveal(&self.search_revealer, false);
             }
             WorldClocksInput::Remove(idx) => {
                 config_manager().update_config(move |c| {
@@ -213,7 +213,7 @@ impl Component for WorldClocksModel {
                     }
                 } else if let Some(id) = self.tick.take() {
                     id.remove();
-                    self.search_revealer.set_reveal_child(false);
+                    kit::reveal(&self.search_revealer, false);
                 }
             }
         }
@@ -345,11 +345,11 @@ fn city_row(
     let text = gtk::Box::new(gtk::Orientation::Vertical, 0);
     text.set_hexpand(true);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("world-clock-title");
+    t.add_css_class("ok-row-title");
     t.set_halign(gtk::Align::Start);
     text.append(&t);
     let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("world-clock-subtitle");
+    s.add_css_class("ok-row-detail");
     s.set_halign(gtk::Align::Start);
     s.set_xalign(0.0);
     s.set_wrap(true);
@@ -428,16 +428,16 @@ fn fill_results(model: &WorldClocksModel, sender: &ComponentSender<WorldClocksMo
         b.add_css_class("world-clock-result");
         let line = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         let city = gtk::Label::new(Some(&logic::city_label(zone)));
-        city.add_css_class("world-clock-title");
+        city.add_css_class("ok-row-title");
         line.append(&city);
         let id = gtk::Label::new(Some(zone));
-        id.add_css_class("world-clock-subtitle");
+        id.add_css_class("ok-row-detail");
         id.set_hexpand(true);
         id.set_halign(gtk::Align::Start);
         line.append(&id);
         if let Some(tz) = logic::parse_zone(zone) {
             let t = gtk::Label::new(Some(&logic::clock_text(tz, now, use_24h)));
-            t.add_css_class("world-clock-subtitle");
+            t.add_css_class("ok-row-detail");
             line.append(&t);
         }
         b.set_child(Some(&line));

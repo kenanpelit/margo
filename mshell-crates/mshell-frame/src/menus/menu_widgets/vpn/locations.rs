@@ -124,7 +124,7 @@ fn place_row(name: &str, count: &str, tooltip: &str, on_connect: impl Fn() + 'st
     n.add_css_class("label-small");
     n.add_css_class("dim-label");
     let connect = gtk::Button::with_label("Connect");
-    connect.set_css_classes(&["ok-button-surface", "dns-action"]);
+    connect.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
     connect.set_tooltip_text(Some(tooltip));
     connect.connect_clicked(move |_| on_connect());
     row.append(&label);

@@ -15,14 +15,16 @@
 
 use super::prompts_model::wtype_args;
 use super::prompts_tab::{PromptLibraryInput, PromptLibraryModel, PromptLibraryOutput};
+use crate::menus::kit;
 use mshell_ai::{Message, Provider, Role, config};
 use mshell_config::config_manager::config_manager;
 use mshell_config::doc_store::DocStore;
 use mshell_config::schema::config::{ConfigStoreFields, PromptPasteKeys};
+use mshell_config::schema::menu_widgets::MenuWidget;
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::{
-    AdjustmentExt, BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, ToggleButtonExt,
-    WidgetExt,
+    AccessibleExtManual, AdjustmentExt, BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt,
+    ToggleButtonExt, WidgetExt,
 };
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::path::PathBuf;
@@ -122,57 +124,41 @@ impl Component for AiMenuWidgetModel {
         gtk::Box {
             add_css_class: "ai-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
-            // ── Header ──────────────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("starred-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-
-                    gtk::Label {
-                        add_css_class: "panel-title",
-                        set_label: "AI",
-                        set_xalign: 0.0,
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("starred-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Ai.display_name() },
+                #[template_child]
+                tools {
+                    #[name = "prompts_toggle"]
+                    gtk::ToggleButton {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "view-list-bullet-symbolic",
+                        set_tooltip_text: Some("Prompt library"),
+                        update_property: &[gtk::accessible::Property::Label("Prompt library")],
+                        connect_toggled[sender] => move |b| {
+                            sender.input(AiMenuWidgetInput::ShowPrompts(b.is_active()));
+                        },
                     },
-                    // Active provider · model (small, refreshed on open).
-                    #[local_ref]
-                    meta_label_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        add_css_class: "dim-label",
-                        set_xalign: 0.0,
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "edit-copy-symbolic",
+                        set_tooltip_text: Some("Copy the last reply"),
+                        update_property: &[gtk::accessible::Property::Label("Copy the last reply")],
+                        connect_clicked => AiMenuWidgetInput::CopyLast,
                     },
-                },
-                #[name = "prompts_toggle"]
-                gtk::ToggleButton {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_icon_name: "view-list-bullet-symbolic",
-                    set_tooltip_text: Some("Prompt library"),
-                    connect_toggled[sender] => move |b| {
-                        sender.input(AiMenuWidgetInput::ShowPrompts(b.is_active()));
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "document-new-symbolic",
+                        set_tooltip_text: Some("New conversation"),
+                        update_property: &[gtk::accessible::Property::Label("New conversation")],
+                        connect_clicked => AiMenuWidgetInput::New,
                     },
-                },
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_icon_name: "edit-copy-symbolic",
-                    set_tooltip_text: Some("Copy the last reply"),
-                    connect_clicked => AiMenuWidgetInput::CopyLast,
-                },
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_icon_name: "document-new-symbolic",
-                    set_tooltip_text: Some("New conversation"),
-                    connect_clicked => AiMenuWidgetInput::New,
                 },
             },
 
@@ -236,7 +222,7 @@ impl Component for AiMenuWidgetModel {
                             connect_clicked => AiMenuWidgetInput::Stop,
                         },
                         gtk::Button {
-                            set_css_classes: &["ok-button-surface"],
+                            set_css_classes: &["ok-button-surface", "ok-button-cell"],
                             set_label: "Retry",
                             connect_clicked => AiMenuWidgetInput::Retry,
                         },
@@ -254,12 +240,12 @@ impl Component for AiMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let meta_label_widget = gtk::Label::new(Some(&provider_model_label()));
         let prompts = PromptLibraryModel::builder()
             .launch(())
             .forward(sender.input_sender(), AiMenuWidgetInput::Prompt);
         let prompts_root = prompts.widget().clone();
         let widgets = view_output!();
+        widgets.header.status.set_label(&provider_model_label());
         let model = AiMenuWidgetModel {
             messages: Vec::new(),
             streaming: false,
@@ -269,7 +255,7 @@ impl Component for AiMenuWidgetModel {
             input: widgets.input.clone(),
             send_btn: widgets.send_btn.clone(),
             stop_btn: widgets.stop_btn.clone(),
-            meta_label: meta_label_widget.clone(),
+            meta_label: widgets.header.status.clone(),
             font_provider: gtk::CssProvider::new(),
             current_ai: None,
             last_token_render: None,

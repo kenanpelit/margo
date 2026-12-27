@@ -5,6 +5,39 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**Every menu and every plugin panel is built from the same parts now.**
+
+### Added
+
+- Settings → Guide → Components shows the parts of a menu.
+
+### Changed
+
+- All menus share one skeleton: the same header with its buttons in the same
+  order, tabs as wide as the menu, a short heading and one flat card per
+  section. Boxes inside boxes are gone, and nothing is said twice.
+- Plugin panels follow it too, without an update of the plugin, and are as tall
+  as what they show.
+- Menus open at one of three widths (420, 540 or 720), so their edges stay put
+  when you go from one to the next. A width you set yourself is kept.
+- CPU Dashboard: the overview fits without scrolling. Cores, GPU and fan have a
+  tab of their own, Hardware, and the mounted filesystems are on Drives.
+- What is chosen is marked the same way everywhere: a tint and a thin line, and
+  in a list a check mark.
+- Red is for what deletes and for what failed. Warnings are amber, and only
+  what needs you colours a whole card.
+
+### Fixed
+
+- The volume slider in mTune and the usage bars in Storage, Downloads and System
+  Update were never drawn.
+- Long versions, paths and names no longer widen a menu; they are shortened and
+  the tooltip has the rest.
+- Names in Control Center and in the launcher's categories no longer lose their
+  last letters.
+
 ## [6.3.3] – 2026-12-27
 
 **The command-line tools no longer crash when you cut their output short.**

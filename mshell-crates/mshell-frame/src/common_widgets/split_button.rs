@@ -11,6 +11,7 @@ use relm4::gtk::prelude::*;
 pub(crate) struct Variant {
     label: &'static str,
     available: fn() -> bool,
+    dangerous: bool,
     run: Box<dyn Fn()>,
 }
 
@@ -19,8 +20,15 @@ impl Variant {
         Self {
             label,
             available: || true,
+            dangerous: false,
             run: Box::new(run),
         }
+    }
+
+    /// It deletes or forgets something: shown in red.
+    pub(crate) fn dangerous(mut self) -> Self {
+        self.dangerous = true;
+        self
     }
 
     /// Asked each time the list opens; an entry that can't work isn't shown.
@@ -53,6 +61,9 @@ pub(crate) fn action_list(variants: Vec<Variant>) -> gtk::Popover {
     for variant in variants {
         let button = gtk::Button::with_label(variant.label);
         button.add_css_class("ok-button-flat");
+        if variant.dangerous {
+            button.add_css_class("danger");
+        }
         if let Some(label) = button.child().and_downcast::<gtk::Label>() {
             label.set_xalign(0.0);
         }

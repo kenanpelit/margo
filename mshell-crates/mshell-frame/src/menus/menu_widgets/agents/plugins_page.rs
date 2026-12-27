@@ -6,6 +6,7 @@
 
 use crate::agents::plugins::{Inventory, Plugin, Skill};
 use crate::agents::sessions;
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, Cast, WidgetExt};
 use std::rc::Rc;
@@ -88,14 +89,14 @@ pub(crate) fn rebuild_plugins(
 
 fn section(title: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(title));
-    l.add_css_class("section-label-menu-widget");
+    l.add_css_class("ok-section");
     l.set_halign(gtk::Align::Start);
     l
 }
 
 fn boxed_list() -> gtk::Box {
     let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    list.set_css_classes(&["ok-boxed-list", "compact", "agents-session-list"]);
+    list.set_css_classes(&kit::LIST);
     list
 }
 

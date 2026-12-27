@@ -14,6 +14,7 @@ use crate::agents::library::{LibAction, LibSession, LibrarySnapshot};
 use crate::agents::local_stats::compact_count;
 use crate::agents::pricing::{self, Currency};
 use crate::agents::sessions::{self, LiveSession, SavedSession, SessionStatus};
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, Cast, EditableExt, WidgetExt};
 use std::cell::{Cell, RefCell};
@@ -357,14 +358,14 @@ fn small(text: &str, classes: &[&str]) -> gtk::Label {
 
 fn section(title: &str) -> gtk::Label {
     let l = gtk::Label::new(Some(title));
-    l.add_css_class("section-label-menu-widget");
+    l.add_css_class("ok-section");
     l.set_halign(gtk::Align::Start);
     l
 }
 
 fn boxed_list() -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    b.set_css_classes(&["ok-boxed-list", "compact", "agents-session-list"]);
+    b.set_css_classes(&kit::LIST);
     b
 }
 

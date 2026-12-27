@@ -21,7 +21,9 @@ use super::account;
 use super::locations::{self, LocationAction, LocationList};
 use super::problem::ProblemBanner;
 use super::throughput::{VpnThroughputInput, VpnThroughputModel};
+use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_utils::mvpn::account::{AccountAction, AccountState, Click};
 use mshell_utils::mvpn::health::{self, Fix, Problem};
 use mshell_utils::mvpn::multihop::{self, Entry};
@@ -52,7 +54,7 @@ pub(crate) struct VpnMenuWidgetModel {
     connected: bool,
     /// Currently-connected relay id (empty when down).
     connected_relay: String,
-    /// The status line the hero shows (`VpnStatus::summary`).
+    /// The status line the header shows (`VpnStatus::summary`).
     status_text: String,
     /// The shared live VPN status; active while the menu is open.
     vpn_poll: PollSubscription<VpnProbe>,
@@ -70,17 +72,12 @@ pub(crate) struct VpnMenuWidgetModel {
     account: AccountState,
     /// Bumped on every arm, so an old disarm timer leaves a newer arm alone.
     account_arm: u64,
-    /// Error header above the hero: the problem `mvpn health` finds, with
+    /// Under the header: the problem `mvpn health` finds, with
     /// its fixes; hidden while all is well.
     problem: ProblemBanner,
-    /// Hero status card — the whole card gains `.connected` (accent tint) when
-    /// the tunnel is up. `state_label` = CONNECTED / DISCONNECTED,
-    /// `loc_label` = the human location, `relay_label` = relay · protocol
-    /// (hidden when down), `toggle_btn` swaps Connect ⇄ Disconnect.
-    hero: gtk::Box,
-    state_label: gtk::Label,
-    loc_label: gtk::Label,
-    relay_label: gtk::Label,
+    /// The header's status line (location · relay · protocol) and badge;
+    /// `toggle_btn` swaps Connect ⇄ Disconnect.
+    header: (gtk::Label, gtk::Label),
     toggle_btn: gtk::Button,
     /// Mode selector buttons (Mullvad / Blocky / Default) — the active one
     /// carries `.selected`. Driven from `mode`.
@@ -143,7 +140,7 @@ pub(crate) enum VpnMenuWidgetInput {
     /// Pick a network mode — forwards `mullvad`/`blocky`/`default` to the
     /// embedded DNS widget's privileged `RunAction`.
     SelectMode(String),
-    /// Bring the tunnel up/down (`mvpn toggle`) — wired to the hero button.
+    /// Bring the tunnel up/down (`mvpn toggle`) — wired to the connect button.
     Toggle,
     Random,
     /// Connect to the country the user is in (`mvpn my-country`).
@@ -253,76 +250,29 @@ impl Component for VpnMenuWidgetModel {
             add_css_class: "vpn-menu-widget",
             set_hexpand: false,
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── Error header (hidden while all is well) ─────────
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("network-vpn-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Vpn.display_name() },
+                #[template_child]
+                refresh {
+                    set_visible: true,
+                    connect_clicked => VpnMenuWidgetInput::RefreshNow,
+                },
+            },
+
+            // The problem at hand (hidden while all is well).
             #[local_ref]
             problem_widget -> gtk::Box {},
 
-            // ── Hero status card ────────────────────────────────
-            // The whole card gains `.connected` (accent tint) when the tunnel
-            // is up. State label + dot + location + relay·protocol, then a
-            // full-width Connect/Disconnect button.
             #[local_ref]
-            hero_widget -> gtk::Box {
-                add_css_class: "vpn-hero",
-                set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 12,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-
-                    gtk::Image {
-                        add_css_class: "vpn-hero-icon",
-                        set_icon_name: Some("network-vpn-symbolic"),
-                        set_valign: gtk::Align::Center,
-                    },
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                        set_valign: gtk::Align::Center,
-                        set_spacing: 2,
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 8,
-                            set_valign: gtk::Align::Center,
-
-                            gtk::Box {
-                                add_css_class: "vpn-status-dot",
-                                set_valign: gtk::Align::Center,
-                            },
-                            #[local_ref]
-                            state_label_widget -> gtk::Label {
-                                add_css_class: "vpn-state-label",
-                                set_xalign: 0.0,
-                            },
-                        },
-                        #[local_ref]
-                        loc_label_widget -> gtk::Label {
-                            add_css_class: "vpn-hero-location",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_wrap_mode: gtk::pango::WrapMode::WordChar,
-                        },
-                        #[local_ref]
-                        relay_label_widget -> gtk::Label {
-                            add_css_class: "vpn-hero-relay",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_wrap_mode: gtk::pango::WrapMode::WordChar,
-                        },
-                    },
-                },
-
-                #[local_ref]
-                toggle_btn_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-primary", "vpn-toggle-btn"],
-                    set_hexpand: true,
-                    connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::Toggle),
-                },
+            toggle_btn_widget -> gtk::Button {
+                connect_clicked => VpnMenuWidgetInput::Toggle,
             },
 
             // ── Tunnel traffic (live rx/tx graph) ───────────────
@@ -331,7 +281,7 @@ impl Component for VpnMenuWidgetModel {
 
             // ── Network mode (Mullvad / Blocky / Default) ───────
             gtk::Label {
-                add_css_class: "vpn-section-label",
+                add_css_class: "ok-section",
                 set_label: "Network",
                 set_xalign: 0.0,
             },
@@ -340,12 +290,12 @@ impl Component for VpnMenuWidgetModel {
             gtk::Box {
                 add_css_class: "vpn-mode-row",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
 
                 #[local_ref]
                 mode_mullvad_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Mullvad",
                     connect_clicked[sender] => move |_| {
                         sender.input(VpnMenuWidgetInput::SelectMode("mullvad".into()));
@@ -353,7 +303,7 @@ impl Component for VpnMenuWidgetModel {
                 },
                 #[local_ref]
                 mode_blocky_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Blocky",
                     connect_clicked[sender] => move |_| {
                         sender.input(VpnMenuWidgetInput::SelectMode("blocky".into()));
@@ -361,7 +311,7 @@ impl Component for VpnMenuWidgetModel {
                 },
                 #[local_ref]
                 mode_default_widget -> gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_label: "Default",
                     connect_clicked[sender] => move |_| {
                         sender.input(VpnMenuWidgetInput::SelectMode("default".into()));
@@ -371,33 +321,33 @@ impl Component for VpnMenuWidgetModel {
 
             // ── Quick connect ───────────────────────────────────
             gtk::Label {
-                add_css_class: "vpn-section-label",
+                add_css_class: "ok-section",
                 set_label: "Quick connect",
                 set_xalign: 0.0,
             },
             gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
+                set_spacing: kit::TILE_GAP,
                 set_homogeneous: true,
 
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-tile", "text"],
                     set_label: "Fastest",
                     connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::Fastest),
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-tile", "text"],
                     set_label: "Random",
                     connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::Random),
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-tile", "text"],
                     set_label: "My country",
                     set_tooltip_text: Some("The country you are in, or the nearest one with servers"),
                     connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::MyCountry),
                 },
                 gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
+                    set_css_classes: &["ok-button-surface", "ok-tile", "text"],
                     set_label: "Add",
                     set_tooltip_text: Some("Add the current relay to favourites"),
                     connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::AddCurrent),
@@ -570,27 +520,10 @@ impl Component for VpnMenuWidgetModel {
                 },
             },
 
-            // ── Footer ──────────────────────────────────────────
-            // Account expiry (dim) + Refresh, on the panel surface below the
-            // sections (DESIGN.md §5 "footer is its own region").
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 6,
-                set_margin_top: 4,
-
-                #[local_ref]
-                expiry_label_widget -> gtk::Label {
-                    add_css_class: "label-small",
-                    add_css_class: "dim-label",
-                    set_xalign: 0.0,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "dns-action"],
-                    set_label: "Refresh",
-                    connect_clicked[sender] => move |_| sender.input(VpnMenuWidgetInput::RefreshNow),
-                },
+            #[local_ref]
+            expiry_label_widget -> gtk::Label {
+                add_css_class: "ok-hint",
+                set_xalign: 0.0,
             },
         }
     }
@@ -607,11 +540,6 @@ impl Component for VpnMenuWidgetModel {
         let problem = ProblemBanner::new();
         let problem_widget = problem.widget().clone();
         // Hero status card refs — driven imperatively from `sync_view`.
-        let hero_widget = gtk::Box::default();
-        let state_label_widget = gtk::Label::new(Some("DISCONNECTED"));
-        let loc_label_widget = gtk::Label::new(Some("Loading…"));
-        let relay_label_widget = gtk::Label::new(None);
-        relay_label_widget.set_visible(false);
         let toggle_btn_widget = gtk::Button::with_label("Connect");
         // Mode selector buttons — built here so they're local-ref'd into the
         // segmented row; clicks are wired in the view! macro.
@@ -743,7 +671,7 @@ impl Component for VpnMenuWidgetModel {
             .launch(DnsMenuWidgetInit { embedded: true })
             .detach();
 
-        let model = VpnMenuWidgetModel {
+        let mut model = VpnMenuWidgetModel {
             connected: false,
             connected_relay: String::new(),
             status_text: String::new(),
@@ -758,10 +686,7 @@ impl Component for VpnMenuWidgetModel {
             account: AccountState::default(),
             account_arm: 0,
             problem,
-            hero: hero_widget.clone(),
-            state_label: state_label_widget.clone(),
-            loc_label: loc_label_widget.clone(),
-            relay_label: relay_label_widget.clone(),
+            header: (gtk::Label::default(), gtk::Label::default()),
             toggle_btn: toggle_btn_widget.clone(),
             mode_mullvad: mode_mullvad_widget.clone(),
             mode_blocky: mode_blocky_widget.clone(),
@@ -796,6 +721,7 @@ impl Component for VpnMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        model.header = (widgets.header.status.clone(), widgets.header.badge.clone());
 
         // Live connection status from the shared VPN feed (only probes
         // while the menu is open, see `ParentRevealChanged`).
@@ -1132,7 +1058,7 @@ impl Component for VpnMenuWidgetModel {
         widgets.fav_head_label.set_label(&if self.favs.is_empty() {
             "Favourites".to_string()
         } else {
-            format!("Favourites  ·  {}", self.favs.len())
+            format!("Favourites · {}", self.favs.len())
         });
 
         rebuild_favs(
@@ -1146,50 +1072,51 @@ impl Component for VpnMenuWidgetModel {
 }
 
 impl VpnMenuWidgetModel {
-    /// Show a connection state on the hero card (status line, relay,
-    /// connect button).
+    /// Show a connection state in the header and on the connect button.
     fn apply_status(&mut self, status: String, connected: bool, relay: String) {
         self.connected = connected;
         self.connected_relay = relay;
         self.status_text = status;
-        // ── Hero status card ────────────────────────────────────────
-        self.state_label.set_label(if connected {
-            "CONNECTED"
+        let (status, badge) = &self.header;
+        // "Poland, Warsaw · pl-waw-wg-201 · WireGuard": the location the status
+        // string already carries, then the relay. Mullvad's WireGuard relays
+        // have "-wg-" in their id.
+        let relay = self.connected_relay.as_str();
+        let parts = [
+            // The daemon adds the exit address: "Poland, Warsaw. IPv4: 1.2.3.4".
+            status_location(&self.status_text)
+                .split(". IPv")
+                .next()
+                .unwrap_or_default()
+                .to_string(),
+            relay.to_string(),
+            if relay.contains("-wg-") {
+                "WireGuard"
+            } else {
+                ""
+            }
+            .to_string(),
+        ];
+        status.set_label(&if connected {
+            parts
+                .into_iter()
+                .filter(|p| !p.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ")
         } else {
-            "DISCONNECTED"
+            String::new()
         });
         if connected {
-            self.hero.add_css_class("connected");
+            kit::set_badge(badge, "Connected", kit::Tone::On);
         } else {
-            self.hero.remove_css_class("connected");
+            kit::set_badge(badge, "Not connected", kit::Tone::Quiet);
         }
-        // Location line — reuse the human location the status string already
-        // carries ("Connected · <relay> · <location>"); fall back to a plain
-        // state word when the daemon didn't report a location.
-        let loc_text = if connected {
-            let loc = status_location(&self.status_text);
-            if loc.is_empty() {
-                "Connected".to_string()
-            } else {
-                loc
-            }
+        // Connecting is what one came for; taking it down is an ordinary button.
+        self.toggle_btn.set_css_classes(if connected {
+            &["ok-button-surface", "ok-button-cell"]
         } else {
-            "Not connected".to_string()
-        };
-        self.loc_label.set_label(&loc_text);
-        // Relay · protocol — hidden when down. Mullvad WireGuard relays carry
-        // "-wg-" in their id, so we can label the protocol when it's clear.
-        if connected && !self.connected_relay.is_empty() {
-            let proto = if self.connected_relay.contains("-wg-") {
-                format!("{}  ·  WireGuard", self.connected_relay)
-            } else {
-                self.connected_relay.clone()
-            };
-            self.relay_label.set_label(&proto);
-            self.relay_label.set_visible(true);
-        } else {
-            self.relay_label.set_visible(false);
-        }
+            &["ok-button-primary", "ok-button-cell"]
+        });
         self.toggle_btn
             .set_label(if connected { "Disconnect" } else { "Connect" });
     }
@@ -1340,7 +1267,7 @@ fn bool_arg(on: bool) -> String {
 }
 
 /// Pull the human location out of the connected status string
-/// (`"Connected · <relay> · <location>"`) for the hero location line —
+/// (`"Connected · <relay> · <location>"`) for the header's status line —
 /// everything after the second `·`, empty when the daemon reported none.
 fn status_location(status: &str) -> String {
     status
@@ -1394,13 +1321,13 @@ fn rebuild_favs(
         let ping = gtk::Label::new(Some(&f.ping));
         ping.add_css_class("label-small");
         let connect = gtk::Button::with_label(if is_active { "Connected" } else { "Connect" });
-        connect.set_css_classes(&["ok-button-surface", "dns-action"]);
+        connect.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
         if is_active {
             connect.add_css_class("selected");
             connect.set_sensitive(false);
         }
         let remove = gtk::Button::from_icon_name("user-trash-symbolic");
-        remove.set_css_classes(&["ok-button-surface", "dns-action"]);
+        remove.set_css_classes(&["ok-button-surface", "ok-button-cell"]);
         mshell_common::a11y::name(&remove, "Remove relay");
         {
             let (s, r) = (sender.clone(), f.relay.clone());
@@ -1519,7 +1446,7 @@ fn start_polling(sender: &ComponentSender<VpnMenuWidgetModel>, visible: RevealGa
     });
 }
 
-/// `(status line, connected, relay)` for the hero card; the relay is
+/// `(status line, connected, relay)` for the header; the relay is
 /// empty while down.
 fn status_parts(vpn: VpnStatus) -> (String, bool, String) {
     let status = vpn.summary();
@@ -1572,9 +1499,9 @@ async fn capture(args: &[&str]) -> String {
 mod tests {
     use super::{VpnStatus, status_parts};
 
-    /// The live feed and the full reload fill the hero card the same way.
+    /// The live feed and the full reload fill the header the same way.
     #[test]
-    fn feed_status_fills_the_hero_like_a_reload() {
+    fn feed_status_fills_the_header_like_a_reload() {
         let up = VpnStatus::parse(
             r#"{"connected":true,"relay":"se-got-wg-001","location":"Gothenburg"}"#,
         );

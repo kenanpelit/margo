@@ -102,9 +102,9 @@ $tone-steps: (
   --error-text: var(--error-text-raised);
 }
 
-// The selected one of a secondary choice (a range, a preset, a mode) on a
-// surface whose accent fill is already spent on its main choice (§13.2: one
-// accent region). A tint and a hairline instead of the fill.
+// The chosen one of several (a profile, a range, a preset, a tile that is on):
+// a tint and a hairline, everywhere the same. The solid accent is kept for the
+// one main action of a surface (§13.2: one accent region).
 @mixin choice-selected {
   @include wash(press, surface-container);
   box-shadow: inset 0 0 0 1px tone(primary, strong);

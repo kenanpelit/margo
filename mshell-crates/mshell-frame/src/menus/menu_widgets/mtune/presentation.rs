@@ -124,7 +124,7 @@ pub(super) fn setup_seek(
 }
 
 impl MtuneMenuWidgetModel {
-    /// "3 of 240  ·  45:20 played  ·  12:34 left  ·  58:20 total  ·  1.5×" —
+    /// "3 of 240 · 45:20 played · 12:34 left · 58:20 total · 1.5×" —
     /// position in the queue, time played/left/total across the *whole*
     /// queue (not just this track), and a non-default speed.
     pub(super) fn now_playing_meta(&self) -> String {
@@ -150,7 +150,7 @@ impl MtuneMenuWidgetModel {
         if (self.rate - 1.0).abs() >= 0.01 {
             parts.push(format!("{:.2}×", self.rate));
         }
-        parts.join("  ·  ")
+        parts.join(" · ")
     }
 
     pub(super) fn library_status(&self) -> String {
@@ -170,7 +170,7 @@ impl MtuneMenuWidgetModel {
         } else {
             self.roots.join(", ")
         };
-        format!("{} tracks  ·  {roots}", self.queue_len)
+        format!("{} tracks · {roots}", self.queue_len)
     }
 }
 

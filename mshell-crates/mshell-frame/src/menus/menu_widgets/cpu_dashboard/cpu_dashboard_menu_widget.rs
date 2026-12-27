@@ -11,17 +11,17 @@
 //!   - Hero card: aggregate CPU% + current frequency + package temp
 //!   - User vs System split
 //!   - CPU-load history sparkline (~2 min window)
-//!   - Per-core load bars
 //!   - Memory (used / total + swap)
-//!   - Load average (1m / 5m / 15m) + uptime
+//!   - Load average (1m / 5m / 15m), uptime, temperature, fan
 //!
 //! The page above is the **Overview** tab; the other tabs are child
 //! components that poll only while the menu is open and their tab is
 //! visible (`sync_tabs`): **Processes** (`processes_tab.rs`), **Ports**
 //! (`ports_tab.rs`), **Drives** (`drives_tab.rs`), **Services**
-//! (`services_tab.rs`: pinned systemd units). The Overview hosts
+//! (`services_tab.rs`: pinned systemd units), **Hardware**: per-core load,
 //! the iGPU section (`gpu_section.rs`) and the ThinkPad fan row
-//! (`fan_section.rs`).
+//! (`fan_section.rs`). How full each mount is stands on Drives. The Overview
+//! keeps to what is worth a glance, so it stays short.
 //!
 //! Severity classes (calm / warn / danger) come from the same
 //! thresholds the bar pill uses so the menu's tint reads the same
@@ -37,15 +37,15 @@ use crate::bars::bar_widgets::sysstat::{
     find_cpu_temp_sensor_pub, read_all_fans_pub, read_all_temp_sensors_pub, read_cpu_stat_pub,
     read_temp_millideg_pub,
 };
+use crate::menus::kit;
 use crate::menus::reveal_poll::{RevealGate, RevealPoll};
 use futures::StreamExt;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::sys_info_service;
 use relm4::gtk::prelude::{
     BoxExt, DrawingAreaExt, DrawingAreaExtManual, GridExt, OrientableExt, WidgetExt,
 };
-use relm4::{
-    Component, ComponentController, ComponentParts, ComponentSender, Controller, RelmWidgetExt, gtk,
-};
+use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -192,6 +192,10 @@ pub(crate) struct CpuDashboardMenuWidgetModel {
     services: Controller<ServicesTabModel>,
     gpu: Controller<GpuSectionModel>,
     fan: Controller<FanSectionModel>,
+    /// Hardware tab: a tile per core.
+    cores_box: gtk::Grid,
+    /// Drives tab: a bar per mount.
+    disk_box: gtk::Box,
 }
 
 impl std::fmt::Debug for CpuDashboardMenuWidgetModel {
@@ -233,34 +237,29 @@ impl Component for CpuDashboardMenuWidgetModel {
         gtk::Box {
             add_css_class: "cpu-dashboard-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 14,
-            set_margin_all: 16,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("cpu-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "CPU",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
+            #[name = "header"]
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("cpu-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::CpuDashboard.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: &if model.cpu_model.is_empty() {
+                        String::new()
+                    } else {
+                        model.identity_line()
+                    },
                 },
             },
 
             // ── Tabs (podman pattern: StackSwitcher + Stack) ────
-            #[name = "stack_switcher"]
-            gtk::StackSwitcher {
-                set_stack: Some(&stack),
-                set_halign: gtk::Align::Start,
-            },
+            #[template]
+            kit::Tabs { set_stack: Some(&stack) },
 
             #[name = "stack"]
             gtk::Stack {
@@ -276,18 +275,7 @@ impl Component for CpuDashboardMenuWidgetModel {
 
                 add_titled[Some("overview"), "Overview"] = &gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 14,
-                    // CPU identity — model + core/thread count.
-                    gtk::Label {
-                        add_css_class: "cpu-dashboard-model",
-                        #[watch]
-                        set_label: &model.identity_line(),
-                        #[watch]
-                        set_visible: !model.cpu_model.is_empty(),
-                        set_halign: gtk::Align::Start,
-                        set_xalign: 0.0,
-                        set_wrap: true,
-                    },
+                    set_spacing: kit::GAP,
 
                     // Hero — aggregate CPU + frequency + temp.
                     gtk::Box {
@@ -311,7 +299,7 @@ impl Component for CpuDashboardMenuWidgetModel {
                             },
                             gtk::Label {
                                 add_css_class: "cpu-dashboard-hero-caption",
-                                set_label: "CPU LOAD",
+                                set_label: "CPU load",
                                 set_halign: gtk::Align::Center,
                             },
                         },
@@ -331,7 +319,7 @@ impl Component for CpuDashboardMenuWidgetModel {
                             },
                             gtk::Label {
                                 add_css_class: "cpu-dashboard-hero-caption",
-                                set_label: "GHZ",
+                                set_label: "GHz",
                                 set_halign: gtk::Align::Center,
                             },
                             gtk::Label {
@@ -362,251 +350,177 @@ impl Component for CpuDashboardMenuWidgetModel {
                             },
                             gtk::Label {
                                 add_css_class: "cpu-dashboard-hero-caption",
-                                set_label: "PACKAGE TEMP",
+                                set_label: "Package temperature",
                                 set_halign: gtk::Align::Center,
                             },
                         },
                     },
 
                     // User vs System split + history sparkline.
-                    gtk::Label {
-                        add_css_class: "cpu-dashboard-split",
-                        #[watch]
-                        set_label: &format!(
-                            "User {}%      System {}%",
-                            model.user_percent, model.system_percent,
-                        ),
-                        set_halign: gtk::Align::Start,
-                    },
-                    #[name = "sparkline"]
-                    gtk::DrawingArea {
-                        add_css_class: "cpu-dashboard-sparkline",
-                        set_hexpand: true,
-                        set_content_height: 44,
-                    },
-
-                    // Per-core load — a compact heat-grid (tile per core), built
-                    // dynamically once the core count is known (see the poll handler).
-                    gtk::Label {
-                        add_css_class: "cpu-dashboard-section-label",
-                        set_label: "PER-CORE",
-                        set_halign: gtk::Align::Start,
-                    },
-                    #[name = "cores_box"]
-                    gtk::Grid {
-                        add_css_class: "cpu-dashboard-core-grid",
-                        set_row_spacing: 4,
-                        set_column_spacing: 4,
-                        set_column_homogeneous: true,
-                    },
-
-                    // Sensors — one tidy line: the average across all hwmon
-                    // temperature sensors (CPU/GPU/NVMe/…) + the average fan
-                    // RPM. Each half hides when it has no readings; the whole
-                    // line hides on a sensorless host.
                     gtk::Box {
-                        add_css_class: "cpu-dashboard-sensor-line",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 18,
-                        set_margin_top: 2,
-                        #[watch]
-                        set_visible: !model.temps.is_empty() || !model.fans.is_empty(),
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 6,
-                            #[watch]
-                            set_visible: !model.temps.is_empty(),
-                            gtk::Image {
-                                add_css_class: "current-weather-detail-icon",
-                                set_icon_name: Some("temperature-symbolic"),
-                            },
-                            gtk::Label {
-                                add_css_class: "cpu-dashboard-section-label",
-                                set_label: "TEMP",
-                                set_valign: gtk::Align::Center,
-                            },
-                            gtk::Label {
-                                #[watch]
-                                set_css_classes: &[
-                                    "cpu-dashboard-stat-value",
-                                    temp_label_class(model.avg_temp()),
-                                ],
-                                #[watch]
-                                set_label: &format!("{}°C", model.avg_temp()),
-                                set_valign: gtk::Align::Center,
-                            },
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 6,
-                            #[watch]
-                            set_visible: !model.fans.is_empty(),
-                            gtk::Image {
-                                add_css_class: "current-weather-detail-icon",
-                                set_icon_name: Some("weather-windy-symbolic"),
-                            },
-                            gtk::Label {
-                                add_css_class: "cpu-dashboard-section-label",
-                                set_label: "FAN",
-                                set_valign: gtk::Align::Center,
-                            },
-                            gtk::Label {
-                                add_css_class: "cpu-dashboard-stat-value",
-                                #[watch]
-                                set_label: &format!("{} RPM", model.avg_fan()),
-                                set_valign: gtk::Align::Center,
-                            },
-                        },
-                    },
-
-                    // Overview extras (iGPU, ThinkPad fan): child components
-                    // appended in `init`; each hides itself when absent.
-                    #[name = "extras_box"]
-                    gtk::Box {
+                        add_css_class: "ok-card",
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 14,
+                        set_spacing: 8,
+
+                        gtk::Label {
+                            add_css_class: "cpu-dashboard-split",
+                            #[watch]
+                            set_label: &format!(
+                                "User {}% · System {}%",
+                                model.user_percent, model.system_percent,
+                            ),
+                            set_halign: gtk::Align::Start,
+                        },
+                        #[name = "sparkline"]
+                        gtk::DrawingArea {
+                            add_css_class: "cpu-dashboard-sparkline",
+                            set_hexpand: true,
+                            set_content_height: 44,
+                        },
                     },
 
                     // Memory + swap — symmetric labelled bar rows: caption,
                     // bar, "used / total", percent. Same row shape so RAM and
                     // Swap read as one consistent group.
-                    gtk::Label {
-                        add_css_class: "cpu-dashboard-section-label",
-                        set_label: "MEMORY",
-                        set_halign: gtk::Align::Start,
-                    },
+                    #[template]
+                    kit::Section { set_label: "Memory" },
                     gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 10,
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-caption",
-                            set_label: "RAM",
-                            set_width_chars: 4,
-                            set_xalign: 0.0,
-                        },
-                        gtk::ProgressBar {
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-                            #[watch]
-                            set_fraction: (model.ram_percent as f64) / 100.0,
-                            #[watch]
-                            set_css_classes: &[
-                                "cpu-dashboard-bar",
-                                if model.ram_percent >= 90 { "danger" }
-                                else if model.ram_percent >= 75 { "warn" }
-                                else { "calm" },
-                            ],
-                        },
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-detail",
-                            #[watch]
-                            set_label: &format!(
-                                "{} / {}",
-                                mshell_utils::units::kib(model.mem_used_kb), mshell_utils::units::kib(model.mem_total_kb),
-                            ),
-                        },
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-value",
-                            #[watch]
-                            set_label: &format!("{}%", model.ram_percent),
-                            set_width_chars: 4,
-                            set_xalign: 1.0,
-                        },
-                    },
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 10,
-                        #[watch]
-                        set_visible: model.swap_total_kb > 0,
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-caption",
-                            set_label: "Swap",
-                            set_width_chars: 4,
-                            set_xalign: 0.0,
-                        },
-                        gtk::ProgressBar {
-                            set_hexpand: true,
-                            set_valign: gtk::Align::Center,
-                            #[watch]
-                            set_fraction: model.swap_fraction(),
-                            add_css_class: "cpu-dashboard-bar",
-                            add_css_class: "calm",
-                        },
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-detail",
-                            #[watch]
-                            set_label: &format!(
-                                "{} / {}",
-                                mshell_utils::units::kib(model.swap_used_kb), mshell_utils::units::kib(model.swap_total_kb),
-                            ),
-                        },
-                        gtk::Label {
-                            add_css_class: "cpu-dashboard-stat-value",
-                            #[watch]
-                            set_label: &format!("{}%", swap_pct(model.swap_used_kb, model.swap_total_kb)),
-                            set_width_chars: 4,
-                            set_xalign: 1.0,
-                        },
-                    },
-
-                    // Storage — per-mount usage, read from the shared
-                    // SysinfoService (disks). Same labelled-bar row shape as
-                    // Memory; rows are rebuilt imperatively each poll (the menu
-                    // reads the service's cached snapshot — no extra disk I/O).
-                    gtk::Label {
-                        add_css_class: "cpu-dashboard-section-label",
-                        set_label: "STORAGE",
-                        set_halign: gtk::Align::Start,
-                    },
-                    #[name = "disk_box"]
-                    gtk::Box {
+                        add_css_class: "ok-card",
                         set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: 6,
-                    },
-
-                    // Load average + uptime — two labelled stat columns
-                    // (caption above value), the same caption→value rhythm the
-                    // hero uses, so the footer doesn't read as raw text.
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 16,
-                        set_homogeneous: true,
-                        set_margin_top: 4,
+                        set_spacing: 8,
 
                         gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 3,
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 10,
                             gtk::Label {
-                                add_css_class: "cpu-dashboard-section-label",
-                                set_label: "LOAD AVG · 1 / 5 / 15M",
-                                set_halign: gtk::Align::Start,
+                                add_css_class: "cpu-dashboard-stat-caption",
+                                set_label: "RAM",
+                                set_width_chars: 4,
+                                set_xalign: 0.0,
+                            },
+                            gtk::ProgressBar {
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+                                #[watch]
+                                set_fraction: (model.ram_percent as f64) / 100.0,
+                                #[watch]
+                                set_css_classes: &[
+                                    "cpu-dashboard-bar",
+                                    if model.ram_percent >= 90 { "danger" }
+                                    else if model.ram_percent >= 75 { "warn" }
+                                    else { "calm" },
+                                ],
+                            },
+                            gtk::Label {
+                                add_css_class: "cpu-dashboard-stat-detail",
+                                #[watch]
+                                set_label: &format!(
+                                    "{} / {}",
+                                    mshell_utils::units::kib(model.mem_used_kb), mshell_utils::units::kib(model.mem_total_kb),
+                                ),
                             },
                             gtk::Label {
                                 add_css_class: "cpu-dashboard-stat-value",
+                                #[watch]
+                                set_label: &format!("{}%", model.ram_percent),
+                                set_width_chars: 4,
+                                set_xalign: 1.0,
+                            },
+                        },
+                        gtk::Box {
+                            set_orientation: gtk::Orientation::Horizontal,
+                            set_spacing: 10,
+                            #[watch]
+                            set_visible: model.swap_total_kb > 0,
+                            gtk::Label {
+                                add_css_class: "cpu-dashboard-stat-caption",
+                                set_label: "Swap",
+                                set_width_chars: 4,
+                                set_xalign: 0.0,
+                            },
+                            gtk::ProgressBar {
+                                set_hexpand: true,
+                                set_valign: gtk::Align::Center,
+                                #[watch]
+                                set_fraction: model.swap_fraction(),
+                                add_css_class: "cpu-dashboard-bar",
+                                add_css_class: "calm",
+                            },
+                            gtk::Label {
+                                add_css_class: "cpu-dashboard-stat-detail",
+                                #[watch]
+                                set_label: &format!(
+                                    "{} / {}",
+                                    mshell_utils::units::kib(model.swap_used_kb), mshell_utils::units::kib(model.swap_total_kb),
+                                ),
+                            },
+                            gtk::Label {
+                                add_css_class: "cpu-dashboard-stat-value",
+                                #[watch]
+                                set_label: &format!("{}%", swap_pct(model.swap_used_kb, model.swap_total_kb)),
+                                set_width_chars: 4,
+                                set_xalign: 1.0,
+                            },
+                        },
+                    },
+
+                    // The machine in one card. Temperature is the average of all
+                    // hwmon sensors (CPU/GPU/NVMe/…), fan the average speed; a row
+                    // hides when it has no readings.
+                    gtk::Box {
+                        set_css_classes: &kit::LIST,
+                        set_orientation: gtk::Orientation::Vertical,
+
+                        #[template]
+                        kit::Row {
+                            #[watch]
+                            set_visible: !model.temps.is_empty(),
+                            #[template_child]
+                            title { set_label: "Average temperature" },
+                            #[template_child]
+                            value {
+                                #[watch]
+                                set_label: &format!("{}°C", model.avg_temp()),
+                                #[watch]
+                                set_css_classes: &["ok-row-value", temp_label_class(model.avg_temp())],
+                            },
+                        },
+                        #[template]
+                        kit::Row {
+                            #[watch]
+                            set_visible: !model.fans.is_empty(),
+                            #[template_child]
+                            title { set_label: "Fan" },
+                            #[template_child]
+                            value {
+                                #[watch]
+                                set_label: &format!("{} RPM", model.avg_fan()),
+                            },
+                        },
+                        #[template]
+                        kit::Row {
+                            #[template_child]
+                            title { set_label: "Load average" },
+                            #[template_child]
+                            detail { set_label: "1, 5 and 15 minutes" },
+                            #[template_child]
+                            value {
+                                add_css_class: "numeric",
                                 #[watch]
                                 set_label: &format!(
                                     "{:.2} · {:.2} · {:.2}",
                                     model.load_1m, model.load_5m, model.load_15m,
                                 ),
-                                set_halign: gtk::Align::Start,
                             },
                         },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                            set_spacing: 3,
-                            gtk::Label {
-                                add_css_class: "cpu-dashboard-section-label",
-                                set_label: "UPTIME",
-                                set_halign: gtk::Align::Start,
-                            },
-                            gtk::Label {
-                                add_css_class: "cpu-dashboard-stat-value",
+                        #[template]
+                        kit::Row {
+                            #[template_child]
+                            title { set_label: "Uptime" },
+                            #[template_child]
+                            value {
                                 #[watch]
                                 set_label: &model.uptime,
-                                set_halign: gtk::Align::Start,
                             },
                         },
                     },
@@ -691,6 +605,8 @@ impl Component for CpuDashboardMenuWidgetModel {
             services: ServicesTabModel::builder().launch(()).detach(),
             gpu: GpuSectionModel::builder().launch(()).detach(),
             fan: FanSectionModel::builder().launch(()).detach(),
+            cores_box: gtk::Grid::new(),
+            disk_box: gtk::Box::new(gtk::Orientation::Vertical, 8),
         };
 
         let widgets = view_output!();
@@ -700,15 +616,33 @@ impl Component for CpuDashboardMenuWidgetModel {
         widgets
             .stack
             .add_titled(model.ports.widget(), Some("ports"), "Ports");
-        widgets
-            .stack
-            .add_titled(model.drives.widget(), Some("drives"), "Drives");
+        // How full each mount is, read from the shared SysinfoService (its cached
+        // snapshot, no extra disk I/O), over the drives' own health.
+        model.disk_box.add_css_class("ok-card");
+        let drives = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        drives.append(&kit::section("Storage"));
+        drives.append(&model.disk_box);
+        drives.append(&kit::section("Health"));
+        drives.append(model.drives.widget());
+        widgets.stack.add_titled(&drives, Some("drives"), "Drives");
         widgets
             .stack
             .add_titled(model.services.widget(), Some("services"), "Services");
 
-        widgets.extras_box.append(model.gpu.widget());
-        widgets.extras_box.append(model.fan.widget());
+        // What one looks up now and then: load per core, the iGPU and the
+        // ThinkPad fan (each hides itself when absent).
+        model.cores_box.add_css_class("cpu-dashboard-core-grid");
+        model.cores_box.set_row_spacing(4);
+        model.cores_box.set_column_spacing(4);
+        model.cores_box.set_column_homogeneous(true);
+        let hardware = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        hardware.append(&kit::section("Per core"));
+        hardware.append(&model.cores_box);
+        hardware.append(model.gpu.widget());
+        hardware.append(model.fan.widget());
+        widgets
+            .stack
+            .add_titled(&hardware, Some("hardware"), "Hardware");
 
         // Sparkline: a filled area + line of the CPU history. The
         // DrawingArea's CSS `color` (var(--primary)) is read at paint
@@ -889,12 +823,12 @@ impl Component for CpuDashboardMenuWidgetModel {
                     tile.append(&pct_label);
                     let col = (i as i32) % cols;
                     let row = (i as i32) / cols;
-                    widgets.cores_box.attach(&tile, col, row, 1, 1);
+                    self.cores_box.attach(&tile, col, row, 1, 1);
                     self.core_rows.push(CoreRow { tile, pct_label });
                 }
                 while self.core_rows.len() > self.cores.percent.len() {
                     if let Some(row) = self.core_rows.pop() {
-                        widgets.cores_box.remove(&row.tile);
+                        self.cores_box.remove(&row.tile);
                     }
                 }
 
@@ -940,9 +874,8 @@ impl Component for CpuDashboardMenuWidgetModel {
         self.update_view(widgets, sender);
     }
 
-    fn update_cmd_with_view(
+    fn update_cmd(
         &mut self,
-        widgets: &mut Self::Widgets,
         message: Self::CommandOutput,
         _sender: ComponentSender<Self>,
         _root: &Self::Root,
@@ -950,7 +883,7 @@ impl Component for CpuDashboardMenuWidgetModel {
         // A fresh disk snapshot arrived from the watch stream — repaint the
         // Storage rows when what they show changed.
         if super::ui::replace_if_changed(&mut self.disk_shown, message) {
-            rebuild_disk_rows(&widgets.disk_box, &self.disk_shown);
+            rebuild_disk_rows(&self.disk_box, &self.disk_shown);
         }
     }
 }
@@ -971,16 +904,16 @@ impl CpuDashboardMenuWidgetModel {
             self.revealed && self.tab == "services",
         ));
         self.gpu.emit(GpuSectionInput::SetActive(
-            self.revealed && self.tab == "overview",
+            self.revealed && self.tab == "hardware",
         ));
         self.fan.emit(FanSectionInput::SetActive(
-            self.revealed && self.tab == "overview",
+            self.revealed && self.tab == "hardware",
         ));
     }
 
     fn identity_line(&self) -> String {
         format!(
-            "{} · {}C / {}T",
+            "{} · {} cores · {} threads",
             self.cpu_model, self.cpu_cores, self.cpu_threads
         )
     }

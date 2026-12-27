@@ -19,7 +19,9 @@
 //! on margo's socket (what `mctl layout <idx>` sends — the dispatch path that actually flips the focused output's
 //! layout) and emits `CloseMenu` so the drawer collapses.
 
+use crate::menus::kit;
 use futures::StreamExt;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_margo_client::read_state_json;
 use mshell_services::margo_service;
 use relm4::{
@@ -29,10 +31,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
+/// A layout's row and what is in it.
+type LayoutRow = (gtk::Button, kit::Row);
+
 pub(crate) struct MargoLayoutMenuWidgetModel {
     /// Bare button refs so a layout change can flip CSS classes by
     /// index without walking the GTK widget tree.
-    buttons: Rc<RefCell<Vec<gtk::Button>>>,
+    buttons: Rc<RefCell<Vec<LayoutRow>>>,
     /// `buttons[i]`'s canonical layout index (its position in
     /// `state.layouts` — what `mctl layout <N>` wants). Rows are
     /// displayed in `circle_layout` order, so a row's screen position
@@ -95,36 +100,20 @@ impl Component for MargoLayoutMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "margo-layout-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ──
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: Some("layout-symbolic"),
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Layout",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-                // Circular header action (§12): put the master/stack split
-                // back to its configured value (`resetmfact`). Stays open so
-                // the result is visible behind the menu.
-                #[name = "reset_split"]
-                gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: "view-refresh-symbolic",
-                    set_tooltip_text: Some("Reset split ratio (master factor back to its configured value)"),
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("layout-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::MargoLayout.display_name() },
+                #[template_child]
+                refresh {
+                    set_visible: true,
+                    set_icon_name: "edit-undo-symbolic",
+                    set_tooltip_text: Some("Reset the split ratio to its configured value"),
                     connect_clicked => move |_| {
                         mshell_margo_client::ctl::dispatch_detached("resetmfact", &[]);
                     },
@@ -133,9 +122,8 @@ impl Component for MargoLayoutMenuWidgetModel {
 
             #[name = "row_box"]
             gtk::Box {
+                set_css_classes: &kit::LIST,
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 4,
-                add_css_class: "margo-layout-menu-widget-rows",
             },
         }
     }
@@ -145,7 +133,7 @@ impl Component for MargoLayoutMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let buttons_cell: Rc<RefCell<Vec<gtk::Button>>> = Rc::new(RefCell::new(Vec::new()));
+        let buttons_cell: Rc<RefCell<Vec<LayoutRow>>> = Rc::new(RefCell::new(Vec::new()));
 
         // Build the row list from state.json so user-customised
         // layout vectors are honoured, ordered by the compositor's
@@ -160,37 +148,21 @@ impl Component for MargoLayoutMenuWidgetModel {
         let ordered = ordered_layouts(&layout_names, &circle);
 
         let widgets = view_output!();
-        mshell_common::a11y::name(&widgets.reset_split, "Reset split ratio");
 
-        let mut button_vec: Vec<gtk::Button> = Vec::with_capacity(ordered.len());
+        let mut button_vec: Vec<LayoutRow> = Vec::with_capacity(ordered.len());
         let mut row_canonical: Vec<usize> = Vec::with_capacity(ordered.len());
         for (name, canonical_idx) in &ordered {
             let pretty = pretty_layout_name(name);
             let icon_name = icon_for_layout(name);
-            let row = gtk::Box::builder()
-                .orientation(gtk::Orientation::Horizontal)
-                .spacing(12)
-                .build();
-            let icon = gtk::Image::from_icon_name(icon_name);
-            icon.add_css_class("margo-layout-menu-icon");
-            row.append(&icon);
-            let label = gtk::Label::new(Some(&pretty));
-            label.add_css_class("margo-layout-menu-label");
-            label.set_xalign(0.0);
-            label.set_hexpand(true);
-            row.append(&label);
-
-            let btn = gtk::Button::builder()
-                .child(&row)
-                .css_classes(["margo-layout-menu-row"])
-                .build();
+            let content = kit::row(icon_name, &pretty, "");
+            let btn = kit::row_button(&content);
             let s = sender.clone();
             let ci = *canonical_idx;
             btn.connect_clicked(move |_| {
                 s.input(MargoLayoutMenuWidgetInput::Activate(ci));
             });
             widgets.row_box.append(&btn);
-            button_vec.push(btn);
+            button_vec.push((btn, content));
             row_canonical.push(*canonical_idx);
         }
         *buttons_cell.borrow_mut() = button_vec;
@@ -295,14 +267,14 @@ impl Component for MargoLayoutMenuWidgetModel {
                 let buttons = self.buttons.borrow();
                 if !buttons.is_empty() {
                     self.focused = (self.focused + 1) % buttons.len();
-                    buttons[self.focused].grab_focus();
+                    buttons[self.focused].0.grab_focus();
                 }
             }
             MargoLayoutMenuWidgetInput::FocusPrev => {
                 let buttons = self.buttons.borrow();
                 if !buttons.is_empty() {
                     self.focused = (self.focused + buttons.len() - 1) % buttons.len();
-                    buttons[self.focused].grab_focus();
+                    buttons[self.focused].0.grab_focus();
                 }
             }
             MargoLayoutMenuWidgetInput::ParentRevealChanged(revealed) => {
@@ -315,7 +287,7 @@ impl Component for MargoLayoutMenuWidgetModel {
                     // keyboard-focused so a row shows the focus ring and Enter
                     // activates it (the ShortcutController above handles the
                     // walk regardless). Mirrors the session menu.
-                    if let Some(first) = self.buttons.borrow().first().cloned() {
+                    if let Some(first) = self.buttons.borrow().first().map(|(b, _)| b.clone()) {
                         glib::timeout_add_local_once(Duration::from_millis(160), move || {
                             first.grab_focus();
                         });
@@ -351,13 +323,10 @@ fn active_layout_idx() -> Option<usize> {
 /// Highlight the row whose *canonical* layout index matches `active`.
 /// Rows are shown in `circle_layout` order, so `row_canonical[i]` — not
 /// `i` — is the layout each row stands for.
-fn apply_active_class(buttons: &[gtk::Button], row_canonical: &[usize], active: Option<usize>) {
-    for (i, button) in buttons.iter().enumerate() {
-        if active.is_some() && row_canonical.get(i).copied() == active {
-            button.add_css_class("selected");
-        } else {
-            button.remove_css_class("selected");
-        }
+fn apply_active_class(rows: &[LayoutRow], row_canonical: &[usize], active: Option<usize>) {
+    for (i, (button, content)) in rows.iter().enumerate() {
+        let on = active.is_some() && row_canonical.get(i).copied() == active;
+        kit::mark_active(button, content, on);
     }
 }
 

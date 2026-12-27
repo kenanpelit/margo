@@ -9,6 +9,7 @@
 //! on it ([`crate::crashes::diagnose`]). See [`crate::crashes`] for the
 //! parsers and the notification watcher.
 
+use crate::menus::kit;
 use std::collections::HashSet;
 
 use crate::crashes::diagnose::{self, AgentSettings, Target};
@@ -72,7 +73,7 @@ impl Component for CrashesMenuWidgetModel {
         gtk::Box {
             add_css_class: "crashes-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 8,
+            set_spacing: kit::GAP,
 
             // ── §12 panel header ──
             #[local_ref]
@@ -137,9 +138,7 @@ impl Component for CrashesMenuWidgetModel {
             "dialog-warning-symbolic",
             MenuWidget::Crashes.display_name(),
         )
-        .action("view-refresh-symbolic", "Refresh", move || {
-            s.input(CrashesMenuWidgetInput::Refresh)
-        });
+        .refresh("Refresh", move || s.input(CrashesMenuWidgetInput::Refresh));
         let header_root = header.root().clone();
         let model = CrashesMenuWidgetModel {
             tab: CrashesTab::Crashes,
@@ -264,7 +263,7 @@ impl CrashesMenuWidgetModel {
                 Some(Fetch::Failed(e)) => error_line(list, &format!("Couldn't read crashes: {e}")),
                 Some(Fetch::Ok(v)) if v.is_empty() => status_line(list, "No crashes recorded"),
                 Some(Fetch::Ok(v)) => {
-                    list.set_css_classes(&["ok-boxed-list", "compact", "crashes-list"]);
+                    list.set_css_classes(&kit::LIST);
                     let muted = config_manager().config().crashes().muted().get_untracked();
                     for c in v {
                         let key = crash_key(c);
@@ -287,7 +286,7 @@ impl CrashesMenuWidgetModel {
                     status_line(list, "No errors in this boot's journal")
                 }
                 Some(Fetch::Ok(v)) => {
-                    list.set_css_classes(&["ok-boxed-list", "compact", "crashes-list"]);
+                    list.set_css_classes(&kit::LIST);
                     for e in v {
                         let key = journal_key(e);
                         let diag = DiagnoseButton {
@@ -307,7 +306,7 @@ impl CrashesMenuWidgetModel {
 fn status_line(list: &gtk::Box, text: &str) {
     let l = gtk::Label::new(Some(text));
     l.add_css_class("label-small");
-    l.add_css_class("crashes-status");
+    l.add_css_class("ok-note");
     l.set_wrap(true);
     l.set_xalign(0.0);
     list.append(&l);
@@ -327,12 +326,12 @@ fn text_column(title: &str, subtitle: &str) -> gtk::Box {
     col.set_hexpand(true);
     col.set_valign(gtk::Align::Center);
     let t = gtk::Label::new(Some(title));
-    t.add_css_class("crashes-row-title");
+    t.add_css_class("ok-row-title");
     t.set_xalign(0.0);
     t.set_ellipsize(gtk::pango::EllipsizeMode::End);
     col.append(&t);
     let s = gtk::Label::new(Some(subtitle));
-    s.add_css_class("crashes-row-subtitle");
+    s.add_css_class("ok-row-detail");
     s.set_xalign(0.0);
     s.set_wrap(true);
     s.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -367,7 +366,7 @@ fn diagnose_button(
     sender: &ComponentSender<CrashesMenuWidgetModel>,
 ) -> gtk::Button {
     let b = gtk::Button::new();
-    b.set_css_classes(&["ok-button-surface", "crashes-diagnose"]);
+    b.set_css_classes(&["ok-icon-button"]);
     b.set_valign(gtk::Align::Center);
     b.set_child(Some(&gtk::Image::from_icon_name("ai-agents-symbolic")));
     let label = format!("Diagnose {what} with an AI agent");
@@ -422,9 +421,9 @@ fn crash_row(
     let program = c.program().to_string();
     let mute = gtk::Button::new();
     mute.set_css_classes(if muted {
-        &["ok-button-surface", "crashes-mute", "selected"]
+        &["ok-icon-button", "pinned"]
     } else {
-        &["ok-button-surface", "crashes-mute"]
+        &["ok-icon-button"]
     });
     mute.set_valign(gtk::Align::Center);
     mute.set_child(Some(&gtk::Image::from_icon_name(if muted {

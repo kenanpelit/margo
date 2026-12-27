@@ -4,6 +4,7 @@
 //! the menu repaints from the timer's change channel, so the bar pill,
 //! `mshellctl pomodoro` and this tab always agree.
 
+use crate::menus::kit;
 use crate::pomodoro::engine::RunState;
 use crate::pomodoro::{self, Command, Phase, Snapshot};
 use relm4::gtk;
@@ -40,11 +41,11 @@ impl PomodoroTab {
         root.append(&progress);
 
         let session = gtk::Label::new(None);
-        session.add_css_class("label-small");
+        session.add_css_class("ok-row-detail");
         session.set_halign(gtk::Align::Center);
         root.append(&session);
 
-        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
         buttons.set_homogeneous(true);
         let button = |label: &str, classes: &[&str], cmd: fn(&Snapshot) -> Command| {
             let b = gtk::Button::with_label(label);
@@ -73,8 +74,7 @@ impl PomodoroTab {
         let hint = gtk::Label::new(Some(
             "Lengths and auto-start: Settings → Widgets → Alarm Clock",
         ));
-        hint.add_css_class("label-small");
-        hint.add_css_class("alarm-pomodoro-hint");
+        hint.add_css_class("ok-hint");
         hint.set_wrap(true);
         hint.set_justify(gtk::Justification::Center);
         root.append(&hint);

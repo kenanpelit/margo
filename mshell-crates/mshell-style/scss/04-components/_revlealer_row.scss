@@ -1,16 +1,8 @@
-// Slim chips for the bar-style revealer rows (audio dashboard,
-// bluetooth). The shared ok-button-medium is a 48×48 touch target —
-// right for the quick-action grid, but it made each revealer row a
-// chunky ~72px strip. Pin a compact 32px square here only (quick-action
-// buttons don't carry `.revealer-row-chip`, so they keep their 48px).
-// Compound selector beats the bare size class on specificity.
-.ok-button-medium.revealer-row-chip {
-  min-width: 32px;
-  min-height: 32px;
-}
-.ok-button-medium-thin.revealer-row-chip {
-  min-width: 28px;
-  min-height: 32px;
+// A row that opens: icon button, words, chevron (DESIGN.md §5). The icon does
+// something in some menus and only names the row in others; then it is not
+// greyed out.
+button.revealer-row-chip:disabled {
+  color: var(--on-surface-variant);
 }
 
 .revealer-row-action-button-inner {
@@ -21,14 +13,8 @@
   transform: rotate(90deg);
 }
 
+// The options lie in the row's own card, one step in.
 .revealer-row-content {
-  // Surfaces over borders (DESIGN.md §0/§1): the expanded detail
-  // (device list, etc.) sits in a recessed tonal well + faint inset
-  // shadow instead of a hard 2px outline box.
-  background-color: var(--surface-container-low);
-  border-radius: var(--radius-sm);
-  padding: var(--space-2);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
   opacity: 0;
   transition: opacity var(--motion-medium) var(--ease-standard);
 }

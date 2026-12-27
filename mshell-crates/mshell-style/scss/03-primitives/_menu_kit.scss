@@ -1,0 +1,267 @@
+@use "../02-functions/index" as *;
+// The menu kit (DESIGN.md §5 "The menu skeleton"): the parts every menu is built
+// from. The Rust side is mshell-frame/src/menus/kit.rs. A menu's own file in
+// 04-components only styles what no other menu has (a graph, a cover, a dial).
+
+// ── Header ──────────────────────────────────────────────────────────
+// Lies on the panel, not in a card. Its left edge is the edge of the cards.
+.panel-header {
+  min-height: var(--button-circle-size);
+  padding: 0 var(--space-1);
+}
+
+.panel-header-icon {
+  color: var(--on-surface-variant);
+  -gtk-icon-size: var(--icon-md);
+}
+
+.panel-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.panel-status,
+.panel-header-meta {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+// Round, no fill until the pointer is on it. One of them may be a toggle.
+button.panel-action-btn,
+menubutton.panel-action-btn > button {
+  all: unset;
+  min-width: var(--button-circle-size);
+  min-height: var(--button-circle-size);
+  border-radius: var(--radius-pill);
+  @include state-layer();
+
+  image {
+    color: var(--on-surface-variant);
+    -gtk-icon-size: 20px;
+  }
+  &:hover image {
+    color: var(--on-surface);
+  }
+  &:checked,
+  &.selected {
+    @include choice-selected;
+  }
+  &:disabled image {
+    color: var(--disabled-fg);
+  }
+}
+
+// ── Section label ───────────────────────────────────────────────────
+// Closer to the card it names than to the one above it. A sentence, not
+// capitals: small capitals are the first thing astigmatism blurs.
+.ok-section {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: var(--space-1) var(--space-1) calc(var(--space-1) * -1);
+}
+
+// ── Rows ────────────────────────────────────────────────────────────
+// Whatever a card is made of (a box, a button, a ListBoxRow), its rows have one
+// height, one inset and one text size.
+.ok-boxed-list > button {
+  all: unset;
+  min-height: var(--row-min-height);
+  padding: var(--row-padding);
+  color: var(--on-surface);
+  border-bottom: 1px solid var(--list-separator);
+  @include state-layer();
+
+  &:first-child {
+    border-top-left-radius: var(--list-radius);
+    border-top-right-radius: var(--list-radius);
+  }
+  &:last-child {
+    border-bottom-left-radius: var(--list-radius);
+    border-bottom-right-radius: var(--list-radius);
+    border-bottom: none;
+  }
+}
+.ok-boxed-list.compact > button {
+  min-height: var(--row-min-height-compact);
+}
+
+// A row that is one action with small ones beside it (a device: connect, then
+// pin and "⋯"). The main button takes the inset, so the wash reaches the edge.
+.ok-boxed-list > .ok-row-split {
+  padding: 0 var(--space-2) 0 0;
+}
+button.ok-row-main {
+  all: unset;
+  min-height: var(--row-min-height-compact);
+  padding: var(--row-padding);
+  border-radius: var(--list-radius);
+  color: var(--on-surface);
+  @include state-layer();
+}
+button.ok-icon-button.pinned {
+  color: var(--primary);
+}
+
+// The one in use: a wash and a check (kit::mark_active).
+.ok-boxed-list > .active {
+  @include wash(hover);
+
+  &:hover {
+    @include wash(press);
+  }
+  .ok-row-title {
+    font-weight: 600;
+  }
+}
+.ok-row-check {
+  color: var(--primary);
+  -gtk-icon-size: var(--icon-sm);
+}
+
+.ok-row-icon {
+  color: var(--on-surface-variant);
+  -gtk-icon-size: 20px;
+}
+.ok-row-title {
+  font-size: var(--font-md);
+  color: var(--on-surface);
+}
+.ok-row-detail {
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+.ok-row-value {
+  font-size: var(--font-md);
+  color: var(--text-muted);
+}
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+// ── A line of text in a card ────────────────────────────────────────
+.ok-note {
+  background-color: var(--card-bg);
+  border-radius: var(--list-radius);
+  padding: var(--space-3);
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+
+  &.warn {
+    background-color: tone(warning, hover, surface-container);
+    color: var(--on-surface);
+  }
+  &.danger {
+    background-color: tone(error, hover, surface-container);
+    color: var(--on-surface);
+  }
+}
+// Inside a card of rows it is one of the rows.
+.ok-boxed-list > .ok-note {
+  background-color: transparent;
+  padding: var(--row-padding);
+}
+
+// Keys and small print under the last block.
+.ok-hint {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  padding: 0 var(--space-1);
+}
+
+// ── A card that is not a list (a graph, a form) ─────────────────────
+.ok-card {
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  padding: var(--space-3);
+}
+
+// The headline of a panel when what it stands for is on (a tunnel that is up).
+.ok-card.active {
+  @include wash(hover);
+}
+
+// ── Tiles ───────────────────────────────────────────────────────────
+button.ok-tile {
+  background-color: var(--card-bg);
+  border-radius: var(--card-radius);
+  min-height: 56px;
+
+  image {
+    -gtk-icon-size: 20px;
+  }
+  label {
+    font-size: var(--font-sm);
+    font-weight: 600;
+  }
+  label.ok-tile-value {
+    font-size: var(--font-xs);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+  // Only a word or a number: no icon to make room for.
+  &.text {
+    min-height: var(--button-min-height);
+
+    > * {
+      padding: 0 var(--space-2);
+    }
+  }
+  &:not(.selected) {
+    @include state-layer(var(--surface-container));
+  }
+}
+
+// The grid of tiles brings its own gaps.
+.menu-scroll-window flowboxchild {
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+// ── Buttons under a card ────────────────────────────────────────────
+// They lie on the panel like the tiles and the cards, so they have the same
+// ground. Inside a card they are cut into it.
+.menu-scroll-window .ok-button-surface.ok-button-cell:not(.selected) {
+  @include state-layer(var(--card-bg));
+  background-color: var(--card-bg);
+}
+.menu-scroll-window .ok-card .ok-button-surface.ok-button-cell:not(.selected) {
+  @include state-layer(var(--surface));
+  background-color: var(--surface);
+}
+
+// It deletes, forgets or stops for good (§13): red words on the usual ground,
+// among other buttons and rows. A question that is asked in red has the filled
+// one (.ok-button-error).
+.ok-button-surface.danger,
+.ok-boxed-list > button.danger {
+  label,
+  image {
+    color: var(--error-text);
+  }
+}
+
+// ── Badge ───────────────────────────────────────────────────────────
+.ok-badge {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  background-color: tone(on-surface, tint);
+  color: var(--text-muted);
+
+  &.on {
+    background-color: tone(primary, press);
+    color: var(--text-on-tone);
+  }
+  &.warn {
+    background-color: tone(warning, hover);
+    color: var(--warning);
+  }
+  &.danger {
+    background-color: tone(error, hover);
+    color: var(--error-text);
+  }
+}

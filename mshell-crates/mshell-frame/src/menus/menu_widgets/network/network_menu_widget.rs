@@ -32,7 +32,7 @@
 //! [`HOTSPOT_INTERVAL`] while the panel is visible — nmcli has no cheap
 //! client-change signal, so this is the one polled part of the panel.
 //!
-//! **Share as QR**: a QR button on the hero (while on Wi-Fi) and on the
+//! **Share as QR**: a QR button in the header (while on Wi-Fi) and on the
 //! Hotspot row expands an inline code a phone camera joins from (the
 //! standard `WIFI:` payload, `menus::menu_widgets::qr::wifi_code`). The
 //! code is the network password: it is read from NetworkManager only on
@@ -44,8 +44,11 @@ use crate::bars::bar_widgets::network::{
     LinkKind, NetworkState, SpeedSample, WifiNetwork, read_network_state, wifi_signal_icon,
 };
 use crate::common_widgets::qr_view::QrView;
+use crate::menus::kit;
+use crate::menus::menu_widgets::panel_header::PanelHeader;
 use crate::menus::reveal_poll::RevealGate;
 use mshell_common::WatcherToken;
+use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_utils::hotspot::{self, HotspotClient, HotspotStatus};
 use mshell_utils::network::{
     spawn_available_wifi_networks_watcher, spawn_network_watcher, spawn_wifi_watcher,
@@ -74,10 +77,7 @@ const HOTSPOT_INTERVAL: Duration = Duration::from_secs(5);
 
 pub(crate) struct NetworkMenuWidgetModel {
     state: NetworkState,
-    hero_icon: gtk::Image,
-    hero_title: gtk::Label,
-    hero_subtitle: gtk::Label,
-    connectivity_badge: gtk::Label,
+    header: PanelHeader,
     wifi_switch: gtk::Switch,
     wifi_switch_signal: glib::SignalHandlerId,
     network_list: gtk::ListBox,
@@ -106,7 +106,7 @@ pub(crate) struct NetworkMenuWidgetModel {
     hotspot_subtitle: gtk::Label,
     hotspot_clients: gtk::ListBox,
     hotspot_share_btn: gtk::Button,
-    // ── Share as QR (Wi-Fi under the hero, hotspot under its row) ──
+    // ── Share as QR (Wi-Fi under the header, hotspot under its row) ──
     wifi_share_btn: gtk::Button,
     wifi_share: Share,
     hotspot_share: Share,
@@ -139,6 +139,7 @@ impl Share {
             .reveal_child(false)
             .child(view.root())
             .build();
+        kit::closed_revealer(&revealer);
         Self {
             revealer,
             view,
@@ -153,7 +154,7 @@ impl Share {
     /// Collapse and forget the code (it is the network password).
     fn close(&mut self) {
         self.generation += 1;
-        self.revealer.set_reveal_child(false);
+        kit::reveal(&self.revealer, false);
         self.view.clear();
     }
 }
@@ -215,279 +216,65 @@ impl Component for NetworkMenuWidgetModel {
     view! {
         #[root]
         gtk::Box {
-            add_css_class: "network-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
-            set_spacing: 10,
+            set_spacing: kit::GAP,
 
-            // ── §12 panel header ────────────────────────────────
-            gtk::Box {
-                add_css_class: "panel-header",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-                gtk::Image {
-                    add_css_class: "panel-header-icon",
-                    set_icon_name: Some("network-wired-symbolic"),
-                    set_valign: gtk::Align::Center,
-                },
-                gtk::Label {
-                    add_css_class: "panel-title",
-                    set_label: "Network",
-                    set_halign: gtk::Align::Start,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                },
-                // Trailing circular action (§12) — Rescan lives here as an
-                // icon button instead of crammed into the controls strip.
-                gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Rescan Wi-Fi networks"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(NetworkMenuWidgetInput::Rescan);
-                    },
-                    gtk::Image {
-                        set_icon_name: Some("view-refresh-symbolic"),
-                    },
-                },
-            },
-
-            // ── Hero ────────────────────────────────────────────
-            gtk::Box {
-                add_css_class: "network-hero",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 10,
-
-                #[local_ref]
-                hero_icon_widget -> gtk::Image {
-                    set_pixel_size: 32,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-
-                    #[local_ref]
-                    hero_title_widget -> gtk::Label {
-                        add_css_class: "label-large-bold",
-                        set_xalign: 0.0,
-                    },
-                    #[local_ref]
-                    hero_subtitle_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_xalign: 0.0,
-                    },
-                },
-
-                #[local_ref]
-                connectivity_badge_widget -> gtk::Label {
-                    add_css_class: "network-badge",
-                    set_valign: gtk::Align::Center,
-                },
-
-                #[local_ref]
-                wifi_share_btn_widget -> gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: "screenshot-qr-symbolic",
-                    set_tooltip_text: Some("Show a QR code a phone can join this Wi-Fi from"),
-                    update_property: &[gtk::accessible::Property::Label("Share this Wi-Fi as a QR code")],
-                    set_visible: false,
-                    connect_clicked => NetworkMenuWidgetInput::ToggleShare(false),
-                },
-            },
+            #[local_ref]
+            header_root -> gtk::Box {},
             #[local_ref]
             wifi_share_revealer -> gtk::Revealer {},
 
-            // ── Traffic (live RX / TX + history graphs) ─────────
-            gtk::Label {
-                add_css_class: "network-section-label",
-                set_label: "Activity",
-                set_xalign: 0.0,
-            },
             gtk::Box {
-                add_css_class: "network-traffic",
+                set_css_classes: &kit::LIST,
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 8,
 
-                // Download (RX).
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 2,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 6,
-                        gtk::Image {
-                            add_css_class: "network-rx",
-                            set_icon_name: Some("network-receive-symbolic"),
-                        },
-                        gtk::Label {
-                            add_css_class: "network-traffic-label",
-                            set_label: "Download",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                        },
-                        #[local_ref]
-                        rx_peak_label_widget -> gtk::Label {
-                            add_css_class: "network-traffic-peak",
-                        },
-                        #[local_ref]
-                        rx_speed_label_widget -> gtk::Label {
-                            set_css_classes: &["network-traffic-speed", "network-rx"],
-                        },
+                #[template]
+                kit::Row {
+                    #[template_child]
+                    icon { set_icon_name: Some("network-wireless-symbolic") },
+                    #[template_child]
+                    title { set_label: "Wi-Fi" },
+                    #[local_ref]
+                    wifi_switch_widget -> gtk::Switch {
+                        set_valign: gtk::Align::Center,
+                    },
+                },
+
+                #[name = "hotspot_row"]
+                #[template]
+                kit::Row {
+                    #[template_child]
+                    icon { set_icon_name: Some("network-wireless-hotspot-symbolic") },
+                    #[template_child]
+                    title { set_label: "Hotspot" },
+                    #[local_ref]
+                    hotspot_share_btn_widget -> gtk::Button {
+                        add_css_class: "ok-icon-button",
+                        set_valign: gtk::Align::Center,
+                        set_icon_name: "screenshot-qr-symbolic",
+                        set_tooltip_text: Some("Show a QR code a phone can join the hotspot from"),
+                        update_property: &[gtk::accessible::Property::Label("Share the hotspot as a QR code")],
+                        set_visible: false,
+                        connect_clicked => NetworkMenuWidgetInput::ToggleShare(true),
                     },
                     #[local_ref]
-                    rx_area_widget -> gtk::DrawingArea {
-                        add_css_class: "network-rx",
-                        set_hexpand: true,
-                        set_content_height: 60,
+                    hotspot_switch_widget -> gtk::Switch {
+                        set_valign: gtk::Align::Center,
+                        set_tooltip_text: Some("Share this machine's connection over Wi-Fi (Settings → Network)"),
                     },
-                },
-
-                // Upload (TX).
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 2,
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 6,
-                        gtk::Image {
-                            add_css_class: "network-tx",
-                            set_icon_name: Some("network-transmit-symbolic"),
-                        },
-                        gtk::Label {
-                            add_css_class: "network-traffic-label",
-                            set_label: "Upload",
-                            set_hexpand: true,
-                            set_xalign: 0.0,
-                        },
-                        #[local_ref]
-                        tx_peak_label_widget -> gtk::Label {
-                            add_css_class: "network-traffic-peak",
-                        },
-                        #[local_ref]
-                        tx_speed_label_widget -> gtk::Label {
-                            set_css_classes: &["network-traffic-speed", "network-tx"],
-                        },
-                    },
-                    #[local_ref]
-                    tx_area_widget -> gtk::DrawingArea {
-                        add_css_class: "network-tx",
-                        set_hexpand: true,
-                        set_content_height: 60,
-                    },
-                },
-            },
-
-            // ── Speed test (on demand; Ookla / speedtest-cli) ───
-            #[local_ref]
-            speed_test_widget -> gtk::Box {},
-
-            // ── Wi-Fi toggle (Adwaita switch row) ───────────────
-            gtk::Box {
-                add_css_class: "network-wifi-row",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Label {
-                    add_css_class: "network-row-title",
-                    set_label: "Wi-Fi",
-                    set_hexpand: true,
-                    set_xalign: 0.0,
-                    set_valign: gtk::Align::Center,
-                },
-
-                #[local_ref]
-                wifi_switch_widget -> gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                },
-            },
-
-            // ── Hotspot (switch row + connected clients) ────────
-            gtk::Label {
-                add_css_class: "network-section-label",
-                set_label: "Hotspot",
-                set_xalign: 0.0,
-            },
-            gtk::Box {
-                add_css_class: "network-wifi-row",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                    gtk::Label {
-                        add_css_class: "network-row-title",
-                        set_label: "Wi-Fi hotspot",
-                        set_xalign: 0.0,
-                    },
-                    #[local_ref]
-                    hotspot_subtitle_widget -> gtk::Label {
-                        add_css_class: "label-small",
-                        set_xalign: 0.0,
-                        set_ellipsize: gtk::pango::EllipsizeMode::End,
-                    },
-                },
-
-                #[local_ref]
-                hotspot_share_btn_widget -> gtk::Button {
-                    add_css_class: "panel-action-btn",
-                    set_valign: gtk::Align::Center,
-                    set_icon_name: "screenshot-qr-symbolic",
-                    set_tooltip_text: Some("Show a QR code a phone can join the hotspot from"),
-                    update_property: &[gtk::accessible::Property::Label("Share the hotspot as a QR code")],
-                    set_visible: false,
-                    connect_clicked => NetworkMenuWidgetInput::ToggleShare(true),
-                },
-
-                #[local_ref]
-                hotspot_switch_widget -> gtk::Switch {
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some("Share this machine's connection over Wi-Fi (Settings → Network)"),
                 },
             },
             #[local_ref]
             hotspot_share_revealer -> gtk::Revealer {},
             #[local_ref]
             hotspot_clients_widget -> gtk::ListBox {
-                set_css_classes: &["network-list", "network-hotspot-clients"],
+                set_css_classes: &kit::LIST,
                 set_selection_mode: gtk::SelectionMode::None,
                 set_visible: false,
             },
 
-            // ── Secondary actions (equal width, §1) ─────────────
-            gtk::Box {
-                add_css_class: "network-action-row",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 8,
-
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "network-action-btn"],
-                    set_hexpand: true,
-                    set_label: "Disconnect",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(NetworkMenuWidgetInput::Disconnect);
-                    },
-                },
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "network-action-btn"],
-                    set_hexpand: true,
-                    set_label: "Home VPN",
-                    set_tooltip_text: Some("Bring up the saved Wi-Fi + connect Mullvad (Settings → Network)"),
-                    connect_clicked[sender] => move |_| {
-                        sender.input(NetworkMenuWidgetInput::ConnectHomeNetwork);
-                    },
-                },
-            },
-
-            // ── Available networks ──────────────────────────────
-            gtk::Label {
-                add_css_class: "network-section-label",
-                set_label: "Available networks",
-                set_xalign: 0.0,
-            },
-
+            #[template]
+            kit::Section { set_label: "Networks" },
             #[name = "fill_list"]
             gtk::ScrolledWindow {
                 set_min_content_height: 0,
@@ -497,8 +284,95 @@ impl Component for NetworkMenuWidgetModel {
 
                 #[local_ref]
                 network_list_widget -> gtk::ListBox {
-                    add_css_class: "network-list",
+                    set_css_classes: &kit::LIST,
                     set_selection_mode: gtk::SelectionMode::None,
+                },
+            },
+
+            #[template]
+            kit::Section { set_label: "Activity" },
+            gtk::Box {
+                add_css_class: "ok-card",
+                set_orientation: gtk::Orientation::Horizontal,
+                set_homogeneous: true,
+                set_spacing: 16,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 4,
+                    gtk::Box {
+                        set_spacing: 8,
+                        gtk::Image {
+                            add_css_class: "network-rx",
+                            set_icon_name: Some("go-down-symbolic"),
+                            set_tooltip_text: Some("Download"),
+                        },
+                        #[local_ref]
+                        rx_speed_label_widget -> gtk::Label {
+                            add_css_class: "network-speed",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                        },
+                        #[local_ref]
+                        rx_peak_label_widget -> gtk::Label {
+                            add_css_class: "ok-row-detail",
+                        },
+                    },
+                    #[local_ref]
+                    rx_area_widget -> gtk::DrawingArea {
+                        add_css_class: "network-rx",
+                        set_hexpand: true,
+                        set_content_height: 48,
+                    },
+                },
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: 4,
+                    gtk::Box {
+                        set_spacing: 8,
+                        gtk::Image {
+                            add_css_class: "network-tx",
+                            set_icon_name: Some("go-up-symbolic"),
+                            set_tooltip_text: Some("Upload"),
+                        },
+                        #[local_ref]
+                        tx_speed_label_widget -> gtk::Label {
+                            add_css_class: "network-speed",
+                            set_hexpand: true,
+                            set_xalign: 0.0,
+                        },
+                        #[local_ref]
+                        tx_peak_label_widget -> gtk::Label {
+                            add_css_class: "ok-row-detail",
+                        },
+                    },
+                    #[local_ref]
+                    tx_area_widget -> gtk::DrawingArea {
+                        add_css_class: "network-tx",
+                        set_hexpand: true,
+                        set_content_height: 48,
+                    },
+                },
+            },
+
+            // Speed test (on demand; Ookla / speedtest-cli).
+            #[local_ref]
+            speed_test_widget -> gtk::Box {},
+
+            gtk::Box {
+                set_spacing: kit::TILE_GAP,
+                set_homogeneous: true,
+
+                gtk::Button {
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
+                    set_label: "Disconnect",
+                    connect_clicked => NetworkMenuWidgetInput::Disconnect,
+                },
+                gtk::Button {
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
+                    set_label: "Home VPN",
+                    set_tooltip_text: Some("Bring up the saved Wi-Fi + connect Mullvad (Settings → Network)"),
+                    connect_clicked => NetworkMenuWidgetInput::ConnectHomeNetwork,
                 },
             },
         }
@@ -509,19 +383,28 @@ impl Component for NetworkMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let hero_icon_widget = gtk::Image::from_icon_name("network-wireless-offline-symbolic");
-        let hero_title_widget = gtk::Label::new(Some("Network"));
-        let hero_subtitle_widget = gtk::Label::new(Some("…"));
-        let connectivity_badge_widget = gtk::Label::new(Some("unknown"));
+        let wifi_share_btn = kit::header_button(
+            "screenshot-qr-symbolic",
+            "Show a QR code a phone can join this Wi-Fi from",
+        );
+        wifi_share_btn.set_visible(false);
+        let s = sender.clone();
+        wifi_share_btn
+            .connect_clicked(move |_| s.input(NetworkMenuWidgetInput::ToggleShare(false)));
+        let s = sender.clone();
+        let header = PanelHeader::new("network-wired-symbolic", MenuWidget::Network.display_name())
+            .tool(&wifi_share_btn)
+            .refresh("Rescan Wi-Fi networks", move || {
+                s.input(NetworkMenuWidgetInput::Rescan)
+            });
+        let header_root = header.root().clone();
         let wifi_switch_widget = gtk::Switch::new();
         let network_list_widget = gtk::ListBox::new();
         let speed_test = SpeedTestModel::builder().launch(()).detach();
         let speed_test_widget = speed_test.widget().clone();
         let hotspot_switch_widget = gtk::Switch::new();
-        let hotspot_subtitle_widget = gtk::Label::new(Some("…"));
         let hotspot_clients_widget = gtk::ListBox::new();
         let hotspot_share_btn_widget = gtk::Button::new();
-        let wifi_share_btn_widget = gtk::Button::new();
         let wifi_share = Share::new();
         let hotspot_share = Share::new();
         let wifi_share_revealer = wifi_share.revealer.clone();
@@ -570,10 +453,7 @@ impl Component for NetworkMenuWidgetModel {
 
         let mut model = NetworkMenuWidgetModel {
             state: read_network_state(),
-            hero_icon: hero_icon_widget.clone(),
-            hero_title: hero_title_widget.clone(),
-            hero_subtitle: hero_subtitle_widget.clone(),
-            connectivity_badge: connectivity_badge_widget.clone(),
+            header,
             wifi_switch: wifi_switch_widget.clone(),
             wifi_switch_signal,
             network_list: network_list_widget.clone(),
@@ -593,10 +473,10 @@ impl Component for NetworkMenuWidgetModel {
             hotspot_busy: false,
             hotspot_switch: hotspot_switch_widget.clone(),
             hotspot_switch_signal,
-            hotspot_subtitle: hotspot_subtitle_widget.clone(),
+            hotspot_subtitle: gtk::Label::default(),
             hotspot_clients: hotspot_clients_widget.clone(),
             hotspot_share_btn: hotspot_share_btn_widget.clone(),
-            wifi_share_btn: wifi_share_btn_widget.clone(),
+            wifi_share_btn,
             wifi_share,
             hotspot_share,
             speed_test,
@@ -605,6 +485,7 @@ impl Component for NetworkMenuWidgetModel {
         arm_wired_watcher(&sender, &mut model.wired_watcher_token);
 
         let widgets = view_output!();
+        model.hotspot_subtitle = widgets.hotspot_row.detail.clone();
         crate::menus::list_fit::mark_menu_list(&widgets.fill_list, 420);
         sync_view(&model, &sender);
         sync_hotspot(&model);
@@ -674,7 +555,7 @@ impl Component for NetworkMenuWidgetModel {
                 share
                     .view
                     .message("Reading the network from NetworkManager…", false);
-                share.revealer.set_reveal_child(true);
+                kit::reveal(&share.revealer, true);
                 let generation = share.generation;
                 sender.oneshot_command(async move {
                     NetworkMenuWidgetCommandOutput::Shared(
@@ -892,33 +773,12 @@ fn make_client_row(c: &HotspotClient) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
     row.set_selectable(false);
-    let outer = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .margin_top(5)
-        .margin_bottom(5)
-        .margin_start(8)
-        .margin_end(8)
-        .build();
-    outer.append(&gtk::Image::from_icon_name("network-wireless-symbolic"));
-    let texts = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .hexpand(true)
-        .build();
-    let title = gtk::Label::new(Some(&hotspot::client_title(c)));
-    title.add_css_class("label-medium-bold");
-    title.set_xalign(0.0);
-    texts.append(&title);
-    let detail = hotspot::client_detail(c);
-    if !detail.is_empty() {
-        let d = gtk::Label::new(Some(&detail));
-        d.add_css_class("label-small");
-        d.set_xalign(0.0);
-        d.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        texts.append(&d);
-    }
-    outer.append(&texts);
-    row.set_child(Some(&outer));
+    let content = kit::row(
+        "network-wireless-symbolic",
+        &hotspot::client_title(c),
+        &hotspot::client_detail(c),
+    );
+    row.set_child(Some(content.as_ref()));
     row
 }
 
@@ -957,57 +817,41 @@ fn run_nmcli(args: Vec<String>, _sender: ComponentSender<NetworkMenuWidgetModel>
 fn sync_view(model: &NetworkMenuWidgetModel, sender: &ComponentSender<NetworkMenuWidgetModel>) {
     let s = &model.state;
 
-    // Hero.
-    let (icon, title, subtitle) = match s.active_kind {
+    let name = |fallback: &str| {
+        if s.active_name.is_empty() {
+            fallback.to_string()
+        } else {
+            s.active_name.clone()
+        }
+    };
+    let (icon, status) = match s.active_kind {
         LinkKind::Wifi => (
             wifi_signal_icon(s.active_signal),
-            if s.active_name.is_empty() {
-                "Wi-Fi".to_string()
-            } else {
-                s.active_name.clone()
-            },
-            format!("{}% signal", s.active_signal),
+            format!("{} · {}% signal", name("Wi-Fi"), s.active_signal),
         ),
-        LinkKind::Wired => (
-            "network-wired-symbolic",
-            if s.active_name.is_empty() {
-                "Wired".to_string()
-            } else {
-                s.active_name.clone()
-            },
-            "connected".to_string(),
+        LinkKind::Wired => ("network-wired-symbolic", name("Wired")),
+        LinkKind::None if s.wifi_enabled => (
+            "network-wireless-offline-symbolic",
+            "Not connected".to_string(),
         ),
         LinkKind::None => (
-            if s.wifi_enabled {
-                "network-wireless-offline-symbolic"
-            } else {
-                "network-wireless-disabled-symbolic"
-            },
-            "Not connected".to_string(),
-            if s.wifi_enabled {
-                "Pick a network below".to_string()
-            } else {
-                "Wi-Fi is off".to_string()
-            },
+            "network-wireless-disabled-symbolic",
+            "Not connected · Wi-Fi is off".to_string(),
         ),
     };
     model
         .wifi_share_btn
         .set_visible(s.active_kind == LinkKind::Wifi);
-    model.hero_icon.set_icon_name(Some(icon));
-    model.hero_title.set_label(&title);
-    model.hero_subtitle.set_label(&subtitle);
+    model.header.icon().set_icon_name(Some(icon));
+    model.header.subtitle().set_label(&status);
 
-    let (badge_text, badge_class) = match s.connectivity.as_str() {
-        "full" => ("Online", "network-badge-online"),
-        "limited" | "portal" => ("Limited", "network-badge-limited"),
-        "none" => ("Offline", "network-badge-offline"),
-        other => (other, "network-badge-unknown"),
+    let (text, tone) = match s.connectivity.as_str() {
+        "full" => ("Online", kit::Tone::On),
+        "limited" | "portal" => ("Limited", kit::Tone::Warn),
+        "none" => ("Offline", kit::Tone::Danger),
+        other => (other, kit::Tone::Quiet),
     };
-    model.connectivity_badge.set_label(badge_text);
-    model
-        .connectivity_badge
-        .set_css_classes(&["network-badge", badge_class]);
+    kit::set_badge(model.header.meta(), text, tone);
 
     // Wi-Fi switch — block our own handler during the
     // programmatic set so it doesn't loop back into a radio
@@ -1028,13 +872,11 @@ fn sync_view(model: &NetworkMenuWidgetModel, sender: &ComponentSender<NetworkMen
             .network_list
             .append(&placeholder_row("NetworkManager not available"));
     } else if !s.wifi_enabled {
-        model
-            .network_list
-            .append(&placeholder_row("(Wi-Fi is off)"));
+        model.network_list.append(&placeholder_row("Wi-Fi is off"));
     } else if s.networks.is_empty() {
         model
             .network_list
-            .append(&placeholder_row("(no networks found — try Rescan)"));
+            .append(&placeholder_row("No networks found. Rescan to look again."));
     } else {
         for net in &s.networks {
             model.network_list.append(&make_network_row(net, sender));
@@ -1046,13 +888,7 @@ fn placeholder_row(text: &str) -> gtk::ListBoxRow {
     let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
     row.set_selectable(false);
-    let label = gtk::Label::new(Some(text));
-    label.add_css_class("label-small");
-    label.set_xalign(0.0);
-    label.set_margin_top(8);
-    label.set_margin_bottom(8);
-    label.set_margin_start(12);
-    row.set_child(Some(&label));
+    row.set_child(Some(&kit::note(text)));
     row
 }
 
@@ -1063,76 +899,28 @@ fn make_network_row(
     let row = gtk::ListBoxRow::new();
     row.set_activatable(false);
     row.set_selectable(false);
-    let outer = gtk::Box::builder()
-        .orientation(gtk::Orientation::Horizontal)
-        .spacing(8)
-        .margin_top(5)
-        .margin_bottom(5)
-        .margin_start(8)
-        .margin_end(8)
-        .build();
-
-    outer.append(&gtk::Image::from_icon_name(wifi_signal_icon(net.signal)));
-
-    let texts = gtk::Box::builder()
-        .orientation(gtk::Orientation::Vertical)
-        .hexpand(true)
-        .build();
-    // Scopes the connected-row text recolor to the name/detail only, so it
-    // never bleeds onto the trailing Connect/Connected button.
-    texts.add_css_class("network-ap-text");
-    let name = gtk::Label::new(Some(&net.ssid));
-    name.add_css_class("label-medium-bold");
-    name.set_xalign(0.0);
-    name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    texts.append(&name);
-    let detail = gtk::Label::new(Some(&format!(
-        "{}%{}",
-        net.signal,
-        if net.secured {
-            "  ·  secured"
-        } else {
-            "  ·  open"
-        }
-    )));
-    detail.add_css_class("label-small");
-    detail.set_xalign(0.0);
-    texts.append(&detail);
-    outer.append(&texts);
-
-    if net.secured {
-        let lock = gtk::Image::from_icon_name("system-lock-screen-symbolic");
-        lock.add_css_class("network-lock");
-        outer.append(&lock);
-    }
-
-    let connect = if net.in_use {
-        let b = gtk::Button::with_label("Connected");
-        b.add_css_class("ok-button-surface");
-        b.add_css_class("network-connect-btn");
-        b.add_css_class("selected");
-        b.set_sensitive(false);
-        b
-    } else {
-        let b = gtk::Button::with_label("Connect");
-        b.add_css_class("ok-button-surface");
-        b.add_css_class("network-connect-btn");
+    let content = kit::row(
+        wifi_signal_icon(net.signal),
+        &net.ssid,
+        &format!(
+            "{}% · {}",
+            net.signal,
+            if net.secured { "secured" } else { "open" }
+        ),
+    );
+    if !net.in_use {
+        let connect = gtk::Button::with_label("Connect");
+        connect.set_css_classes(&["ok-button-surface", "ok-button-small"]);
+        connect.set_valign(gtk::Align::Center);
         let ssid = net.ssid.clone();
         let s = sender.clone();
-        b.connect_clicked(move |_| {
+        connect.connect_clicked(move |_| {
             s.input(NetworkMenuWidgetInput::Connect(ssid.clone()));
         });
-        b
-    };
-    connect.set_valign(gtk::Align::Center);
-    outer.append(&connect);
-
-    // Soft --primary-container highlight for the network you're on.
-    if net.in_use {
-        row.add_css_class("connected");
+        content.append(&connect);
     }
-
-    row.set_child(Some(&outer));
+    kit::mark_active(&row, &content, net.in_use);
+    row.set_child(Some(content.as_ref()));
     row
 }
 
