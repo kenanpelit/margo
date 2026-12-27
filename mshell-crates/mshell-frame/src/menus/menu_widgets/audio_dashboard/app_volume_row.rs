@@ -97,7 +97,7 @@ impl Component for AppVolumeRowModel {
             },
 
             gtk::Label {
-                set_css_classes: &["label-small", "qs-slider-value"],
+                set_css_classes: &["label-medium", "qs-slider-value"],
                 #[watch]
                 set_label: &format!("{:.0}%", model.stream.volume.get().average() * 100.0),
                 set_width_chars: 4,

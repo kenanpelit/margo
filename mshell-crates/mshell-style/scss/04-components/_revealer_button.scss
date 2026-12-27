@@ -7,7 +7,7 @@
 // Empty string hides the row entirely (see revealer_button_icon_label.rs),
 // so this only ever paints when there's something worth saying.
 .revealer-button-subtitle {
-  font-size: var(--font-2xs);
+  font-size: var(--font-sm);
   color: var(--text-muted);
 }
 

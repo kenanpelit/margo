@@ -55,7 +55,7 @@ impl SimpleComponent for RevealerButtonIconLabelModel {
 
                 #[name = "label"]
                 gtk::Label {
-                    add_css_class: "label-small",
+                    add_css_class: "label-medium",
                     add_css_class: "revealer-button-title",
                     // The whole width, text at the start: an ellipsized label
                     // that is only as wide as its text ends up indented.

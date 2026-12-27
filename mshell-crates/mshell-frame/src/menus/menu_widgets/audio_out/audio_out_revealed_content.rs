@@ -418,7 +418,7 @@ fn rebuild_bt_handoff(
         content.append(&icon);
         let texts = gtk::Box::new(gtk::Orientation::Vertical, 0);
         let title = gtk::Label::new(Some(&dev.alias));
-        title.add_css_class("label-small");
+        title.add_css_class("label-medium");
         title.set_xalign(0.0);
         title.set_ellipsize(pango::EllipsizeMode::End);
         let status = gtk::Label::new(Some(if busy {

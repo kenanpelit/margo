@@ -101,7 +101,7 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
                 set_hexpand: true,
                 set_vexpand: false,
                 #[watch]
-                set_tooltip_text: Some(if model.is_default { "In use" } else { "Use this device" }),
+                set_tooltip_text: Some(&model.tooltip()),
                 connect_clicked[sender] => move |_| {
                     sender.input(DeviceRevealerButtonInput::Clicked);
                 },
@@ -294,6 +294,18 @@ impl<K: AudioDeviceKind> Component for DeviceRevealerButtonModel<K> {
 }
 
 impl<K: AudioDeviceKind> DeviceRevealerButtonModel<K> {
+    /// The whole name (the row cuts a long one in the middle) and what a
+    /// click does.
+    fn tooltip(&self) -> String {
+        let name = display_alias(&K::name(&self.device), &K::description(&self.device));
+        let action = if self.is_default {
+            "In use"
+        } else {
+            "Use this device"
+        };
+        format!("{name}\n{action}")
+    }
+
     fn sync_subtitle(&self) {
         let has_alias = lock_prefs().get(&K::name(&self.device)).alias.is_some();
         self.content

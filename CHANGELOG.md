@@ -5,6 +5,14 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The Audio menu has the text size of the other menus: device and app names,
+  percentages and second lines were one step smaller. The tooltip of a device
+  shows its whole name.
+
 ## [6.3.1] – 2026-12-27
 
 **A program that crashes no longer takes the whole session down with it.**

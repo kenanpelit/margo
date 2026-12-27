@@ -53,7 +53,7 @@ impl Component for RevealerRowSliderModel {
 
             #[name = "value_label"]
             gtk::Label {
-                add_css_class: "label-small",
+                add_css_class: "label-medium",
                 add_css_class: "qs-slider-value",
                 set_label: "0%",
                 set_width_chars: 4,

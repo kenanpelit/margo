@@ -472,6 +472,8 @@ children are the rows):
 - Row anatomy = Adwaita ActionRow: SemiBold title `--on-surface`, dim
   subtitle `--on-surface-variant`, control trailing,
   `--row-min-height` 48 (Settings, relaxed) or `.compact` 40 (menus).
+- In a menu the name of a row and its value are `--font-md` (`label-medium`),
+  the second line is `--font-sm` (`label-small`), in every menu alike.
 - Hover keeps the canonical wash (`wash(hover)`); selected keeps
   `--surface-container-high` + check glyph (above).
 

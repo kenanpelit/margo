@@ -110,7 +110,7 @@ impl Component for AudioInMenuWidgetModel {
                     set_valign: gtk::Align::Center,
                     set_hexpand: true,
                     gtk::Label {
-                        add_css_class: "label-small",
+                        add_css_class: "label-medium",
                         set_label: "Noise suppression",
                         set_xalign: 0.0,
                     },
