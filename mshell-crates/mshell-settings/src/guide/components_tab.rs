@@ -476,6 +476,15 @@ fn menu() -> gtk::Box {
         tile.set_can_focus(false);
         tiles.append(&tile);
     }
+    // Where the keys stand in a menu that is walked with them.
+    let here = label("Keys", "label-small");
+    here.set_xalign(0.5);
+    let keys = gtk::Button::builder().child(&here).build();
+    keys.set_css_classes(&["ok-button-surface", "ok-tile", "ok-key-cursor"]);
+    hold(&keys, gtk::StateFlags::FOCUSED);
+    keys.set_halign(gtk::Align::Fill);
+    keys.set_valign(gtk::Align::Fill);
+    tiles.append(&keys);
     panel.append(&tiles);
 
     let card = gtk::Box::new(gtk::Orientation::Vertical, 8);

@@ -268,9 +268,9 @@ button.ok-tile {
 
 // ── The keyboard cursor ─────────────────────────────────────────────
 // kit::key_cursor, on what a menu's own Tab / Ctrl+N walk stops at (session,
-// layouts). Last here and written twice, so that no hover wash of a tile or a row
-// puts a light ground under the dark text.
-button.ok-key-cursor.ok-key-cursor:focus {
+// layouts). Written three times, so that no ground of a tile, a row or a settings
+// page, at rest or under the pointer, comes between the fill and its dark text.
+button.ok-key-cursor.ok-key-cursor.ok-key-cursor:focus {
   &,
   &:hover {
     @include key-cursor;
