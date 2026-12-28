@@ -1469,7 +1469,7 @@ reflowing menu (§13.4) is a bug. Standard visuals:
 |---|---|
 | **Loading** | Frame paints immediately (§13.4); content area shows a calm placeholder (skeleton rows or a single centered spinner) — **never** an empty box that fills late. |
 | **Empty** (loaded, nothing to show) | Centered dim line stating the situation ("No devices found", "No updates"), `--on-surface-variant`, optional small icon. No error styling. |
-| **Error** (operation failed) | Inline message in the content area using the danger ladder (§2) + a Retry affordance where it makes sense. Don't blank the surface. |
+| **Error** (operation failed) | Inline message in the content area using the danger ladder (§2) + a Retry affordance where it makes sense. Don't blank the surface. What a service answers is not the message: say in one sentence what it means ("The quota is used up. Try again in 29 s."), the whole of it is the tooltip and what "Copy" takes (`mshell_ai::failure`). |
 | **No permission** (auth/polkit needed) | A neutral prompt explaining what's needed + the action that grants it ("Authenticate to view rules"), not an error. (UFW's read-only fallback is the reference.) |
 | **No service** (daemon/binary absent) | Calm "not available" line naming what's missing ("UFW not installed") — informational, dim, not red. |
 

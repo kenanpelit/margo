@@ -29,6 +29,10 @@
 .ai-bubble-text {
   font-size: var(--font-sm);
 }
+.ai-bubble-failed {
+  color: var(--warning);
+  -gtk-icon-size: var(--icon-sm);
+}
 // Small per-bubble copy button, top-right. Subtle until the bubble is hovered.
 .ai-bubble-copy {
   min-width: 22px;

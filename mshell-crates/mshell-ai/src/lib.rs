@@ -11,6 +11,7 @@
 //! Anthropic · Ollama · Custom (alias of OpenAI for any compatible endpoint).
 
 pub mod config;
+pub mod failure;
 
 use std::io::{BufRead, BufReader};
 use std::sync::Arc;

@@ -16,11 +16,12 @@
 use super::prompts_model::wtype_args;
 use super::prompts_tab::{PromptLibraryInput, PromptLibraryModel, PromptLibraryOutput};
 use crate::menus::kit;
-use mshell_ai::{Message, Provider, Role, config};
+use mshell_ai::{Message, Provider, Role, config, failure};
 use mshell_config::config_manager::config_manager;
 use mshell_config::doc_store::DocStore;
 use mshell_config::schema::config::{ConfigStoreFields, PromptPasteKeys};
 use mshell_config::schema::menu_widgets::MenuWidget;
+use mshell_utils::scroll_extensions::{can_scroll, place_when_laid_out};
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::{
     AccessibleExtManual, AdjustmentExt, BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt,
@@ -43,6 +44,8 @@ pub(crate) struct AiMenuWidgetModel {
     input: gtk::Entry,
     send_btn: gtk::Button,
     stop_btn: gtk::Button,
+    /// "Ask again": only there while the last word is the model's.
+    again_btn: gtk::Button,
     /// "Provider · model" line under the title; refreshed on open.
     meta_label: gtk::Label,
     /// Runtime CSS provider that applies the configurable transcript font.
@@ -193,38 +196,43 @@ impl Component for AiMenuWidgetModel {
                     },
 
                     // ── Composer ────────────────────────────────────────
-                    // The prompt is its own full-width single line; the actions sit
-                    // on a compact row below, sized like the mode buttons.
-                    #[name = "input"]
-                    gtk::Entry {
-                        add_css_class: mshell_common::autofocus::CLASS,
-                        set_hexpand: true,
-                        set_placeholder_text: Some("Ask anything… (Enter to send)"),
-                        connect_activate => AiMenuWidgetInput::Send,
-                    },
-
+                    // Enter sends; the buttons beside it are for the pointer.
                     gtk::Box {
                         set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 6,
-                        set_homogeneous: true,
+                        set_spacing: kit::TILE_GAP,
 
+                        #[name = "input"]
+                        gtk::Entry {
+                            add_css_class: mshell_common::autofocus::CLASS,
+                            set_hexpand: true,
+                            set_placeholder_text: Some("Ask anything"),
+                            connect_activate => AiMenuWidgetInput::Send,
+                        },
+                        #[name = "again_btn"]
+                        gtk::Button {
+                            set_css_classes: &["ok-button-surface"],
+                            set_icon_name: "view-refresh-symbolic",
+                            set_tooltip_text: Some("Ask again"),
+                            update_property: &[gtk::accessible::Property::Label("Ask again")],
+                            set_visible: false,
+                            connect_clicked => AiMenuWidgetInput::Retry,
+                        },
                         #[name = "send_btn"]
                         gtk::Button {
                             set_css_classes: &["ok-button-primary"],
-                            set_label: "Send",
+                            set_icon_name: "go-up-symbolic",
+                            set_tooltip_text: Some("Send (Enter)"),
+                            update_property: &[gtk::accessible::Property::Label("Send")],
                             connect_clicked => AiMenuWidgetInput::Send,
                         },
                         #[name = "stop_btn"]
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],
-                            set_label: "Stop",
+                            set_icon_name: "media-playback-stop-symbolic",
+                            set_tooltip_text: Some("Stop"),
+                            update_property: &[gtk::accessible::Property::Label("Stop")],
                             set_visible: false,
                             connect_clicked => AiMenuWidgetInput::Stop,
-                        },
-                        gtk::Button {
-                            set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                            set_label: "Retry",
-                            connect_clicked => AiMenuWidgetInput::Retry,
                         },
                     },
                 },
@@ -255,6 +263,7 @@ impl Component for AiMenuWidgetModel {
             input: widgets.input.clone(),
             send_btn: widgets.send_btn.clone(),
             stop_btn: widgets.stop_btn.clone(),
+            again_btn: widgets.again_btn.clone(),
             meta_label: widgets.header.status.clone(),
             font_provider: gtk::CssProvider::new(),
             current_ai: None,
@@ -301,6 +310,9 @@ impl Component for AiMenuWidgetModel {
     fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             AiMenuWidgetInput::ParentRevealChanged(visible) => {
+                if visible {
+                    self.scroll_to_bottom();
+                }
                 if visible {
                     if !self.loaded {
                         self.loaded = true;
@@ -383,12 +395,13 @@ impl Component for AiMenuWidgetModel {
                     .messages
                     .iter()
                     .rev()
-                    .find(|m| m.role == Role::Assistant)
+                    .find(|m| m.role == Role::Assistant && !failure::is_failure(m))
                 {
                     self.messages_box.clipboard().set_text(&last.text);
                 }
             }
         }
+        self.sync_again();
     }
 
     fn update_cmd_with_view(
@@ -426,14 +439,14 @@ impl Component for AiMenuWidgetModel {
             AiMenuWidgetCommandOutput::Done(err) => {
                 self.streaming = false;
                 self.set_busy(false);
-                if let Some(e) = err {
-                    // Surface the error in the (empty) assistant bubble.
-                    if let Some(last) = self.messages.last_mut()
-                        && last.role == Role::Assistant
-                        && last.text.is_empty()
-                    {
-                        last.text = format!("⚠ {e}");
-                    }
+                if let Some(e) = err
+                    && let Some(last) = self.messages.last_mut()
+                    && last.role == Role::Assistant
+                    && last.text.is_empty()
+                {
+                    last.text = format!("{}{e}", failure::MARK);
+                    self.current_ai = None;
+                    self.rebuild_transcript();
                 }
                 // Final flush: the token throttle above may have skipped
                 // the last repaint, so always paint the complete reply
@@ -458,6 +471,7 @@ impl Component for AiMenuWidgetModel {
                 self.scroll_to_bottom();
             }
         }
+        self.sync_again();
     }
 }
 
@@ -477,6 +491,14 @@ impl AiMenuWidgetModel {
         self.input.set_sensitive(!busy);
     }
 
+    fn sync_again(&self) {
+        let answered = self
+            .messages
+            .last()
+            .is_some_and(|m| m.role == Role::Assistant);
+        self.again_btn.set_visible(answered && !self.streaming);
+    }
+
     /// Append a chat bubble + return its text label (so the streaming reply can
     /// keep updating it).
     fn push_bubble(&mut self, role: Role, text: &str) -> gtk::Label {
@@ -487,8 +509,14 @@ impl AiMenuWidgetModel {
         } else {
             "ai-bubble-ai"
         });
+        let failed = role == Role::Assistant && text.starts_with(failure::MARK);
         let body = gtk::Label::new(Some(text));
+        if failed {
+            body.set_label(&failure::summary(text));
+            body.set_tooltip_text(Some(text.trim_start_matches(failure::MARK)));
+        }
         body.add_css_class("ai-bubble-text");
+        body.set_hexpand(true);
         body.set_xalign(0.0);
         body.set_wrap(true);
         body.set_wrap_mode(gtk::pango::WrapMode::WordChar);
@@ -507,15 +535,28 @@ impl AiMenuWidgetModel {
         mshell_common::a11y::name(&copy, "Copy");
         {
             let body = body.clone();
+            // Of a failure all of it: that is what somebody looks up.
+            let whole = failed.then(|| text.trim_start_matches(failure::MARK).to_string());
             copy.connect_clicked(move |b| {
-                b.clipboard().set_text(body.text().as_str());
+                let text = whole.clone().unwrap_or_else(|| body.text().into());
+                b.clipboard().set_text(&text);
             });
         }
         header.append(&who);
         header.append(&copy);
 
         row.append(&header);
-        row.append(&body);
+        if failed {
+            let line = gtk::Box::new(gtk::Orientation::Horizontal, kit::TILE_GAP);
+            let sign = gtk::Image::from_icon_name("dialog-warning-symbolic");
+            sign.add_css_class("ai-bubble-failed");
+            sign.set_valign(gtk::Align::Start);
+            line.append(&sign);
+            line.append(&body);
+            row.append(&line);
+        } else {
+            row.append(&body);
+        }
         self.messages_box.append(&row);
         body
     }
@@ -534,13 +575,7 @@ impl AiMenuWidgetModel {
         self.cancel = Arc::new(AtomicBool::new(false));
         let cancel = self.cancel.clone();
         let cfg = config::resolved();
-        // Send everything except the trailing empty assistant placeholder.
-        let msgs: Vec<Message> = self
-            .messages
-            .iter()
-            .filter(|m| !(m.role == Role::Assistant && m.text.is_empty()))
-            .cloned()
-            .collect();
+        let msgs = failure::without_failures(&self.messages);
 
         sender.command(move |out, _shutdown| async move {
             let token_out = out.clone();
@@ -564,8 +599,12 @@ impl AiMenuWidgetModel {
     }
 
     fn scroll_to_bottom(&self) {
-        let adj = self.scroller.vadjustment();
-        adj.set_value(adj.upper());
+        // The first frame still has the size from before the last message.
+        place_when_laid_out(&self.scroller, |scroller, frame| {
+            let adj = scroller.vadjustment();
+            adj.set_value(adj.upper());
+            frame > 2 && can_scroll(&adj)
+        });
     }
 
     fn dump(&self) -> History {
