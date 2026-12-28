@@ -19,6 +19,9 @@ const SETTLE: Duration = Duration::from_millis(700);
 /// Subtitles are cut to this many characters.
 const MAX_SUBTITLE: usize = 48;
 
+/// The tile before it was given a command.
+pub(crate) const UNSET_SUBTITLE: &str = "Set a command in Settings";
+
 /// What the tile shows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct CustomState {
@@ -53,7 +56,7 @@ pub(crate) fn state_for(
 ) -> CustomState {
     let (label, icon) = shown(cfg);
     let (subtitle, active) = if cfg.command.trim().is_empty() {
-        ("Set a command in Settings".to_string(), false)
+        (UNSET_SUBTITLE.to_string(), false)
     } else {
         match probe {
             None => ("Run".to_string(), false),

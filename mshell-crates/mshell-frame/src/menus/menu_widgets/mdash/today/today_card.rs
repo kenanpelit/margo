@@ -14,7 +14,7 @@
 use super::super::card::Card;
 use super::fit::{self, Item, Kind, Plan, Section};
 use crate::menus::menu_widgets::calendar_data;
-use chrono::{Local, NaiveDate};
+use chrono::{Local, NaiveDate, NaiveDateTime};
 use relm4::gtk;
 use relm4::gtk::prelude::{AdjustmentExt, BoxExt, ButtonExt, Cast, WidgetExt};
 use std::cell::{Cell, RefCell};
@@ -42,6 +42,8 @@ pub(crate) struct NoteLine {
     pub(crate) icon: Option<String>,
     pub(crate) app: String,
     pub(crate) summary: String,
+    /// The message in one line ([`one_line`]).
+    pub(crate) body: String,
     /// "20:14" today, "Mon" earlier.
     pub(crate) time: String,
 }
@@ -55,7 +57,13 @@ pub(crate) enum EventLine {
         time: String,
         title: String,
         location: Option<String>,
+        /// Today only: "until 15:30" for the one running, "in 2 h 15 min"
+        /// for the next one.
+        when: Option<String>,
+        running: bool,
     },
+    /// Today's events that are over, in one line that opens the calendar.
+    Past(String),
     /// The one-line empty state.
     Empty(String),
 }
@@ -79,25 +87,87 @@ pub(crate) fn day_heading(day: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
+fn local(at: chrono::DateTime<chrono::Utc>) -> NaiveDateTime {
+    at.with_timezone(&Local).naive_local()
+}
+
+/// An event that is over at `now` (an all-day one lasts its whole day).
+fn is_over(e: &mcal::Event, now: NaiveDateTime) -> bool {
+    !e.all_day && local(e.end) <= now
+}
+
+/// "in 45 min", "in 2 h 15 min" (a started minute counts).
+fn in_text(from: NaiveDateTime, to: NaiveDateTime) -> String {
+    let mins = ((to - from).num_seconds().max(0) + 59) / 60;
+    match (mins / 60, mins % 60) {
+        (0, m) => format!("in {m} min"),
+        (h, 0) => format!("in {h} h"),
+        (h, m) => format!("in {h} h {m} min"),
+    }
+}
+
+/// How many of today's events are not over yet.
+pub(crate) fn left_today(events: &[mcal::Event], now: NaiveDateTime) -> usize {
+    mcal::events_on_day(events, now.date())
+        .iter()
+        .filter(|e| !is_over(e, now))
+        .count()
+}
+
 /// The Events section for `selected`: its events, then the next
 /// [`UPCOMING_DAYS`] days that have any, each under its day heading.
+/// On today the events that are over fold into one line, the running one
+/// says until when and the next one how long until it starts.
 /// Empty states are one line: "No events this week" when the whole span is
 /// free, "No events today" (or "on Friday") before upcoming days.
 pub(crate) fn event_lines(
     events: &[mcal::Event],
     selected: NaiveDate,
-    today: NaiveDate,
+    now: NaiveDateTime,
 ) -> Vec<EventLine> {
+    let today = now.date();
     let line = |e: &mcal::Event| EventLine::Event {
         time: calendar_data::time_label(e),
         title: e.summary.clone(),
         location: e.location.clone().filter(|l| !l.trim().is_empty()),
+        when: None,
+        running: false,
     };
-    let mut out: Vec<EventLine> = mcal::events_on_day(events, selected)
-        .iter()
-        .map(line)
-        .collect();
-    let first_upcoming = out.len();
+    let mut past = 0;
+    let mut next_named = false;
+    let mut out: Vec<EventLine> = Vec::new();
+    for e in &mcal::events_on_day(events, selected) {
+        let mut row = line(e);
+        if selected == today && !e.all_day {
+            if is_over(e, now) {
+                past += 1;
+                continue;
+            }
+            let (start, end) = (local(e.start), local(e.end));
+            if let EventLine::Event {
+                time,
+                when,
+                running,
+                ..
+            } = &mut row
+            {
+                if start <= now {
+                    *time = "Now".into();
+                    *running = true;
+                    *when = Some(if end.date() == today {
+                        format!("until {}", end.format("%H:%M"))
+                    } else {
+                        format!("until {}", end.format("%a"))
+                    });
+                } else if !next_named {
+                    next_named = true;
+                    *when = Some(in_text(now, start));
+                }
+            }
+        }
+        out.push(row);
+    }
+    let left = out.len();
     for offset in 1..=UPCOMING_DAYS {
         let Some(day) = selected.checked_add_signed(chrono::Duration::days(offset)) else {
             break;
@@ -108,18 +178,53 @@ pub(crate) fn event_lines(
             out.extend(on_day.iter().map(line));
         }
     }
-    if out.is_empty() {
-        return vec![EventLine::Empty("No events this week".into())];
-    }
-    if first_upcoming == 0 {
-        let free = if selected == today {
-            "No events today".to_string()
-        } else {
-            format!("No events on {}", selected.format("%A"))
-        };
-        out.insert(0, EventLine::Empty(free));
-    }
+    let first = match (left, past) {
+        (0, 0) if out.is_empty() => EventLine::Empty("No events this week".into()),
+        (0, 0) if selected == today => EventLine::Empty("No events today".into()),
+        (0, 0) => EventLine::Empty(format!("No events on {}", selected.format("%A"))),
+        (0, n) => EventLine::Past(format!("No more events today · {n} earlier")),
+        (_, 0) => return out,
+        (_, n) => EventLine::Past(format!("{n} earlier today")),
+    };
+    out.insert(0, first);
     out
+}
+
+/// A notification's text in one line: its markup and line breaks gone.
+pub(crate) fn one_line(body: &str) -> String {
+    let mut text = String::with_capacity(body.len());
+    let mut rest = body;
+    while let Some(open) = rest.find('<') {
+        let (before, tag) = rest.split_at(open);
+        text.push_str(before);
+        let is_tag = tag[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '/');
+        match tag.find('>').filter(|_| is_tag) {
+            Some(close) => {
+                if tag[1..].starts_with("br") || tag[1..].starts_with('p') {
+                    text.push(' ');
+                }
+                rest = &tag[close + 1..];
+            }
+            None => {
+                text.push('<');
+                rest = &tag[1..];
+            }
+        }
+    }
+    text.push_str(rest);
+    for (entity, c) in [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&#39;", "'"),
+        ("&apos;", "'"),
+        ("&amp;", "&"),
+    ] {
+        text = text.replace(entity, c);
+    }
+    let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    // More than a row can ever show.
+    line.chars().take(160).collect()
 }
 
 /// Line kinds for the fitter.
@@ -127,7 +232,7 @@ fn event_kind(l: &EventLine) -> Kind {
     match l {
         EventLine::Day(_) => Kind::Caption,
         EventLine::Event { .. } => Kind::Row,
-        EventLine::Empty(_) => Kind::Empty,
+        EventLine::Past(_) | EventLine::Empty(_) => Kind::Empty,
     }
 }
 
@@ -274,7 +379,7 @@ impl TodayCard {
         }
         let mut ev_widgets = Vec::new();
         for line in events {
-            let w = event_widget(line);
+            let w = self.event_widget(line);
             self.lines_box.append(&w);
             ev_widgets.push(w);
         }
@@ -380,10 +485,22 @@ impl TodayCard {
         }));
         summary.add_css_class("mdash-today-title");
         summary.set_xalign(0.0);
-        summary.set_hexpand(true);
+        summary.set_hexpand(n.body.is_empty());
         summary.set_ellipsize(gtk::pango::EllipsizeMode::End);
         summary.set_single_line_mode(true);
         row.append(&summary);
+        if !n.body.is_empty() {
+            // Who it is from, then what it says: a sender alone would send
+            // you to another menu for every message.
+            summary.set_max_width_chars(20);
+            let body = gtk::Label::new(Some(&n.body));
+            body.add_css_class("mdash-dim");
+            body.set_xalign(0.0);
+            body.set_hexpand(true);
+            body.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            body.set_single_line_mode(true);
+            row.append(&body);
+        }
         let time = gtk::Label::new(Some(&n.time));
         time.add_css_class("mdash-caption");
         row.append(&time);
@@ -393,11 +510,75 @@ impl TodayCard {
         } else {
             format!("{}: {}", n.app, n.summary)
         };
-        b.set_tooltip_text(Some(&label));
+        let tip = if n.body.is_empty() {
+            label.clone()
+        } else {
+            format!("{label}\n{}", n.body)
+        };
+        b.set_tooltip_text(Some(&tip));
         mshell_common::a11y::name(&b, &format!("{label}, open the notification centre"));
         let on = self.on.clone();
         b.connect_clicked(move |_| on(TodayEvent::OpenNotifications));
         b
+    }
+
+    fn event_widget(&self, line: &EventLine) -> gtk::Widget {
+        match line {
+            EventLine::Day(day) => {
+                let l = gtk::Label::new(Some(day));
+                l.add_css_class("mdash-section-caption");
+                l.set_xalign(0.0);
+                l.upcast()
+            }
+            EventLine::Empty(text) => empty_line(text).upcast(),
+            EventLine::Past(text) => {
+                let b = more_button(&self.on, TodayEvent::OpenCalendar, "Open the calendar");
+                b.add_css_class("mdash-today-past");
+                b.set_label(text);
+                b.upcast()
+            }
+            EventLine::Event {
+                time,
+                title,
+                location,
+                when,
+                running,
+            } => {
+                let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+                row.add_css_class("mdash-today-row");
+                if *running {
+                    row.add_css_class("now");
+                }
+                let t = gtk::Label::new(Some(time));
+                t.add_css_class("mdash-today-time");
+                t.set_xalign(0.0);
+                row.append(&t);
+                let name = gtk::Label::new(Some(title));
+                name.add_css_class("mdash-today-title");
+                name.set_xalign(0.0);
+                name.set_hexpand(true);
+                name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                name.set_single_line_mode(true);
+                row.append(&name);
+                // One thing at the end of the row: when, else where.
+                if let Some(text) = when.as_ref().or(location.as_ref()) {
+                    let l = gtk::Label::new(Some(text));
+                    l.add_css_class(if when.is_some() {
+                        "mdash-today-when"
+                    } else {
+                        "mdash-dim"
+                    });
+                    l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                    l.set_max_width_chars(16);
+                    row.append(&l);
+                }
+                row.set_tooltip_text(Some(&match location {
+                    Some(loc) => format!("{time} {title} · {loc}"),
+                    None => format!("{time} {title}"),
+                }));
+                row.upcast()
+            }
+        }
     }
 
     /// Fit on the next idle (never inside an allocation).
@@ -566,50 +747,6 @@ fn empty_line(text: &str) -> gtk::Label {
     l
 }
 
-fn event_widget(line: &EventLine) -> gtk::Widget {
-    match line {
-        EventLine::Day(day) => {
-            let l = gtk::Label::new(Some(day));
-            l.add_css_class("mdash-section-caption");
-            l.set_xalign(0.0);
-            l.upcast()
-        }
-        EventLine::Empty(text) => empty_line(text).upcast(),
-        EventLine::Event {
-            time,
-            title,
-            location,
-        } => {
-            let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            row.add_css_class("mdash-today-row");
-            let t = gtk::Label::new(Some(time));
-            t.add_css_class("calendar-agenda-time");
-            t.add_css_class("mdash-today-time");
-            t.set_xalign(0.0);
-            row.append(&t);
-            let name = gtk::Label::new(Some(title));
-            name.add_css_class("mdash-today-title");
-            name.set_xalign(0.0);
-            name.set_hexpand(true);
-            name.set_ellipsize(gtk::pango::EllipsizeMode::End);
-            name.set_single_line_mode(true);
-            row.append(&name);
-            if let Some(loc) = location {
-                let l = gtk::Label::new(Some(loc));
-                l.add_css_class("mdash-dim");
-                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                l.set_max_width_chars(14);
-                row.append(&l);
-            }
-            row.set_tooltip_text(Some(&match location {
-                Some(loc) => format!("{time} {title} · {loc}"),
-                None => format!("{time} {title}"),
-            }));
-            row.upcast()
-        }
-    }
-}
-
 /// "20:14" for a notification from today, the weekday before that.
 pub(crate) fn note_time(
     at: chrono::DateTime<Local>,
@@ -636,6 +773,11 @@ mod tests {
 
     fn d(day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 11, day).expect("date")
+    }
+
+    /// The 10th at `h`:`m`.
+    fn at(h: u32, m: u32) -> NaiveDateTime {
+        d(10).and_hms_opt(h, m, 0).expect("time")
     }
 
     fn ev(summary: &str, day: u32, h: u32) -> mcal::Event {
@@ -667,7 +809,13 @@ mod tests {
             .iter()
             .map(|l| match l {
                 EventLine::Day(d) => format!("# {d}"),
-                EventLine::Event { time, title, .. } => format!("{time} {title}"),
+                EventLine::Event {
+                    time, title, when, ..
+                } => match when {
+                    Some(w) => format!("{time} {title}, {w}"),
+                    None => format!("{time} {title}"),
+                },
+                EventLine::Past(t) => format!("<{t}>"),
                 EventLine::Empty(t) => format!("({t})"),
             })
             .collect()
@@ -683,9 +831,9 @@ mod tests {
             ev("Too far", 18, 9),
         ];
         assert_eq!(
-            titles(&event_lines(&events, d(10), d(10))),
+            titles(&event_lines(&events, d(10), at(6, 45))),
             [
-                "09:00 Stand-up",
+                "09:00 Stand-up, in 2 h 15 min",
                 "# Tomorrow",
                 "07:00 Gym",
                 "12:00 Lunch",
@@ -700,11 +848,11 @@ mod tests {
     fn a_free_today_says_so_before_the_upcoming_days() {
         let events = [ev("Gym", 12, 7)];
         assert_eq!(
-            titles(&event_lines(&events, d(10), d(10))),
+            titles(&event_lines(&events, d(10), at(9, 0))),
             ["(No events today)", "# Thursday 12 November", "07:00 Gym"]
         );
         assert_eq!(
-            titles(&event_lines(&events, d(9), d(10)))[0],
+            titles(&event_lines(&events, d(9), at(9, 0)))[0],
             "(No events on Monday)"
         );
     }
@@ -712,9 +860,51 @@ mod tests {
     #[test]
     fn a_free_week_is_one_line() {
         assert_eq!(
-            event_lines(&[], d(10), d(10)),
+            event_lines(&[], d(10), at(9, 0)),
             [EventLine::Empty("No events this week".into())]
         );
+    }
+
+    #[test]
+    fn today_folds_what_is_over_and_names_now_and_next() {
+        // Each lasts 30 minutes.
+        let events = [
+            ev("Stand-up", 10, 9),
+            ev("Review", 10, 14),
+            ev("Dentist", 10, 16),
+            ev("Dinner", 10, 19),
+        ];
+        let lines = |h, m| titles(&event_lines(&events, d(10), at(h, m)));
+        assert_eq!(
+            lines(14, 10),
+            [
+                "<1 earlier today>",
+                "Now Review, until 14:30",
+                "16:00 Dentist, in 1 h 50 min",
+                "19:00 Dinner",
+            ]
+        );
+        assert_eq!(lines(20, 0), ["<No more events today · 4 earlier>"]);
+        assert_eq!(left_today(&events, at(14, 10)), 3);
+        assert_eq!(left_today(&events, at(14, 30)), 2, "over on the minute");
+        // Another day shows all of its events, whatever the hour.
+        assert_eq!(event_lines(&events, d(10), at(20, 0)).len(), 1);
+        assert_eq!(
+            event_lines(&events, d(10), d(9).and_hms_opt(20, 0, 0).expect("time")).len(),
+            4
+        );
+    }
+
+    #[test]
+    fn a_body_becomes_one_plain_line() {
+        assert_eq!(
+            one_line("<b>Deniz</b>:\nare we on\n for <i>tonight</i>?"),
+            "Deniz: are we on for tonight?"
+        );
+        assert_eq!(one_line("a &lt; b &amp;&amp; 3 < 4"), "a < b && 3 < 4");
+        assert_eq!(one_line("<a href=\"x\">Open</a>"), "Open");
+        assert_eq!(one_line("&amp;lt;"), "&lt;");
+        assert_eq!(one_line(""), "");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! [`TILES`](super::registry::TILES), plus the grid layout and the
 //! edit-mode visibility rules.
 
-use super::dash_layout::{self, DashPrimary, Placement, TileGroup};
+use super::dash_layout::{self, DashPrimary, Placement};
 use super::registry::{PrimaryClick, TILES, TileId, TileSpec, ordered_tile_ids};
 use super::{ControlCenterTilesInput, ControlCenterTilesModel, ControlCenterTilesOutput};
 use crate::menus::menu_widgets::control_center::tile::{TileWidget, build_expand_tile, build_tile};
@@ -39,15 +39,14 @@ pub(crate) struct ControlCenterTilesWidgets {
 pub(crate) enum TilesLayout {
     /// The Control Center's two-column, user-ordered grid with edit mode.
     ControlCenter,
-    /// mdash's Controls tab: captioned sections packed into full rows.
+    /// mdash's Controls tab: the tiles that can act, in full rows.
     Dashboard,
 }
 
-/// mdash's grid: the section captions and the visible set it was last
-/// packed for (re-packed only when that set changes).
+/// mdash's grid and the visible set it was last packed for (re-packed only
+/// when that set changes).
 struct DashGrid {
     grid: gtk::Grid,
-    captions: Vec<gtk::Label>,
     packed: RefCell<Option<Vec<bool>>>,
 }
 
@@ -129,34 +128,28 @@ impl ControlCenterTilesWidgets {
         if live {
             internal_keyboard::wire(&slots[TileId::InternalKeyboard as usize].tile);
         }
-        let captions = TileGroup::ALL
-            .iter()
-            .map(|g| {
-                let l = gtk::Label::new(Some(g.caption()));
-                l.add_css_class("mdash-section-caption");
-                l.set_halign(gtk::Align::Start);
-                l.set_xalign(0.0);
-                l
-            })
-            .collect();
         Self {
             slots,
             dash: Some(DashGrid {
                 grid: grid.clone(),
-                captions,
                 packed: RefCell::new(None),
             }),
         }
     }
 
     /// mdash: lay the visible tiles out again when the visible set
-    /// changed since the last pack (a battery appeared, a tile was hidden
-    /// in the Control Center's edit mode, …).
+    /// changed since the last pack (a device appeared, a tile was hidden
+    /// in the Control Center's edit mode, …). Runs after the subtitles are
+    /// set: they say whether a tile can act.
     pub(super) fn repack_dashboard(&self) {
         let Some(dash) = &self.dash else {
             return;
         };
-        let visible: Vec<bool> = self.slots.iter().map(|s| s.overlay.is_visible()).collect();
+        let visible: Vec<bool> = self
+            .slots
+            .iter()
+            .map(|s| s.overlay.is_visible() && dash_layout::can_act(&s.tile.subtitle.label()))
+            .collect();
         if dash.packed.borrow().as_ref() == Some(&visible) {
             return;
         }
@@ -164,21 +157,8 @@ impl ControlCenterTilesWidgets {
         while let Some(child) = grid.first_child() {
             grid.remove(&child);
         }
-        for placement in dash_layout::pack(|id| visible[id as usize]) {
-            match placement {
-                Placement::Caption {
-                    group,
-                    col,
-                    row,
-                    span,
-                } => {
-                    let i = TileGroup::ALL.iter().position(|g| *g == group).unwrap_or(0);
-                    grid.attach(&dash.captions[i], col, row, span, 1);
-                }
-                Placement::Tile { id, col, row, span } => {
-                    grid.attach(&self.slot(id).overlay, col, row, span, 1);
-                }
-            }
+        for Placement { id, col, row } in dash_layout::pack(|id| visible[id as usize]) {
+            grid.attach(&self.slot(id).overlay, col, row, 1, 1);
         }
         *dash.packed.borrow_mut() = Some(visible);
     }

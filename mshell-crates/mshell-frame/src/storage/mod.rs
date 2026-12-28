@@ -270,6 +270,22 @@ pub(crate) fn delete_cache_entry(name: String) {
     send(Job::DeleteCacheEntry(name));
 }
 
+/// The watched mount with the least room, when it is low by the rule the
+/// low-space notification uses: `(mount, bytes free, percent free)`.
+pub(crate) fn low_mount() -> Option<(String, u64, f64)> {
+    let cfg = WATCH_CFG.lock().map(|c| c.clone()).unwrap_or_default();
+    let th = plan::Threshold {
+        percent: cfg.low_space_percent,
+        gb: cfg.low_space_gb,
+    };
+    cfg.watch_mounts
+        .into_iter()
+        .filter_map(|m| scan::statvfs(&m).map(|(t, a)| (m, t, a)))
+        .filter(|(_, total, avail)| th.is_low(*avail, *total))
+        .map(|(m, total, avail)| (m, avail, plan::free_percent(avail, total)))
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+}
+
 /// Free space of `mount` for the pill: `(total, avail)`.
 pub(crate) fn mount_space(mount: &str) -> Option<(u64, u64)> {
     scan::statvfs(mount)

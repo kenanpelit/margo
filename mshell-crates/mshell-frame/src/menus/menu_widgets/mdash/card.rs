@@ -78,24 +78,31 @@ impl Card {
         self.meta.set_visible(!text.is_empty());
     }
 
-    /// The card opens `name` (its detailed menu): a chevron button in the
-    /// header (focusable, named) and a click on any free spot of the card.
-    pub(crate) fn opens(self, name: &str, on_open: impl Fn() + Clone + 'static) -> Self {
-        self.root.add_css_class("activatable");
+    /// A chevron in the header that opens `name`. On its own for a card
+    /// full of controls (the calendar's days), where a click beside one
+    /// must not leave the dashboard.
+    pub(crate) fn chevron(self, name: &str, on_open: impl Fn() + 'static) -> Self {
         let more = gtk::Button::from_icon_name("go-next-symbolic");
         more.add_css_class("mdash-card-open");
         mshell_common::a11y::name(&more, &format!("Open {name}"));
-        let f = on_open.clone();
-        more.connect_clicked(move |_| f());
+        more.set_tooltip_text(Some(&format!("Open {name}")));
+        more.connect_clicked(move |_| on_open());
         self.header.append(&more);
+        self
+    }
 
+    /// The card opens `name` (its detailed menu): a chevron button in the
+    /// header (focusable, named) and a click on any free spot of the card.
+    pub(crate) fn opens(self, name: &str, on_open: impl Fn() + Clone + 'static) -> Self {
+        let this = self.chevron(name, on_open.clone());
+        this.root.add_css_class("activatable");
         // Bubble phase: a button inside the card claims its own click
         // first, so only clicks on the card's free area open the menu.
         let click = gtk::GestureClick::new();
         click.set_button(gtk::gdk::BUTTON_PRIMARY);
         click.connect_released(move |_, _, _, _| on_open());
-        self.root.add_controller(click);
-        self
+        this.root.add_controller(click);
+        this
     }
 }
 

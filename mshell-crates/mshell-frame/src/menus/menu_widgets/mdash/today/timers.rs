@@ -5,6 +5,7 @@
 //! timer`), so they always agree.
 
 use super::super::card::Card;
+use crate::frame::MenuId;
 use crate::timers::{self, PRESETS, Timer, TimerKind, format};
 use chrono::{Datelike, Duration as ChronoDuration, NaiveDateTime, NaiveTime};
 use mshell_config::schema::config::Alarm;
@@ -35,10 +36,13 @@ pub(crate) fn next_alarm(alarms: &[Alarm], now: NaiveDateTime) -> Option<(NaiveD
         .min_by_key(|(t, _)| *t)
 }
 
+/// [`alarm_line`] without an alarm.
+const NO_ALARM: &str = "No alarm set";
+
 /// "Next alarm: tomorrow 07:00 · Work".
 pub(crate) fn alarm_line(next: Option<&(NaiveDateTime, String)>, now: NaiveDateTime) -> String {
     let Some((at, name)) = next else {
-        return "No alarm set".to_string();
+        return NO_ALARM.to_string();
     };
     let day = if at.date() == now.date() {
         "today".to_string()
@@ -57,10 +61,9 @@ pub(crate) fn alarm_line(next: Option<&(NaiveDateTime, String)>, now: NaiveDateT
 
 pub(crate) struct TimersCard {
     pub(crate) card: Card,
+    alarm_row: gtk::Box,
     alarm: gtk::Label,
     list: gtk::Box,
-    /// The "No timers running" row.
-    empty: gtk::Box,
 }
 
 /// A one-line dim row: a small leading icon and a label.
@@ -79,8 +82,9 @@ fn icon_row(icon: &str) -> (gtk::Box, gtk::Label) {
 }
 
 impl TimersCard {
-    pub(crate) fn new() -> Self {
-        let card = Card::new("alarm-symbolic", "Timers");
+    pub(crate) fn new(open: impl Fn(MenuId) + 'static) -> Self {
+        let card = Card::new("alarm-symbolic", "Timers")
+            .chevron("Alarm Clock", move || open(MenuId::AlarmClock));
         card.root.add_css_class("mdash-timers-card");
 
         // Compact: the next alarm and the running timers as single rows
@@ -91,10 +95,6 @@ impl TimersCard {
 
         let list = gtk::Box::new(gtk::Orientation::Vertical, 4);
         card.body.append(&list);
-        let (empty_row, empty) = icon_row("timer-symbolic");
-        empty.set_label("No timers running");
-        card.body.append(&empty_row);
-        let empty = empty_row;
 
         let entry_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         let entry = gtk::Entry::new();
@@ -182,16 +182,24 @@ impl TimersCard {
 
         Self {
             card,
+            alarm_row,
             alarm,
             list,
-            empty,
         }
     }
 
     /// Repaint from the pending timers at `now` (Unix seconds) and the
     /// alarm line.
     pub(crate) fn apply(&self, pending: &[Timer], now: i64, alarm: &str) {
-        self.alarm.set_label(alarm);
+        // One line when there is nothing at all, none for what is missing
+        // beside something that is there.
+        let no_alarm = alarm == NO_ALARM;
+        self.alarm_row.set_visible(!no_alarm || pending.is_empty());
+        self.alarm.set_label(if no_alarm {
+            "No alarm or timer set"
+        } else {
+            alarm
+        });
         self.card.set_meta(&match pending.len() {
             0 => String::new(),
             1 => "1 running".to_string(),
@@ -200,7 +208,6 @@ impl TimersCard {
         while let Some(child) = self.list.first_child() {
             self.list.remove(&child);
         }
-        self.empty.set_visible(pending.is_empty());
         self.list.set_visible(!pending.is_empty());
         for timer in pending.iter().take(SHOWN_TIMERS) {
             self.list.append(&timer_row(timer, now));

@@ -3,6 +3,7 @@
 //! last good reading (in memory, else the on-disk cache).
 
 use super::super::card::{Card, empty_label};
+use crate::frame::MenuId;
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
 use mshell_utils::weather::{condition_label, get_weather_icon_name};
 use relm4::gtk;
@@ -62,8 +63,9 @@ pub(crate) struct WeatherCard {
 }
 
 impl WeatherCard {
-    pub(crate) fn new() -> Self {
-        let card = Card::new("weather-few-clouds-symbolic", "Weather");
+    pub(crate) fn new(open: impl Fn(MenuId) + Clone + 'static) -> Self {
+        let card = Card::new("weather-few-clouds-symbolic", "Weather")
+            .opens("Weather", move || open(MenuId::Weather));
         card.root.add_css_class("mdash-weather-card");
 
         // Now, the hours strip and the three days stacked tight: the card

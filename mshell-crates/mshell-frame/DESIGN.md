@@ -726,6 +726,24 @@ each column's bottom card — Weather left, MediaPlayer right — grows to
 the same bottom edge). The "anchor" card (the big visual one: weather,
 media) goes **last** in its column; quiet status tiles stack above.
 
+**mdash** (`menu_widgets/mdash/`) is the tabbed dashboard, built from its own
+cards (`card.rs`). Its rules:
+
+- The header's chips (`strip.rs`) are for what wants something from the user,
+  the most pressing first, at most three. A healthy value never gets a chip:
+  the bar shows it.
+- A fact stands on one tab. What a slider or the System tab has gets no tile
+  on Controls; what the header has is no tool.
+- A tile that can do nothing here (no device, no service, no command) is left
+  out (`dash_layout::can_act`). The Control Center keeps them all.
+- The accent on the Today card marks now and next, nothing else. What is over
+  folds into one quiet line.
+- Whether the AI plans last is said by `agents/verdict.rs`, here and in the
+  AI Agents menu. A limit is coloured by its forecast, not by how full it is.
+- A launcher grid has its kinds as named rows, each of them full.
+- A menu without a typing field that listens to keys marks its own root for
+  the focus (`autofocus::mark`), or the keys reach nobody.
+
 **Always-on readouts vs alerts:** a persistent metric (e.g. CPU temp)
 is always visible with severity wording that escalates ("CPU
 temperature 52°C" → "CPU running hot (85°C)"). Don't hide a readout

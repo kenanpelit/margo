@@ -1,12 +1,13 @@
 //! The **System** tab: CPU, memory, temperature and disk with small
 //! sparklines, battery + the power-profile selector, network throughput,
-//! pending updates and the Claude / Codex limits. Each card opens its
+//! pending updates and whether the AI plans last. Each card opens its
 //! detailed menu. The data comes from the shared services / polls (see
 //! the dashboard's live feeds), only while this tab is on screen.
 
 use super::card::{Card, GAP, empty_label, value_label};
 use super::layout::{self, Slot};
 use super::sparkline::Sparkline;
+use crate::agents::verdict::Verdict;
 use crate::frame::MenuId;
 use crate::menus::menu_widgets::control_center::power_profile::{
     ControlCenterPowerProfileInit, ControlCenterPowerProfileModel,
@@ -28,7 +29,7 @@ pub(crate) fn temp_severity(celsius: f64) -> &'static str {
     }
 }
 
-/// Usage ladder for memory / disk / limits.
+/// Usage ladder for memory / disk.
 pub(crate) fn usage_severity(percent: f64) -> &'static str {
     if percent >= 90.0 {
         "danger"
@@ -60,17 +61,26 @@ pub(crate) fn rate(bytes_per_sec: u64) -> String {
     format!("{}/s", bytes_short(bytes_per_sec))
 }
 
+/// Where the machine's power comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Source {
+    Battery,
+    Charging,
+    /// Plugged in and not charging: full, or held at a limit.
+    Mains,
+}
+
 /// The battery card's second line: "3 h 12 min left" on battery, "Full in
 /// 45 min" while charging (UPower's estimates, seconds; 0 = unknown).
-pub(crate) fn battery_time_line(charging: bool, time_to_empty: i64, time_to_full: i64) -> String {
-    let (secs, template): (i64, fn(&str) -> String) = if charging {
-        (time_to_full, |t| format!("Full in {t}"))
-    } else {
-        (time_to_empty, |t| format!("{t} left"))
+pub(crate) fn battery_time_line(source: Source, time_to_empty: i64, time_to_full: i64) -> String {
+    let (secs, template): (i64, fn(&str) -> String) = match source {
+        Source::Charging => (time_to_full, |t| format!("Full in {t}")),
+        Source::Battery => (time_to_empty, |t| format!("{t} left")),
+        Source::Mains => return "Running on mains power".to_string(),
     };
     if secs <= 0 {
-        return if charging {
-            "Charging".to_string()
+        return if source == Source::Charging {
+            "Time to full not known yet".to_string()
         } else {
             "Estimating time left…".to_string()
         };
@@ -84,11 +94,20 @@ pub(crate) fn battery_time_line(charging: bool, time_to_empty: i64, time_to_full
     template(&text)
 }
 
-/// One limits row: "Claude · 5h", 42 %.
+/// One limits row: "Claude weekly", 42 %, coloured by its forecast.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct AiRow {
     pub(crate) label: String,
     pub(crate) percent: f64,
+    /// `calm`, `warn`, `danger`: whether it lasts, not how full it is.
+    pub(crate) level: &'static str,
+}
+
+/// The AI card: the sentence of the AI Agents menu and the limits in use.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct AiView {
+    pub(crate) verdict: Option<Verdict>,
+    pub(crate) rows: Vec<AiRow>,
 }
 
 /// The pending updates: total + the per-source breakdown line.
@@ -170,7 +189,6 @@ pub(crate) struct SystemTab {
     temp: Metric,
     disk: Metric,
     disk_bar: gtk::LevelBar,
-    disk_used: gtk::Label,
     battery_card: Card,
     battery_value: gtk::Label,
     battery_detail: gtk::Label,
@@ -183,6 +201,7 @@ pub(crate) struct SystemTab {
     updates_download: gtk::Label,
     updates_button: gtk::Button,
     ai_card: Card,
+    ai_verdict: gtk::Label,
     ai_rows: gtk::Box,
     ai_empty: gtk::Label,
 }
@@ -219,19 +238,17 @@ impl SystemTab {
             "drive-harddisk-symbolic",
             "Disk",
             None,
-            cpu_menu,
+            MenuId::Storage,
             open.clone(),
         );
-        // The disk's visual sits in the same fixed-height slot as the
-        // sparklines beside it: the used / total line over a usage bar.
-        let disk_visual = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        // The disk's bar sits in the same fixed-height slot as the
+        // sparklines beside it.
+        let disk_visual = gtk::Box::new(gtk::Orientation::Vertical, 0);
         disk_visual.add_css_class("mdash-metric-visual");
-        let disk_used = value_label("mdash-dim");
-        disk_used.set_valign(gtk::Align::End);
-        disk_used.set_vexpand(true);
-        disk_visual.append(&disk_used);
         let disk_bar = gtk::LevelBar::new();
         disk_bar.add_css_class("mdash-bar");
+        disk_bar.set_valign(gtk::Align::Center);
+        disk_bar.set_vexpand(true);
         disk_visual.append(&disk_bar);
         disk.card.body.append(&disk_visual);
 
@@ -294,6 +311,8 @@ impl SystemTab {
             Card::new("ai-agents-symbolic", "AI usage")
                 .opens("AI agents", move || open(MenuId::Agents))
         };
+        let ai_verdict = value_label("mdash-ai-verdict");
+        ai_card.body.append(&ai_verdict);
         let ai_rows = gtk::Box::new(gtk::Orientation::Vertical, 8);
         ai_card.body.append(&ai_rows);
         let ai_empty = empty_label("No Claude or Codex sign-in found");
@@ -306,7 +325,6 @@ impl SystemTab {
             temp,
             disk,
             disk_bar,
-            disk_used,
             battery_card,
             battery_value,
             battery_detail,
@@ -319,6 +337,7 @@ impl SystemTab {
             updates_download,
             updates_button,
             ai_card,
+            ai_verdict,
             ai_rows,
             ai_empty,
         };
@@ -348,7 +367,7 @@ impl SystemTab {
             }
             rows[row].append(widget);
         }
-        tab.apply_ai(&[]);
+        tab.apply_ai(&AiView::default());
         tab.apply_updates(None);
         tab.apply_battery(None);
         tab
@@ -396,14 +415,14 @@ impl SystemTab {
         };
         self.disk.set(
             &format!("{pct:.0}%"),
-            &format!("{mount} · {} free", bytes_short(total.saturating_sub(used))),
+            &format!("{} free", bytes_short(total.saturating_sub(used))),
             Some(usage_severity(pct)),
         );
-        self.disk_used.set_label(&format!(
-            "{} of {} used",
+        self.disk.card.root.set_tooltip_text(Some(&format!(
+            "{mount}: {} of {} used",
             bytes_short(used),
             bytes_short(total)
-        ));
+        )));
         self.disk_bar.set_value((pct / 100.0).clamp(0.0, 1.0));
     }
 
@@ -413,7 +432,9 @@ impl SystemTab {
             &format!("↑ {}", rate(tx_per_sec)),
             None,
         );
-        self.network.push(rx_per_sec as f64);
+        // The line is the traffic of both directions: a long upload with
+        // nothing coming in is not a quiet network.
+        self.network.push((rx_per_sec + tx_per_sec) as f64);
     }
 
     /// `None` = no battery: the card is about the power profile only.
@@ -428,8 +449,8 @@ impl SystemTab {
             }
             None => {
                 self.battery_card.set_title("Power");
-                self.battery_value.set_label("AC");
-                self.battery_detail.set_label("Plugged in");
+                self.battery_value.set_label("Mains");
+                self.battery_detail.set_label("");
                 self.battery_time.set_label("No battery");
             }
         }
@@ -460,33 +481,44 @@ impl SystemTab {
         }
     }
 
-    pub(crate) fn apply_ai(&self, rows: &[AiRow]) {
+    pub(crate) fn apply_ai(&self, view: &AiView) {
         while let Some(child) = self.ai_rows.first_child() {
             self.ai_rows.remove(&child);
         }
-        self.ai_empty.set_visible(rows.is_empty());
-        self.ai_rows.set_visible(!rows.is_empty());
-        for r in rows.iter().take(4) {
-            // One line per window: label · bar · percent.
+        self.ai_empty.set_visible(view.verdict.is_none());
+        self.ai_verdict.set_visible(view.verdict.is_some());
+        for class in ["calm", "warn", "danger"] {
+            self.ai_verdict.remove_css_class(class);
+        }
+        if let Some(v) = &view.verdict {
+            self.ai_verdict.set_label(&v.title);
+            self.ai_verdict.add_css_class(v.level);
+            self.ai_verdict
+                .set_tooltip_text(Some(&format!("{}\n{}", v.title, v.detail)));
+        }
+        self.ai_rows.set_visible(!view.rows.is_empty());
+        for r in &view.rows {
+            // One line per limit: name · bar · percent.
             let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
             let label = gtk::Label::new(Some(&r.label));
             label.add_css_class("mdash-ai-label");
             label.set_xalign(0.0);
-            // The longest default window name ("Claude · weekly") whole.
+            // The usual names ("Claude weekly", "Gemini · weekly") whole.
             label.set_width_chars(16);
             label.set_max_width_chars(16);
             label.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            label.set_tooltip_text(Some(&r.label));
             row.append(&label);
             let bar = gtk::LevelBar::new();
             bar.add_css_class("mdash-bar");
-            bar.add_css_class(usage_severity(r.percent));
+            bar.add_css_class(r.level);
             bar.set_hexpand(true);
             bar.set_valign(gtk::Align::Center);
             bar.set_value((r.percent / 100.0).clamp(0.0, 1.0));
             row.append(&bar);
             let pct = gtk::Label::new(Some(&format!("{:.0}%", r.percent)));
             pct.add_css_class("mdash-ai-percent");
-            pct.add_css_class(usage_severity(r.percent));
+            pct.add_css_class(r.level);
             pct.set_xalign(1.0);
             pct.set_width_chars(4);
             row.append(&pct);
@@ -526,11 +558,17 @@ mod tests {
 
     #[test]
     fn battery_time_reads_naturally() {
-        assert_eq!(battery_time_line(false, 11_520, 0), "3 h 12 min left");
-        assert_eq!(battery_time_line(false, 7_200, 0), "2 h left");
-        assert_eq!(battery_time_line(true, 0, 2_700), "Full in 45 min");
-        assert_eq!(battery_time_line(false, 0, 0), "Estimating time left…");
-        assert_eq!(battery_time_line(true, 0, 0), "Charging");
+        use Source::*;
+        assert_eq!(battery_time_line(Battery, 11_520, 0), "3 h 12 min left");
+        assert_eq!(battery_time_line(Battery, 7_200, 0), "2 h left");
+        assert_eq!(battery_time_line(Charging, 0, 2_700), "Full in 45 min");
+        assert_eq!(battery_time_line(Battery, 0, 0), "Estimating time left…");
+        assert_eq!(
+            battery_time_line(Charging, 0, 0),
+            "Time to full not known yet"
+        );
+        // Held at a charge limit: nothing is being estimated.
+        assert_eq!(battery_time_line(Mains, 0, 0), "Running on mains power");
     }
 
     #[test]

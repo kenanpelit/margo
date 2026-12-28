@@ -4,9 +4,10 @@
 //! loader (local `.ics` + subscriptions) the clock menu uses.
 
 use super::super::card::Card;
-use super::today_card::{NoteLine, TodayCard, event_lines};
+use super::today_card::{NoteLine, TodayCard, event_lines, left_today};
+use crate::frame::MenuId;
 use crate::menus::menu_widgets::calendar_data;
-use chrono::{Datelike, Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate, NaiveDateTime};
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ObjectExt, WidgetExt};
 use std::cell::{Cell, RefCell};
@@ -19,8 +20,8 @@ pub(crate) struct CalendarCards {
     events: RefCell<Vec<mcal::Event>>,
     notes: RefCell<(Vec<NoteLine>, Vec<NoteLine>)>,
     selected: Cell<NaiveDate>,
-    /// The dashboard's today (frozen in render fixtures).
-    today: Cell<NaiveDate>,
+    /// The dashboard's clock (frozen in render fixtures).
+    now: Cell<NaiveDateTime>,
 }
 
 /// "Tuesday 10 November" for the Today card's title, "Today" for today.
@@ -36,18 +37,21 @@ pub(crate) fn agenda_title(day: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
-/// "2 events" / "1 event" / "" for the Today card's meta.
-pub(crate) fn event_count(n: usize) -> String {
-    match n {
-        0 => String::new(),
-        1 => "1 event".to_string(),
-        n => format!("{n} events"),
+/// The Today card's meta: "3 events", "2 of 3 left" once some are over,
+/// nothing when none is left.
+pub(crate) fn event_count(n: usize, left: usize) -> String {
+    match (n, left) {
+        (_, 0) => String::new(),
+        (n, left) if left < n => format!("{left} of {n} left"),
+        (1, _) => "1 event".to_string(),
+        (n, _) => format!("{n} events"),
     }
 }
 
 impl CalendarCards {
-    pub(crate) fn new(today_card: Rc<TodayCard>) -> Rc<Self> {
-        let calendar_card = Card::new("x-office-calendar-symbolic", "Calendar");
+    pub(crate) fn new(today_card: Rc<TodayCard>, open: impl Fn(MenuId) + 'static) -> Rc<Self> {
+        let calendar_card = Card::new("x-office-calendar-symbolic", "Calendar")
+            .chevron("Clock & calendar", move || open(MenuId::Clock));
         calendar_card.root.add_css_class("mdash-calendar-card");
         let calendar = gtk::Calendar::new();
         calendar.set_show_heading(true);
@@ -57,7 +61,8 @@ impl CalendarCards {
         calendar.add_css_class("mdash-calendar");
         calendar_card.body.append(&calendar);
 
-        let today = Local::now().date_naive();
+        let now = Local::now().naive_local();
+        let today = now.date();
         let cards = Rc::new(Self {
             calendar_card,
             today_card,
@@ -65,7 +70,7 @@ impl CalendarCards {
             events: RefCell::new(Vec::new()),
             notes: RefCell::new((Vec::new(), Vec::new())),
             selected: Cell::new(today),
-            today: Cell::new(today),
+            now: Cell::new(now),
         });
 
         let weak = Rc::downgrade(&cards);
@@ -103,10 +108,27 @@ impl CalendarCards {
     }
 
     /// Jump back to today if the day rolled over since the last look.
-    pub(crate) fn follow_today(&self, today: NaiveDate) {
-        self.today.set(today);
-        if self.selected.get() != today && self.selected.get() < today {
-            self.select(today);
+    pub(crate) fn follow_today(&self, now: NaiveDateTime) {
+        self.tick(now);
+        if self.selected.get() < now.date() {
+            self.select(now.date());
+        }
+    }
+
+    /// The clock moved on: refill the Today card when that changes a line
+    /// (an event is over, the next one is a minute closer).
+    pub(crate) fn tick(&self, now: NaiveDateTime) {
+        let before = self.now.replace(now);
+        if before.format("%F %R").to_string() == now.format("%F %R").to_string() {
+            return;
+        }
+        let day = self.selected.get();
+        let changed = {
+            let events = self.events.borrow();
+            event_lines(&events, day, before) != event_lines(&events, day, now)
+        };
+        if changed {
+            self.refresh();
         }
     }
 
@@ -129,12 +151,18 @@ impl CalendarCards {
         let events = self.events.borrow();
         calendar_data::refresh_marks(&self.calendar, &events);
         let day = self.selected.get();
-        let today = self.today.get();
+        let now = self.now.get();
+        let today = now.date();
         let n = mcal::events_on_day(&events, day).len();
+        let left = if day == today {
+            left_today(&events, now)
+        } else {
+            n
+        };
         self.today_card.set_content(
             &agenda_title(day, today),
-            &event_count(n),
-            &event_lines(&events, day, today),
+            &event_count(n, left),
+            &event_lines(&events, day, now),
             &self.notes.borrow().0,
             &self.notes.borrow().1,
         );
@@ -167,8 +195,10 @@ mod tests {
 
     #[test]
     fn event_count_is_quiet_when_empty() {
-        assert_eq!(event_count(0), "");
-        assert_eq!(event_count(1), "1 event");
-        assert_eq!(event_count(3), "3 events");
+        assert_eq!(event_count(0, 0), "");
+        assert_eq!(event_count(1, 1), "1 event");
+        assert_eq!(event_count(3, 3), "3 events");
+        assert_eq!(event_count(3, 2), "2 of 3 left");
+        assert_eq!(event_count(3, 0), "", "the first line says it");
     }
 }

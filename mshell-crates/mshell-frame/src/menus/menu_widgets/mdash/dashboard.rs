@@ -1,27 +1,27 @@
 //! The mdash dashboard component (`MenuWidget::Dashboard`).
 //!
-//! One header, one status strip, a segmented tab switch and a `gtk::Stack`
-//! of the tabs: the width is fixed, the height follows the active tab (its
+//! One header (with the chips of what wants something), a segmented tab
+//! switch and a `gtk::Stack` of the tabs: the width is fixed, the height follows the active tab (its
 //! natural height) and eases on a switch. Each page sits in its own
 //! scroller (marked with `list_fit`) so a too-small screen or a configured
 //! `maximum_height` scrolls inside the tab, never the header.
 //!
-//! Live data only flows while it is visible: the clock / strip tick runs
-//! while the menu is open, the media and calendar feeds while Today is
+//! Live data only flows while it is visible: the clock tick and what the
+//! chips are made from run while the menu is open, the media and calendar feeds while Today is
 //! shown, the system streams + limits poll while System is shown, and the
 //! tile watchers while Controls is shown.
 
 use super::card::GAP;
 use super::controls::ControlsTab;
 use super::header::{Header, HeaderEvent, datetime_line};
-use super::strip::{Strip, StripState};
-use super::system::{AiRow, SystemTab, UpdatesView};
+use super::strip::{AiAlert, Strip, StripState};
+use super::system::{AiRow, AiView, Source as PowerSource, SystemTab, UpdatesView};
 use super::tab_state::{self, TabRequest};
 use super::today::TodayTab;
 use super::today::media::{Idle, MediaEvent, MediaView, NowPlaying, pick_player};
 use super::today::timers::{alarm_line, next_alarm};
-use super::today::today_card::{NoteLine, TodayEvent, note_time};
-use super::tools::{ToolTarget, ToolsTab};
+use super::today::today_card::{NoteLine, TodayEvent, note_time, one_line};
+use super::tools::ToolsTab;
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::frame::MenuId;
 use crate::menus::list_fit::mark_menu_list;
@@ -87,7 +87,11 @@ pub(crate) enum DashboardCommand {
     WeatherChanged,
     Media(MediaView, Option<Arc<Player>>),
     Updates(UpdatesView),
-    Ai(Vec<AiRow>),
+    Ai(AiView, Option<AiAlert>),
+    /// Agent sessions waiting for an answer.
+    Waiting(usize),
+    /// The watched disk that is low.
+    LowDisk(Option<(String, u64)>),
     Cpu(f64, Option<u64>, Option<f64>),
     Memory(u64, u64, f64),
     Net(u64, u64),
@@ -115,6 +119,8 @@ pub(crate) struct DashboardModel {
     today_gate: RevealGate,
     system_gate: RevealGate,
     ai_poll: Option<mshell_utils::shared_poll::PollSubscription<crate::agents::UsageSnapshot>>,
+    sessions_poll:
+        Option<mshell_utils::shared_poll::PollSubscription<crate::agents::SessionsSnapshot>>,
     /// The player the media card shows (transport target).
     player: Option<Arc<Player>>,
     /// A player picked with the switch buttons (by bus name).
@@ -143,7 +149,10 @@ impl DashboardModel {
             controls.set_visible(open && tab == DashboardTab::Controls);
         }
         if let Some(poll) = &self.ai_poll {
-            poll.set_active(open && tab == DashboardTab::System);
+            poll.set_active(open);
+        }
+        if let Some(poll) = &self.sessions_poll {
+            poll.set_active(open);
         }
         if open
             && tab == DashboardTab::System
@@ -218,7 +227,7 @@ impl DashboardModel {
         let Some(today) = &self.today else {
             return;
         };
-        today.calendar.follow_today(self.now().date());
+        today.calendar.follow_today(self.now());
         self.refresh_timers();
         if !self.live {
             return;
@@ -236,39 +245,25 @@ impl DashboardModel {
             self.strip.apply(&self.strip_state);
             return;
         }
+        use wayle_battery::types::DeviceState;
         let s = &mut self.strip_state;
         let battery = mshell_services::battery_reading();
-        s.battery = battery.present.then(|| {
-            let charging = matches!(
-                battery.state,
-                wayle_battery::types::DeviceState::Charging
-                    | wayle_battery::types::DeviceState::FullyCharged
-            );
-            (battery.percentage.round().clamp(0.0, 100.0) as u8, charging)
-        });
-        s.network = mshell_services::network_service().and_then(|n| {
-            if let Some(ssid) = n.wifi.get().and_then(|w| w.ssid.get()) {
-                return Some((ssid, "network-wireless-symbolic"));
-            }
-            matches!(
+        let percent = battery.percentage.round().clamp(0.0, 100.0) as u8;
+        let source = match battery.state {
+            DeviceState::Charging => PowerSource::Charging,
+            DeviceState::Discharging | DeviceState::Empty => PowerSource::Battery,
+            _ => PowerSource::Mains,
+        };
+        s.on_battery = (battery.present && source == PowerSource::Battery).then_some(percent);
+        s.offline = mshell_services::network_service().is_some_and(|n| {
+            let wifi = n.wifi.get().and_then(|w| w.ssid.get()).is_some();
+            let wired = matches!(
                 n.wired.get().map(|w| w.connectivity.get()),
                 Some(wayle_network::types::states::NetworkStatus::Connected)
-            )
-            .then(|| ("Wired".to_string(), "network-wired-symbolic"))
+            );
+            // A phone's tether or a tunnel is a network too.
+            !wifi && !wired && !has_default_route()
         });
-        s.vpn = crate::menus::menu_widgets::control_center::tiles::tile_probes::read_vpn_state().1;
-        s.volume = mshell_services::audio_service()
-            .and_then(|a| a.default_output.get())
-            .map(|d| {
-                (
-                    (d.volume.get().average() * 100.0).round().clamp(0.0, 150.0) as u8,
-                    d.muted.get(),
-                )
-            });
-        s.weather = mshell_services::weather_service()
-            .weather
-            .get()
-            .map(|w| weather_chip(&w));
         s.unread = crate::notification_unread::unread();
         self.strip.apply(&self.strip_state);
         if let Some(today) = &self.today {
@@ -277,15 +272,14 @@ impl DashboardModel {
         }
         if let Some(system) = &self.system {
             let label = battery_state_label(battery.state);
-            let charging = matches!(battery.state, wayle_battery::types::DeviceState::Charging);
             let (to_empty, to_full) = mshell_services::battery_service()
                 .map(|b| (b.device.time_to_empty.get(), b.device.time_to_full.get()))
                 .unwrap_or_default();
             system.apply_battery(battery.present.then(|| {
                 (
-                    battery.percentage.round().clamp(0.0, 100.0) as u8,
+                    percent,
                     label,
-                    super::system::battery_time_line(charging, to_empty, to_full),
+                    super::system::battery_time_line(source, to_empty, to_full),
                 )
             }));
         }
@@ -335,6 +329,7 @@ fn notes(unread: usize) -> (Vec<NoteLine>, Vec<NoteLine>) {
         icon: n.app_icon.get(),
         app: n.app_name.get().unwrap_or_default(),
         summary: n.summary.get(),
+        body: one_line(&n.body.get().unwrap_or_default()),
         time: note_time(n.timestamp.get().with_timezone(&Local), now, h24),
     };
     let history = service.notifications.get();
@@ -343,18 +338,17 @@ fn notes(unread: usize) -> (Vec<NoteLine>, Vec<NoteLine>) {
     (unread_rows, earlier)
 }
 
-fn weather_chip(w: &wayle_weather::Weather) -> (String, &'static str) {
-    let unit = wayle_weather::TemperatureUnit::from(
-        config_manager()
-            .config()
-            .general()
-            .temperature_unit()
-            .get_untracked(),
-    );
-    (
-        super::today::weather::degrees(&w.current.temperature, &unit),
-        mshell_utils::weather::get_weather_icon_name(&w.current.condition, w.current.is_day),
-    )
+/// A default route in the kernel's IPv4 table: some network is there, even
+/// one that is neither Wi-Fi nor a cable.
+fn has_default_route() -> bool {
+    std::fs::read_to_string("/proc/net/route").is_ok_and(|t| default_route_in(&t))
+}
+
+fn default_route_in(table: &str) -> bool {
+    table
+        .lines()
+        .skip(1)
+        .any(|l| l.split_whitespace().nth(1) == Some("00000000"))
 }
 
 fn battery_state_label(state: wayle_battery::types::DeviceState) -> &'static str {
@@ -455,39 +449,53 @@ fn idle_offers() -> Idle {
     }
 }
 
-/// The Claude / Codex / Antigravity windows worth a glance: session +
-/// weekly of each provider that has a reading. Antigravity's limits are
-/// per model group ("Gemini · 5-hour"); a group never used (no running
-/// window, nothing used) is left out.
-fn ai_rows(snap: &crate::agents::UsageSnapshot) -> Vec<AiRow> {
-    use crate::agents::limits::{Provider, WindowKind};
-    let providers = std::iter::once(&snap.claude)
-        .chain(snap.codex.as_ref())
-        .chain(snap.antigravity.as_ref());
-    let mut rows = Vec::new();
-    for p in providers {
-        let Some(usage) = &p.usage else { continue };
-        for w in &usage.windows {
-            let span = match w.kind {
-                WindowKind::Session => "5-hour",
-                WindowKind::Weekly => "weekly",
-                _ => continue,
-            };
-            let label = if p.provider == Provider::Antigravity {
-                if w.resets_at.is_none() && w.percent <= 0.0 {
-                    continue;
-                }
-                format!("{} {}", p.provider.name(), w.label)
+/// Limit rows on the System tab's AI card: with the sentence above them it
+/// is as tall as the Updates card beside it.
+const AI_ROWS: usize = 2;
+
+/// The AI card and the header's chip: the sentence of the AI Agents menu,
+/// and the limits in use, the ones that don't last first. A limit nobody
+/// touched has no row.
+fn ai_view(snap: &crate::agents::UsageSnapshot) -> (AiView, Option<AiAlert>) {
+    use crate::agents::limits::Provider;
+    use crate::agents::verdict::{self, Outcome};
+    let clock = |ms: i64| verdict::when(ms, snap.now_ms, &Local);
+    let sentence = verdict::verdict(snap, &clock);
+    let mut used = verdict::entries(snap);
+    used.retain(|e| e.window.percent > 0.0);
+    used.sort_by(|a, b| {
+        (b.pace.status.rank().cmp(&a.pace.status.rank()))
+            .then(b.window.percent.total_cmp(&a.window.percent))
+    });
+    let rows = used
+        .iter()
+        .take(AI_ROWS)
+        .map(|e| AiRow {
+            // Antigravity's limits carry the model group's name already.
+            label: if e.who == Provider::Antigravity.name() {
+                e.window.label.replace("Weekly", "weekly")
             } else {
-                format!("{} · {span}", p.provider.name())
-            };
-            rows.push(AiRow {
-                label,
-                percent: w.percent,
-            });
-        }
-    }
-    rows
+                e.subject()
+            },
+            percent: e.window.percent,
+            level: e.pace.status.severity_class(),
+        })
+        .collect();
+    let alert = sentence
+        .as_ref()
+        .filter(|v| v.outcome != Outcome::Lasts)
+        .map(|v| AiAlert {
+            used_up: v.outcome == Outcome::UsedUp,
+            subject: v.subject.clone(),
+            sentence: v.title.clone(),
+        });
+    (
+        AiView {
+            verdict: sentence,
+            rows,
+        },
+        alert,
+    )
 }
 
 fn updates_view(report: &crate::system_update::UpdateReport) -> UpdatesView {
@@ -555,11 +563,10 @@ impl Component for DashboardModel {
         let current = tab_state::initial_index(&tabs, remembered);
 
         let s = sender.clone();
-        let header = Header::new(move |e| s.input(DashboardInput::Header(e)));
-        root.append(&header.root);
-        let s = sender.clone();
         let strip = Strip::new(move |id| s.input(DashboardInput::OpenMenu(id)));
-        root.append(&strip.root);
+        let s = sender.clone();
+        let header = Header::new(&strip.root, move |e| s.input(DashboardInput::Header(e)));
+        root.append(&header.root);
 
         let labels: Vec<&str> = tabs.iter().map(|t| t.label()).collect();
         let s = sender.clone();
@@ -603,6 +610,7 @@ impl Component for DashboardModel {
                         cfg,
                         move |e| s.input(DashboardInput::Media(e)),
                         move |e| s2.input(DashboardInput::Today(e)),
+                        open.clone(),
                     );
                     let w = t.root.clone().into();
                     today = Some(t);
@@ -621,11 +629,7 @@ impl Component for DashboardModel {
                     w
                 }
                 DashboardTab::Tools => {
-                    let s = sender.clone();
-                    let t = ToolsTab::new(move |target| match target {
-                        ToolTarget::Menu(id) => s.input(DashboardInput::OpenMenu(id)),
-                        ToolTarget::Settings => mshell_settings::open_settings(),
-                    });
+                    let t = ToolsTab::new(open.clone());
                     let w = t.root.clone().into();
                     tools = Some(t);
                     w
@@ -668,33 +672,54 @@ impl Component for DashboardModel {
             }
         });
         root.add_controller(keys);
+        // The dashboard itself takes the focus when it opens: without one
+        // the keys go to the window only and never reach the controller.
+        root.set_focusable(true);
+        mshell_common::autofocus::mark(&root);
 
         let today_gate = RevealGate::new(false);
         let system_gate = RevealGate::new(false);
         let picked_player: Arc<std::sync::Mutex<Option<String>>> = Arc::default();
 
         let mut ai_poll = None;
+        let mut sessions_poll = None;
         if live {
             spawn_live_feeds(&sender, &today_gate, &system_gate, &picked_player);
-            if system.is_some() {
-                let poll = crate::agents::USAGE_POLL.subscribe();
-                let rx = poll.receiver();
-                sender.command(move |out, shutdown| {
-                    shutdown
-                        .register(async move {
-                            let mut stream = Box::pin(watch_stream(rx));
-                            while let Some(snap) = stream.next().await {
-                                if let Some(snap) = snap
-                                    && out.send(DashboardCommand::Ai(ai_rows(&snap))).is_err()
-                                {
-                                    break;
-                                }
+            // Both polls are shared with the bar's agents pill.
+            let poll = crate::agents::USAGE_POLL.subscribe();
+            let rx = poll.receiver();
+            sender.command(move |out, shutdown| {
+                shutdown
+                    .register(async move {
+                        let mut stream = Box::pin(watch_stream(rx));
+                        while let Some(snap) = stream.next().await {
+                            let Some(snap) = snap else { continue };
+                            let (view, alert) = ai_view(&snap);
+                            if out.send(DashboardCommand::Ai(view, alert)).is_err() {
+                                break;
                             }
-                        })
-                        .drop_on_shutdown()
-                });
-                ai_poll = Some(poll);
-            }
+                        }
+                    })
+                    .drop_on_shutdown()
+            });
+            ai_poll = Some(poll);
+            let poll = crate::agents::SESSIONS_POLL.subscribe();
+            let rx = poll.receiver();
+            sender.command(move |out, shutdown| {
+                shutdown
+                    .register(async move {
+                        let mut stream = Box::pin(watch_stream(rx));
+                        while let Some(snap) = stream.next().await {
+                            let Some(snap) = snap else { continue };
+                            let n = snap.count(crate::agents::sessions::SessionStatus::Waiting);
+                            if out.send(DashboardCommand::Waiting(n)).is_err() {
+                                break;
+                            }
+                        }
+                    })
+                    .drop_on_shutdown()
+            });
+            sessions_poll = Some(poll);
         }
 
         let model = DashboardModel {
@@ -716,6 +741,7 @@ impl Component for DashboardModel {
             today_gate,
             system_gate,
             ai_poll,
+            sessions_poll,
             player: None,
             picked_player,
             frozen_now: None,
@@ -740,6 +766,13 @@ impl Component for DashboardModel {
                                 s.command_sender()
                                     .emit(DashboardCommand::Updates(updates_view(&report)));
                             }
+                        });
+                        sender.oneshot_command(async {
+                            let low = tokio::task::spawn_blocking(crate::storage::low_mount)
+                                .await
+                                .ok()
+                                .flatten();
+                            DashboardCommand::LowDisk(low.map(|(mount, free, _)| (mount, free)))
                         });
                     }
                     if self.current_tab() == DashboardTab::Today {
@@ -770,6 +803,9 @@ impl Component for DashboardModel {
                 self.refresh_header();
                 if self.current_tab() == DashboardTab::Today {
                     self.refresh_timers();
+                    if let Some(today) = &self.today {
+                        today.calendar.tick(self.now());
+                    }
                 }
                 if self.ticks.is_multiple_of(5) {
                     self.refresh_strip();
@@ -837,10 +873,20 @@ impl Component for DashboardModel {
                     system.apply_updates(Some(&view));
                 }
             }
-            DashboardCommand::Ai(rows) => {
+            DashboardCommand::Ai(view, alert) => {
+                self.strip_state.ai = alert;
+                self.strip.apply(&self.strip_state);
                 if let Some(system) = &self.system {
-                    system.apply_ai(&rows);
+                    system.apply_ai(&view);
                 }
+            }
+            DashboardCommand::Waiting(n) => {
+                self.strip_state.waiting = n;
+                self.strip.apply(&self.strip_state);
+            }
+            DashboardCommand::LowDisk(low) => {
+                self.strip_state.disk = low;
+                self.strip.apply(&self.strip_state);
             }
             DashboardCommand::Cpu(pct, freq, temp) => {
                 if let Some(system) = &self.system {
@@ -1102,8 +1148,8 @@ impl DashboardModel {
 }
 
 #[cfg(test)]
-mod ai_rows_tests {
-    use super::ai_rows;
+mod tests {
+    use super::{ai_view, default_route_in};
     use crate::agents::limits::{LimitWindow, PlanUsage, Provider, Severity, WindowKind};
     use crate::agents::{ProviderLimits, UsageSnapshot};
 
@@ -1131,42 +1177,71 @@ mod ai_rows_tests {
         }
     }
 
-    #[test]
-    fn antigravity_rows_name_their_group_and_skip_unused_ones() {
-        let snap = UsageSnapshot {
-            claude: limits(
-                Provider::Claude,
-                vec![
-                    w(WindowKind::Session, "5-hour", 30.0, Some(1)),
-                    w(WindowKind::Model, "Weekly · Fable", 50.0, Some(1)),
-                ],
-            ),
+    fn snapshot(claude: Vec<LimitWindow>, antigravity: Vec<LimitWindow>) -> UsageSnapshot {
+        UsageSnapshot {
+            claude: limits(Provider::Claude, claude),
             claude_label: None,
             others: Vec::new(),
             codex: None,
-            antigravity: Some(limits(
-                Provider::Antigravity,
-                vec![
-                    w(WindowKind::Weekly, "Gemini · Weekly", 4.4, Some(1)),
-                    w(WindowKind::Session, "Gemini · 5-hour", 0.0, Some(1)),
-                    w(WindowKind::Weekly, "Claude & GPT · Weekly", 0.0, None),
-                ],
-            )),
+            antigravity: Some(limits(Provider::Antigravity, antigravity)),
             local: Default::default(),
             session_rate: None,
             now_ms: 0,
-        };
-        let got: Vec<_> = ai_rows(&snap)
-            .into_iter()
-            .map(|r| (r.label, r.percent))
-            .collect();
-        assert_eq!(
-            got,
-            [
-                ("Claude · 5-hour".to_string(), 30.0),
-                ("Antigravity Gemini · Weekly".to_string(), 4.4),
-                ("Antigravity Gemini · 5-hour".to_string(), 0.0),
-            ]
+        }
+    }
+
+    #[test]
+    fn the_ai_card_shows_the_limits_in_use_the_worst_first() {
+        let snap = snapshot(
+            vec![
+                w(WindowKind::Session, "5-hour", 30.0, Some(1)),
+                w(WindowKind::Weekly, "Weekly", 100.0, Some(1)),
+            ],
+            vec![
+                w(WindowKind::Weekly, "Gemini · Weekly", 4.4, Some(1)),
+                w(WindowKind::Session, "Gemini · 5-hour", 0.0, Some(1)),
+            ],
         );
+        let (view, alert) = ai_view(&snap);
+        let got: Vec<_> = view.rows.iter().map(|r| r.label.as_str()).collect();
+        assert_eq!(got, ["Claude weekly", "Claude 5-hour"], "two at most");
+        assert_eq!(view.rows[0].level, "danger");
+        let alert = alert.expect("a used-up limit");
+        assert!(alert.used_up);
+        assert_eq!(alert.subject, "Claude weekly");
+    }
+
+    #[test]
+    fn an_untouched_limit_has_no_row() {
+        let snap = snapshot(
+            vec![w(WindowKind::Session, "5-hour", 0.0, None)],
+            vec![w(WindowKind::Weekly, "Gemini · Weekly", 4.4, Some(1))],
+        );
+        let (view, _) = ai_view(&snap);
+        assert_eq!(view.rows.len(), 1);
+        assert_eq!(view.rows[0].label, "Gemini · weekly");
+    }
+
+    #[test]
+    fn calm_plans_raise_no_alert() {
+        let snap = snapshot(
+            vec![w(WindowKind::Session, "5-hour", 30.0, Some(1))],
+            Vec::new(),
+        );
+        let (view, alert) = ai_view(&snap);
+        assert!(view.verdict.is_some());
+        assert_eq!(alert, None);
+    }
+
+    #[test]
+    fn a_default_route_means_online() {
+        let head = "Iface\tDestination\tGateway\n";
+        assert!(!default_route_in(head));
+        assert!(!default_route_in(&format!(
+            "{head}wlan0\t0000A8C0\t00000000\n"
+        )));
+        assert!(default_route_in(&format!(
+            "{head}usb0\t00000000\t0100A8C0\n"
+        )));
     }
 }

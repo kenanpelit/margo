@@ -13,6 +13,7 @@ pub(crate) mod weather;
 
 use super::card::GAP;
 use super::layout;
+use crate::frame::MenuId;
 use calendar::CalendarCards;
 use habits::HabitsCard;
 use media::{MediaCard, MediaEvent, MediaView};
@@ -37,16 +38,17 @@ impl TodayTab {
         cfg: &DashboardTabConfig,
         on_media: impl Fn(MediaEvent) + 'static,
         on_today: impl Fn(TodayEvent) + 'static,
+        open: impl Fn(MenuId) + Clone + 'static,
     ) -> Self {
         let root = gtk::Box::new(gtk::Orientation::Horizontal, GAP);
         root.add_css_class("mdash-tab-columns");
         root.set_homogeneous(true);
 
         let today_card = TodayCard::new(on_today);
-        let calendar = CalendarCards::new(today_card.clone());
-        let weather = WeatherCard::new();
+        let calendar = CalendarCards::new(today_card.clone(), open.clone());
+        let weather = WeatherCard::new(open.clone());
         let media = Rc::new(MediaCard::new(on_media));
-        let timers = TimersCard::new();
+        let timers = TimersCard::new(open);
         // Self-updating (follows the habits store); owned by its widget.
         let habits = HabitsCard::new();
         // The idle media card takes the Today card's whole-row leftover

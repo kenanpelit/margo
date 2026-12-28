@@ -23,6 +23,7 @@ pub(crate) mod pricing;
 pub(crate) mod sessions;
 pub(crate) mod settings;
 pub(crate) mod spending;
+pub(crate) mod verdict;
 pub(crate) mod watch;
 
 use limits::{LimitWindow, LimitsError, PlanUsage, Provider, RateTracker, WindowKind};

@@ -11,11 +11,12 @@
 //!  mdash::render_tests -- --ignored --test-threads=1 --nocapture`
 
 use super::dashboard::{DashboardInit, DashboardInput, DashboardModel};
-use super::strip::StripState;
-use super::system::{AiRow, UpdatesView};
+use super::strip::{AiAlert, StripState};
+use super::system::{AiRow, AiView, Source, UpdatesView};
 use super::today::media::{Idle, MediaView, NowPlaying};
 use super::today::timers::alarm_line;
 use super::today::today_card::{NoteLine, note_time};
+use crate::agents::verdict::{Outcome, Verdict};
 use crate::menus::menu_widgets::control_center::sliders::ControlCenterSlidersInput;
 use crate::menus::menu_widgets::control_center::tiles::ControlCenterTilesInput;
 use crate::menus::menu_widgets::control_center::tiles::fixture::TilesFixture;
@@ -97,23 +98,29 @@ impl DashboardFixture {
         let (today, controls, system, _strip, strip_state, frozen) = m.fixture_parts();
         *frozen = Some(fixture_now());
         *strip_state = StripState {
-            battery: self.battery.then_some((76, false)),
-            network: Some(("Home-5G".into(), "network-wireless-symbolic")),
-            vpn: false,
-            volume: Some((45, false)),
-            weather: Some(("11°".into(), "weather-overcast-symbolic")),
-            unread: 3,
+            on_battery: self.battery.then_some(14),
+            // The most the header ever holds, on the busy laptop.
+            waiting: usize::from(self.battery) * 2,
+            ai: self.battery.then(|| AiAlert {
+                used_up: false,
+                subject: "Claude weekly".into(),
+                sentence: "Claude weekly runs out Thu 14:57".into(),
+            }),
+            disk: self.battery.then(|| ("/".into(), 12_000_000_000)),
+            unread: self.notes,
             updates: 7,
+            ..StripState::default()
         };
         if let Some(t) = today {
-            t.calendar.follow_today(fixture_now().date());
+            t.calendar.follow_today(fixture_now());
             t.calendar.select(fixture_now().date());
             let mut events = Vec::new();
             if self.events != Events::None {
                 events.extend([
                     event("Stand-up", 10, 0, 15, Some("Room 2")),
                     event("Design review", 14, 30, 60, None),
-                    event("Dentist", 18, 0, 45, Some("Kadıköy")),
+                    event("Dinner", 20, 0, 90, Some("Kadıköy")),
+                    event("Call mum", 22, 15, 20, None),
                     event_on(11, "Gym", 7, 30, 60, None),
                     event_on(13, "Team lunch", 12, 30, 90, Some("Moda")),
                 ]);
@@ -122,7 +129,7 @@ impl DashboardFixture {
                 events.extend([
                     event("1:1 with Ayşe", 11, 0, 30, None),
                     event("Release sync", 16, 0, 30, Some("Meet")),
-                    event("Call mum", 20, 0, 20, None),
+                    event("Backup check", 23, 0, 20, None),
                     event_on(11, "Sprint planning", 10, 0, 60, None),
                     event_on(12, "Car service", 9, 0, 60, Some("Ataşehir")),
                     event_on(14, "Cinema", 21, 0, 120, None),
@@ -174,6 +181,11 @@ impl DashboardFixture {
                         icon: Some(icon.into()),
                         app: app.into(),
                         summary: summary.into(),
+                        body: if i % 2 == 0 {
+                            "The rest of the message, longer than the row has room for".into()
+                        } else {
+                            String::new()
+                        },
                         time: note_time(
                             now - chrono::Duration::minutes(7 + 23 * i as i64),
                             now,
@@ -255,7 +267,7 @@ impl DashboardFixture {
                 (
                     76,
                     "On battery",
-                    super::system::battery_time_line(false, 11_520, 0),
+                    super::system::battery_time_line(Source::Battery, 11_520, 0),
                 )
             }));
             s.apply_updates(Some(&UpdatesView {
@@ -263,20 +275,24 @@ impl DashboardFixture {
                 detail: "5 Repo · 2 AUR".into(),
                 download: Some(182_000_000),
             }));
-            s.apply_ai(&[
-                AiRow {
-                    label: "Claude · 5-hour".into(),
-                    percent: 42.0,
-                },
-                AiRow {
-                    label: "Claude · weekly".into(),
-                    percent: 18.0,
-                },
-                AiRow {
-                    label: "Codex · 5-hour".into(),
-                    percent: 81.0,
-                },
-            ]);
+            let row = |label: &str, percent, level| AiRow {
+                label: label.into(),
+                percent,
+                level,
+            };
+            s.apply_ai(&AiView {
+                verdict: Some(Verdict {
+                    subject: "Claude weekly".into(),
+                    outcome: Outcome::RunsOut,
+                    level: "warn",
+                    title: "Claude weekly runs out Thu 14:57".into(),
+                    detail: "1d 4h before it resets. Up to 11%/day lasts.".into(),
+                }),
+                rows: vec![
+                    row("Claude weekly", 81.0, "warn"),
+                    row("Gemini · weekly", 42.0, "calm"),
+                ],
+            });
         }
         m.fixture_refresh();
         // A busy laptop day: an alarm tomorrow and two running timers.
@@ -917,7 +933,7 @@ fn native_mdash_render_fixture() {
                     assert!(assert_equal_widths(name, tab, &page, "control-center-slider") >= 2);
                 }
                 "tools" => {
-                    assert!(assert_equal_widths(name, tab, &page, "mdash-tool") >= 24);
+                    assert_eq!(assert_equal_widths(name, tab, &page, "mdash-tool"), 36);
                 }
                 _ => {}
             }

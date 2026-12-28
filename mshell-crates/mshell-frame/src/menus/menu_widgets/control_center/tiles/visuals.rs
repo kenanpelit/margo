@@ -24,7 +24,6 @@ pub(super) fn apply_visuals(model: &ControlCenterTilesModel, w: &ControlCenterTi
         };
         w.update_visibility(id, model.edit_mode, enabled, available);
     }
-    w.repack_dashboard();
 
     // Wi-Fi — active when connected to a network (has an SSID)
     let wifi = w.tile(TileId::Wifi);
@@ -185,6 +184,9 @@ pub(super) fn apply_visuals(model: &ControlCenterTilesModel, w: &ControlCenterTi
             &model.power_profile,
         ));
     }
+
+    // Last: which tiles can act shows in the subtitles set above.
+    w.repack_dashboard();
 }
 
 /// The Battery tile's subtitle, most useful part first so an ellipsized

@@ -1,12 +1,13 @@
 //! The Agents menu's Usage page. On top one sentence that answers what the page
-//! is opened for ([`verdict`]): do the plans last, and if not, which one runs
+//! is opened for ([`crate::agents::verdict`]): do the plans last, and if not, which one runs
 //! out when. Then one row per plan limit (its forecast unfolds under it), the
 //! limits nobody touched in one line, and the spending of today, 7 or 30 days
 //! over every agent ([`crate::agents::spending`]).
 
-use crate::agents::limits::{self, LimitWindow, Pace, PaceStatus, Provider, WindowKind};
+use crate::agents::limits::{self, LimitWindow, Pace, PaceStatus, Provider};
 use crate::agents::local_stats::compact_count;
 use crate::agents::spending::{Bar, Range, Source, Spending, spending};
+use crate::agents::verdict::{Verdict, pace_of, providers, verdict, when};
 use crate::agents::{HistorySnapshot, ProviderLimits, UsageSnapshot, history, pricing, sessions};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::menus::kit;
@@ -16,180 +17,6 @@ use relm4::gtk::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-
-// ── The sentence on top ────────────────────────────────────────────────
-
-/// One plan limit of one provider (or Claude account).
-struct Entry<'a> {
-    who: String,
-    window: &'a LimitWindow,
-    pace: Pace,
-}
-
-impl Entry<'_> {
-    /// "Claude weekly", "Codex 5-hour".
-    fn subject(&self) -> String {
-        format!(
-            "{} {}",
-            self.who,
-            self.window.label.replace("Weekly", "weekly")
-        )
-    }
-}
-
-/// Every provider with the name it goes by here.
-fn providers(s: &UsageSnapshot) -> Vec<(String, &ProviderLimits)> {
-    let claude = |label: Option<&str>| match label {
-        Some(l) => format!("Claude ({l})"),
-        None => "Claude".to_string(),
-    };
-    let mut v = vec![(claude(s.claude_label.as_deref()), &s.claude)];
-    v.extend(s.others.iter().map(|a| (claude(Some(&a.label)), &a.limits)));
-    for p in [&s.codex, &s.antigravity].into_iter().flatten() {
-        v.push((p.provider.name().to_string(), p));
-    }
-    v
-}
-
-/// The burn rate is sampled for the primary account's 5-hour limit only.
-fn pace_of(s: &UsageSnapshot, p: &ProviderLimits, w: &LimitWindow) -> Pace {
-    let sampled = std::ptr::eq(p, &s.claude) && w.kind == WindowKind::Session;
-    limits::pace(w, s.now_ms, s.session_rate.filter(|_| sampled))
-}
-
-fn entries(s: &UsageSnapshot) -> Vec<Entry<'_>> {
-    providers(s)
-        .into_iter()
-        .filter_map(|(who, p)| p.usage.as_ref().map(|u| (who, p, u)))
-        .flat_map(|(who, p, u)| {
-            u.windows
-                .iter()
-                .filter(|w| w.kind != WindowKind::Other)
-                .map(move |w| Entry {
-                    who: who.clone(),
-                    window: w,
-                    pace: pace_of(s, p, w),
-                })
-        })
-        .collect()
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Verdict {
-    /// The severity class: `calm`, `warn`, `danger`.
-    pub(crate) level: &'static str,
-    pub(crate) title: String,
-    pub(crate) detail: String,
-}
-
-/// What the limits come down to; `None` without any reading. `clock` writes a
-/// unix-ms moment the way the page does.
-pub(crate) fn verdict(s: &UsageSnapshot, clock: &dyn Fn(i64) -> String) -> Option<Verdict> {
-    let all = entries(s);
-    let worst = all.iter().max_by(|a, b| {
-        let key = |e: &Entry| (e.pace.status.rank(), e.pace.projected.unwrap_or(0.0));
-        let ((ra, pa), (rb, pb)) = (key(a), key(b));
-        ra.cmp(&rb)
-            .then(pa.total_cmp(&pb))
-            .then(a.window.percent.total_cmp(&b.window.percent))
-    })?;
-    let (subject, pace) = (worst.subject(), &worst.pace);
-    let reset = pace.remaining_ms.map(|ms| clock(s.now_ms + ms));
-    let budget = pace
-        .budget
-        .map(|b| format!("Up to {} lasts.", limits::rate_text(worst.window.kind, b)));
-    let (title, mut detail) = match (pace.status, pace.eta_ms) {
-        (PaceStatus::Limit, _) => {
-            let mut open: Vec<&str> = Vec::new();
-            for e in &all {
-                let used_up = all
-                    .iter()
-                    .any(|o| o.who == e.who && o.pace.status == PaceStatus::Limit);
-                if !used_up && !open.contains(&e.who.as_str()) {
-                    open.push(&e.who);
-                }
-            }
-            let mut d = reset.map_or_else(String::new, |r| format!("Back {r}."));
-            if !open.is_empty() {
-                d.push_str(&format!(" Still open: {}.", open.join(", ")));
-            }
-            (format!("{subject} is used up"), d)
-        }
-        (PaceStatus::Hit | PaceStatus::Soon, Some(eta)) => {
-            let early = pace.remaining_ms.unwrap_or(eta) - eta;
-            (
-                format!("{subject} runs out {}", clock(s.now_ms + eta)),
-                format!(
-                    "{} before it resets. {}",
-                    limits::span(early),
-                    budget.unwrap_or_default()
-                ),
-            )
-        }
-        (PaceStatus::Hit | PaceStatus::Soon | PaceStatus::Tight, _) => (
-            format!("{subject} gets close to its limit"),
-            match (pace.projected, reset) {
-                (Some(p), Some(r)) => format!(
-                    "About {:.0}% when it resets, {r}. {}",
-                    p.min(100.0),
-                    budget.unwrap_or_default()
-                ),
-                _ => format!("{:.0}% used.", worst.window.percent),
-            },
-        ),
-        _ => {
-            let one = all.iter().all(|e| e.who == worst.who);
-            match (pace.projected, reset) {
-                _ if all.iter().all(|e| e.window.percent <= 0.0) => {
-                    ("Nothing used yet".to_string(), String::new())
-                }
-                (Some(p), Some(r)) => (
-                    if one {
-                        format!("{} lasts at this rate", worst.who)
-                    } else {
-                        "Every plan lasts at this rate".to_string()
-                    },
-                    format!("Closest is {subject}: about {p:.0}% when it resets, {r}."),
-                ),
-                _ => (
-                    "Too early to tell".to_string(),
-                    format!("{subject} is at {:.0}%.", worst.window.percent),
-                ),
-            }
-        }
-    };
-    for (who, p) in providers(s) {
-        if let (Some(_), Some(_), Some(at)) = (&p.error, &p.usage, p.fetched_at) {
-            detail.push_str(&format!(
-                " {who}: numbers from {} ago.",
-                limits::span(s.now_ms - at)
-            ));
-        }
-    }
-    Some(Verdict {
-        level: pace.status.severity_class(),
-        title,
-        detail: detail.trim().to_string(),
-    })
-}
-
-/// `14:00` today, `Tue 02:00` this week, `9 Jan 02:00` later.
-fn when<Tz: chrono::TimeZone>(at_ms: i64, now_ms: i64, tz: &Tz) -> String
-where
-    Tz::Offset: std::fmt::Display,
-{
-    // The servers send 01:59:59.9 and 02:00:00.4 for the same reset.
-    let at = tz.timestamp_millis_opt(at_ms + 30_000).single();
-    let (Some(at), Some(now)) = (at, tz.timestamp_millis_opt(now_ms).single()) else {
-        return String::new();
-    };
-    let format = match (at.date_naive() - now.date_naive()).num_days() {
-        0 => "%H:%M",
-        1..=6 => "%a %H:%M",
-        _ => "%-d %b %H:%M",
-    };
-    at.format(format).to_string()
-}
 
 /// The provider's mark from the shell icon theme, the generic agents icon
 /// when the installed theme doesn't have it yet.
@@ -766,7 +593,7 @@ fn bar_chart(bars: &[Bar]) -> gtk::Box {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agents::limits::{LimitsError, PlanUsage, Severity};
+    use crate::agents::limits::{LimitsError, PlanUsage, Severity, WindowKind};
 
     const H: i64 = 3_600_000;
     const NOW: i64 = 1_000 * H;
@@ -799,94 +626,6 @@ mod tests {
         }
     }
 
-    fn snapshot(claude: Vec<LimitWindow>, codex: Option<Vec<LimitWindow>>) -> UsageSnapshot {
-        UsageSnapshot {
-            claude: plan(Provider::Claude, claude),
-            claude_label: None,
-            others: Vec::new(),
-            codex: codex.map(|w| plan(Provider::Codex, w)),
-            antigravity: None,
-            local: Default::default(),
-            session_rate: None,
-            now_ms: NOW,
-        }
-    }
-
-    /// Moments as hours from now.
-    fn say(s: &UsageSnapshot) -> (&'static str, String, String) {
-        let v = verdict(s, &|ms| format!("+{}h", (ms - NOW) / H)).unwrap();
-        (v.level, v.title, v.detail)
-    }
-
-    #[test]
-    fn a_calm_verdict_names_the_closest_limit() {
-        // 70 % after 144 of 168 hours: 82 % by the reset.
-        let weekly = || window(WindowKind::Weekly, 70.0, 24);
-        let s = snapshot(
-            vec![window(WindowKind::Session, 1.0, 4), weekly()],
-            Some(vec![window(WindowKind::Weekly, 5.0, 100)]),
-        );
-        let (level, title, detail) = say(&s);
-        assert_eq!(
-            (level, title.as_str()),
-            ("calm", "Every plan lasts at this rate")
-        );
-        assert_eq!(
-            detail,
-            "Closest is Claude weekly: about 82% when it resets, +24h."
-        );
-        assert_eq!(
-            say(&snapshot(vec![weekly()], None)).1,
-            "Claude lasts at this rate"
-        );
-    }
-
-    #[test]
-    fn a_limit_that_runs_out_is_named_with_its_time_and_what_would_last() {
-        // 60 % after 84 of 168 hours: full in 56 h, 28 h too early.
-        let s = snapshot(
-            vec![window(WindowKind::Weekly, 60.0, 84)],
-            Some(vec![window(WindowKind::Weekly, 5.0, 100)]),
-        );
-        let (level, title, detail) = say(&s);
-        assert_eq!(
-            (level, title.as_str()),
-            ("warn", "Claude weekly runs out +56h")
-        );
-        assert_eq!(detail, "1d 4h before it resets. Up to 11%/day lasts.");
-    }
-
-    #[test]
-    fn a_used_up_limit_says_when_it_is_back_and_what_is_still_open() {
-        let s = snapshot(
-            vec![window(WindowKind::Session, 100.0, 2)],
-            Some(vec![window(WindowKind::Weekly, 5.0, 100)]),
-        );
-        let (level, title, detail) = say(&s);
-        assert_eq!(
-            (level, title.as_str()),
-            ("danger", "Claude 5-hour is used up")
-        );
-        assert_eq!(detail, "Back +2h. Still open: Codex.");
-    }
-
-    #[test]
-    fn nothing_used_early_and_old_numbers_are_said_plainly() {
-        let mut s = snapshot(vec![window(WindowKind::Weekly, 0.0, 100)], None);
-        assert_eq!(say(&s).1, "Nothing used yet");
-        // One hour into the week: no projection yet.
-        s = snapshot(vec![window(WindowKind::Weekly, 2.0, 167)], None);
-        assert_eq!(say(&s).1, "Too early to tell");
-        s.claude.error = Some(LimitsError::Http(500));
-        s.claude.fetched_at = Some(NOW - 2 * H);
-        assert_eq!(
-            say(&s).2,
-            "Claude weekly is at 2%. Claude: numbers from 2h 0m ago."
-        );
-        s.claude.usage = None;
-        assert_eq!(verdict(&s, &|_| String::new()), None);
-    }
-
     #[test]
     fn a_plan_is_idle_only_when_it_was_read_and_nothing_is_used() {
         let mut p = plan(Provider::Codex, vec![window(WindowKind::Weekly, 0.0, 9)]);
@@ -896,16 +635,6 @@ mod tests {
         let used = [0.0, 1.0].map(|n| window(WindowKind::Weekly, n, 9));
         assert!(!idle(&plan(Provider::Codex, used.to_vec())));
         assert!(!idle(&plan(Provider::Codex, Vec::new())));
-    }
-
-    #[test]
-    fn reset_times_say_no_more_than_needed() {
-        // 1970-02-11 16:00 UTC, a Wednesday.
-        let at = |h: i64| when(NOW + h * H, NOW, &chrono::Utc);
-        assert_eq!(at(2), "18:00");
-        assert_eq!(at(10), "Thu 02:00");
-        assert_eq!(at(24 * 9), "20 Feb 16:00");
-        assert_eq!(when(NOW + H - 100, NOW, &chrono::Utc), "17:00", "rounded");
     }
 
     #[test]

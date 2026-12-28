@@ -1,4 +1,5 @@
-//! mdash's header: the greeting, the date and time, Settings, and ONE
+//! mdash's header: the greeting, the date and time, the chips of what
+//! wants something ([`super::strip`]), Settings, and ONE
 //! power button whose popover holds Lock / Suspend / Log out / Reboot /
 //! Shut down. The destructive three ask once more inside the popover; the
 //! actions run through the Session menu's `run_session_action`, so the
@@ -70,7 +71,7 @@ pub(crate) struct Header {
 }
 
 impl Header {
-    pub(crate) fn new(on: impl Fn(HeaderEvent) + 'static) -> Self {
+    pub(crate) fn new(strip: &gtk::Box, on: impl Fn(HeaderEvent) + 'static) -> Self {
         let on: Rc<dyn Fn(HeaderEvent)> = Rc::new(on);
         let root = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         root.add_css_class("mdash-header");
@@ -82,12 +83,15 @@ impl Header {
         greeting.add_css_class("mdash-greeting");
         greeting.set_xalign(0.0);
         greeting.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        // A long name must not widen the menu.
+        greeting.set_max_width_chars(26);
         text.append(&greeting);
         let clock = gtk::Label::new(None);
         clock.add_css_class("mdash-datetime");
         clock.set_xalign(0.0);
         text.append(&clock);
         root.append(&text);
+        root.append(strip);
 
         let settings = gtk::Button::from_icon_name("settings-symbolic");
         settings.add_css_class("panel-action-btn");

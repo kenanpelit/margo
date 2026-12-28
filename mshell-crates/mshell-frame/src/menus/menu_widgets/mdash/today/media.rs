@@ -221,48 +221,35 @@ impl MediaCard {
         progress_row.append(&time);
         playing_box.append(&progress_row);
 
-        // ── idle: the same two rows — "Nothing playing" + resume, then
-        // the saved stations ──
-        let idle_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let idle_line = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-        let idle_art = gtk::Image::from_icon_name("audio-x-generic-symbolic");
-        idle_art.add_css_class("mdash-media-art-fallback");
-        idle_art.add_css_class("mdash-media-art");
-        idle_line.append(&idle_art);
-        let idle_text = gtk::Box::new(gtk::Orientation::Vertical, 2);
-        idle_text.set_valign(gtk::Align::Center);
-        idle_text.set_hexpand(true);
-        let nothing = gtk::Label::new(Some("Nothing playing"));
-        nothing.add_css_class("mdash-media-title");
-        nothing.set_xalign(0.0);
-        idle_text.append(&nothing);
+        // ── idle: what can be started, and nothing about nothing: the last
+        // track to resume (when there is one), then the saved stations ──
+        let idle_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
+        let resume = gtk::Button::new();
+        resume.add_css_class("mdash-row-button");
+        let resume_line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+        resume_line.append(&gtk::Image::from_icon_name("media-playback-start-symbolic"));
         let resume_label = gtk::Label::new(None);
-        resume_label.add_css_class("mdash-dim");
         resume_label.set_xalign(0.0);
+        resume_label.set_hexpand(true);
         resume_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        idle_text.append(&resume_label);
-        idle_line.append(&idle_text);
-        let resume = icon_button("media-playback-start-symbolic", "Resume", "mdash-transport");
-        resume.add_css_class("primary");
-        resume.set_valign(gtk::Align::Center);
+        resume_line.append(&resume_label);
+        resume.set_child(Some(&resume_line));
         {
             let on = on.clone();
             resume.connect_clicked(move |_| on(MediaEvent::Resume));
         }
-        idle_line.append(&resume);
-        idle_box.append(&idle_line);
+        idle_box.append(&resume);
 
         let stations = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         stations.add_css_class("mdash-media-row2");
         stations.set_homogeneous(true);
         idle_box.append(&stations);
 
-        // Playing and idle share one homogeneous stack: the card keeps the
-        // same height whether something plays or not, so Today's columns
-        // don't shift when a track stops.
+        // Idle is as short as its rows: the Today card takes the room, so
+        // the columns end level either way.
         let views = gtk::Stack::new();
         views.set_hhomogeneous(true);
-        views.set_vhomogeneous(true);
+        views.set_vhomogeneous(false);
         views.add_child(&playing_box);
         views.add_child(&idle_box);
         views.set_visible_child(&idle_box);
@@ -387,7 +374,7 @@ impl MediaCard {
             }
             MediaView::Idle(idle) => {
                 self.views.set_visible_child(&self.idle_box);
-                self.card.set_title("Media");
+                self.card.set_title("Nothing playing");
                 self.card.set_meta("");
                 match &idle.resume {
                     Some(track) => {
@@ -397,10 +384,7 @@ impl MediaCard {
                             .set_tooltip_text(Some(&format!("Resume {track}")));
                         self.resume.set_visible(true);
                     }
-                    None => {
-                        self.resume_label.set_label("Start a station or open Music");
-                        self.resume.set_visible(false);
-                    }
+                    None => self.resume.set_visible(false),
                 }
                 while let Some(child) = self.stations.first_child() {
                     self.stations.remove(&child);

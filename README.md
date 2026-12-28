@@ -63,7 +63,7 @@ your wallpaper with Material You.
 <td align="center" width="25%"><img src="docs/assets/audio.webp" alt="Audio mixer"><br><sub><b>Audio mixer</b><br>per-app volume + device ports</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><img src="docs/assets/dashboard.webp" alt="Dashboard"><br><sub><b>Dashboard</b><br>clock · calendar · weather · media</sub></td>
+<td align="center" width="25%"><img src="docs/assets/dashboard.webp" alt="Dashboard"><br><sub><b>Dashboard</b><br>calendar · weather · what is next · media</sub></td>
 <td align="center" width="25%"><img src="docs/assets/alarm.webp" alt="Alarms"><br><sub><b>Alarms</b><br>alarms · timers · stopwatch</sub></td>
 <td align="center" width="25%"><img src="docs/assets/podman.webp" alt="Podman"><br><sub><b>Podman</b><br>containers · images · pods</sub></td>
 <td align="center" width="25%"><img src="docs/assets/spotify.webp" alt="Media player"><br><sub><b>Media</b><br>now-playing controls</sub></td>
@@ -168,7 +168,7 @@ A first-party GTK4 + relm4 + gtk4-layer-shell desktop shell that subscribes to m
 
 - **One design.** Every menu, settings page and plugin panel is built from the same parts: one header, flat lists, three widths, one way to mark what is chosen. Red deletes, amber warns. Text keeps a contrast of at least 4.5:1 on every built-in theme. Settings → Guide → Components shows the parts live; the rules are in [`DESIGN.md`](mshell-crates/mshell-frame/DESIGN.md).
 - **Bar with 70 widgets.** Tags with focused, occupied and urgent states, the layout switcher, active window, clock, media, a **Tune** pill (`mtune`), lyrics, network throughput, CPU, audio, power and battery, Bluetooth, VPN, tray, notifications, a privacy light for mic, camera and screen, lock keys, the active keymode and more. Any of them goes in any slot of the top or bottom bar, and hidden groups unfold on hover. The full list is in [Bar widgets](https://kenanpelit.github.io/margo/widgets/).
-- **Tabbed dashboard (`mdash`).** Today (greeting, media, calendar with the week's events, upcoming items, habits, unread notifications), Controls (every Control Center tile plus the sliders), System and Tools tabs, with power options in one header popover. `mshellctl menu mdash <today|controls|system|tools>` opens a given tab; Settings → Widgets → Mdash sets the tab order and cards.
+- **Tabbed dashboard (`mdash`).** The header names only what wants something: a low battery, a waiting agent session, an AI limit that runs out, updates. Below it are Today (calendar, weather, what runs now and what is next, notifications, media, timers), Controls (the sliders and every quick setting this machine has), System and Tools. `mshellctl menu mdash <today|controls|system|tools>` opens a given tab; Settings → Widgets → Mdash sets the tab order and cards.
 - **Menus for the basics.** A clock menu with a calendar and world clocks, a session menu (`super+delete`) for lock, logout, suspend, reboot and shutdown with a 3-second countdown on its number keys, and a notification center with history and Do Not Disturb.
 - **OSD.** Volume, brightness and network changes, and the keys of the active keymode. Position and size are yours to set.
 - **Wallpaper.** Per-tag wallpapers, an optional rotation timer, a picture of the day from Bing or NASA, a brightness slider and video wallpapers; `mshellctl wallpaper next/prev/random` for scripts. margo draws it (see above).

@@ -4,8 +4,8 @@
 //
 // `menus/menu_widgets/mdash/`. One card style for every tab
 // (`.mdash-card`: title INSIDE the card, --card-* tokens), a compact
-// header + status strip + the shared segmented control, and four pages at
-// their natural heights. ONE inset: header, strip, tabs and cards all
+// header with its chips + the shared segmented control, and four pages at
+// their natural heights. ONE inset: header, tabs and cards all
 // start at the menu's own margin (no extra padding here), and ONE gap
 // (`card::GAP`, --space-2) between cards, rows and tiles. Tokens only
 // (DESIGN.md §1, §15).
@@ -19,6 +19,10 @@
 // render fixture enforces the floor (`render_tests::assert_type_floor`).
 
 .mdash-dashboard {
+  // It holds the focus while no control does; a ring around the whole
+  // panel would say nothing.
+  outline: none;
+
   // ── Header ─────────────────────────────────────────────────────
   .mdash-header {
     padding: 0;
@@ -51,11 +55,7 @@
     }
   }
 
-  // ── Status strip ───────────────────────────────────────────────
-  .mdash-strip {
-    margin: 0;
-  }
-
+  // ── Chips: what wants something ────────────────────────────────
   button.mdash-chip {
     all: unset;
     padding: 2px var(--space-2);
@@ -69,6 +69,12 @@
       -gtk-icon-size: var(--icon-sm);
       color: var(--on-surface-variant);
     }
+
+    &.warn,
+    &.warn image { color: var(--warning); }
+
+    &.danger,
+    &.danger image { color: var(--error-text); }
   }
 
   // ── Tabs ───────────────────────────────────────────────────────
@@ -242,15 +248,28 @@
     .mdash-section-caption {
       margin: var(--space-1) 0 0 0;
     }
+
+    // A text button on a line of its own starts where the rows start.
+    > button.mdash-more {
+      padding: 0;
+    }
   }
 
   .mdash-today-row {
     min-height: 28px;
   }
 
-  .mdash-today-time,
-  .calendar-agenda-time {
+  .mdash-today-time {
     min-width: 48px;
+    font-size: var(--font-sm);
+    font-weight: 600;
+    color: var(--on-surface-variant);
+    font-variant-numeric: tabular-nums;
+  }
+
+  // The accent marks now and next, nothing else on the card.
+  .mdash-today-when,
+  .mdash-today-row.now .mdash-today-time {
     font-size: var(--font-sm);
     font-weight: 600;
     color: var(--primary);
@@ -271,6 +290,12 @@
     @include state-layer();
   }
 
+  // The sender stands out from the text beside it, on read rows too, where
+  // both are dim.
+  button.mdash-note-row .mdash-today-title {
+    font-weight: 600;
+  }
+
   .mdash-note-icon {
     color: var(--on-surface-variant);
   }
@@ -289,6 +314,12 @@
     font-weight: 600;
     color: var(--primary);
     @include state-layer();
+  }
+
+  // What is over today: a quiet line, still a way into the calendar.
+  button.mdash-more.mdash-today-past {
+    font-weight: 400;
+    color: var(--on-surface-variant);
   }
 
   // ── Today: weather ─────────────────────────────────────────────
@@ -457,7 +488,7 @@
     font-variant-numeric: tabular-nums;
 
     &.warn {
-      color: var(--tertiary);
+      color: var(--warning);
     }
 
     &.danger {
@@ -465,8 +496,8 @@
     }
   }
 
-  // The metric visual slot: a sparkline, or the disk's line + bar, all
-  // the same fixed height right under the card's text.
+  // The metric visual slot: a sparkline, or the disk's bar, all the same
+  // fixed height right under the card's text.
   .mdash-sparkline,
   .mdash-metric-visual {
     color: var(--primary);
@@ -502,7 +533,7 @@
   }
 
   levelbar.mdash-bar.warn > trough > block.filled {
-    background-color: var(--tertiary);
+    background-color: var(--warning);
   }
 
   levelbar.mdash-bar.danger > trough > block.filled {
@@ -525,6 +556,14 @@
     }
   }
 
+  .mdash-ai-verdict {
+    font-size: var(--font-sm);
+    font-weight: 600;
+
+    &.warn { color: var(--warning); }
+    &.danger { color: var(--error-text); }
+  }
+
   .mdash-ai-label {
     font-size: var(--font-sm);
   }
@@ -535,7 +574,7 @@
     font-variant-numeric: tabular-nums;
 
     &.warn {
-      color: var(--tertiary);
+      color: var(--warning);
     }
 
     &.danger {
@@ -562,7 +601,7 @@
     min-width: calc(var(--icon-sm) + 2 * var(--space-1));
   }
 
-  // A group heading ("Connectivity", "Upcoming · Thu"): body size,
+  // A group heading (a day, "Notifications", a row of tools): body size,
   // semibold, dim — no letter-spacing, no transform.
   .mdash-section-caption {
     font-size: var(--font-sm);
@@ -631,9 +670,14 @@
     all: unset;
     border-radius: var(--card-radius);
     background-color: var(--card-bg);
-    min-height: 72px;
+    min-height: 44px;
     padding: var(--space-2) var(--space-1);
     @include state-layer(var(--card-bg));
+  }
+
+  // The kind stands beside its row, level with the buttons.
+  .mdash-tools-kind {
+    margin: 0 var(--space-2) 0 var(--space-1);
   }
 
   .mdash-tool-icon {

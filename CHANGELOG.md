@@ -7,13 +7,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
-**The AI Agents menu answers whether your plans last, and counts Hermes.**
+**The AI Agents menu answers whether your plans last, and counts Hermes. The dashboard
+names what wants something and what comes next.**
 
 ### Added
 
 - AI Agents: Hermes Agent's usage, read from its session store, stands beside Claude
   Code's in the spending and the projects, and its conversations can be gone on with
   from the Sessions tab. Without Hermes on the machine nothing of it shows.
+- mdash: the Today card says which event runs now and until when, and how long until the
+  next one. Events that are over fold into one line, and a notification shows its text
+  beside its sender.
+- mdash: Storage, Downloads, Screen Time, Hosts, Layouts, Night Light, Music and Lyrics
+  are on the Tools tab, which has its tools in six named rows.
 
 ### Changed
 
@@ -24,12 +30,26 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   and projects together. A folder reached over a symlink counts as one project.
 - AI Agents: the last conversations of both agents are one list by time. The tools for
   saved sessions fold behind one row, and Memory and Plugins are one Setup tab.
+- mdash: the status strip is gone. In its place the header names, in at most three chips,
+  what wants something: a low battery, no network, a waiting agent session, an AI limit
+  that runs out, a disk running full, unread notifications, updates.
+- mdash: Controls shows only tiles that can do something on this machine, in one grid.
+  The audio devices are on the sliders, the battery and the disk on the System tab.
+- mdash: the AI card on the System tab says whether the plans last and colours a limit by
+  its forecast. The disk opens Storage, and the network chart counts both directions.
 
 ### Fixed
 
 - AI Agents: the session list no longer stands open below the Usage tab (since 6.4.0).
 - AI Agents: a session whose last input was a command such as `/usage` goes by the last
   thing you wrote.
+- mdash: Tab and 1 to 4 change the tab as soon as the dashboard opens. Before, nothing
+  in it held the keyboard and the keys were lost.
+- Calendar: an event of an `.ics` file that names no time zone is at the time it says. It
+  was read as UTC, three hours late in Istanbul. A cancelled date of a repeating event
+  in a named zone no longer shows.
+- mdash: a laptop that is plugged in but not charging no longer reads "Estimating time
+  left".
 
 ## [6.4.3] – 2026-12-28
 

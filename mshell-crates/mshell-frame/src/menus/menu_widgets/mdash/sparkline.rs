@@ -72,10 +72,10 @@ impl Sparkline {
                 f64::from(c.green()),
                 f64::from(c.blue()),
             );
-            // Always span the full width with the configured sample count,
-            // so a young history grows in from the right.
-            let step = w / (SAMPLES - 1) as f64;
-            let x0 = w - step * (points.len() - 1) as f64;
+            // The samples there are span the whole width: a chart that
+            // starts as a stub in one corner reads as a broken one.
+            let step = w / (points.len() - 1) as f64;
+            let x0 = 0.0;
             let y = |p: f64| hgt - p * (hgt - 3.0) - 1.5;
             cr.move_to(x0, hgt);
             for (i, p) in points.iter().enumerate() {
