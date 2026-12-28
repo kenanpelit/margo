@@ -5123,6 +5123,7 @@ dependencies = [
  "image",
  "libc",
  "margo-fs",
+ "mshell-text",
  "serde",
  "serde_json",
  "time",
@@ -5148,6 +5149,7 @@ dependencies = [
  "gtk4-layer-shell",
  "gtk4-session-lock",
  "mshell-config",
+ "mshell-text",
  "reactive_graph",
  "relm4",
  "time",
@@ -5258,6 +5260,7 @@ dependencies = [
  "mshell-session",
  "mshell-settings",
  "mshell-sounds",
+ "mshell-text",
  "mshell-translate",
  "mshell-utils",
  "notify-rust",
@@ -5662,6 +5665,10 @@ dependencies = [
  "serde_json",
  "tracing",
 ]
+
+[[package]]
+name = "mshell-text"
+version = "6.6.0"
 
 [[package]]
 name = "mshell-translate"

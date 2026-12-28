@@ -64,6 +64,7 @@ members = [
     "mshell-crates/mshell-settings",
     "mshell-crates/mshell-sounds",
     "mshell-crates/mshell-style",
+    "mshell-crates/mshell-text",
     "mshell-crates/mshell-translate",
     "mshell-crates/mshell-utils",
     "mshell-crates/mshell-wallpaper",
@@ -342,6 +343,7 @@ mshell-session = { path = "mshell-crates/mshell-session" }
 mshell-settings = { path = "mshell-crates/mshell-settings" }
 mshell-sounds = { path = "mshell-crates/mshell-sounds" }
 mshell-style = { path = "mshell-crates/mshell-style" }
+mshell-text = { path = "mshell-crates/mshell-text" }
 mshell-utils = { path = "mshell-crates/mshell-utils" }
 mshell-wallpaper = { path = "mshell-crates/mshell-wallpaper" }
 

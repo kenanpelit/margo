@@ -1,0 +1,12 @@
+[package]
+name = "mshell-text"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Text folding for the search fields of mshell."
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+[lints]
+workspace = true

@@ -246,7 +246,7 @@ pub(crate) fn filter<'a>(
     query: &str,
     category: Option<&str>,
 ) -> Vec<&'a Prompt> {
-    let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    let terms: Vec<String> = query.split_whitespace().map(mshell_text::fold).collect();
     let mut out: Vec<&Prompt> = doc
         .prompts
         .iter()
@@ -255,7 +255,7 @@ pub(crate) fn filter<'a>(
             if terms.is_empty() {
                 return true;
             }
-            let hay = format!("{}\n{}\n{}", p.title, p.category, p.text).to_lowercase();
+            let hay = mshell_text::fold(&format!("{}\n{}\n{}", p.title, p.category, p.text));
             terms.iter().all(|t| hay.contains(t))
         })
         .collect();

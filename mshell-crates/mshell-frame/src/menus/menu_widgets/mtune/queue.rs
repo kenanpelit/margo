@@ -3,11 +3,11 @@ use super::*;
 /// Whether `title`/`artist` should show under `query` (case-insensitive
 /// substring on either field; a blank query matches everything).
 fn queue_row_matches(title: &str, artist: &str, query: &str) -> bool {
-    let q = query.trim().to_lowercase();
+    let q = mshell_text::fold(query.trim());
     if q.is_empty() {
         return true;
     }
-    title.to_lowercase().contains(&q) || artist.to_lowercase().contains(&q)
+    mshell_text::contains(title, &q) || mshell_text::contains(artist, &q)
 }
 
 /// Rebuild the queue row list from `m.queue_entries`, filtered by

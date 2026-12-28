@@ -28,6 +28,7 @@
 //!   `toplantı saat 14:30`).
 
 use chrono::{DateTime, Duration, LocalResult, NaiveDateTime, NaiveTime, TimeZone};
+use mshell_text::fold;
 use regex::Regex;
 use std::fmt;
 use std::sync::LazyLock;
@@ -203,26 +204,6 @@ fn key_of(raw: &str) -> String {
     } else {
         trimmed.trim_end_matches('.').to_string()
     }
-}
-
-/// Lower-case and fold Turkish letters so `YARIN`, `yarın` and `yarin`
-/// match the same keyword.
-fn fold(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .filter(|c| *c != '\u{307}') // `İ`.to_lowercase() = "i\u{307}"
-        .map(|c| match c {
-            'ı' | 'î' => 'i',
-            'ş' => 's',
-            'ğ' => 'g',
-            'ü' | 'û' => 'u',
-            'ö' => 'o',
-            'ç' => 'c',
-            'â' => 'a',
-            '’' | '‘' | '`' | '´' => '\'',
-            c => c,
-        })
-        .collect()
 }
 
 /// Split `"<spec> - <label>"` at the first ` - ` / ` – ` / ` — `.

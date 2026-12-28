@@ -110,10 +110,10 @@ impl Group {
 /// Whether `s` matches every word of `query` in its title, first
 /// prompt or folder (case-insensitive).
 pub(crate) fn matches(s: &LibSession, query: &str) -> bool {
-    let hay = format!("{}\n{}\n{}", s.title, s.first_prompt, s.folder()).to_lowercase();
+    let hay = mshell_text::fold(&format!("{}\n{}\n{}", s.title, s.first_prompt, s.folder()));
     query
         .split_whitespace()
-        .all(|w| hay.contains(&w.to_lowercase()))
+        .all(|w| hay.contains(&mshell_text::fold(w)))
 }
 
 /// Filter, group by folder and sort.

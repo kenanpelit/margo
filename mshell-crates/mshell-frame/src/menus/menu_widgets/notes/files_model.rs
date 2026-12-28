@@ -192,12 +192,12 @@ fn walk(root: &Path, dir: &Path, depth: usize, out: &mut Vec<NoteFile>) -> std::
 
 /// Case-insensitive filter over titles, paths and contents.
 pub(crate) fn matches_query(note: &NoteFile, query: &str) -> bool {
-    let q = query.trim().to_lowercase();
+    let q = mshell_text::fold(query.trim());
     q.is_empty()
         || q.split_whitespace().all(|w| {
-            note.title.to_lowercase().contains(w)
-                || note.rel.to_lowercase().contains(w)
-                || note.body.to_lowercase().contains(w)
+            mshell_text::contains(&note.title, w)
+                || mshell_text::contains(&note.rel, w)
+                || mshell_text::contains(&note.body, w)
         })
 }
 
