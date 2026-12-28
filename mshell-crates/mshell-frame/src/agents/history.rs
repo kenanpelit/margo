@@ -54,6 +54,27 @@ pub(crate) struct DayUsage {
     pub(crate) hours: Vec<u64>,
 }
 
+impl DayUsage {
+    /// Count tokens `model` used at `hour` o'clock.
+    pub(crate) fn count(&mut self, model: &str, hour: usize, t: &BilledTokens) {
+        self.totals
+            .billed
+            .entry(model.to_string())
+            .or_default()
+            .add(t);
+        self.hours.resize(24, 0);
+        self.hours[hour.min(23)] += t.total();
+    }
+
+    fn add(&mut self, o: &DayUsage) {
+        self.totals.add(&o.totals);
+        self.hours.resize(24, 0);
+        for (sum, n) in self.hours.iter_mut().zip(&o.hours) {
+            *sum += n;
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct FileUsage {
     /// `(dev, ino)` and the offset read to.
@@ -128,16 +149,8 @@ impl FileUsage {
         }
         let t = BilledTokens::from_usage(usage);
         let d = self.days.entry(day).or_default();
-        d.totals
-            .billed
-            .entry(model.to_string())
-            .or_default()
-            .add(&t);
+        d.count(model, hour, &t);
         d.totals.messages += 1;
-        if d.hours.len() != 24 {
-            d.hours = vec![0; 24];
-        }
-        d.hours[hour.min(23)] += t.total();
     }
 }
 
@@ -226,54 +239,23 @@ impl UsageHistory {
         changed
     }
 
-    /// Usage per day over every file, `YYYY-MM-DD` → usage.
-    pub(crate) fn by_day(&self) -> BTreeMap<&str, DayUsage> {
-        let mut out: BTreeMap<&str, DayUsage> = BTreeMap::new();
+    /// Usage per `(day, project)` since `from_day` (`YYYY-MM-DD`, inclusive).
+    /// A Claude Code worktree (`<repo>/.claude/worktrees/<name>`) counts
+    /// toward its repo.
+    pub(crate) fn by_day_and_project(
+        &self,
+        from_day: &str,
+    ) -> BTreeMap<(String, String), DayUsage> {
+        let mut out: BTreeMap<(String, String), DayUsage> = BTreeMap::new();
         for f in self.files.values() {
-            for (day, u) in &f.days {
-                let d = out.entry(day.as_str()).or_default();
-                d.totals.add(&u.totals);
-                if d.hours.len() != 24 {
-                    d.hours = vec![0; 24];
-                }
-                for (h, n) in u.hours.iter().enumerate().take(24) {
-                    d.hours[h] += n;
-                }
+            let project = project_root(&f.project);
+            for (day, u) in f.days.range(from_day.to_string()..) {
+                out.entry((day.clone(), project.to_string()))
+                    .or_default()
+                    .add(u);
             }
         }
         out
-    }
-
-    /// Sessions with any usage (subagent transcripts are part of theirs).
-    pub(crate) fn sessions(&self) -> u32 {
-        self.files
-            .values()
-            .filter(|f| !f.subagent && !f.days.is_empty())
-            .count() as u32
-    }
-
-    /// Per project since `from_day` (inclusive), most tokens first. A
-    /// Claude Code worktree (`<repo>/.claude/worktrees/<name>`) counts
-    /// toward its repo.
-    pub(crate) fn by_project(&self, from_day: &str) -> Vec<(String, Totals)> {
-        let mut m: BTreeMap<String, Totals> = BTreeMap::new();
-        for f in self.files.values() {
-            let mut t = Totals::default();
-            for (_, u) in f.days.range(from_day.to_string()..) {
-                t.add(&u.totals);
-            }
-            if t.messages > 0 {
-                let key = if f.project.is_empty() {
-                    "?".to_string()
-                } else {
-                    project_root(&f.project).to_string()
-                };
-                m.entry(key).or_default().add(&t);
-            }
-        }
-        let mut v: Vec<_> = m.into_iter().collect();
-        v.sort_by_key(|(_, t)| std::cmp::Reverse(t.tokens()));
-        v
     }
 }
 
@@ -349,16 +331,16 @@ pub(crate) mod tests {
         .unwrap();
         let mut h = UsageHistory::default();
         assert!(h.refresh(&[dir.path().join("projects")], &utc));
-        let days = h.by_day();
-        let d30 = &days["2026-10-30"];
+        let days = h.by_day_and_project("");
+        let day = |d: &str| &days[&(d.to_string(), "/home/kenan/.cachy".to_string())];
+        let d30 = day("2026-10-30");
         assert_eq!(d30.totals.messages, 1, "the repeated line counts once");
         assert_eq!(d30.hours[21], 2 + 206 + 377011 + 275);
-        assert_eq!(days["2026-10-31"].totals.messages, 2, "subagent included");
-        let proj = h.by_project("2026-10-31");
-        assert_eq!(proj.len(), 1);
+        assert_eq!(day("2026-10-31").totals.messages, 2, "subagent included");
         assert_eq!(
-            (proj[0].0.as_str(), proj[0].1.messages),
-            ("/home/kenan/.cachy", 2)
+            h.by_day_and_project("2026-10-31").len(),
+            1,
+            "from that day on"
         );
         // Nothing appended: nothing read.
         assert!(!h.refresh(&[dir.path().join("projects")], &utc));
@@ -386,7 +368,11 @@ pub(crate) mod tests {
         h.refresh(&[dir.path().join("projects")], &utc);
         let json = serde_json::to_vec(&h).unwrap();
         let mut back: UsageHistory = serde_json::from_slice(&json).unwrap();
-        assert_eq!(back.by_day(), h.by_day());
+        assert_eq!(back.by_day_and_project(""), h.by_day_and_project(""));
+        let messages = |h: &UsageHistory| -> u32 {
+            let days = h.by_day_and_project("2026-10-30");
+            days.values().map(|d| d.totals.messages).sum()
+        };
         use std::io::Write;
         let line = at("2026-10-30T22:00:00.000Z", "m9");
         let mut w = std::fs::OpenOptions::new().append(true).open(&f).unwrap();
@@ -394,10 +380,10 @@ pub(crate) mod tests {
         drop(w);
         assert!(back.refresh(&[dir.path().join("projects")], &utc));
         assert_eq!(back.bytes_read, line.len() as u64 + 1);
-        assert_eq!(back.by_day()["2026-10-30"].totals.messages, 2);
+        assert_eq!(messages(&back), 2);
         // A deleted transcript keeps its totals.
         std::fs::remove_file(&f).unwrap();
         back.refresh(&[dir.path().join("projects")], &utc);
-        assert_eq!(back.by_day()["2026-10-30"].totals.messages, 2);
+        assert_eq!(messages(&back), 2);
     }
 }

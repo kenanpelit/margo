@@ -262,6 +262,9 @@ notify = "=9.0.0-rc.4"
 notify-rust = "4"
 pam = "0.8"
 regex = "1"
+# Hermes Agent's session store (AI Agents menu). Same version and feature as
+# vendor/wayle-notification: SQLite is compiled in once.
+rusqlite = { version = "0.38", features = ["bundled"] }
 # Scrubs plaintext secrets (PAM/polkit passwords) from the heap on drop.
 zeroize = "1.8"
 rodio = { version = "0.22", default-features = false, features = ["vorbis", "playback"] }

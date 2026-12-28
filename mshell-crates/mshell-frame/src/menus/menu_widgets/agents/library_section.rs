@@ -3,7 +3,8 @@
 //! that can't resume as they are (moved, orphan, misplaced, unknown),
 //! sort (date / name / count; the active one again reverses), filters
 //! (moved, orphaned, empty) and the bulk actions (Delete empty, Leftovers),
-//! each behind an inline confirm. Rows: [`super::library_rows`].
+//! each behind an inline confirm. All of it is folded behind one row: it is for
+//! tidying up, not for finding the way back. Rows: [`super::library_rows`].
 
 use super::keyed_rows::KeyedList;
 use super::library_rows::{GroupItem, GroupRow};
@@ -12,6 +13,7 @@ use crate::agents::library::leftovers::Leftover;
 use crate::agents::library::view::{self, Filter, Sort, SortKey};
 use crate::agents::library::{LibAction, LibrarySnapshot};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, WidgetExt};
 use std::rc::Rc;
@@ -40,7 +42,9 @@ const SORTS: [SortKey; 3] = [SortKey::Date, SortKey::Name, SortKey::Count];
 const SORT_LABELS: [&str; 3] = ["Date", "Name", "Count"];
 
 pub(crate) struct LibrarySection {
-    title: gtk::Label,
+    /// The row that folds the manager out; its value is the count.
+    head: kit::Row,
+    revealer: gtk::Revealer,
     tools: gtk::Box,
     sort_row: Segmented,
     moved: gtk::Button,
@@ -119,10 +123,29 @@ impl LibrarySection {
         on_action: Rc<dyn Fn(SessionAction)>,
         on_ui: Rc<dyn Fn(LibUi)>,
     ) -> Self {
-        let title = gtk::Label::new(Some("All sessions"));
-        title.add_css_class("ok-section");
-        title.set_halign(gtk::Align::Start);
-        container.append(&title);
+        let head = kit::row("", "Manage saved sessions", "Sort, clean up, repair");
+        let arrow = gtk::Image::from_icon_name("pan-down-symbolic");
+        arrow.add_css_class("agents-session-go");
+        head.append(&arrow);
+        let button = kit::row_button(&head);
+        let card = kit::list();
+        card.append(&button);
+        container.append(&card);
+        let revealer = gtk::Revealer::new();
+        kit::closed_revealer(&revealer);
+        revealer.connect_reveal_child_notify(move |r| {
+            arrow.set_icon_name(Some(if r.reveals_child() {
+                "pan-up-symbolic"
+            } else {
+                "pan-down-symbolic"
+            }));
+        });
+        let r = revealer.clone();
+        button.connect_clicked(move |_| kit::reveal(&r, !r.reveals_child()));
+        let outer = container;
+        let container = &gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        revealer.set_child(Some(container));
+        outer.append(&revealer);
         let tools = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let ui = on_ui.clone();
         let sort_row = Segmented::new(&SORT_LABELS, 0, SegmentedStyle::ButtonRow, move |i| {
@@ -203,16 +226,13 @@ impl LibrarySection {
         confirm.append(&row);
         container.append(&confirm);
 
-        let status = gtk::Label::new(Some("Loading…"));
-        status.set_css_classes(&["label-small", "dim-label"]);
-        status.set_halign(gtk::Align::Start);
-        status.set_xalign(0.0);
-        status.set_wrap(true);
+        let status = kit::note("Loading…");
         container.append(&status);
         let groups_box = gtk::Box::new(gtk::Orientation::Vertical, 6);
         container.append(&groups_box);
         let mut s = LibrarySection {
-            title,
+            head,
+            revealer,
             tools,
             sort_row,
             moved,
@@ -246,6 +266,9 @@ impl LibrarySection {
     pub(crate) fn set_query(&mut self, query: &str, now_ms: i64) {
         if self.query != query {
             self.query = query.to_string();
+            if !query.is_empty() {
+                kit::reveal(&self.revealer, true);
+            }
             self.render(now_ms);
         }
     }
@@ -321,7 +344,7 @@ impl LibrarySection {
             return;
         };
         let c = view::counts(&snap.sessions);
-        self.title.set_label(&format!("All sessions · {}", c.all));
+        self.head.value.set_label(&c.all.to_string());
         self.tools.set_visible(c.all > 0);
         for (i, k) in SORTS.iter().enumerate() {
             let arrow = if self.sort.key == *k && self.sort.reversed {

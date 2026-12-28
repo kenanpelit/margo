@@ -126,10 +126,18 @@ fn follow_content(sw: &gtk::ScrolledWindow) {
 }
 
 /// Mark `sw` as a menu list with built-in cap `default_cap`. Call it from the
-/// widget's `init`; the menu being built registers it.
+/// widget's `init`; the menu being built registers it. The list hides with its
+/// content; a scroller the menu itself shows and hides is a [`mark_menu_page`].
 pub(crate) fn mark_menu_list(sw: &gtk::ScrolledWindow, default_cap: i32) {
-    sw.set_max_content_height(default_cap.max(sw.min_content_height()));
     follow_content(sw);
+    mark_menu_page(sw, default_cap);
+}
+
+/// [`mark_menu_list`] for a scroller that is one page of a menu, shown and
+/// hidden by the menu's tabs: its visibility is the menu's alone. Following the
+/// content would open every page at once.
+pub(crate) fn mark_menu_page(sw: &gtk::ScrolledWindow, default_cap: i32) {
+    sw.set_max_content_height(default_cap.max(sw.min_content_height()));
     let registered = COLLECTING.with(|c| match c.borrow_mut().as_mut() {
         Some(lists) => {
             lists.push(MarkedList {

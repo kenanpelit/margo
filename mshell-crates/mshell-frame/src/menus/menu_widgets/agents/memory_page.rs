@@ -25,30 +25,28 @@ pub(crate) fn rebuild_memory(
     files: Option<&[MemoryFile]>,
     on_open: Rc<dyn Fn(String)>,
 ) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
+    kit::clear(container);
     let Some(files) = files else {
-        container.append(&small("Loading…"));
+        container.append(&kit::note("Loading…"));
         return;
     };
     if files.is_empty() {
-        container.append(&small(
-            "No CLAUDE.md yet — Claude Code's /init writes one for a project",
+        container.append(&kit::section("Memory"));
+        container.append(&kit::note(
+            "No CLAUDE.md yet: /init in Claude Code writes one for a project",
         ));
         return;
     }
-    for (title, global) in [("Global", true), ("Projects", false)] {
+    for (title, global) in [
+        ("Memory for every project", true),
+        ("Memory per project", false),
+    ] {
         let group: Vec<&MemoryFile> = files.iter().filter(|f| f.global == global).collect();
         if group.is_empty() {
             continue;
         }
-        let l = gtk::Label::new(Some(title));
-        l.add_css_class("ok-section");
-        l.set_halign(gtk::Align::Start);
-        container.append(&l);
-        let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-        list.set_css_classes(&kit::LIST);
+        container.append(&kit::section(title));
+        let list = kit::list();
         for f in group {
             list.append(&row(f, on_open.clone()));
         }
@@ -56,41 +54,20 @@ pub(crate) fn rebuild_memory(
     }
 }
 
-fn small(text: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    l.set_css_classes(&["label-small", "dim-label"]);
-    l.set_halign(gtk::Align::Start);
-    l.set_wrap(true);
-    l
-}
-
 fn row(f: &MemoryFile, on_open: Rc<dyn Fn(String)>) -> gtk::Button {
-    let button = gtk::Button::new();
-    button.set_css_classes(&["agents-session-row"]);
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
-    let block = gtk::Box::new(gtk::Orientation::Vertical, 2);
-    block.set_hexpand(true);
     let path = f.path.to_string_lossy().into_owned();
-    let t = gtk::Label::new(Some(&sessions::tilde(&path)));
-    t.set_css_classes(&["label-medium"]);
-    t.set_halign(gtk::Align::Start);
-    t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-    block.append(&t);
-    let sub = if f.global {
-        format!("{} · {}", f.label, size_text(f.bytes))
+    let size = size_text(f.bytes);
+    let detail = if f.global && f.label != "Global" {
+        format!("{} · {size}", f.label)
     } else {
-        size_text(f.bytes)
+        size
     };
-    let s = gtk::Label::new(Some(&sub));
-    s.set_css_classes(&["label-small", "dim-label"]);
-    s.set_halign(gtk::Align::Start);
-    block.append(&s);
-    row.append(&block);
+    let row = kit::row("", &sessions::tilde(&path), &detail);
+    row.title.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
     let icon = gtk::Image::from_icon_name("document-edit-symbolic");
-    icon.set_valign(gtk::Align::Center);
     icon.add_css_class("agents-session-go");
     row.append(&icon);
-    button.set_child(Some(&row));
+    let button = kit::row_button(&row);
     button.set_tooltip_text(Some("Open in your editor"));
     button.connect_clicked(move |_| on_open(path.clone()));
     button

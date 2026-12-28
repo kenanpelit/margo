@@ -589,7 +589,9 @@ dark block of slack between the last card and the footer:
   cap. The list then ends right after the last row (`kit::GAP` before the
   next block) and only scrolls once it passes the max. A fixed
   `min_content_height` (180/240/…) reserves empty height = the band.
-  `mark_menu_list` also hides the scroller of an empty (hidden) list.
+  `mark_menu_list` also hides the scroller of an empty (hidden) list. A
+  scroller that is a page behind the menu's own tabs is marked with
+  `mark_menu_page`: only the tabs show and hide it.
 - **A menu's main list follows the menu's height.** Mark the list
   scroller from the widget's `init` with
   `list_fit::mark_menu_list(&sw, <built-in cap>)`; never cap it at the

@@ -5,6 +5,32 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+**The AI Agents menu answers whether your plans last, and counts Hermes.**
+
+### Added
+
+- AI Agents: Hermes Agent's usage, read from its session store, stands beside Claude
+  Code's in the spending and the projects, and its conversations can be gone on with
+  from the Sessions tab. Without Hermes on the machine nothing of it shows.
+
+### Changed
+
+- AI Agents: the Usage tab starts with one sentence: every plan lasts until it resets,
+  or which limit runs out and when. Each limit is one row that unfolds its forecast,
+  and plans nobody touched share one card. The six overview tiles are gone.
+- AI Agents: one switch (today, 7 days, 30 days) moves the chart, tokens, cost, agents
+  and projects together. A folder reached over a symlink counts as one project.
+- AI Agents: the last conversations of both agents are one list by time. The tools for
+  saved sessions fold behind one row, and Memory and Plugins are one Setup tab.
+
+### Fixed
+
+- AI Agents: the session list no longer stands open below the Usage tab (since 6.4.0).
+- AI Agents: a session whose last input was a command such as `/usage` goes by the last
+  thing you wrote.
+
 ## [6.4.3] – 2026-12-28
 
 **The session menu shows again which button the keys stand on.**

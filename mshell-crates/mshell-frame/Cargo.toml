@@ -43,6 +43,7 @@ reactive_stores.workspace = true
 quick-xml = "0.39"
 regex.workspace = true
 relm4.workspace = true
+rusqlite.workspace = true
 time.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true

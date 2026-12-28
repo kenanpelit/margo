@@ -212,81 +212,26 @@ fn an_account_without_a_session_window_heads_with_its_weekly_one() {
 }
 
 #[test]
-fn history_views_cover_the_last_thirty_days() {
-    use history::tests::{at, utc};
+fn rows_start_at_the_asked_day_and_a_symlink_is_the_same_project() {
     let dir = tempfile::tempdir().unwrap();
-    let p = dir.path().join("projects/-w");
-    std::fs::create_dir_all(&p).unwrap();
-    std::fs::write(
-        p.join("s.jsonl"),
-        format!(
-            "{}\n{}\n",
-            at("2026-09-01T10:00:00.000Z", "old"),
-            at("2026-10-30T21:00:00.000Z", "new")
-        ),
-    )
-    .unwrap();
-    let mut h = history::UsageHistory::default();
-    h.refresh(&[dir.path().join("projects")], &utc);
-    let today = chrono::NaiveDate::from_ymd_opt(2026, 10, 31).unwrap();
-    let snap = summarize(&h, today);
-    assert_eq!(snap.projects.len(), 1);
-    assert_eq!(
-        snap.projects[0].1.messages, 1,
-        "September is outside the window"
-    );
-    assert_eq!(snap.hours[21], snap.projects[0].1.tokens());
-    assert_eq!(snap.hours.iter().sum::<u64>(), snap.projects[0].1.tokens());
-}
-
-#[test]
-fn history_periods_week_month_all_time_and_weekdays() {
-    use history::tests::{at, utc};
-    let dir = tempfile::tempdir().unwrap();
-    let p = dir.path().join("projects/-w");
-    std::fs::create_dir_all(&p).unwrap();
-    // 2026-11-05 is a Thursday: Monday is 11-02, the month starts 11-01.
-    let lines = [
-        at("2026-10-31T10:00:00.000Z", "oct"),
-        at("2026-11-01T10:00:00.000Z", "sun"),
-        at("2026-11-02T10:00:00.000Z", "mon"),
-        at("2026-11-05T10:00:00.000Z", "thu"),
-        at("2026-11-05T11:00:00.000Z", "thu2"),
-    ];
-    std::fs::write(p.join("s.jsonl"), lines.join("\n") + "\n").unwrap();
-    let mut h = history::UsageHistory::default();
-    h.refresh(&[dir.path().join("projects")], &utc);
-    let snap = summarize(&h, chrono::NaiveDate::from_ymd_opt(2026, 11, 5).unwrap());
-    let per = snap.today.tokens() / 2;
-    assert_eq!(
+    let real = std::fs::canonicalize(dir.path()).unwrap().join("app");
+    std::fs::create_dir(&real).unwrap();
+    let link = dir.path().join("link");
+    std::os::unix::fs::symlink(&real, &link).unwrap();
+    let key = |day: &str, p: &Path| (day.to_string(), p.to_string_lossy().into_owned());
+    let days = std::collections::BTreeMap::from([
+        (key("2026-10-30", &real), history::DayUsage::default()),
+        (key("2026-10-31", &real), history::DayUsage::default()),
+        (key("2026-10-31", &link), history::DayUsage::default()),
         (
-            snap.today.messages,
-            snap.week.messages,
-            snap.month.messages,
-            snap.all.messages
+            key("2026-10-31", Path::new("")),
+            history::DayUsage::default(),
         ),
-        (2, 3, 4, 5)
-    );
-    assert_eq!(snap.weekdays, vec![per, 0, 0, 2 * per, 0, 0, 0]);
-    // the last seven days run 10-30 .. 11-05 (today last): oct, sun, mon, thu x2
-    let days: Vec<(String, u64)> = snap
-        .last_days
-        .iter()
-        .map(|(d, t)| (d.format("%m-%d").to_string(), t.tokens()))
-        .collect();
-    assert_eq!(
-        days,
-        vec![
-            ("10-30".into(), 0),
-            ("10-31".into(), per),
-            ("11-01".into(), per),
-            ("11-02".into(), per),
-            ("11-03".into(), 0),
-            ("11-04".into(), 0),
-            ("11-05".into(), 2 * per),
-        ]
-    );
-    assert_eq!(snap.all_sessions, 1);
-    let cost = snap.today.cost(&pricing::test_table()).unwrap();
-    assert!(cost > 0.0);
+    ]);
+    let from = chrono::NaiveDate::from_ymd_opt(2026, 10, 31).unwrap();
+    let rows: Vec<_> = day_rows(spending::Source::Hermes, days, from).collect();
+    assert_eq!(rows.len(), 3, "the day before is out");
+    let app = real.to_string_lossy();
+    assert_eq!(rows.iter().filter(|r| r.project == app).count(), 2);
+    assert_eq!(rows.iter().filter(|r| r.project.is_empty()).count(), 1);
 }

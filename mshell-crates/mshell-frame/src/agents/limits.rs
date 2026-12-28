@@ -47,12 +47,12 @@ impl Provider {
     }
 
     /// The vendor's own usage page, for the menu's "open" action.
-    pub(crate) fn dashboard_url(self) -> &'static str {
+    pub(crate) fn usage_url(self) -> Option<&'static str> {
         match self {
-            Provider::Claude => "https://claude.ai/settings/usage",
-            Provider::Codex => "https://chatgpt.com/codex/settings/usage",
+            Provider::Claude => Some("https://claude.ai/settings/usage"),
+            Provider::Codex => Some("https://chatgpt.com/codex/settings/usage"),
             // Antigravity has no web usage page; its quota lives in the app.
-            Provider::Antigravity => "https://antigravity.google/",
+            Provider::Antigravity => None,
         }
     }
 }
@@ -525,7 +525,7 @@ pub(crate) enum PaceStatus {
 }
 
 impl PaceStatus {
-    fn rank(self) -> u8 {
+    pub(crate) fn rank(self) -> u8 {
         match self {
             PaceStatus::Idle | PaceStatus::Early | PaceStatus::Ok => 0,
             PaceStatus::Tight => 1,
@@ -715,23 +715,14 @@ pub(crate) fn forecast_text(w: &LimitWindow, p: &Pace) -> String {
     }
 }
 
-/// The right side of a window's title line: `"40% · 2h 30m"` (the used
-/// share, then the time to the reset while one is coming).
-pub(crate) fn headline_text(w: &LimitWindow, p: &Pace) -> String {
-    match p.remaining_ms {
-        Some(rem) => format!("{:.0}% · {}", w.percent, span(rem)),
-        None => format!("{:.0}%", w.percent),
-    }
-}
-
-/// The line under a window's bar: the forecast, then the even-pace budget
-/// (`"On course for ~80% by reset (16%/h) · budget 24%/h"`).
+/// The line under a window's bar: the forecast, then the pace that would last
+/// (`"On course for ~80% by reset (16%/h) · up to 24%/h lasts"`).
 pub(crate) fn detail_text(w: &LimitWindow, p: &Pace) -> String {
     let mut s = forecast_text(w, p);
     if let Some(b) = p.budget
         && p.status != PaceStatus::Limit
     {
-        s.push_str(&format!(" · budget {}", rate_text(w.kind, b)));
+        s.push_str(&format!(" · up to {} lasts", rate_text(w.kind, b)));
     }
     s
 }
@@ -1007,10 +998,9 @@ mod tests {
         let w = window(WindowKind::Session, 40.0, 5 * HOUR_MS, 150 * 60_000);
         let p = pace(&w, NOW, None);
         assert_eq!(forecast_text(&w, &p), "On course for ~80% by reset (16%/h)");
-        assert_eq!(headline_text(&w, &p), "40% · 2h 30m");
         assert_eq!(
             detail_text(&w, &p),
-            "On course for ~80% by reset (16%/h) · budget 24%/h"
+            "On course for ~80% by reset (16%/h) · up to 24%/h lasts"
         );
     }
 }

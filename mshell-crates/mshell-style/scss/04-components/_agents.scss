@@ -45,16 +45,62 @@
   opacity: 1;
 }
 
-// ── Limit window rows ─────────────────────────────────────────
-.agents-window-row.stale {
-  label,
+// ── Usage page ────────────────────────────────────────────────
+// The sentence on top: do the plans last.
+.agents-verdict {
   image {
-    color: var(--text-muted);
+    -gtk-icon-size: var(--icon-md);
+    color: var(--primary);
   }
+  &.warn {
+    background-color: tone(warning, hover, surface-container);
+    image { color: var(--warning); }
+    .agents-verdict-detail { color: var(--on-surface); }
+  }
+  &.danger {
+    background-color: tone(error, hover, surface-container);
+    image { color: var(--error-text); }
+    .agents-verdict-detail { color: var(--on-surface); }
+  }
+}
+.agents-verdict-title {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.agents-verdict-detail {
+  font-size: var(--font-sm);
+  color: var(--on-surface-variant);
+}
+
+// A section label with something beside it: one height with or without the
+// button, all of it on one line.
+.agents-head {
+  min-height: var(--button-min-height);
+
+  > .ok-section {
+    margin: 0 var(--space-1);
+  }
+}
+.agents-provider-mark {
+  -gtk-icon-size: var(--icon-sm);
+  color: var(--on-surface-variant);
+  margin-left: var(--space-1);
+}
+
+// One limit: a button over its folded forecast.
+.ok-boxed-list > box.agents-limit-row {
+  padding: 0;
+}
+.agents-limit-detail {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+}
+.ok-boxed-list > .ok-note.agents-limit-error {
+  color: var(--error-text);
 }
 
 .agents-window-pct {
-  font-size: var(--font-sm);
+  font-size: var(--font-md);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--on-surface);
@@ -62,8 +108,48 @@
   &.danger { color: var(--error-text); }
 }
 
-.agents-stat-value {
+// Drawn in the widget's `color`.
+.agents-pace-bar {
+  color: var(--primary);
+  &.warn { color: var(--warning); }
+  &.danger { color: var(--error-text); }
+}
+
+.agents-spending-sum {
+  font-size: var(--font-lg);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+
+.agents-chart-bar {
+  min-width: 6px;
+
+  trough {
+    min-width: 6px;
+    min-height: 56px;
+    background-color: var(--surface-container-high);
+    border-radius: var(--radius-pill);
+    border: none;
+  }
+  progress {
+    min-width: 6px;
+    border-radius: var(--radius-pill);
+    background-color: tone(primary, strong);
+    border: none;
+  }
+  &.now progress { background-color: var(--primary); }
+  // Nothing used: GTK still draws the least a bar can be.
+  &.empty progress { background-color: transparent; }
+}
+.agents-chart-label {
+  font-size: var(--font-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  &.now {
+    color: var(--on-surface);
+    font-weight: 600;
+  }
 }
 
 // ── Session lamps (bar pill + session rows) ───────────────────
@@ -143,135 +229,6 @@
 .agents-session-reply {
   padding: 0 var(--space-3) var(--space-2);
   color: var(--on-surface-variant);
-}
-
-// ── Usage page cards (overview, providers, charts) ────────────
-// Ideas from AiOverviewControl: a tinted hero card, ring gauges, an
-// even-pace marker on each bar, and stat tiles. Severity = §2 ladder
-// (calm = --primary accent, warn = --warning, danger = --error).
-.agents-card {
-  background-color: var(--card-bg);
-  border-radius: var(--card-radius);
-  padding: var(--space-3);
-}
-
-.agents-card.stale {
-  label,
-  image {
-    color: var(--text-muted);
-  }
-}
-
-.agents-hero-status {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  color: var(--on-surface-variant);
-}
-
-.agents-hero-title {
-  font-size: var(--font-xl);
-  font-weight: 700;
-}
-
-.agents-hero-pct,
-.agents-provider-pct {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--primary);
-  &.warn { color: var(--warning); }
-  &.danger { color: var(--error-text); }
-}
-
-.agents-hero-pct { font-size: var(--font-xxl); }
-.agents-provider-pct { font-size: var(--font-lg); }
-
-.agents-hero-mark { -gtk-icon-size: 26px; }
-.agents-provider-mark { -gtk-icon-size: 18px; }
-
-// Ring gauges and pace bars are drawn in the widget's `color`.
-.agents-ring,
-.agents-pace-bar {
-  color: var(--primary);
-  &.warn { color: var(--warning); }
-  &.danger { color: var(--error-text); }
-}
-
-.agents-tiles {
-  margin-top: var(--space-1);
-}
-
-.agents-tile-icon {
-  -gtk-icon-size: 16px;
-  min-width: 28px;
-  min-height: 28px;
-  border-radius: var(--radius-sm);
-  @include wash(hover);
-  color: var(--primary);
-  &.warn {
-    background-color: tone(warning, hover);
-    color: var(--warning);
-  }
-  &.danger {
-    background-color: tone(error, hover);
-    color: var(--error-text);
-  }
-}
-
-.agents-tile-value {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  &.warn { color: var(--warning); }
-  &.danger { color: var(--error-text); }
-}
-
-.agents-token-tile {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--card-radius);
-  background-color: var(--card-bg);
-}
-
-.agents-month-cost {
-  color: var(--primary);
-  font-weight: 600;
-}
-
-.agents-chart-card {
-  padding: var(--space-2);
-}
-
-// ── Usage charts (last seven days, by hour) ───────────────────
-.agents-chart {
-  padding: var(--space-2) var(--space-3);
-}
-
-// Vertical twin of .agents-bar.
-.agents-chart-bar {
-  min-width: 6px;
-
-  trough {
-    min-width: 6px;
-    min-height: 48px;
-    background-color: var(--surface-container-high);
-    border-radius: var(--radius-pill);
-    border: none;
-  }
-  progress {
-    min-width: 6px;
-    border-radius: var(--radius-pill);
-    background-color: tone(primary, strong);
-    border: none;
-  }
-  // Today, picked out as AiOverviewControl's chart does.
-  &.today progress { background-color: var(--tertiary); }
-}
-
-.agents-chart-label {
-  font-variant-numeric: tabular-nums;
-  &.today {
-    color: var(--tertiary);
-    font-weight: 700;
-    opacity: 1;
-  }
 }
 
 // ── Session manager (every saved session) ─────────────────────

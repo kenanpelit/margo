@@ -10,6 +10,7 @@
 pub(crate) mod accounts;
 pub(crate) mod antigravity;
 pub(crate) mod details;
+pub(crate) mod hermes;
 pub(crate) mod history;
 pub(crate) mod jsonl;
 pub(crate) mod launcher;
@@ -21,6 +22,7 @@ pub(crate) mod plugins;
 pub(crate) mod pricing;
 pub(crate) mod sessions;
 pub(crate) mod settings;
+pub(crate) mod spending;
 pub(crate) mod watch;
 
 use limits::{LimitWindow, LimitsError, PlanUsage, Provider, RateTracker, WindowKind};
@@ -367,7 +369,7 @@ fn http_get(url: &str, headers: &[(&str, &str)]) -> Result<String, LimitsError> 
 /// JSON files is cheap.
 const SESSIONS_TICK: Duration = Duration::from_secs(3);
 /// Recent saved sessions listed in the menu.
-const SAVED_LIMIT: usize = 12;
+pub(crate) const SAVED_LIMIT: usize = 12;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct SessionsSnapshot {
@@ -539,27 +541,14 @@ fn send_event(e: &watch::SessionEvent, cfg: &settings::AgentSettings) {
 
 /// Long-range usage changes slowly; a refresh reads only appended lines.
 const HISTORY_TICK: Duration = Duration::from_secs(5 * 60);
-/// The "where it goes" views cover this many days.
-pub(crate) const HISTORY_DAYS: i64 = 30;
-
+/// The last 30 days (the longest [`spending::Range`]) of every agent, one row
+/// per day and folder.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct HistorySnapshot {
-    pub(crate) today: history::Totals,
-    /// Since Monday.
-    pub(crate) week: history::Totals,
-    /// Since the 1st.
-    pub(crate) month: history::Totals,
-    /// Since the first build of the cache.
-    pub(crate) all: history::Totals,
-    pub(crate) all_sessions: u32,
-    /// Tokens per day of this week, Monday first.
-    pub(crate) weekdays: Vec<u64>,
-    /// The last seven days, oldest first, today last.
-    pub(crate) last_days: Vec<(chrono::NaiveDate, history::Totals)>,
-    /// Per project over the last [`HISTORY_DAYS`], most tokens first.
-    pub(crate) projects: Vec<(String, history::Totals)>,
-    /// Tokens per local hour of the day over the last [`HISTORY_DAYS`].
-    pub(crate) hours: Vec<u64>,
+    pub(crate) rows: Vec<spending::DayRow>,
+    /// Hermes has a session store that couldn't be read: its numbers are
+    /// missing, not zero.
+    pub(crate) hermes_failed: bool,
 }
 
 pub(crate) static HISTORY_POLL: LazyLock<SharedPoll<HistorySnapshot>> =
@@ -588,71 +577,74 @@ fn projects_dirs() -> Vec<PathBuf> {
 }
 
 fn history_snapshot() -> HistorySnapshot {
-    let Ok(mut guard) = HISTORY.lock() else {
-        return HistorySnapshot::default();
-    };
-    let h = guard.get_or_insert_with(history::load);
-    if h.refresh(&projects_dirs(), &history::local_day) {
-        history::save(h);
+    let today = chrono::Local::now().date_naive();
+    let from = today - chrono::Duration::days(spending::Range::Month.days() - 1);
+    let mut snap = HistorySnapshot::default();
+    if let Ok(mut guard) = HISTORY.lock() {
+        let h = guard.get_or_insert_with(history::load);
+        if h.refresh(&projects_dirs(), &history::local_day) {
+            history::save(h);
+        }
+        let days = h.by_day_and_project(&from.format("%Y-%m-%d").to_string());
+        snap.rows
+            .extend(day_rows(spending::Source::ClaudeCode, days, from));
     }
-    summarize(h, chrono::Local::now().date_naive())
-}
-
-/// The snapshot views of `h` on `today`.
-fn summarize(h: &history::UsageHistory, today: chrono::NaiveDate) -> HistorySnapshot {
-    use chrono::Datelike;
-    let day = |d: chrono::NaiveDate| d.format("%Y-%m-%d").to_string();
-    let from = day(today - chrono::Duration::days(HISTORY_DAYS - 1));
-    let monday = today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()));
-    let (today_s, week_s, month_s) = (
-        day(today),
-        day(monday),
-        day(today.with_day(1).unwrap_or(today)),
-    );
-    let mut snap = HistorySnapshot {
-        projects: h.by_project(&from),
-        hours: vec![0; 24],
-        weekdays: vec![0; 7],
-        last_days: (0..7)
-            .rev()
-            .map(|n| {
-                (
-                    today - chrono::Duration::days(n),
-                    history::Totals::default(),
-                )
-            })
-            .collect(),
-        all_sessions: h.sessions(),
-        ..HistorySnapshot::default()
-    };
-    for (d, u) in h.by_day() {
-        snap.all.add(&u.totals);
-        if d > today_s.as_str() {
-            continue;
-        }
-        if d >= from.as_str() {
-            for (i, n) in u.hours.iter().enumerate().take(24) {
-                snap.hours[i] += n;
+    if let Some(db) = hermes::store() {
+        let from_ms = now_ms() - spending::Range::Month.days() * 86_400_000;
+        match hermes::usage(&db, from_ms, &history::local_day) {
+            Ok(days) => snap
+                .rows
+                .extend(day_rows(spending::Source::Hermes, days, from)),
+            Err(e) => {
+                tracing::warn!(error = %e, "agents: Hermes session store not read");
+                snap.hermes_failed = true;
             }
-        }
-        if d >= month_s.as_str() {
-            snap.month.add(&u.totals);
-        }
-        if d >= week_s.as_str() {
-            snap.week.add(&u.totals);
-            if let Ok(date) = chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d") {
-                let i = date.weekday().num_days_from_monday() as usize;
-                snap.weekdays[i] += u.totals.tokens();
-            }
-        }
-        if d == today_s {
-            snap.today.add(&u.totals);
-        }
-        if let Some((_, t)) = snap.last_days.iter_mut().find(|(date, _)| day(*date) == d) {
-            t.add(&u.totals);
         }
     }
     snap
+}
+
+/// `days` of one agent as rows, without those before `from`.
+fn day_rows(
+    source: spending::Source,
+    days: std::collections::BTreeMap<(String, String), history::DayUsage>,
+    from: chrono::NaiveDate,
+) -> impl Iterator<Item = spending::DayRow> {
+    days.into_iter().filter_map(move |((day, project), usage)| {
+        let day = chrono::NaiveDate::parse_from_str(&day, "%Y-%m-%d").ok()?;
+        // One folder reached over a symlink is one project.
+        let project = std::fs::canonicalize(&project)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or(project);
+        (day >= from).then_some(spending::DayRow {
+            source,
+            day,
+            project,
+            usage,
+        })
+    })
+}
+
+// ── Hermes conversations ───────────────────────────────────────────────
+
+/// Read only while the Sessions tab shows.
+const HERMES_TICK: Duration = Duration::from_secs(10);
+
+pub(crate) static HERMES_POLL: LazyLock<SharedPoll<Vec<hermes::HermesSession>>> =
+    LazyLock::new(|| SharedPoll::new(|| HERMES_TICK, || Box::pin(probe_hermes())));
+
+async fn probe_hermes() -> Vec<hermes::HermesSession> {
+    tokio::task::spawn_blocking(|| {
+        let Some(db) = hermes::store() else {
+            return Vec::new();
+        };
+        hermes::recent(&db, SAVED_LIMIT, now_ms()).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "agents: Hermes sessions not read");
+            Vec::new()
+        })
+    })
+    .await
+    .unwrap_or_default()
 }
 
 /// Saved sessions whose prompts match every word of `query`, across

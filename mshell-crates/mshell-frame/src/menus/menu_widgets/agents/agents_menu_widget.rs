@@ -1,42 +1,32 @@
-//! AI agents menu — the panel for `MenuType::Agents`.
+//! AI agents menu — the panel for `MenuType::Agents`, three tabs:
 //!
-//! Usage: one card per provider (Claude, plus Codex when signed in) with a
-//! row per plan window — used percent on a severity-tinted bar, where the
-//! current burn rate takes it by the reset, and the reset time + the
-//! per-hour budget that would last until then. Below, today's local Claude
-//! Code stats (prompts, tokens, tokens per model).
+//! Usage ([`super::usage_page`]): whether the plans last, one row per limit,
+//! and what today, 7 or 30 days went into, over Claude Code and Hermes.
 //!
-//! Below that, the last 30 days: where the tokens went per project and
-//! by hour of day ([`HISTORY_POLL`]).
+//! Sessions ([`super::sessions_page`]): the Claude Code sessions that wait for
+//! you, work or idle — click one to jump to its terminal — then the last
+//! conversations of either agent to go on with, a search over every prompt
+//! typed, and every saved session on disk ([`super::library_section`]).
+//! (header +) starts a new one in a recent project.
 //!
-//! Sessions (second tab of the §12 segmented control): running Claude
-//! Code sessions grouped Needs you / Working / Idle — click one to jump to
-//! its terminal, unfold one to read Claude's last reply — recent saved
-//! sessions to resume, a full-text search over every prompt typed, and
-//! (header +) a new session in a recent project (see
-//! [`super::sessions_page`]). Below them, every saved session on disk
-//! with its status, rename / lock / delete / repair and the leftover
-//! cleanup ([`super::library_section`], scanned by [`LIBRARY_POLL`] only
-//! while the Sessions tab shows).
+//! Setup: what Claude Code reads and loads, every CLAUDE.md
+//! ([`super::memory_page`]) and the plugins and skills
+//! ([`super::plugins_page`]).
 //!
-//! Memory (third tab): every CLAUDE.md, click to edit
-//! ([`super::memory_page`]).
-//!
-//! Plugins (fourth tab): installed Claude Code plugins and bare skills,
-//! read-only ([`super::plugins_page`]).
-//!
-//! The menu subscribes to the shared polls only while revealed.
+//! The menu subscribes to the shared polls only while revealed, to those of the
+//! Sessions tab only while it shows.
 
+use crate::agents::hermes::{self, HermesSession};
 use crate::agents::library::leftovers::Leftover;
 use crate::agents::library::{self, LIBRARY_POLL, LibrarySnapshot};
-use crate::agents::limits::Provider;
 use crate::agents::memory::MemoryFile;
 use crate::agents::plugins::Inventory;
 use crate::agents::sessions;
-use crate::agents::sessions::SavedSession;
+use crate::agents::sessions::{SavedSession, SessionStatus};
+use crate::agents::spending::Range;
 use crate::agents::{
-    HISTORY_POLL, HistorySnapshot, SESSIONS_POLL, SessionsSnapshot, USAGE_POLL, UsageSnapshot,
-    request_refresh,
+    HERMES_POLL, HISTORY_POLL, HistorySnapshot, SESSIONS_POLL, SessionsSnapshot, USAGE_POLL,
+    UsageSnapshot, request_refresh,
 };
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::menus::kit;
@@ -44,26 +34,27 @@ use crate::menus::menu_widgets::agents::library_section::LibUi;
 use crate::menus::menu_widgets::agents::memory_page::rebuild_memory;
 use crate::menus::menu_widgets::agents::plugins_page::rebuild_plugins;
 use crate::menus::menu_widgets::agents::sessions_page::{SessionAction, SessionsPage};
-use crate::menus::menu_widgets::agents::usage_page::rebuild_usage;
+use crate::menus::menu_widgets::agents::usage_page::UsagePage;
 use crate::menus::menu_widgets::panel_header::PanelHeader;
 use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_utils::shared_poll::PollSubscription;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 pub(crate) struct AgentsMenuWidgetModel {
-    usage_box: gtk::Box,
+    usage_page: UsagePage,
     /// Built once; updated in place so focus and scroll survive a poll.
     sessions_page: SessionsPage,
-    /// Usage | Sessions, built once (the label and active state change).
+    /// Built once (the label and active state change).
     tabs: Segmented,
-    plan_label: gtk::Label,
+    /// Under the title: what the sessions are doing.
+    status: gtk::Label,
     snapshot: Option<UsageSnapshot>,
     sessions: Option<SessionsSnapshot>,
     history: Option<HistorySnapshot>,
     memory_box: gtk::Box,
     plugins_box: gtk::Box,
-    /// 0 = Usage, 1 = Sessions, 2 = Memory, 3 = Plugins.
+    /// [`USAGE`], [`SESSIONS`] or [`SETUP`].
     tab: u8,
     /// Bumped per search; an older search's result is dropped.
     search_gen: u64,
@@ -73,10 +64,15 @@ pub(crate) struct AgentsMenuWidgetModel {
     sessions_poll: PollSubscription<SessionsSnapshot>,
     history_poll: PollSubscription<HistorySnapshot>,
     library_poll: PollSubscription<LibrarySnapshot>,
-    /// The menu is shown (the library poll also needs the Sessions tab).
+    hermes_poll: PollSubscription<Vec<HermesSession>>,
+    /// The menu is shown (the last two polls also need the Sessions tab).
     revealed: bool,
     _settings: mshell_common::scoped_effects::EffectScope,
 }
+
+const USAGE: u8 = 0;
+const SESSIONS: u8 = 1;
+const SETUP: u8 = 2;
 
 #[derive(Debug)]
 pub(crate) enum AgentsMenuWidgetInput {
@@ -88,8 +84,9 @@ pub(crate) enum AgentsMenuWidgetInput {
     ToggleNew,
     /// The session manager's own controls (sort, filter, confirms).
     Library(LibUi),
+    /// The period the spending is shown for.
+    Range(Range),
     Refresh,
-    OpenDashboard,
     /// Sent by the host menu on show/hide; gates the shared poll.
     ParentRevealChanged(bool),
 }
@@ -104,6 +101,8 @@ pub(crate) enum AgentsMenuWidgetCommandOutput {
     Usage(UsageSnapshot),
     Sessions(SessionsSnapshot),
     History(HistorySnapshot),
+    /// The last Hermes conversations.
+    Hermes(Vec<HermesSession>),
     /// `(generation, query, hits)` of a full-text search.
     SearchDone(u64, String, Vec<SavedSession>),
     Memory(Vec<MemoryFile>),
@@ -149,35 +148,7 @@ impl Component for AgentsMenuWidgetModel {
                 #[local_ref]
                 usage_box -> gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
-                },
-            },
-
-            #[name = "memory_scroll"]
-            gtk::ScrolledWindow {
-                set_hscrollbar_policy: gtk::PolicyType::Never,
-                set_min_content_height: 0,
-                set_propagate_natural_height: true,
-                set_visible: false,
-
-                #[local_ref]
-                memory_box -> gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
-                },
-            },
-
-            #[name = "plugins_scroll"]
-            gtk::ScrolledWindow {
-                set_hscrollbar_policy: gtk::PolicyType::Never,
-                set_min_content_height: 0,
-                set_propagate_natural_height: true,
-                set_visible: false,
-
-                #[local_ref]
-                plugins_box -> gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
+                    set_spacing: kit::GAP,
                 },
             },
 
@@ -192,20 +163,29 @@ impl Component for AgentsMenuWidgetModel {
                 #[local_ref]
                 sessions_box -> gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 8,
+                    set_spacing: kit::GAP,
                 },
             },
 
-            // Footer: its own region below the list (DESIGN.md §5).
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-                set_halign: gtk::Align::End,
-                set_margin_top: 6,
-                gtk::Button {
-                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
-                    set_label: "Usage page",
-                    connect_clicked[sender] => move |_| {
-                        sender.input(AgentsMenuWidgetInput::OpenDashboard);
+            #[name = "setup_scroll"]
+            gtk::ScrolledWindow {
+                set_hscrollbar_policy: gtk::PolicyType::Never,
+                set_min_content_height: 0,
+                set_propagate_natural_height: true,
+                set_visible: false,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_spacing: kit::GAP,
+                    #[local_ref]
+                    memory_box -> gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: kit::GAP,
+                    },
+                    #[local_ref]
+                    plugins_box -> gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: kit::GAP,
                     },
                 },
             },
@@ -285,13 +265,30 @@ impl Component for AgentsMenuWidgetModel {
             }
         });
 
-        let usage_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let sessions_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let memory_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let plugins_box = gtk::Box::new(gtk::Orientation::Vertical, 8);
+        let hermes_poll = HERMES_POLL.subscribe();
+        let mut mrx = hermes_poll.receiver();
+        sender.command(|out, shutdown| async move {
+            let shutdown_fut = shutdown.wait();
+            tokio::pin!(shutdown_fut);
+            loop {
+                let snap = mrx.borrow_and_update().clone();
+                if let Some(s) = snap {
+                    let _ = out.send(AgentsMenuWidgetCommandOutput::Hermes(s));
+                }
+                tokio::select! {
+                    () = &mut shutdown_fut => break,
+                    changed = mrx.changed() => if changed.is_err() { break },
+                }
+            }
+        });
+
+        let usage_box = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        let sessions_box = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        let memory_box = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
+        let plugins_box = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
         let s = sender.clone();
         let tabs = Segmented::new(
-            &["Usage", "Sessions", "Memory", "Plugins"],
+            &["Usage", "Sessions", "Setup"],
             0,
             SegmentedStyle::Capsule,
             move |i| {
@@ -309,7 +306,7 @@ impl Component for AgentsMenuWidgetModel {
                 s.input(AgentsMenuWidgetInput::Refresh);
             });
         let header_root = header.root().clone();
-        let plan_label = header.meta().clone();
+        let status = header.subtitle().clone();
         let s = sender.clone();
         let s2 = sender.clone();
         let s3 = sender.clone();
@@ -319,11 +316,15 @@ impl Component for AgentsMenuWidgetModel {
             move |q| s2.input(AgentsMenuWidgetInput::Search(q)),
             move |m| s3.input(AgentsMenuWidgetInput::Library(m)),
         );
+        let s = sender.clone();
+        let usage_page = UsagePage::new(&usage_box, move |r| {
+            s.input(AgentsMenuWidgetInput::Range(r))
+        });
         let mut model = AgentsMenuWidgetModel {
-            usage_box: usage_box.clone(),
+            usage_page,
             sessions_page,
             tabs,
-            plan_label: plan_label.clone(),
+            status,
             snapshot: None,
             sessions: None,
             history: None,
@@ -336,15 +337,18 @@ impl Component for AgentsMenuWidgetModel {
             sessions_poll,
             history_poll,
             library_poll,
+            hermes_poll,
             revealed: false,
             _settings: crate::agents::settings::watch_settings(),
         };
         let widgets = view_output!();
-        crate::menus::list_fit::mark_menu_list(&widgets.usage_scroll, 560);
-        crate::menus::list_fit::mark_menu_list(&widgets.sessions_scroll, 560);
-        crate::menus::list_fit::mark_menu_list(&widgets.memory_scroll, 560);
-        crate::menus::list_fit::mark_menu_list(&widgets.plugins_scroll, 560);
-        rebuild_usage(&model.usage_box, None, None);
+        for page in [
+            &widgets.usage_scroll,
+            &widgets.sessions_scroll,
+            &widgets.setup_scroll,
+        ] {
+            crate::menus::list_fit::mark_menu_page(page, 560);
+        }
         model.update_sessions();
         model.update_tabs();
         ComponentParts { model, widgets }
@@ -360,16 +364,13 @@ impl Component for AgentsMenuWidgetModel {
         match message {
             AgentsMenuWidgetInput::SelectTab(tab) => {
                 self.tab = tab;
-                widgets.usage_scroll.set_visible(tab == 0);
-                widgets.sessions_scroll.set_visible(tab == 1);
-                widgets.memory_scroll.set_visible(tab == 2);
-                widgets.plugins_scroll.set_visible(tab == 3);
+                widgets.usage_scroll.set_visible(tab == USAGE);
+                widgets.sessions_scroll.set_visible(tab == SESSIONS);
+                widgets.setup_scroll.set_visible(tab == SETUP);
                 self.update_tabs();
-                self.library_poll.set_active(self.revealed && tab == 1);
-                match tab {
-                    2 => self.load_memory(&sender),
-                    3 => self.load_plugins(&sender),
-                    _ => {}
+                self.show_sessions_polls(self.revealed && tab == SESSIONS);
+                if tab == SETUP {
+                    self.load_setup(&sender);
                 }
             }
             AgentsMenuWidgetInput::Search(q) => {
@@ -391,8 +392,8 @@ impl Component for AgentsMenuWidgetModel {
                 }
             }
             AgentsMenuWidgetInput::ToggleNew => {
-                if self.tab != 1 {
-                    sender.input(AgentsMenuWidgetInput::SelectTab(1));
+                if self.tab != SESSIONS {
+                    sender.input(AgentsMenuWidgetInput::SelectTab(SESSIONS));
                 }
                 self.sessions_page.toggle_new();
             }
@@ -431,19 +432,18 @@ impl Component for AgentsMenuWidgetModel {
                 SESSIONS_POLL.refresh_now();
                 HISTORY_POLL.refresh_now();
                 LIBRARY_POLL.refresh_now();
-                match self.tab {
-                    2 => self.load_memory(&sender),
-                    3 => self.load_plugins(&sender),
-                    _ => {}
+                HERMES_POLL.refresh_now();
+                if self.tab == SETUP {
+                    self.load_setup(&sender);
                 }
             }
-            AgentsMenuWidgetInput::OpenDashboard => open_url(Provider::Claude.dashboard_url()),
+            AgentsMenuWidgetInput::Range(range) => self.usage_page.set_range(range),
             AgentsMenuWidgetInput::ParentRevealChanged(visible) => {
                 self.poll.set_active(visible);
                 self.sessions_poll.set_active(visible);
                 self.history_poll.set_active(visible);
                 self.revealed = visible;
-                self.library_poll.set_active(visible && self.tab == 1);
+                self.show_sessions_polls(visible && self.tab == SESSIONS);
                 if !visible {
                     self.notice = None;
                 }
@@ -460,28 +460,19 @@ impl Component for AgentsMenuWidgetModel {
         match message {
             AgentsMenuWidgetCommandOutput::Usage(s) => {
                 if self.snapshot.as_ref() != Some(&s) {
-                    let plan = s
-                        .claude
-                        .usage
-                        .as_ref()
-                        .map(|u| u.plan.as_str())
-                        .unwrap_or("");
-                    self.plan_label.set_label(plan);
-                    rebuild_usage(&self.usage_box, Some(&s), self.history.as_ref());
+                    self.usage_page.set_usage(&s);
                     self.snapshot = Some(s);
                 }
             }
             AgentsMenuWidgetCommandOutput::History(h) => {
                 if self.history.as_ref() != Some(&h) {
+                    self.usage_page.set_history(h.clone());
                     self.history = Some(h);
-                    if self.snapshot.is_some() {
-                        rebuild_usage(
-                            &self.usage_box,
-                            self.snapshot.as_ref(),
-                            self.history.as_ref(),
-                        );
-                    }
                 }
+            }
+            AgentsMenuWidgetCommandOutput::Hermes(sessions) => {
+                let now = chrono::Utc::now().timestamp_millis();
+                self.sessions_page.set_hermes(sessions, now);
             }
             AgentsMenuWidgetCommandOutput::SearchDone(generation, q, hits) => {
                 if generation == self.search_gen {
@@ -530,6 +521,17 @@ impl Component for AgentsMenuWidgetModel {
 const SEARCH_LIMIT: usize = 30;
 
 impl AgentsMenuWidgetModel {
+    /// The polls only the Sessions tab needs.
+    fn show_sessions_polls(&self, on: bool) {
+        self.library_poll.set_active(on);
+        self.hermes_poll.set_active(on);
+    }
+
+    fn load_setup(&self, sender: &ComponentSender<Self>) {
+        self.load_memory(sender);
+        self.load_plugins(sender);
+    }
+
     /// Read the CLAUDE.md list off the GTK thread.
     fn load_memory(&self, sender: &ComponentSender<Self>) {
         rebuild_memory(&self.memory_box, None, self.open_handler(sender));
@@ -567,11 +569,35 @@ impl AgentsMenuWidgetModel {
         );
     }
 
-    /// The §12 segmented control: Usage | Sessions (with a running count).
+    /// The tabs, with the number of running sessions, and what those are doing
+    /// under the title.
     fn update_tabs(&self) {
         let live = self.sessions.as_ref().map_or(0, |s| s.live.len());
-        self.tabs.set_label(1, &format!("Sessions · {live}"));
+        let label = match live {
+            0 => "Sessions".to_string(),
+            n => format!("Sessions · {n}"),
+        };
+        self.tabs.set_label(usize::from(SESSIONS), &label);
         self.tabs.set_active(usize::from(self.tab));
+        let count = |st| self.sessions.as_ref().map_or(0, |s| s.count(st));
+        self.status.set_label(&status_line(
+            count(SessionStatus::Waiting),
+            count(SessionStatus::Busy),
+        ));
+    }
+}
+
+/// "1 session needs you", "2 sessions working"; empty when nothing runs.
+fn status_line(waiting: usize, busy: usize) -> String {
+    let sessions = |n: usize| if n == 1 { "session" } else { "sessions" };
+    match (waiting, busy) {
+        (0, 0) => String::new(),
+        (0, b) => format!("{b} {} working", sessions(b)),
+        (w, _) => format!(
+            "{w} {} {} you",
+            sessions(w),
+            if w == 1 { "needs" } else { "need" }
+        ),
     }
 }
 
@@ -589,6 +615,7 @@ fn run_session_action(action: SessionAction) -> Option<String> {
             let dir = (!config_dir.as_os_str().is_empty()).then_some(config_dir);
             sessions::resume(&session_id, &cwd, dir.as_deref()).err()
         }
+        SessionAction::ResumeHermes { session_id, cwd } => hermes::resume(&session_id, &cwd).err(),
         SessionAction::New { cwd, config_dir } => {
             let dir = (!config_dir.as_os_str().is_empty()).then_some(config_dir);
             sessions::resume("", &cwd, dir.as_deref()).err()
@@ -604,5 +631,18 @@ fn run_session_action(action: SessionAction) -> Option<String> {
 pub(crate) fn open_url(url: &str) {
     if let Err(e) = mshell_process::desktop::open(url) {
         tracing::warn!(error = %e, url, "open failed");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_status_puts_a_waiting_session_first() {
+        assert_eq!(status_line(0, 0), "");
+        assert_eq!(status_line(0, 2), "2 sessions working");
+        assert_eq!(status_line(1, 2), "1 session needs you");
+        assert_eq!(status_line(2, 0), "2 sessions need you");
     }
 }

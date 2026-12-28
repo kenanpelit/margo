@@ -46,17 +46,14 @@ pub(crate) fn rebuild_plugins(
     inv: Option<&Inventory>,
     on_open: Rc<dyn Fn(String)>,
 ) {
-    while let Some(child) = container.first_child() {
-        container.remove(&child);
-    }
+    kit::clear(container);
     let Some(inv) = inv else {
-        container.append(&small("Loading…"));
+        // The memory above it says "Loading…" for both.
         return;
     };
     if inv.plugins.is_empty() && inv.skills.is_empty() {
-        container.append(&small(
-            "No plugins or skills yet — /plugin in Claude Code installs them",
-        ));
+        container.append(&kit::section("Plugins and skills"));
+        container.append(&kit::note("None yet: /plugin in Claude Code installs them"));
         return;
     }
     let mut start = 0;
@@ -66,8 +63,8 @@ pub(crate) fn rebuild_plugins(
             .iter()
             .position(|p| &p.marketplace != market)
             .map_or(inv.plugins.len(), |n| start + n);
-        container.append(&section(market));
-        let list = boxed_list();
+        container.append(&kit::section(&format!("Plugins · {market}")));
+        let list = kit::list();
         for p in &inv.plugins[start..end] {
             list.append(&plugin_row(p, on_open.clone()));
         }
@@ -75,37 +72,20 @@ pub(crate) fn rebuild_plugins(
         start = end;
     }
     if !inv.skills.is_empty() {
-        container.append(&section("Skills"));
-        let list = boxed_list();
+        container.append(&kit::section("Skills"));
+        let list = kit::list();
         for s in &inv.skills {
             list.append(&skill_row(s, on_open.clone()));
         }
         container.append(&list);
     }
-    container.append(&small(
-        "Read-only. Install, update or remove with /plugin in Claude Code.",
+    let hint = gtk::Label::new(Some(
+        "/plugin in Claude Code installs, updates and removes.",
     ));
-}
-
-fn section(title: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(title));
-    l.add_css_class("ok-section");
-    l.set_halign(gtk::Align::Start);
-    l
-}
-
-fn boxed_list() -> gtk::Box {
-    let list = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    list.set_css_classes(&kit::LIST);
-    list
-}
-
-fn small(text: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    l.set_css_classes(&["label-small", "dim-label"]);
-    l.set_halign(gtk::Align::Start);
-    l.set_wrap(true);
-    l
+    hint.add_css_class("ok-hint");
+    hint.set_xalign(0.0);
+    hint.set_wrap(true);
+    container.append(&hint);
 }
 
 /// Title, one dim line, optional chips, and a trailing icon; a button
@@ -119,17 +99,17 @@ fn row(
     tooltip: &str,
     on_open: Rc<dyn Fn(String)>,
 ) -> gtk::Widget {
-    let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+    let row = gtk::Box::new(gtk::Orientation::Horizontal, kit::GAP);
     let block = gtk::Box::new(gtk::Orientation::Vertical, 2);
     block.set_hexpand(true);
     let t = gtk::Label::new(Some(title));
-    t.set_css_classes(&["label-medium"]);
+    t.add_css_class("ok-row-title");
     t.set_halign(gtk::Align::Start);
     t.set_ellipsize(gtk::pango::EllipsizeMode::End);
     block.append(&t);
     if !sub.is_empty() {
         let s = gtk::Label::new(Some(sub));
-        s.set_css_classes(&["label-small", "dim-label"]);
+        s.add_css_class("ok-row-detail");
         s.set_halign(gtk::Align::Start);
         s.set_ellipsize(gtk::pango::EllipsizeMode::End);
         s.set_tooltip_text(Some(sub));
@@ -171,7 +151,7 @@ fn plugin_row(p: &Plugin, on_open: Rc<dyn Fn(String)>) -> gtk::Widget {
         &p.description,
         &plugin_chips(p),
         p.url.clone(),
-        "web-browser-symbolic",
+        "open-in-new-symbolic",
         "Open the plugin's page",
         on_open,
     )

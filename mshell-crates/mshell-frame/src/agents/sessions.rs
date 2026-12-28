@@ -279,10 +279,16 @@ impl SavedIndex {
             .unwrap_or("")
             .trim();
         let project = v.get("project").and_then(Value::as_str).unwrap_or("");
+        // "/usage" typed last says nothing about the session.
+        let prompt = if super::local_stats::is_slash_command(display) {
+            ""
+        } else {
+            display.lines().next().unwrap_or("")
+        };
         self.fold(SavedSession {
             session_id: id.to_string(),
             project: project.to_string(),
-            last_prompt: display.lines().next().unwrap_or("").to_string(),
+            last_prompt: prompt.to_string(),
             last_ms: ts,
             prompts: 1,
             config_dir: PathBuf::new(),
@@ -564,6 +570,13 @@ pub(crate) fn focus_session(pid: u32) -> bool {
     }
 }
 
+/// The last name of a folder, for a row that has its whole path in a tooltip.
+pub(crate) fn place(path: &str) -> String {
+    let short = tilde(path);
+    let last = short.rsplit('/').find(|part| !part.is_empty());
+    last.unwrap_or("No folder").to_string()
+}
+
 // ── Resume ─────────────────────────────────────────────────────────────
 
 /// The command (run inside the user's terminal) that resumes `session_id`
@@ -641,6 +654,26 @@ mod tests {
         );
         let odd = SESSION.replace("session_0199mJTFiXH171ULbbkGauz9", "x/../y");
         assert_eq!(parse_session(&odd).unwrap().bridge, None);
+    }
+
+    #[test]
+    fn a_command_typed_last_is_not_the_title() {
+        let mut index = SavedIndex::default();
+        for (ts, text) in [(1, "fix the build"), (2, "/usage")] {
+            index.add_line(&format!(
+                r#"{{"sessionId":"s","timestamp":{ts},"project":"/w","display":"{text}"}}"#
+            ));
+        }
+        let got = index.top(&[], 5);
+        assert_eq!(got[0].last_prompt, "fix the build");
+        assert_eq!(got[0].last_ms, 2, "it still counts as activity");
+    }
+
+    #[test]
+    fn a_place_is_the_last_name_of_its_folder() {
+        assert_eq!(place("/repo/archive/.kod/margo"), "margo");
+        assert_eq!(place("/repo/archive/.kod/margo/"), "margo");
+        assert_eq!(place(""), "No folder");
     }
 
     #[test]

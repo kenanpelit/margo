@@ -143,6 +143,7 @@ claude                      -                          the user's AI agent CLI, 
 codex                       -                          the user's AI agent CLI (crash diagnosis), probed
 agy                         -                          the user's AI agent CLI (Antigravity quota in the Agents menu), probed
 alacritty                   -                          the user's terminal, probed
+hermes                      -                          the user's own Hermes Agent install; without its session store the menu shows nothing of it
 kitty                       -                          the user's terminal, probed
 bat                         -                          the user's pager, probed
 nano                        -                          the user's editor, probed

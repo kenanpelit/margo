@@ -2,18 +2,21 @@
 //! grouped Needs you / Working / Idle (click jumps to the session's
 //! terminal), each with what it is doing (current tool, todo progress)
 //! and chips for its model, permission mode, context use, estimated cost
-//! and Remote Control; then recent saved sessions to resume. With several
-//! Claude accounts every row names its account. Built once and updated in
+//! and Remote Control; then the last conversations to go on with, Claude Code's
+//! and Hermes' in one list by time. With several Claude accounts every row
+//! names its account. Built once and updated in
 //! place on every poll (see [`super::keyed_rows`]).
 
 use super::keyed_rows::{KeyedList, KeyedRow};
 use super::library_section::{LibUi, LibrarySection};
-use crate::agents::SessionsSnapshot;
+use crate::agents::hermes::HermesSession;
 use crate::agents::library::classify::LibStatus;
 use crate::agents::library::{LibAction, LibSession, LibrarySnapshot};
 use crate::agents::local_stats::compact_count;
 use crate::agents::pricing::{self, Currency};
 use crate::agents::sessions::{self, LiveSession, SavedSession, SessionStatus};
+use crate::agents::spending::Source;
+use crate::agents::{SAVED_LIMIT, SessionsSnapshot};
 use crate::menus::kit;
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, Cast, EditableExt, WidgetExt};
@@ -31,6 +34,11 @@ pub(crate) enum SessionAction {
         cwd: String,
         /// The account's config dir; empty = the default account.
         config_dir: PathBuf,
+    },
+    /// Go on with a Hermes conversation.
+    ResumeHermes {
+        session_id: String,
+        cwd: String,
     },
     /// Start a new session in `cwd` under the account at `config_dir`.
     New {
@@ -79,6 +87,8 @@ pub(crate) struct SessionsPage {
     lib_by_id: HashMap<(PathBuf, String), LibSession>,
     /// The recent sessions last shown, to re-annotate on a new scan.
     last_saved: Vec<SavedSession>,
+    /// The Hermes conversations last read; empty without Hermes.
+    hermes: Vec<HermesSession>,
     on_action: Rc<dyn Fn(SessionAction)>,
 }
 
@@ -133,16 +143,14 @@ impl SessionsPage {
         mshell_common::autofocus::mark(&search);
         search.connect_search_changed(move |e| on_search(e.text().trim().to_string()));
         container.append(&search);
-        let new_title = section("New session in…");
-        let new_box = boxed_list();
+        let new_title = kit::section("New session in…");
+        let new_box = kit::list();
         container.append(&new_title);
         container.append(&new_box);
-        let notice = small("", &["label-small", "dim-label"]);
-        let loading = small("Loading…", &["label-small", "dim-label"]);
-        let unavailable = small(
-            "No Claude Code sessions folder — Claude Code 2.1 or newer writes it",
-            &["label-small", "dim-label"],
-        );
+        let notice = kit::note("");
+        let loading = kit::note("Loading…");
+        let unavailable =
+            kit::note("No Claude Code sessions folder: Claude Code 2.1 or newer writes it");
         container.append(&notice);
         container.append(&loading);
         container.append(&unavailable);
@@ -152,24 +160,21 @@ impl SessionsPage {
             SessionStatus::Busy,
             SessionStatus::Idle,
         ] {
-            let title = section(status.label());
-            let list = boxed_list();
+            let title = kit::section(status.label());
+            let list = kit::list();
             container.append(&title);
             container.append(&list);
             groups.push((status, title, list.clone(), KeyedList::new(list)));
         }
-        let none_running = small(
-            "No Claude Code session is running",
-            &["label-small", "dim-label"],
-        );
+        let none_running = kit::note("No Claude Code session is running");
         container.append(&none_running);
-        let recent_title = section("Recent");
-        let recent_box = boxed_list();
+        let recent_title = kit::section("Recent");
+        let recent_box = kit::list();
         container.append(&recent_title);
         container.append(&recent_box);
-        let match_title = section("Matching prompts");
-        let match_box = boxed_list();
-        let no_match = small("No prompt matches", &["label-small", "dim-label"]);
+        let match_title = kit::section("Matches");
+        let match_box = kit::list();
+        let no_match = kit::note("Nothing matches");
         container.append(&match_title);
         container.append(&match_box);
         container.append(&no_match);
@@ -197,6 +202,7 @@ impl SessionsPage {
             library,
             lib_by_id: HashMap::new(),
             last_saved: Vec::new(),
+            hermes: Vec::new(),
             on_action,
         };
         page.show_loading_only();
@@ -211,6 +217,8 @@ impl SessionsPage {
         saved
             .iter()
             .map(|s| SavedItem {
+                agent: Source::ClaudeCode,
+                working: false,
                 lib: self
                     .lib_by_id
                     .get(&(s.config_dir.clone(), s.session_id.clone()))
@@ -220,6 +228,54 @@ impl SessionsPage {
                 multi,
             })
             .collect()
+    }
+
+    /// The Hermes conversations whose title or folder has every word of
+    /// `query`, as rows.
+    fn hermes_items(&self, query: &str, now_ms: i64) -> impl Iterator<Item = SavedItem> {
+        let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+        self.hermes
+            .iter()
+            .filter(move |s| {
+                let text = format!("{} {}", s.title, s.cwd).to_lowercase();
+                words.iter().all(|w| text.contains(w))
+            })
+            .map(move |s| SavedItem {
+                agent: Source::Hermes,
+                session: SavedSession {
+                    session_id: s.id.clone(),
+                    project: s.cwd.clone(),
+                    last_prompt: s.title.clone(),
+                    last_ms: s.last_ms,
+                    prompts: s.messages,
+                    config_dir: PathBuf::new(),
+                    account: String::new(),
+                },
+                now_ms,
+                multi: false,
+                lib: None,
+                working: s.working,
+            })
+    }
+
+    /// Fill "Recent": both agents' last conversations, newest first.
+    fn sync_recent(&mut self, now_ms: i64) {
+        let mut items = self.saved_items(&self.last_saved, now_ms, self.multi);
+        items.extend(self.hermes_items("", now_ms));
+        items.sort_by_key(|i| std::cmp::Reverse(i.session.last_ms));
+        items.truncate(SAVED_LIMIT);
+        let on_action = self.on_action.clone();
+        self.recent
+            .sync(&items, |item| SavedRow::new(item, on_action.clone()));
+        let on = self.query.is_empty() && !self.recent.is_empty();
+        self.recent_title.set_visible(on);
+        self.recent_box.set_visible(on);
+    }
+
+    /// Show the Hermes conversations just read.
+    pub(crate) fn set_hermes(&mut self, sessions: Vec<HermesSession>, now_ms: i64) {
+        self.hermes = sessions;
+        self.sync_recent(now_ms);
     }
 
     /// Show a fresh scan of every saved session.
@@ -232,10 +288,7 @@ impl SessionsPage {
                 .or_insert_with(|| s.clone());
         }
         self.library.set_snapshot(snap, now_ms);
-        let items = self.saved_items(&self.last_saved, now_ms, self.multi);
-        let on_action = self.on_action.clone();
-        self.recent
-            .sync(&items, |item| SavedRow::new(item, on_action.clone()));
+        self.sync_recent(now_ms);
     }
 
     /// The session manager's own controls.
@@ -257,7 +310,9 @@ impl SessionsPage {
         }
         self.query = query.to_string();
         self.library.set_query(query, now_ms);
-        let items = self.saved_items(hits, now_ms, self.multi);
+        let mut items = self.saved_items(hits, now_ms, self.multi);
+        items.extend(self.hermes_items(query, now_ms));
+        items.sort_by_key(|i| std::cmp::Reverse(i.session.last_ms));
         let on_action = self.on_action.clone();
         self.matches
             .sync(&items, |item| SavedRow::new(item, on_action.clone()));
@@ -324,19 +379,12 @@ impl SessionsPage {
             title.set_visible(!rows.is_empty());
             list.set_visible(!rows.is_empty());
         }
-        self.none_running
-            .set_visible(snap.live.is_empty() && snap.available);
         self.last_saved = snap.saved.clone();
-        let items = self.saved_items(&snap.saved, now_ms, multi);
-        let on_action = self.on_action.clone();
-        self.recent
-            .sync(&items, |item| SavedRow::new(item, on_action.clone()));
-        let searching = !self.query.is_empty();
-        self.recent_title
-            .set_visible(!searching && !self.recent.is_empty());
-        self.recent_box
-            .set_visible(!searching && !self.recent.is_empty());
         self.multi = multi;
+        self.sync_recent(now_ms);
+        // With conversations below it the line would only push them down.
+        self.none_running
+            .set_visible(snap.live.is_empty() && snap.available && self.recent.is_empty());
         let projects = recent_projects(snap, NEW_PROJECTS);
         let on_action = self.on_action.clone();
         self.new_rows
@@ -347,40 +395,18 @@ impl SessionsPage {
     }
 }
 
-fn small(text: &str, classes: &[&str]) -> gtk::Label {
-    let l = gtk::Label::new(Some(text));
-    l.set_css_classes(classes);
-    l.set_halign(gtk::Align::Start);
-    l.set_xalign(0.0);
-    l.set_wrap(true);
-    l
-}
-
-fn section(title: &str) -> gtk::Label {
-    let l = gtk::Label::new(Some(title));
-    l.add_css_class("ok-section");
-    l.set_halign(gtk::Align::Start);
-    l
-}
-
-fn boxed_list() -> gtk::Box {
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    b.set_css_classes(&kit::LIST);
-    b
-}
-
 /// Title + dim subtitle; returns the box and both labels.
 fn text_block() -> (gtk::Box, gtk::Label, gtk::Label) {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 2);
     b.set_hexpand(true);
     let t = gtk::Label::new(None);
-    t.set_css_classes(&["label-medium"]);
+    t.add_css_class("ok-row-title");
     t.set_halign(gtk::Align::Start);
     t.set_xalign(0.0);
     t.set_ellipsize(gtk::pango::EllipsizeMode::End);
     b.append(&t);
     let s = gtk::Label::new(None);
-    s.set_css_classes(&["label-small", "dim-label"]);
+    s.add_css_class("ok-row-detail");
     s.set_halign(gtk::Align::Start);
     s.set_xalign(0.0);
     s.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
@@ -501,7 +527,7 @@ impl LiveRow {
         let button = gtk::Button::new();
         button.set_css_classes(&["ok-button-flat", "agents-session-main"]);
         button.set_hexpand(true);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, kit::GAP);
         let lamp = gtk::Box::new(gtk::Orientation::Horizontal, 0);
         lamp.set_valign(gtk::Align::Center);
         row.append(&lamp);
@@ -604,7 +630,7 @@ impl KeyedRow for LiveRow {
         let s = &item.session;
         self.lamp
             .set_css_classes(&["agents-lamp", s.status.css_class()]);
-        let mut place = sessions::tilde(&s.cwd);
+        let mut place = sessions::place(&s.cwd);
         if let Some(b) = s
             .detail
             .as_ref()
@@ -622,6 +648,8 @@ impl KeyedRow for LiveRow {
             sub.push_str(&format!(" · {}", s.waiting_for));
         }
         self.title.set_label(s.title());
+        self.subtitle
+            .set_tooltip_text(Some(&sessions::tilde(&s.cwd)));
         self.subtitle.set_label(&sub);
         let doing = doing_line(s);
         self.doing.set_label(&doing);
@@ -669,7 +697,7 @@ impl NewRow {
     fn new(item: &NewItem, on_action: Rc<dyn Fn(SessionAction)>) -> Self {
         let button = gtk::Button::new();
         button.set_css_classes(&["agents-session-row"]);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, kit::GAP);
         let (block, title, subtitle) = text_block();
         row.append(&block);
         let add = gtk::Image::from_icon_name("list-add-symbolic");
@@ -721,6 +749,10 @@ impl KeyedRow for NewRow {
 /// scan of the saved sessions knows about it.
 #[derive(Debug, Clone)]
 pub(crate) struct SavedItem {
+    pub(crate) agent: Source,
+    /// Running right now (known for Hermes; a running Claude Code session is
+    /// a [`LiveItem`]).
+    pub(crate) working: bool,
     pub(crate) session: SavedSession,
     pub(crate) now_ms: i64,
     pub(crate) multi: bool,
@@ -731,6 +763,9 @@ pub(crate) struct SavedItem {
 /// project resumes from its new folder; orphan, misplaced and unknown
 /// ones don't resume from here.
 pub(crate) fn saved_resume(item: &SavedItem) -> Result<String, String> {
+    if item.working {
+        return Err("It is working right now".into());
+    }
     match &item.lib {
         Some(l) if l.status != LibStatus::Ok => match l.resume_dir() {
             Some(dir) => Ok(dir),
@@ -755,7 +790,7 @@ impl SavedRow {
     fn new(item: &SavedItem, on_action: Rc<dyn Fn(SessionAction)>) -> Self {
         let button = gtk::Button::new();
         button.set_css_classes(&["agents-session-row"]);
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, kit::GAP);
         let glyph = gtk::Image::new();
         glyph.set_valign(gtk::Align::Center);
         row.append(&glyph);
@@ -767,7 +802,8 @@ impl SavedRow {
         row.append(&play);
         button.set_child(Some(&row));
         let cwd = Rc::new(RefCell::new(None));
-        let (id, c, dir) = (
+        let (agent, id, c, dir) = (
+            item.agent,
             item.session.session_id.clone(),
             cwd.clone(),
             item.session.config_dir.clone(),
@@ -776,10 +812,14 @@ impl SavedRow {
             let Some(cwd) = c.borrow().clone() else {
                 return;
             };
-            on_action(SessionAction::Resume {
-                session_id: id.clone(),
-                cwd,
-                config_dir: dir.clone(),
+            let session_id = id.clone();
+            on_action(match agent {
+                Source::ClaudeCode => SessionAction::Resume {
+                    session_id,
+                    cwd,
+                    config_dir: dir.clone(),
+                },
+                Source::Hermes => SessionAction::ResumeHermes { session_id, cwd },
             })
         });
         let r = SavedRow {
@@ -810,7 +850,7 @@ impl KeyedRow for SavedRow {
     fn update(&self, item: &Self::Item) {
         let (s, now_ms, multi) = (&item.session, &item.now_ms, &item.multi);
         let title = if s.last_prompt.is_empty() {
-            s.session_id.as_str()
+            "Untitled"
         } else {
             s.last_prompt.as_str()
         };
@@ -820,14 +860,28 @@ impl KeyedRow for SavedRow {
         } else {
             String::new()
         };
+        let unit = match item.agent {
+            Source::ClaudeCode => "prompt",
+            Source::Hermes => "message",
+        };
+        let resume = saved_resume(item);
+        let stuck = if resume.is_err() && !item.working {
+            " · can't resume"
+        } else {
+            ""
+        };
+        let age = if item.working {
+            "working now".to_string()
+        } else {
+            format!("{} ago", since(*now_ms, s.last_ms))
+        };
         self.subtitle.set_label(&format!(
-            "{} · {} ago · {} prompt{}{account}",
-            sessions::tilde(&s.project),
-            since(*now_ms, s.last_ms),
+            "{} · {} · {age} · {} {unit}{}{account}{stuck}",
+            item.agent.name(),
+            sessions::place(&s.project),
             s.prompts,
             if s.prompts == 1 { "" } else { "s" }
         ));
-        let resume = saved_resume(item);
         let status = item.lib.as_ref().map(|l| &l.status);
         match status.and_then(LibStatus::icon) {
             Some(icon) => {
@@ -844,7 +898,7 @@ impl KeyedRow for SavedRow {
             (Ok(dir), Some(LibStatus::Moved(_))) => {
                 format!("Resume in a new terminal, from {}", sessions::tilde(dir))
             }
-            (Ok(_), _) => "Resume in a new terminal".to_string(),
+            (Ok(dir), _) => format!("Resume in a new terminal, in {}", sessions::tilde(dir)),
         };
         self.button.set_tooltip_text(Some(&tip));
         self.cwd.replace(resume.ok());

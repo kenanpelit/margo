@@ -112,7 +112,7 @@ impl GroupRow {
         lamp.set_tooltip_text(Some("A session here is running"));
         row.append(&lamp);
         let count = gtk::Label::new(None);
-        count.set_css_classes(&["label-small", "dim-label", "agents-stat-value"]);
+        count.set_css_classes(&["label-small", "dim-label", "numeric"]);
         row.append(&count);
         head.set_child(Some(&row));
         root.append(&head);
