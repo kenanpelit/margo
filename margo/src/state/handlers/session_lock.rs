@@ -10,6 +10,7 @@ use smithay::{
     backend::input::InputTime,
     input::pointer::CursorImageStatus,
     output::Output,
+    reexports::wayland_protocols::ext::session_lock::v1::server::ext_session_lock_v1::ExtSessionLockV1,
     reexports::wayland_server::Resource,
     reexports::wayland_server::protocol::wl_output::WlOutput,
     utils::{SERIAL_COUNTER, Size},
@@ -81,6 +82,10 @@ impl SessionLockHandler for MargoState {
         // without nudging the mouse first.
         self.end_session_lock();
     }
+
+    /// For a lock the compositor has yet to confirm. `lock` confirms or
+    /// refuses at once, so there is never one to drop here.
+    fn lock_destroyed(&mut self, _lock: &ExtSessionLockV1) {}
 
     fn new_surface(&mut self, surface: LockSurface, output: WlOutput) {
         let Some(output) = Output::from_resource(&output) else {

@@ -9,6 +9,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- Smithay moved to its latest master (`907cdaa7`, from `c1328901`, 11 commits): closing an
+  XWayland window can no longer deadlock, and a client that cannot be accepted no longer
+  stops the event loop.
 - `mtm session layout <1-5>` opens the layout in the session it is run from when no
   session is named, so it works from a tmux key.
 - `install.sh` builds in `~/.cache/margo/build` on Arch instead of a directory of its own

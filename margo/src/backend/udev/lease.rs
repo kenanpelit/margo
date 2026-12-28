@@ -24,11 +24,8 @@ use smithay::wayland::drm_lease::{
 };
 
 impl DrmLeaseHandler for MargoState {
-    fn drm_lease_state(&mut self, _node: DrmNode) -> &mut DrmLeaseState {
-        self.protocols
-            .drm_lease
-            .as_mut()
-            .expect("drm_lease global is only registered by the udev backend")
+    fn drm_lease_state(&mut self, _node: DrmNode) -> Option<&mut DrmLeaseState> {
+        self.protocols.drm_lease.as_mut()
     }
 
     fn lease_request(

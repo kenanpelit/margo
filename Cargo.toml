@@ -349,16 +349,14 @@ mshell-wallpaper = { path = "mshell-crates/mshell-wallpaper" }
 
 [workspace.dependencies.smithay]
 git = "https://github.com/Smithay/smithay.git"
-# Master HEAD 2026-12-17 — well past the v0.7.0 tag (a166cf4c); pinning
+# Master HEAD 2026-12-22 — well past the v0.7.0 tag (a166cf4c); pinning
 # the tag would be a large downgrade, we track HEAD. This bump (from
-# a38bb709, 30 commits) carries: the DRM cursor-buffer unbound write fix,
-# security-context fd validation, shm non-positive resize and subsurface
-# self-placement refusals, session-lock output cleanup, no panic on a
-# failed cursor mapping, wl_seat 10 (KeyboardTarget::key_repeat), tablet
-# pad button/ring/strip events, layer surfaces anchored to opposite edges
-# keeping a requested size, _NET_WM_DESKTOP, xwm fixes and winit
-# 0.31.0-beta.5. MSRV 1.88.
-rev = "c132890145517efe8a114767357afa392b7862dc"
+# c1328901, 11 commits) carries: an XWayland unmap deadlock fix, an event
+# loop that survives a client it could not accept, a format check on cached
+# shm textures, no popup pre-commit check after the popup is gone, tablet
+# events in the winit backend and SessionLockHandler::lock_destroyed.
+# MSRV 1.88.
+rev = "907cdaa774f9d7d62a2767a4de98bd4c6780df12"
 default-features = false
 
 # Local dev + test builds default to full DWARF (`debug = 2`), which is the
