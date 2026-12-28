@@ -1,10 +1,12 @@
 //! Overview-tab ThinkPad fan row: current level + RPM from
 //! `/proc/acpi/ibm/fan`, and manual levels (Auto · 0–7 · Max) when
-//! thinkpad_acpi allows it. With `fan_control=0` (the default) the row
-//! shows a calm hint instead of controls; on a non-ThinkPad it is hidden.
+//! thinkpad_acpi allows it. With `fan_control=0` (the default) one line says
+//! that the firmware sets the speed; on a non-ThinkPad it is hidden.
 //! Never fails: every read / write error becomes a status line.
 
-use super::fan::{FAN_CONTROL_HINT, FAN_PATH, FanControl, FanLevel, FanState, pkexec_argv, probe};
+use super::fan::{
+    FAN_CONTROL_HINT, FAN_PATH, FIRMWARE_FAN, FanControl, FanLevel, FanState, pkexec_argv, probe,
+};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::menus::kit;
 use crate::menus::reveal_poll::RevealPoll;
@@ -73,10 +75,10 @@ impl Component for FanSectionModel {
                 add_css_class: "ok-hint",
                 set_xalign: 0.0,
                 set_wrap: true,
-                set_selectable: true,
                 #[watch]
                 set_visible: model.mode == FanControl::Disabled,
-                set_label: FAN_CONTROL_HINT,
+                set_label: FIRMWARE_FAN,
+                set_tooltip_text: Some(FAN_CONTROL_HINT),
             },
 
             gtk::Label {

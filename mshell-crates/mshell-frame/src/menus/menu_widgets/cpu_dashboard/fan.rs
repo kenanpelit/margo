@@ -10,10 +10,11 @@ use std::path::Path;
 pub(crate) const FAN_PATH: &str = "/proc/acpi/ibm/fan";
 pub(crate) const FAN_CONTROL_PARAM: &str = "/sys/module/thinkpad_acpi/parameters/fan_control";
 
-/// Shown when the kernel refuses manual control.
-pub(crate) const FAN_CONTROL_HINT: &str = "Manual fan levels are off. Add \
-`options thinkpad_acpi fan_control=1` to /etc/modprobe.d/thinkpad_acpi.conf \
-and reboot to enable them.";
+/// Shown while the kernel module takes no levels, which is its default and no
+/// fault: who sets the speed, and in the tooltip how to change that.
+pub(crate) const FIRMWARE_FAN: &str = "The firmware sets the speed.";
+pub(crate) const FAN_CONTROL_HINT: &str = "To pick a level here, add `fan_control=1` to the thinkpad_acpi options in \
+/etc/modprobe.d and restart. A fixed level doesn't rise with the heat.";
 
 /// Parsed `/proc/acpi/ibm/fan`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
