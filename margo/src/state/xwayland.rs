@@ -10,6 +10,8 @@
 //! Mostly `MargoState` glue, plus the pure `ConfigureRequest` decision
 //! ([`x11_configure_reply`]) so it is testable without an XWayland.
 
+use smithay::xwayland::xwm::{WmInputModel, WmWindowType};
+
 use super::*;
 
 impl MargoState {
@@ -67,7 +69,10 @@ impl MargoState {
         }
 
         let target_mon = client.monitor;
-        let focus_new = !client.no_focus && !client.open_silent && !self.focus_is_held(None);
+        let focus_new = !client.no_focus
+            && !client.open_silent
+            && client.takes_keyboard()
+            && !self.focus_is_held(None);
         let ft_handle = self.protocols.foreign_toplevel_list.new_toplevel::<Self>(
             crate::utils::clamp_wire_str(&client.title),
             crate::utils::clamp_wire_str(&client.app_id),
@@ -94,6 +99,9 @@ impl MargoState {
         }
         if !self.monitors.is_empty() {
             self.arrange_monitor(target_mon);
+        }
+        if focus_new && self.config.cursor_open_warp {
+            self.warp_cursor_to_focus(false);
         }
         tracing::info!(
             app_id = %app_id,
@@ -135,6 +143,30 @@ impl MargoState {
             self.space.unmap_elem(&elem);
             self.request_repaint();
         }
+    }
+}
+
+impl MargoClient {
+    /// Whether the window wants the keyboard at all. Wayland has no way to say
+    /// no, X11 has ([`x11_takes_keyboard`]).
+    pub(crate) fn takes_keyboard(&self) -> bool {
+        self.window
+            .x11_surface()
+            .is_none_or(|s| x11_takes_keyboard(s.input_model(), s.window_type()))
+    }
+}
+
+/// ICCCM 4.1.7 (mango 3148b18e, sway): a window without an input model never
+/// takes the focus; a "globally active" one decides by itself, which only a
+/// normal window or a dialog should be asked. No type means normal.
+pub(crate) fn x11_takes_keyboard(model: WmInputModel, kind: Option<WmWindowType>) -> bool {
+    match model {
+        WmInputModel::Passive | WmInputModel::LocallyActive => true,
+        WmInputModel::GloballyActive => matches!(
+            kind,
+            None | Some(WmWindowType::Normal | WmWindowType::Dialog)
+        ),
+        WmInputModel::None => false,
     }
 }
 
@@ -193,4 +225,27 @@ pub(crate) fn x11_configure_reply(
     }
     // Not placed yet (the first arrange hasn't run): nothing to re-assert.
     X11ConfigureReply::Echo(requested)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{WmInputModel, WmWindowType, x11_takes_keyboard};
+
+    #[test]
+    fn an_x11_window_can_refuse_the_keyboard() {
+        let takes = x11_takes_keyboard;
+        assert!(takes(WmInputModel::Passive, Some(WmWindowType::Utility)));
+        assert!(takes(WmInputModel::LocallyActive, None));
+        // Java and Wine windows decide by themselves; they are still asked.
+        assert!(takes(WmInputModel::GloballyActive, None));
+        assert!(takes(
+            WmInputModel::GloballyActive,
+            Some(WmWindowType::Dialog)
+        ));
+        assert!(!takes(
+            WmInputModel::GloballyActive,
+            Some(WmWindowType::Splash)
+        ));
+        assert!(!takes(WmInputModel::None, Some(WmWindowType::Normal)));
+    }
 }

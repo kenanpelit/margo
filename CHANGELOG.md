@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- `cursor_open_warp`: with `warpcursor` on, a new window that takes the focus gets the
+  pointer too (mango `ee8209eb`). Off by default; the switch is under Settings → Behaviour.
+
 ### Changed
 
 - Smithay moved to its latest master (`907cdaa7`, from `c1328901`, 11 commits): closing an
@@ -19,6 +24,15 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Fixed
 
+- Ports from mango 0.19.18–0.19.22:
+  - Moving the focus to another window, tag or the launcher closes an open menu. The menu
+    kept the keyboard before, while the border showed the other window focused (`4bb0b352`).
+  - A dialog stays above its window, also when that one is dragged or an overlay
+    (`ead6d30f`, `30ba897a`).
+  - X11 windows that refuse the keyboard, such as splash screens, are no longer given the
+    focus (`3148b18e`).
+  - Saving the config no longer turns Caps Lock off or Num Lock back on; the keymap is only
+    loaded anew when it changed (`39cb89c2`). `mctl reload` still loads it every time.
 - `mtm` no longer deletes the tmux sockets when a session cannot be created or killed.
   That cut off every other session on the server.
 - `mtm config backup` archived only the link when `~/.config/tmux` is one, as with

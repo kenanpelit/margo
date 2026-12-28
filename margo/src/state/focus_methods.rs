@@ -26,6 +26,14 @@ impl MargoState {
         {
             return;
         }
+        if let Some(FocusTarget::Window(window)) = &target
+            && self
+                .client_idx(window)
+                .is_some_and(|idx| !self.clients[idx].takes_keyboard())
+        {
+            return;
+        }
+        self.close_menu_left_behind(target.as_ref());
         if matches!(target, Some(FocusTarget::LayerSurface(_))) {
             self.keymode_yield_to_layer();
         }
@@ -240,6 +248,29 @@ impl MargoState {
         }
     }
 
+    /// The window whose open menu holds the keyboard. A menu of a layer
+    /// surface (bar, dock) is not one: the focus is on a window all along.
+    fn menu_window(&self) -> Option<&FocusTarget> {
+        let grab = self.input_keyboard.popup_grab.as_ref()?;
+        let root = grab.keyboard_grab_start_data().focus.as_ref()?;
+        (matches!(root, FocusTarget::Window(_)) && !grab.has_ended()).then_some(root)
+    }
+
+    /// Close the open menu of a window the focus moves away from (mango
+    /// 4bb0b352). Its grab refuses every other focus, so the keys would stay
+    /// in the menu while the border shows another window focused.
+    fn close_menu_left_behind(&mut self, target: Option<&FocusTarget>) {
+        let stays = matches!(target, Some(FocusTarget::Popup(_)));
+        if stays || self.menu_window().is_none_or(|root| Some(root) == target) {
+            return;
+        }
+        if let Some(mut grab) = self.input_keyboard.popup_grab.take() {
+            // The keyboard and pointer grabs end themselves on the next
+            // focus change and motion.
+            let _ = grab.ungrab(smithay::desktop::PopupUngrabStrategy::All);
+        }
+    }
+
     /// `allow_lock_transparent`: while locked, render the desktop under
     /// `output`'s lock surface — only once that surface has a buffer.
     pub(crate) fn lock_shows_desktop(&self, output: &Output) -> bool {
@@ -323,6 +354,16 @@ impl MargoState {
     /// current focus, so it's cheap to call after every relevant event.
     pub fn refresh_keyboard_focus(&mut self) {
         let desired = self.compute_desired_focus();
+
+        // Nobody asked for another window here (a layer committed, the pointer
+        // crossed monitors): that must not close an open menu.
+        if matches!(desired, Some(FocusTarget::Window(_)))
+            && self
+                .menu_window()
+                .is_some_and(|root| Some(root) != desired.as_ref())
+        {
+            return;
+        }
 
         // A `mosaic_overflow_stack` peek that just became the desired
         // focus (click, alt-tab, keybind — anything that routes through
@@ -426,13 +467,13 @@ impl MargoState {
             i < self.clients.len()
                 && self.clients[i].monitor == mon_idx
                 && self.clients[i].is_visible_on(mon_idx, tagset)
+                && self.clients[i].takes_keyboard()
         }) {
             return Some(FocusTarget::Window(self.clients[idx].window.clone()));
         }
-        let idx = self
-            .clients
-            .iter()
-            .position(|c| c.monitor == mon_idx && c.is_visible_on(mon_idx, tagset))?;
+        let idx = self.clients.iter().position(|c| {
+            c.monitor == mon_idx && c.is_visible_on(mon_idx, tagset) && c.takes_keyboard()
+        })?;
         Some(FocusTarget::Window(self.clients[idx].window.clone()))
     }
 

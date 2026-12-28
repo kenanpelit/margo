@@ -42,6 +42,8 @@ pub struct KeyboardState {
     /// Power-key binds are ignored while asleep (`Some(None)`) and until
     /// this instant after waking (`dbus::logind_sleep`).
     pub power_key_ignored: Option<Option<std::time::Instant>>,
+    /// The grab of the menu opened last; it may have ended.
+    pub popup_grab: Option<smithay::desktop::PopupGrab<crate::state::MargoState>>,
 }
 
 /// A held key's bind, re-run at `repeat_rate` after `repeat_delay`.

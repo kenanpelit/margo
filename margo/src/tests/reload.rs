@@ -174,3 +174,32 @@ fn a_reload_keeps_the_active_keyboard_layout() {
     );
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// An automatic reload that leaves the keymap settings alone leaves the
+/// keyboard alone (mango 39cb89c2): saving a colour turned Caps Lock off.
+#[test]
+fn an_automatic_reload_keeps_caps_lock_unless_the_keymap_changed() {
+    let dir = tempfile::tempdir().unwrap();
+    let config = dir.path().join("config.conf");
+    std::fs::write(&config, "borderpx = 3\n").unwrap();
+    let mut fx = Fixture::new();
+    fx.add_keyboard();
+    let state = &mut fx.server.state;
+    state.config_path = Some(config.clone());
+    state.generations_dir = dir.path().join("generations");
+    state.reload_config().unwrap();
+
+    let keyboard = state.seat.get_keyboard().unwrap();
+    let mut mods = keyboard.modifier_state();
+    mods.caps_lock = true;
+    keyboard.set_modifier_state(mods);
+
+    std::fs::write(&config, "borderpx = 5\n").unwrap();
+    state.reload_config_on_change().unwrap();
+    assert_eq!(state.config.borderpx, 5);
+    assert!(keyboard.modifier_state().caps_lock);
+
+    std::fs::write(&config, "xkb_rules_layout = tr\n").unwrap();
+    state.reload_config_on_change().unwrap();
+    assert!(state.current_kb_layout.contains("Turkish"));
+}

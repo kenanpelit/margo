@@ -1281,15 +1281,20 @@ impl MargoState {
         // over the tiles, or they'd fly over other cards while sliding
         // into the grid. Only the focused card is lifted (above). Normal
         // banding comes back with the arrange that closes the overview.
-        let in_overview =
-            |c: &MargoClient| self.monitors.get(c.monitor).is_some_and(|m| m.is_overview);
-        for c in self
-            .clients
-            .iter()
-            .filter(|c| (c.is_floating || c.is_in_scratchpad) && !c.is_overlay)
-            .filter(|c| !in_overview(c))
-        {
-            self.space.raise_element(&c.window, false);
+        let bands = |band: fn(&MargoClient) -> bool| -> Vec<usize> {
+            let in_overview =
+                |c: &MargoClient| self.monitors.get(c.monitor).is_some_and(|m| m.is_overview);
+            let clients = self.clients.iter().enumerate();
+            clients
+                .filter(|(_, c)| band(c) && !in_overview(c))
+                .map(|(idx, _)| idx)
+                .collect()
+        };
+        let floats = bands(|c| (c.is_floating || c.is_in_scratchpad) && !c.is_overlay);
+        let overlays = bands(|c| c.is_overlay);
+        let dialogs = self.dialogs();
+        for idx in floats {
+            self.raise_with_dialogs(idx, &dialogs);
         }
         // A client mid interactive move/resize must render above every
         // other float/tile it may currently overlap, no matter where it
@@ -1301,15 +1306,53 @@ impl MargoState {
         // dragging. Raising it here, after the plain float band above,
         // wins the same last-raise-on-top race in the grabbed client's
         // favour.
-        if let Some(c) = self.clients.iter().find(|c| c.interactive_grab) {
-            self.space.raise_element(&c.window, false);
+        if let Some(idx) = self.clients.iter().position(|c| c.interactive_grab) {
+            self.raise_with_dialogs(idx, &dialogs);
         }
-        for c in self
-            .clients
+        for idx in overlays {
+            self.raise_with_dialogs(idx, &dialogs);
+        }
+    }
+
+    /// `(parent, dialog)` indices of every floating window opened for another
+    /// open one (`xdg_toplevel.set_parent`, X11 `WM_TRANSIENT_FOR`).
+    fn dialogs(&self) -> Vec<(usize, usize)> {
+        let parent_of = |c: &MargoClient| match c.window.underlying_surface() {
+            WindowSurface::Wayland(toplevel) => {
+                let parent = toplevel.parent()?;
+                self.clients
+                    .iter()
+                    .position(|c| c.window.wl_surface().as_deref() == Some(&parent))
+            }
+            WindowSurface::X11(surface) => {
+                let parent = surface.is_transient_for()?;
+                self.clients.iter().position(
+                    |c| matches!(c.window.x11_surface(), Some(s) if s.window_id() == parent),
+                )
+            }
+        };
+        self.clients
             .iter()
-            .filter(|c| c.is_overlay && !in_overview(c))
-        {
-            self.space.raise_element(&c.window, false);
+            .enumerate()
+            .filter(|(_, c)| c.is_floating)
+            .filter_map(|(idx, c)| Some((parent_of(c)?, idx)))
+            .collect()
+    }
+
+    /// Raise a window and then its dialogs, and theirs: a dialog belongs above
+    /// its window, also over an overlay one (mango ead6d30f, 30ba897a).
+    fn raise_with_dialogs(&mut self, idx: usize, dialogs: &[(usize, usize)]) {
+        let mut order = vec![idx];
+        let mut next = 0;
+        while let Some(&window) = order.get(next) {
+            self.space
+                .raise_element(&self.clients[window].window, false);
+            for &(parent, dialog) in dialogs {
+                if parent == window && !order.contains(&dialog) {
+                    order.push(dialog);
+                }
+            }
+            next += 1;
         }
     }
 }

@@ -118,6 +118,9 @@ impl MargoState {
         } else if !self.monitors.is_empty() {
             self.arrange_monitor(target_mon);
         }
+        if focus_new && self.config.cursor_open_warp {
+            self.warp_cursor_to_focus(false);
+        }
 
         // Named scratchpad bootstrap. If the windowrule flagged this
         // client as a named scratchpad (mango's `isnamedscratchpad:1`

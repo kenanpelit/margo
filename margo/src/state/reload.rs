@@ -224,52 +224,22 @@ impl MargoState {
         // else: a reload that fails here must not become the newest "last
         // good" generation, nor have its fingerprint recorded as applied.
         // smithay keeps the old keymap when compiling the new one fails.
+        //
+        // An automatic reload leaves an unchanged keymap alone (mango
+        // 39cb89c2): a new one starts with Caps and Num Lock as configured,
+        // not as the user left them. A reload asked for also picks up edited
+        // xkb files.
+        let new_keymap = !auto
+            || new_config.xkb_rules != self.config.xkb_rules
+            || self.active_virtual_keymap.is_some();
+        if new_keymap {
+            self.load_keymap(&new_config)?;
+        }
+        let set_lock_keys = new_keymap
+            || (new_config.numlock_on, new_config.capslock)
+                != (self.config.numlock_on, self.config.capslock);
         if let Some(keyboard) = self.seat.get_keyboard() {
-            let xkb_options = new_config.xkb_rules.options_or_none();
-            // The layout the user switched to (`us,tr` + `grp:` toggle, or
-            // `cyclekblayout`) survives the reload, as long as the new
-            // keymap still has that many layouts (mango a204cde0). A
-            // virtual keyboard's own keymap has no say in it.
-            let layout_before = self.active_virtual_keymap.is_none().then(|| {
-                keyboard.with_xkb_state(self, |ctx| {
-                    let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
-                    xkb.active_layout()
-                })
-            });
-            keyboard
-                .set_xkb_config(
-                    self,
-                    smithay::input::keyboard::XkbConfig {
-                        rules: &new_config.xkb_rules.rules,
-                        model: &new_config.xkb_rules.model,
-                        layout: &new_config.xkb_rules.layout,
-                        variant: &new_config.xkb_rules.variant,
-                        options: xkb_options,
-                    },
-                )
-                .map_err(|e| anyhow::anyhow!("reload xkb config: {e:?}"))?;
-            if let Some(layout) = layout_before.filter(|l| l.0 > 0) {
-                keyboard.with_xkb_state(self, |mut ctx| {
-                    let count = {
-                        let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
-                        xkb.layouts().count()
-                    };
-                    if (layout.0 as usize) < count {
-                        ctx.set_layout(layout);
-                    }
-                });
-            }
             keyboard.change_repeat_info(new_config.repeat_rate, new_config.repeat_delay);
-            // The seat now carries the configured keymap, not a virtual
-            // keyboard's: forget the marker so that device's next key
-            // re-installs its own keymap instead of being decoded with
-            // the user's layout.
-            self.active_virtual_keymap = None;
-            // The bar's layout pill: the new keymap's name for the layout.
-            self.refresh_keyboard_layout();
-            // The new keymap's Caps / Num / Scroll lock state on the
-            // keyboards' lights (niri 12de51d6).
-            self.sync_keyboard_leds(keyboard.led_state());
         }
 
         self.config_fingerprint = Some(config_fingerprint(&sources));
@@ -479,8 +449,9 @@ impl MargoState {
         // have just changed — start/stop/re-sync the watcher to match.
         self.sync_config_watcher();
         self.arm_cursor_hide_timer();
-        // set_xkb_config above starts from a fresh xkb state.
-        self.apply_lock_keys();
+        if set_lock_keys {
+            self.apply_lock_keys();
+        }
         // `allow_shortcuts_inhibit = 0` withdraws inhibitors already
         // granted; 2 (deny new) leaves them alone.
         if self.config.allow_shortcuts_inhibit == margo_config::ShortcutsInhibit::Disable {
@@ -489,6 +460,58 @@ impl MargoState {
             }
         }
         tracing::info!("config reloaded");
+        Ok(())
+    }
+
+    /// Give the seat the keymap `config` asks for.
+    fn load_keymap(&mut self, new_config: &margo_config::Config) -> Result<()> {
+        let Some(keyboard) = self.seat.get_keyboard() else {
+            return Ok(());
+        };
+        let xkb_options = new_config.xkb_rules.options_or_none();
+        // The layout the user switched to (`us,tr` + `grp:` toggle, or
+        // `cyclekblayout`) survives the reload, as long as the new
+        // keymap still has that many layouts (mango a204cde0). A
+        // virtual keyboard's own keymap has no say in it.
+        let layout_before = self.active_virtual_keymap.is_none().then(|| {
+            keyboard.with_xkb_state(self, |ctx| {
+                let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
+                xkb.active_layout()
+            })
+        });
+        keyboard
+            .set_xkb_config(
+                self,
+                smithay::input::keyboard::XkbConfig {
+                    rules: &new_config.xkb_rules.rules,
+                    model: &new_config.xkb_rules.model,
+                    layout: &new_config.xkb_rules.layout,
+                    variant: &new_config.xkb_rules.variant,
+                    options: xkb_options,
+                },
+            )
+            .map_err(|e| anyhow::anyhow!("reload xkb config: {e:?}"))?;
+        if let Some(layout) = layout_before.filter(|l| l.0 > 0) {
+            keyboard.with_xkb_state(self, |mut ctx| {
+                let count = {
+                    let xkb = ctx.xkb().lock().unwrap_or_else(|e| e.into_inner());
+                    xkb.layouts().count()
+                };
+                if (layout.0 as usize) < count {
+                    ctx.set_layout(layout);
+                }
+            });
+        }
+        // The seat now carries the configured keymap, not a virtual
+        // keyboard's: forget the marker so that device's next key
+        // re-installs its own keymap instead of being decoded with
+        // the user's layout.
+        self.active_virtual_keymap = None;
+        // The bar's layout pill: the new keymap's name for the layout.
+        self.refresh_keyboard_layout();
+        // The new keymap's Caps / Num / Scroll lock state on the
+        // keyboards' lights (niri 12de51d6).
+        self.sync_keyboard_leds(keyboard.led_state());
         Ok(())
     }
 

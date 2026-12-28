@@ -24,6 +24,7 @@ pub(super) const BOOL_KEYS: &[&str] = &[
     "center_master_overspread",
     "center_when_single_stack",
     "color_management",
+    "cursor_open_warp",
     "dim_enable",
     "disable_middle_paste",
     "disable_trackpad",

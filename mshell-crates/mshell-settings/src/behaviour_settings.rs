@@ -32,6 +32,7 @@ pub(crate) struct BehaviourModel {
     sloppyfocus: bool,
     swallow_focus_click: bool,
     warpcursor: bool,
+    cursor_open_warp: bool,
     cursor_hide_timeout: f64,
     drag_tile_to_tile: bool,
     mosaic_auto_overflow_tag: bool,
@@ -176,6 +177,12 @@ impl Component for BehaviourModel {
                         #[template_child] desc { set_label: "Avoid with sloppy focus on — they can ping-pong." },
                         gtk::Switch { set_valign: gtk::Align::Center, set_active: model.warpcursor,
                             connect_active_notify[sender] => move |s| sender.input(BehaviourInput::SetBool("warpcursor", s.is_active())) } },
+                    #[template] Row {
+                        set_widget_name: "setting:conf:cursor_open_warp",
+                        #[template_child] title { set_label: "Warp cursor to new windows" },
+                        #[template_child] desc { set_label: "Needs the switch above; only for a window that takes the focus." },
+                        gtk::Switch { set_valign: gtk::Align::Center, set_active: model.cursor_open_warp,
+                            connect_active_notify[sender] => move |s| sender.input(BehaviourInput::SetBool("cursor_open_warp", s.is_active())) } },
                     #[template] Row {
                         set_widget_name: "setting:conf:focus_on_activate",
                         #[template_child] title { set_label: "Focus a window on activation request" },
@@ -444,6 +451,7 @@ impl Component for BehaviourModel {
             sloppyfocus: read_bool("sloppyfocus", true),
             swallow_focus_click: read_bool("swallow_focus_click", false),
             warpcursor: read_bool("warpcursor", false),
+            cursor_open_warp: read_bool("cursor_open_warp", false),
             cursor_hide_timeout: read_int("cursor_hide_timeout", 3) as f64,
             drag_tile_to_tile: read_bool("drag_tile_to_tile", true),
             mosaic_auto_overflow_tag: read_bool("mosaic_auto_overflow_tag", true),

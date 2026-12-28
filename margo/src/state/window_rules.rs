@@ -127,6 +127,7 @@ impl MargoState {
                 .iter()
                 .enumerate()
                 .filter(|(_, c)| c.is_global == global && c.is_visible_on(mon_idx, tagset))
+                .filter(|(_, c)| c.takes_keyboard())
                 .max_by_key(|(_, c)| c.last_focus_serial)
                 .map(|(idx, _)| idx)
         };

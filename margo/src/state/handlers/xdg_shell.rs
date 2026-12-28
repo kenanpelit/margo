@@ -413,6 +413,7 @@ impl XdgShellHandler for MargoState {
                 smithay::input::pointer::Focus::Keep,
             );
         }
+        self.input_keyboard.popup_grab = Some(grab);
     }
 
     /// A popup keyboard focus sat on went away (a clicked menu closed):

@@ -43,6 +43,8 @@ use smithay::reexports::wayland_protocols::xdg::decoration::zv1::client::{
     zxdg_toplevel_decoration_v1::{self, ZxdgToplevelDecorationV1},
 };
 use smithay::reexports::wayland_protocols::xdg::shell::client::{
+    xdg_popup::{self, XdgPopup},
+    xdg_positioner::{self, XdgPositioner},
     xdg_surface::{self, XdgSurface},
     xdg_toplevel::{self, XdgToplevel},
     xdg_wm_base::{self, XdgWmBase},
@@ -137,6 +139,8 @@ pub struct ClientState {
     pub gesture_events: Vec<String>,
     /// `ext_session_lock_v1.finished` arrived on one of this client's locks.
     pub session_lock_finished: bool,
+    /// How many `xdg_popup.popup_done` this client got.
+    pub popups_done: u32,
     /// `wl_touch` events in arrival order, e.g. `"down 3 0 10 20"` (slot,
     /// surface protocol id, surface-local x y), `"motion 0 15 20"`,
     /// `"up 0"`, `"frame"`, `"cancel"`.
@@ -364,6 +368,28 @@ impl Client {
     /// flow should follow up with `wl_surface.commit(); flush();`
     /// to trigger `finalize_initial_map`.
     pub fn create_toplevel(&mut self) -> (XdgToplevel, WlSurface) {
+        let (_xdg_surface, toplevel, wl_surface) = self.create_window();
+        (toplevel, wl_surface)
+    }
+
+    /// Open a menu on `window` that grabs the input, as a context menu does.
+    pub fn open_menu(&mut self, window: &XdgSurface) -> XdgPopup {
+        let (_compositor, wl_surface) = self.create_surface();
+        let xdg_wm_base: XdgWmBase = self.bind_global(6);
+        let seat: WlSeat = self.bind_global(7);
+        let positioner = xdg_wm_base.create_positioner(&self.qh, ());
+        positioner.set_size(50, 50);
+        positioner.set_anchor_rect(0, 0, 1, 1);
+        let xdg_surface = xdg_wm_base.get_xdg_surface(&wl_surface, &self.qh, ());
+        let popup = xdg_surface.get_popup(Some(window), &positioner, &self.qh, ());
+        popup.grab(&seat, 1);
+        wl_surface.commit();
+        self.flush();
+        popup
+    }
+
+    /// [`Self::create_toplevel`] with the `xdg_surface`, which menus open on.
+    pub fn create_window(&mut self) -> (XdgSurface, XdgToplevel, WlSurface) {
         let (_compositor, wl_surface) = self.create_surface();
         let xdg_wm_base: XdgWmBase = self.bind_global(6);
         let xdg_surface = xdg_wm_base.get_xdg_surface(&wl_surface, &self.qh, ());
@@ -375,7 +401,7 @@ impl Client {
             .toplevels
             .insert(toplevel.id().protocol_id(), ToplevelState::default());
         self.connection.flush().expect("client flush");
-        (toplevel, wl_surface)
+        (xdg_surface, toplevel, wl_surface)
     }
 
     /// Push pending requests to the server. Tests call this after
@@ -837,6 +863,33 @@ impl Dispatch<XdgSurface, ()> for ClientState {
                     t.configures.push(pending);
                 }
             }
+        }
+    }
+}
+
+impl Dispatch<XdgPositioner, ()> for ClientState {
+    fn event(
+        _: &mut Self,
+        _: &XdgPositioner,
+        _: xdg_positioner::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<XdgPopup, ()> for ClientState {
+    fn event(
+        state: &mut Self,
+        _: &XdgPopup,
+        event: xdg_popup::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let xdg_popup::Event::PopupDone = event {
+            state.popups_done += 1;
         }
     }
 }

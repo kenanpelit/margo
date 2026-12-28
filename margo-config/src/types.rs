@@ -701,7 +701,7 @@ impl Rgba {
 }
 
 // ── XKB rule names ───────────────────────────────────────────────────────────
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct XkbRules {
     pub rules: String,
     pub model: String,
@@ -1258,6 +1258,9 @@ pub struct Config {
     /// a window can't also press whatever button sat under the cursor.
     pub swallow_focus_click: bool,
     pub warpcursor: bool,
+    /// `cursor_open_warp` (mango ee8209eb): with `warpcursor`, a new window
+    /// that takes the focus gets the pointer too.
+    pub cursor_open_warp: bool,
     pub drag_corner: i32,
     pub drag_warp_cursor: bool,
     pub cursor_hide_timeout: u32,
@@ -1643,6 +1646,7 @@ impl Default for Config {
             sloppyfocus_arrange: false,
             swallow_focus_click: false,
             warpcursor: true,
+            cursor_open_warp: false,
             drag_corner: 3,
             drag_warp_cursor: true,
             cursor_hide_timeout: 0,

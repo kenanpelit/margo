@@ -24,6 +24,7 @@ impl MargoState {
             .iter()
             .enumerate()
             .filter(|(i, c)| c.is_visible_on(mon_idx, tagset) && !masters.contains(i))
+            .filter(|(_, c)| c.takes_keyboard())
             .map(|(i, _)| i)
             .collect();
 

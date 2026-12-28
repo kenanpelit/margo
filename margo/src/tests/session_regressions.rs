@@ -219,6 +219,20 @@ fn warpcursor_moves_the_pointer_to_the_newly_focused_window() {
 }
 
 #[test]
+fn cursor_open_warp_moves_the_pointer_to_a_new_window() {
+    for (on, moved) in [(false, false), (true, true)] {
+        let mut fx = Fixture::new();
+        fx.server.state.config.warpcursor = true;
+        fx.server.state.config.cursor_open_warp = on;
+        windows(&mut fx, 1);
+        let g = fx.server.state.clients[0].geom;
+        let x = g.x as f64 + g.width as f64 / 2.0;
+        let at_centre = (fx.server.state.input_pointer.x - x).abs() < 1.0;
+        assert_eq!(at_centre, moved, "cursor_open_warp = {on}");
+    }
+}
+
+#[test]
 fn focusdir_is_spatial_and_crosses_tags_at_the_edge() {
     let mut fx = Fixture::new();
     windows(&mut fx, 2);
