@@ -38,11 +38,12 @@ pub enum SessionAction {
 
 #[derive(Subcommand, Debug)]
 pub enum MenuCommands {
-    /// Toggle the app launcher menu, optionally pre-selecting a
-    /// category tab. With no flags this is a pure toggle. Use
-    /// `--list-tabs` to discover valid tab names, `--tab <name>`
-    /// to jump straight to a tab.
-    AppLauncher {
+    /// Toggle the launcher, optionally on a category tab. With no
+    /// flags this is a pure toggle. Use `--list-tabs` to discover
+    /// valid tab names, `--tab <name>` to jump straight to a tab.
+    // Its name until 6.5; keybinds out there still use it.
+    #[command(alias = "app-launcher")]
+    Launcher {
         /// Pre-select the named category tab (e.g. "Apps",
         /// "Actions"). Unknown names fall back to "All".
         #[arg(long)]
@@ -181,7 +182,7 @@ pub enum MenuCommands {
 
 pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
     match command {
-        MenuCommands::AppLauncher { tab, list_tabs } => {
+        MenuCommands::Launcher { tab, list_tabs } => {
             if list_tabs {
                 let tabs: Vec<String> = shell().await?.list_app_launcher_tabs().await?;
                 for t in tabs {

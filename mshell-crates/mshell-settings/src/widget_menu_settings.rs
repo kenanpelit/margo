@@ -217,7 +217,7 @@ macro_rules! menu_write {
 impl MenuKind {
     pub(crate) fn display_name(self) -> &'static str {
         match self {
-            Self::AppLauncher => "App Launcher",
+            Self::AppLauncher => "Launcher",
             Self::AudioDashboard => "Audio Dashboard",
             Self::Bluetooth => "Bluetooth",
             Self::Clipboard => "Clipboard",

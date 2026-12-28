@@ -584,7 +584,7 @@ impl LauncherRuntime {
                     quick_key,
                     hidden,
                     match_indices,
-                    zebra_odd: false,
+                    show_source: false,
                 }
             })
             .collect()
@@ -952,7 +952,10 @@ mod tests {
 
         rt.select_category("Help");
         let help = rt.query("");
-        assert!(help.iter().any(|d| d.item.name.starts_with("g <query>")));
+        assert!(
+            help.iter()
+                .any(|d| d.item.description.starts_with("g <query>"))
+        );
     }
 
     #[test]

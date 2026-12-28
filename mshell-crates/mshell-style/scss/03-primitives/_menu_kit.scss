@@ -66,12 +66,7 @@ menubutton.panel-action-btn > button {
 // Whatever a card is made of (a box, a button, a ListBoxRow), its rows have one
 // height, one inset and one text size.
 .ok-boxed-list > button {
-  all: unset;
-  min-height: var(--row-min-height);
-  padding: var(--row-padding);
-  color: var(--on-surface);
-  border-bottom: 1px solid var(--list-separator);
-  @include state-layer();
+  @include list-row;
 
   &:first-child {
     border-top-left-radius: var(--list-radius);

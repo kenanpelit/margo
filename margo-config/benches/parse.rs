@@ -30,7 +30,7 @@ twilight = true
 twilight_mode = schedule
 
 bind = super,Return,spawn,kitty
-bind = super,d,spawn,mshellctl menu app-launcher
+bind = super,d,spawn,mshellctl menu launcher
 bind = super,g,spawn,mshellctl menu mdash
 bind = super,q,killclient
 bind = super,f,togglefullscreen

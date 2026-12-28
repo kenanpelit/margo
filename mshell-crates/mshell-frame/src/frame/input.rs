@@ -46,7 +46,7 @@ pub enum FrameInput {
     /// Same as `ToggleMenu(MenuId::AppLauncher)` but also forwards a
     /// `SelectCategory(tab)` into the underlying
     /// `AppLauncherModel` once the menu is open. Bridges
-    /// `mshellctl menu app-launcher --tab Run` to the runtime's
+    /// `mshellctl menu launcher --tab Run` to the runtime's
     /// existing category-cycle path.
     ToggleAppLauncherMenuWithTab(String),
     /// `mshellctl menu mdash <tab>`: open mdash on `tab` (switch when it

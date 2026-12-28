@@ -20,6 +20,12 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   are cards in their own colors, every keyboard layout and variant of the system can be
   picked and tried, and the last page lists what changed.
 - A choice in the wizard shows at once and is saved at the end; Cancel takes it back.
+- The launcher wears the look of the other menus: tabs as wide as the menu, one card as
+  tall as its results, names and icons in one line, and the digit for Ctrl at the end of
+  the row. A row names its source only in a mixed list. The keys that stood at the foot
+  are rows of the Help tab, whose entries now say what they do first.
+- `mshellctl menu launcher` opens the launcher. `app-launcher` still works, so a keybind
+  needs no change.
 
 ### Fixed
 

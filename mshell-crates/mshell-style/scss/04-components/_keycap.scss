@@ -1,5 +1,5 @@
 @use "../02-functions/index" as *;
-// Shared keyboard-key chip — the "real keycap" idiom used by the app-launcher
+// Shared keyboard-key chip — the "real keycap" idiom used by the launcher
 // footer and the clipboard hint bar so both surfaces read as one product.
 //
 // DOM contract (built imperatively in each surface):

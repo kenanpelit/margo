@@ -200,7 +200,7 @@ impl MenuWidget {
         match self {
             MenuWidget::AlarmClock => "Alarm Clock",
             MenuWidget::ControlCenter => "Control Center",
-            MenuWidget::AppLauncher => "App Launcher",
+            MenuWidget::AppLauncher => "Launcher",
             MenuWidget::AudioDashboard => "Audio Dashboard",
             MenuWidget::AudioInput => "Audio Input",
             MenuWidget::AudioOutput => "Audio Output",

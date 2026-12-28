@@ -61,7 +61,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:mshellctl-menu-command-$line[1]:"
         case $line[1] in
-            (app-launcher)
+            (launcher)
 _arguments "${_arguments_options[@]}" : \
 '--tab=[Pre-select the named category tab (e.g. "Apps", "Actions"). Unknown names fall back to "All"]:TAB:_default' \
 '(--tab)--list-tabs[List the known category tab names and exit without opening the launcher]' \
@@ -538,7 +538,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:mshellctl-menu-help-command-$line[1]:"
         case $line[1] in
-            (app-launcher)
+            (launcher)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -4076,7 +4076,7 @@ _arguments "${_arguments_options[@]}" : \
         (( CURRENT += 1 ))
         curcontext="${curcontext%:*:*}:mshellctl-help-menu-command-$line[1]:"
         case $line[1] in
-            (app-launcher)
+            (launcher)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -6815,7 +6815,7 @@ _mshellctl__subcmd__help__subcmd__media__subcmd__toggle_commands() {
 (( $+functions[_mshellctl__subcmd__help__subcmd__menu_commands] )) ||
 _mshellctl__subcmd__help__subcmd__menu_commands() {
     local commands; commands=(
-'app-launcher:Toggle the app launcher menu, optionally pre-selecting a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
+'launcher:Toggle the launcher, optionally on a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
 'clipboard:Toggle the clipboard menu' \
 'clock:Toggle the clock menu' \
 'notifications:Toggle the notifications menu, or act on notifications' \
@@ -6883,11 +6883,6 @@ _mshellctl__subcmd__help__subcmd__menu__subcmd__ai_commands() {
 _mshellctl__subcmd__help__subcmd__menu__subcmd__alarm-clock_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl help menu alarm-clock commands' commands "$@"
-}
-(( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__app-launcher_commands] )) ||
-_mshellctl__subcmd__help__subcmd__menu__subcmd__app-launcher_commands() {
-    local commands; commands=()
-    _describe -t commands 'mshellctl help menu app-launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__audio-dashboard_commands] )) ||
 _mshellctl__subcmd__help__subcmd__menu__subcmd__audio-dashboard_commands() {
@@ -6978,6 +6973,11 @@ _mshellctl__subcmd__help__subcmd__menu__subcmd__keep-awake_commands() {
 _mshellctl__subcmd__help__subcmd__menu__subcmd__keybinds_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl help menu keybinds commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__launcher_commands] )) ||
+_mshellctl__subcmd__help__subcmd__menu__subcmd__launcher_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl help menu launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__lyrics_commands] )) ||
 _mshellctl__subcmd__help__subcmd__menu__subcmd__lyrics_commands() {
@@ -8333,7 +8333,7 @@ _mshellctl__subcmd__media__subcmd__toggle_commands() {
 (( $+functions[_mshellctl__subcmd__menu_commands] )) ||
 _mshellctl__subcmd__menu_commands() {
     local commands; commands=(
-'app-launcher:Toggle the app launcher menu, optionally pre-selecting a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
+'launcher:Toggle the launcher, optionally on a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
 'clipboard:Toggle the clipboard menu' \
 'clock:Toggle the clock menu' \
 'notifications:Toggle the notifications menu, or act on notifications' \
@@ -8402,11 +8402,6 @@ _mshellctl__subcmd__menu__subcmd__ai_commands() {
 _mshellctl__subcmd__menu__subcmd__alarm-clock_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu alarm-clock commands' commands "$@"
-}
-(( $+functions[_mshellctl__subcmd__menu__subcmd__app-launcher_commands] )) ||
-_mshellctl__subcmd__menu__subcmd__app-launcher_commands() {
-    local commands; commands=()
-    _describe -t commands 'mshellctl menu app-launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__audio-dashboard_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__audio-dashboard_commands() {
@@ -8481,7 +8476,7 @@ _mshellctl__subcmd__menu__subcmd__github_commands() {
 (( $+functions[_mshellctl__subcmd__menu__subcmd__help_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__help_commands() {
     local commands; commands=(
-'app-launcher:Toggle the app launcher menu, optionally pre-selecting a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
+'launcher:Toggle the launcher, optionally on a category tab. With no flags this is a pure toggle. Use \`--list-tabs\` to discover valid tab names, \`--tab <name>\` to jump straight to a tab' \
 'clipboard:Toggle the clipboard menu' \
 'clock:Toggle the clock menu' \
 'notifications:Toggle the notifications menu, or act on notifications' \
@@ -8550,11 +8545,6 @@ _mshellctl__subcmd__menu__subcmd__help__subcmd__ai_commands() {
 _mshellctl__subcmd__menu__subcmd__help__subcmd__alarm-clock_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu help alarm-clock commands' commands "$@"
-}
-(( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__app-launcher_commands] )) ||
-_mshellctl__subcmd__menu__subcmd__help__subcmd__app-launcher_commands() {
-    local commands; commands=()
-    _describe -t commands 'mshellctl menu help app-launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__audio-dashboard_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__help__subcmd__audio-dashboard_commands() {
@@ -8650,6 +8640,11 @@ _mshellctl__subcmd__menu__subcmd__help__subcmd__keep-awake_commands() {
 _mshellctl__subcmd__menu__subcmd__help__subcmd__keybinds_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu help keybinds commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__launcher_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__help__subcmd__launcher_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu help launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__lyrics_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__help__subcmd__lyrics_commands() {
@@ -8871,6 +8866,11 @@ _mshellctl__subcmd__menu__subcmd__keep-awake_commands() {
 _mshellctl__subcmd__menu__subcmd__keybinds_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu keybinds commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__menu__subcmd__launcher_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__launcher_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu launcher commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__lyrics_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__lyrics_commands() {

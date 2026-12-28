@@ -78,6 +78,17 @@ $tone-steps: (
   }
 }
 
+// A row that is one button, in a card of rows: the kit's own (_menu_kit.scss),
+// and lists whose rows are wrapped by something else (the launcher).
+@mixin list-row {
+  all: unset;
+  min-height: var(--row-min-height);
+  padding: var(--row-padding);
+  color: var(--on-surface);
+  border-bottom: 1px solid var(--list-separator);
+  @include state-layer();
+}
+
 // Variant for an element already filled with --primary (a selected
 // tab / active workspace capsule): the state layer is --on-primary,
 // so the fill lightens on hover instead of doubling the accent.

@@ -677,7 +677,7 @@ pub fn init_ipc_shell_service(sender: &ComponentSender<Shell>) {
 /// mshell is running.
 ///
 /// If you add a new display category in `mshell-launcher::runtime`,
-/// append it here so `mshellctl menu app-launcher --list-tabs` stays
+/// append it here so `mshellctl menu launcher --list-tabs` stays
 /// accurate.
 pub const APP_LAUNCHER_TABS: &[&str] = &["All", "Apps", "Actions", "Search", "Help"];
 

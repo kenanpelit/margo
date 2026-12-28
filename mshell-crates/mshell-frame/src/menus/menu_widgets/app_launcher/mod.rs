@@ -4,6 +4,7 @@ mod clipboard_provider;
 mod downloads_provider;
 mod footer;
 mod fs_settings;
+mod keys_provider;
 pub(crate) mod launcher_row;
 mod tags_provider;
 mod timers_provider;

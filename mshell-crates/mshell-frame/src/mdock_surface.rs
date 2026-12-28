@@ -173,7 +173,7 @@ impl Component for MdockSurface {
 }
 
 /// Open the app launcher from the dock's launcher button: run the configured
-/// `launcher_command` if set, else toggle the shell's app-launcher menu.
+/// `launcher_command` if set, else toggle the shell's launcher.
 fn open_launcher() {
     let cmd = config_manager()
         .config()
@@ -181,7 +181,7 @@ fn open_launcher() {
         .get_untracked()
         .launcher_command;
     let cmd = if cmd.trim().is_empty() {
-        "mshellctl menu app-launcher".to_string()
+        "mshellctl menu launcher".to_string()
     } else {
         cmd
     };

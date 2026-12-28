@@ -25,7 +25,7 @@ const DONE: &str = "done";
 
 /// What opens the most. The last page shows the keys they are bound to.
 const SHORTCUTS: [(&str, &str); 5] = [
-    ("Start a program", "mshellctl menu app-launcher"),
+    ("Start a program", "mshellctl menu launcher"),
     (
         "Dashboard: calendar, media, weather",
         "mshellctl menu mdash",

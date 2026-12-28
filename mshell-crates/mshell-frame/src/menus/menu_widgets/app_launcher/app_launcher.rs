@@ -38,7 +38,9 @@
 //! binding the launcher already exposes — overloading it would
 //! break a long-standing muscle-memory shortcut.
 
-use super::footer::{empty_title, rebuild_binds_strip, result_count_label};
+use super::footer::{KEYS, empty_title, result_count_label};
+use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
+use crate::menus::kit;
 use crate::menus::menu_widgets::app_launcher::apps_provider::AppsProvider;
 use crate::menus::menu_widgets::app_launcher::clipboard_provider::ClipboardProvider;
 use crate::menus::menu_widgets::app_launcher::downloads_provider::DownloadsProvider;
@@ -79,7 +81,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Per-output scope id for the preview-swatch CssProvider. Each launcher (one
 /// per monitor) registers its provider **display-wide**, so without a unique
-/// selector every launcher's `.app-launcher-preview-swatch` rule would target
+/// selector every launcher's `.launcher-preview-swatch` rule would target
 /// every monitor's swatch — the last one loaded winning and its colour bleeding
 /// across outputs. Tagging each swatch with a distinct class scopes its
 /// provider to its own widget.
@@ -87,6 +89,8 @@ static SWATCH_SCOPE_SEQ: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) struct AppLauncherModel {
     dynamic_box: Controller<DynamicBoxModel<DisplayItem, String>>,
+    /// The categories, one segment each, in the runtime's order.
+    tabs: Segmented,
     /// Runtime owns the providers + frecency + pins. Wrapped in
     /// `RefCell` because the Apps provider needs to be mutated
     /// (toggle show_hidden) from within the widget's update path
@@ -108,6 +112,9 @@ pub(crate) struct AppLauncherModel {
     /// rather than an index so reordering between keystrokes
     /// doesn't strand the highlight on a different row.
     pub(super) selected_id: Option<String>,
+    /// The same for rows that are built later than the selection is told
+    /// (the list takes its items as a message): they read it here.
+    selected_now: Rc<RefCell<String>>,
     /// Cached label for the active provider category — drives the
     /// tab-strip highlight without re-asking the runtime on every
     /// repaint.
@@ -246,9 +253,9 @@ impl Component for AppLauncherModel {
             // Base class + Settings-driven modifiers (density / icon size).
             #[watch]
             set_css_classes: &{
-                let mut v = vec!["app-launcher-menu-widget"];
+                let mut v = vec!["launcher"];
                 if model.compact_rows {
-                    v.push("app-launcher-compact");
+                    v.push("launcher-compact");
                 }
                 if model.large_app_icons {
                     v.push("launcher-large-icons");
@@ -265,14 +272,7 @@ impl Component for AppLauncherModel {
             // bug, but that floor silently overrode any value the
             // user picked smaller than the parent allocation, so
             // the Settings spinner became read-only in practice.
-            //
-            // Width stability across category cycles / pin
-            // toggles is guaranteed upstream by removing the
-            // natural-width fluctuation sources (the selected
-            // pill's font-weight bump, the contextual chip
-            // count, the Pin/Unpin label flip) — see the
-            // `rebuild_binds_strip` and category-pill SCSS for
-            // the details.
+            set_spacing: kit::GAP,
             set_hexpand: true,
             set_halign: gtk::Align::Fill,
             set_vexpand: true,
@@ -283,12 +283,12 @@ impl Component for AppLauncherModel {
             // whole capsule lights up while the entry has the focus, which it
             // gets as soon as the launcher opens (`mshell_common::autofocus`).
             gtk::Box {
-                add_css_class: "app-launcher-search",
+                add_css_class: "launcher-search",
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 4,
 
                 gtk::Image {
-                    add_css_class: "app-launcher-search-icon",
+                    add_css_class: "launcher-search-icon",
                     set_icon_name: Some("system-search-symbolic"),
                     set_valign: gtk::Align::Center,
                 },
@@ -297,7 +297,7 @@ impl Component for AppLauncherModel {
                 gtk::Entry {
                     add_css_class: mshell_common::autofocus::CLASS,
                     add_css_class: "ok-entry",
-                    add_css_class: "app-launcher-search-entry",
+                    add_css_class: "launcher-search-entry",
                     set_placeholder_text: Some("Search apps, windows, = calc, > commands…"),
                     set_hexpand: true,
                     // Fallible sends, never `input()`: `changed` also fires
@@ -321,9 +321,9 @@ impl Component for AppLauncherModel {
                 gtk::Button {
                     #[watch]
                     set_css_classes: if model.runtime.borrow().is_exact_search() {
-                        &["app-launcher-search-toggle", "app-launcher-exact-mode", "active"]
+                        &["launcher-search-toggle", "launcher-exact-mode", "active"]
                     } else {
-                        &["app-launcher-search-toggle", "app-launcher-exact-mode"]
+                        &["launcher-search-toggle", "launcher-exact-mode"]
                     },
                     #[watch]
                     set_label: if model.runtime.borrow().is_exact_search() { "=" } else { "~" },
@@ -344,9 +344,9 @@ impl Component for AppLauncherModel {
                 gtk::Button {
                     #[watch]
                     set_css_classes: if model.apps_provider.show_hidden() {
-                        &["app-launcher-search-toggle", "active"]
+                        &["launcher-search-toggle", "active"]
                     } else {
-                        &["app-launcher-search-toggle"]
+                        &["launcher-search-toggle"]
                     },
                     #[watch]
                     set_tooltip_text: Some(if model.apps_provider.show_hidden() {
@@ -373,33 +373,16 @@ impl Component for AppLauncherModel {
                 }
             },
 
-            // Category tab strip — noctalia-style. One pill per
-            // distinct provider category in registration order
-            // (with implicit "All" first). The selected pill gets
-            // the `selected` CSS class. Tab / Shift+Tab cycle
-            // through them; clicking a pill jumps directly. Rebuilt
-            // any time recompute_results runs so a freshly-cycled
-            // category swaps highlight without a full re-render.
-            #[name = "category_strip"]
-            gtk::Box {
-                add_css_class: "app-launcher-category-strip",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 3,
-                set_margin_bottom: 8,
-                // Match the clipboard tab strip: keep the pill group at its
-                // natural width and center it inside the launcher allocation
-                // instead of expanding the Box and left-aligning its children.
-                set_halign: gtk::Align::Center,
-                set_hexpand: false,
-            },
+            // The categories. Tab / Shift+Tab walk through them.
+            #[name = "tabs_slot"]
+            gtk::Box {},
 
             // Two-zone content: result list (left) + preview pane
             // (right). The preview hides when the selection yields no
             // detail, so the list reclaims the full width.
             gtk::Box {
-                add_css_class: "app-launcher-content",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
+                set_spacing: kit::GAP,
                 set_vexpand: true,
 
                 // The list, with a centred empty state laid over it when
@@ -411,12 +394,16 @@ impl Component for AppLauncherModel {
                 #[wrap(Some)]
                 #[name = "scrolled_window"]
                 set_child = &ScrolledWindow {
-                    add_css_class: "app-launcher-list",
+                    add_css_class: "launcher-list",
+                    // The fill of a row ends at the round corners of the card.
+                    set_overflow: gtk::Overflow::Hidden,
                     set_vscrollbar_policy: gtk::PolicyType::Automatic,
                     set_hscrollbar_policy: gtk::PolicyType::Never,
-                    set_propagate_natural_height: false,
-                    set_min_content_height: 180,
-                    set_vexpand: true,
+                    // As tall as its rows, up to the room there is.
+                    set_propagate_natural_height: true,
+                    set_valign: gtk::Align::Start,
+                    #[watch]
+                    set_visible: !model.results.is_empty(),
                     // Don't let an extra-long row name push the
                     // launcher wider than the parent's allocation —
                     // labels inside each row already ellipsize, so
@@ -432,39 +419,36 @@ impl Component for AppLauncherModel {
                 },
 
                 add_overlay = &gtk::Box {
-                    add_css_class: "app-launcher-empty",
                     set_orientation: gtk::Orientation::Vertical,
-                    set_spacing: 6,
+                    set_spacing: 4,
                     set_halign: gtk::Align::Center,
                     set_valign: gtk::Align::Center,
                     set_can_target: false,
                     #[watch]
                     set_visible: model.results.is_empty(),
 
-                    gtk::Image {
-                        add_css_class: "app-launcher-empty-icon",
-                        set_icon_name: Some("system-search-symbolic"),
-                    },
                     gtk::Label {
-                        add_css_class: "app-launcher-empty-title",
+                        add_css_class: "ok-row-title",
                         #[watch]
                         set_label: &empty_title(&model.filter),
                         set_wrap: true,
+                        set_wrap_mode: pango::WrapMode::WordChar,
                         set_justify: gtk::Justification::Center,
-                        set_max_width_chars: 32,
+                        set_max_width_chars: 40,
                     },
                     gtk::Label {
-                        add_css_class: "app-launcher-empty-hint",
-                        set_label: "Tab switches category · > lists every command",
+                        add_css_class: "ok-row-detail",
+                        set_label: "The Help tab shows what can be asked",
                         set_wrap: true,
                         set_justify: gtk::Justification::Center,
-                        set_max_width_chars: 36,
+                        set_max_width_chars: 40,
                     },
                 },
                 },
 
                 gtk::Box {
-                    add_css_class: "app-launcher-preview",
+                    set_css_classes: &["ok-card", "launcher-preview"],
+                    set_valign: gtk::Align::Start,
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 6,
                     set_width_request: 220,
@@ -472,7 +456,7 @@ impl Component for AppLauncherModel {
                     set_visible: model.show_preview && model.current_preview.is_some(),
 
                     gtk::Label {
-                        add_css_class: "app-launcher-preview-title",
+                        add_css_class: "ok-row-title",
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
@@ -486,7 +470,7 @@ impl Component for AppLauncherModel {
 
                     #[name = "preview_swatch"]
                     gtk::Box {
-                        add_css_class: "app-launcher-preview-swatch",
+                        add_css_class: "launcher-preview-swatch",
                         set_height_request: 44,
                         #[watch]
                         set_visible: model
@@ -500,16 +484,14 @@ impl Component for AppLauncherModel {
                         set_halign: gtk::Align::Start,
                         set_xalign: 0.0,
                         set_wrap: true,
-                        set_vexpand: true,
-                        set_valign: gtk::Align::Start,
                         #[watch]
                         set_css_classes: if matches!(
                             model.current_preview.as_ref().map(|p| &p.kind),
                             Some(mshell_launcher::PreviewKind::Mono)
                         ) {
-                            &["app-launcher-preview-body", "mono"]
+                            &["launcher-preview-body", "mono"]
                         } else {
-                            &["app-launcher-preview-body"]
+                            &["launcher-preview-body"]
                         },
                         #[watch]
                         set_label: model
@@ -521,45 +503,20 @@ impl Component for AppLauncherModel {
                 },
             },
 
-            // Keybind hint strip — walker-style footer listing the
-            // currently-relevant shortcuts. A FlowBox (not a single-
-            // line Box) so chips **wrap** onto a second line and each
-            // shows its FULL label — no ellipsis. The FlowBox's
-            // minimum width is just the widest single chip, so it
-            // never forces the panel wider; it simply reflows within
-            // whatever width the panel has.
             gtk::Box {
-                add_css_class: "app-launcher-footer",
                 set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 12,
 
                 gtk::Label {
-                    add_css_class: "app-launcher-count",
+                    add_css_class: "ok-hint",
                     #[watch]
                     set_label: &result_count_label(model.results.len()),
-                    // Takes the free room, which keeps the strip on the right.
                     set_hexpand: true,
                     set_xalign: 0.0,
-                    set_valign: gtk::Align::Center,
-                    set_tooltip_text: Some(
-                        "Ctrl+1…9 launch a numbered row · Ctrl+E exact matching · \
-                         Ctrl+R last query · PgUp/PgDn page · right-click a row to pin or hide",
-                    ),
                 },
-
-            #[name = "binds_strip"]
-            gtk::FlowBox {
-                add_css_class: "app-launcher-binds-strip",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_selection_mode: gtk::SelectionMode::None,
-                set_column_spacing: 8,
-                set_row_spacing: 4,
-                set_max_children_per_line: 24,
-                set_min_children_per_line: 1,
-                set_homogeneous: false,
-                // No `halign`: a FlowBox that isn't `Fill` measures its
-                // children at width 0 and GTK logs a warning for each.
-            },
+                gtk::Label {
+                    add_css_class: "ok-hint",
+                    set_label: KEYS,
+                },
             },
         }
     }
@@ -620,6 +577,7 @@ impl Component for AppLauncherModel {
         runtime.register(Box::new(CaseConvertProvider::new()));
         runtime.register(Box::new(websearch_provider));
         runtime.register(Box::new(provider_list_provider));
+        runtime.register(Box::new(super::keys_provider::KeysProvider));
         runtime.register(Box::new(PlayerctlProvider::new()));
         runtime.register(Box::new(archpkgs_provider));
         runtime.register(Box::new(
@@ -710,12 +668,15 @@ impl Component for AppLauncherModel {
         ));
 
         let sender_for_rows = sender.clone();
+        let selected_now = Rc::new(RefCell::new(String::new()));
+        let selected_for_rows = selected_now.clone();
         let factory = DynamicBoxFactory::<DisplayItem, String> {
             id: Box::new(|d| d.item.id.clone()),
             create: Box::new(move |d| {
                 let controller: Controller<LauncherRowModel> = LauncherRowModel::builder()
                     .launch(LauncherRowInit {
                         display: clone_display_item(d),
+                        selected: *selected_for_rows.borrow() == d.item.id,
                     })
                     .forward(sender_for_rows.input_sender(), |out| match out {
                         LauncherRowOutput::Activated(id) => AppLauncherInput::ActivateRow(id),
@@ -741,12 +702,8 @@ impl Component for AppLauncherModel {
             .launch(DynamicBoxInit {
                 factory,
                 orientation: gtk::Orientation::Vertical,
-                // Tight inter-row gap so the results read as one cohesive
-                // grouped list (DESIGN §5 boxed-list feel) rather than a
-                // loose stack of floating buttons; per-row hover/selected
-                // fills remain the row affordance. Row rhythm (padding) is
-                // tuned in `_app_launcher.scss`.
-                spacing: 2,
+                // One card: the rows touch, a hairline parts them.
+                spacing: 0,
                 transition_type: RevealerTransitionType::SlideDown,
                 transition_duration_ms: 0,
                 reverse: false,
@@ -959,22 +916,26 @@ impl Component for AppLauncherModel {
         }));
 
         let active_category = runtime.active_category_label();
+        let labels: Vec<String> = runtime.categories().into_iter().map(|c| c.label).collect();
+        let tabs = category_tabs(&labels, &active_category, &sender);
 
         let model = AppLauncherModel {
             dynamic_box: dynamic,
+            tabs,
             runtime: RefCell::new(runtime),
             apps_provider,
             close_sender: close_sender_cell,
             filter: String::new(),
             results: Vec::new(),
             selected_id: None,
+            selected_now,
             active_category,
             is_revealed: false,
             current_preview: None,
             swatch_provider: gtk::CssProvider::new(),
             swatch_css: String::new(),
             swatch_scope: format!(
-                "app-launcher-swatch-{}",
+                "launcher-swatch-{}",
                 SWATCH_SCOPE_SEQ.fetch_add(1, Ordering::Relaxed)
             ),
             show_preview: config_manager()
@@ -1009,7 +970,7 @@ impl Component for AppLauncherModel {
         // CssProvider (reloaded per selection in `refresh_preview`).
         // Registered display-wide — the per-widget `StyleContext::add_provider`
         // is deprecated in GTK4 — but scoped by the unique
-        // `.app-launcher-preview-swatch.<scope>` selector so it can't bleed
+        // `.launcher-preview-swatch.<scope>` selector so it can't bleed
         // across outputs.
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -1019,12 +980,7 @@ impl Component for AppLauncherModel {
             );
         }
 
-        // Initial category strip + binds strip + result render.
-        // All three depend on the runtime being constructed so we
-        // run them after the model is built but before the first
-        // frame.
-        rebuild_category_strip(&widgets.category_strip, &model, &sender);
-        rebuild_binds_strip(&widgets.binds_strip, &model);
+        widgets.tabs_slot.append(model.tabs.root());
 
         sender.input(AppLauncherInput::FilterChanged(String::new()));
 
@@ -1124,7 +1080,7 @@ impl Component for AppLauncherModel {
             AppLauncherInput::CycleCategory(delta) => {
                 let new_label = self.runtime.borrow_mut().cycle_category(delta);
                 self.active_category = new_label;
-                rebuild_category_strip(&widgets.category_strip, self, &sender);
+                self.show_category();
                 self.recompute_results();
                 self.push_results_to_dynamic_box();
                 self.broadcast_selection();
@@ -1133,7 +1089,7 @@ impl Component for AppLauncherModel {
             AppLauncherInput::SelectCategory(label) => {
                 let new_label = self.runtime.borrow_mut().select_category(&label);
                 self.active_category = new_label;
-                rebuild_category_strip(&widgets.category_strip, self, &sender);
+                self.show_category();
                 self.recompute_results();
                 self.push_results_to_dynamic_box();
                 self.broadcast_selection();
@@ -1194,7 +1150,7 @@ impl Component for AppLauncherModel {
             AppLauncherInput::SetSearchText(text) => {
                 if should_switch_to_all_for_seeded_text(&self.active_category, &text) {
                     self.active_category = self.runtime.borrow_mut().select_category("All");
-                    rebuild_category_strip(&widgets.category_strip, self, &sender);
+                    self.show_category();
                 }
                 widgets.search_entry.set_text(&text);
                 widgets.search_entry.set_position(-1);
@@ -1308,12 +1264,6 @@ impl Component for AppLauncherModel {
             }
         }
 
-        // Keep the bind-hint footer in sync with the current
-        // selection / category / pin / exact state. Cheap (≤ 7
-        // chips) and the strip is highly contextual, so a refresh
-        // after every input keeps the displayed shortcuts honest.
-        rebuild_binds_strip(&widgets.binds_strip, self);
-
         self.update_view(widgets, sender);
     }
 }
@@ -1360,24 +1310,33 @@ impl AppLauncherModel {
             } else {
                 self.results.iter().map(clone_display_item).collect()
             };
-        // Zebra parity follows the FINAL visual order (post-regroup,
-        // post-header-insertion) and restarts under each section caption,
-        // so every group's first row rests on the same tier. The row's
-        // `#[watch]`ed class list picks the parity up on create and on
-        // in-place DisplayChanged refreshes alike.
-        let mut stripe = 0usize;
-        for d in cloned.iter_mut() {
-            if d.item.provider_name == SECTION_HEADER_PROVIDER {
-                stripe = 0;
-            } else {
-                d.zebra_odd = !stripe.is_multiple_of(2);
-                stripe += 1;
-            }
+        // A source is worth a word only among others.
+        let mut sources: Vec<&str> = self
+            .results
+            .iter()
+            .map(|d| d.item.provider_name.as_str())
+            .collect();
+        sources.sort_unstable();
+        sources.dedup();
+        let mixed = sources.len() > 1;
+        for d in &mut cloned {
+            d.show_source = mixed && d.item.provider_name != SECTION_HEADER_PROVIDER;
         }
         let _ = self
             .dynamic_box
             .sender()
             .send(DynamicBoxInput::SetItems(cloned));
+    }
+
+    /// Move the tabs to the active category.
+    fn show_category(&self) {
+        let categories = self.runtime.borrow().categories();
+        if let Some(i) = categories
+            .iter()
+            .position(|c| c.label == self.active_category)
+        {
+            self.tabs.set_active(i);
+        }
     }
 
     /// Number of distinct display sections present in the current
@@ -1417,6 +1376,7 @@ impl AppLauncherModel {
 
     fn broadcast_selection(&self) {
         let selected = self.selected_id.clone().unwrap_or_default();
+        self.selected_now.borrow_mut().clone_from(&selected);
         self.dynamic_box.model().for_each_entry(|_, entry| {
             if let Some(ctrl) = entry
                 .controller
@@ -1488,7 +1448,7 @@ impl AppLauncherModel {
         let swatch = self.current_preview.as_ref().and_then(|p| p.swatch.clone());
         let css = match swatch {
             Some(hex) => format!(
-                ".app-launcher-preview-swatch.{} {{ background-color: {hex}; }}",
+                ".launcher-preview-swatch.{} {{ background-color: {hex}; }}",
                 self.swatch_scope
             ),
             None => String::new(),
@@ -1570,89 +1530,31 @@ fn reset_scroll_to_top(scrolled_window: &ScrolledWindow) {
     scrolled_window.vadjustment().set_value(0.0);
 }
 
-/// Icon name for a category pill. Maps each category label to a
-/// themed icon that hints at the category's purpose without
-/// committing to a text label. The pill renders the icon followed
-/// by the label (icon-led layout) so the strip stays scannable
-/// without giving up the textual hint.
-///
-/// Falls back to `"view-list-symbolic"` for unknown labels — that
-/// way a future provider that lands with a fresh category still
-/// gets a sensible default until someone adds a mapping here.
-fn category_icon(label: &str) -> &'static str {
-    match label {
-        "All" => "view-grid-symbolic",
-        "Apps" => "view-app-grid-symbolic",
-        "Actions" => "preferences-system-symbolic",
-        "Search" => "system-search-symbolic",
-        "Help" => "help-browser-symbolic",
-        "Connect" => "network-server-symbolic",
-        _ => "view-list-symbolic",
-    }
-}
-
-/// (Re)render the category tab strip. Clears the existing children
-/// and stamps one button per category from the runtime, with the
-/// active one carrying the `selected` CSS class. Each pill is an
-/// `icon + label` pair — icon for at-a-glance recognition, label
-/// for clarity. Clicking a pill jumps directly to that category.
-fn rebuild_category_strip(
-    strip: &gtk::Box,
-    model: &AppLauncherModel,
+/// One segment per category, as wide as the menu.
+fn category_tabs(
+    labels: &[String],
+    active: &str,
     sender: &ComponentSender<AppLauncherModel>,
-) {
-    // Tear down old buttons. GTK4 doesn't ship a `clear()` so we
-    // walk children until first_child is None.
-    while let Some(child) = strip.first_child() {
-        strip.remove(&child);
-    }
-    let categories = model.runtime.borrow().categories();
-    let active = model.active_category.clone();
-    for cat in categories {
-        let btn = gtk::Button::new();
-        let mut classes: Vec<&str> = vec!["app-launcher-category-pill"];
-        if cat.label == active {
-            classes.push("selected");
+) -> Segmented {
+    let names: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let at = names.iter().position(|n| *n == active).unwrap_or(0);
+    let (labels, sender) = (labels.to_vec(), sender.input_sender().clone());
+    let tabs = Segmented::new(&names, at, SegmentedStyle::Capsule, move |i| {
+        if let Some(label) = labels.get(i) {
+            let _ = sender.send(AppLauncherInput::SelectCategory(label.clone()));
         }
-        btn.set_css_classes(&classes);
-        btn.set_tooltip_text(Some(&cat.label));
-
-        // Pill content: icon + label in a small horizontal box. The
-        // box's spacing handles the icon→label gap; the SCSS adds
-        // breathing room on the outer pill.
-        let inner = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-        inner.add_css_class("app-launcher-category-pill-content");
-
-        let img = gtk::Image::from_icon_name(category_icon(&cat.label));
-        img.add_css_class("app-launcher-category-pill-icon");
-        inner.append(&img);
-
-        let lbl = gtk::Label::new(Some(&cat.label));
-        lbl.add_css_class("app-launcher-category-pill-label");
-        // Allow the pill caption to ellipsize so the strip's
-        // *minimum* width per pill drops from its full text natural
-        // to icon + ellipsis (~50 px). The natural is unchanged so
-        // wide launchers still render every full category name in
-        // a single row. Tooltip carries the full text for the
-        // abbreviated state at very narrow widths. See the matching
-        // comment in `rebuild_binds_strip` for the underlying GTK4
-        // sizing reason (outer menu ScrolledWindow's hscrollbar
-        // policy makes `min/max_content_width` no-ops, so the only
-        // way to honour a smaller `minimum_width` is to reduce the
-        // child tree's measured minimum).
-        lbl.set_ellipsize(pango::EllipsizeMode::End);
-        inner.append(&lbl);
-
-        btn.set_child(Some(&inner));
-        let sender_clone = sender.clone();
-        let label_str = cat.label.clone();
-        btn.connect_clicked(move |_| {
-            let _ = sender_clone
-                .input_sender()
-                .send(AppLauncherInput::SelectCategory(label_str.clone()));
-        });
-        strip.append(&btn);
+    });
+    tabs.root().set_hexpand(true);
+    for button in tabs.buttons() {
+        // The keys stay in the search field.
+        button.set_can_focus(false);
+        button.set_focus_on_click(false);
+        // A narrow launcher shortens the names instead of growing.
+        if let Some(label) = button.child().and_downcast::<gtk::Label>() {
+            label.set_ellipsize(pango::EllipsizeMode::End);
+        }
     }
+    tabs
 }
 
 /// Clone helper for the LauncherItem field set.
@@ -1677,7 +1579,7 @@ fn clone_display_item(src: &DisplayItem) -> DisplayItem {
         quick_key: src.quick_key.clone(),
         hidden: src.hidden,
         match_indices: src.match_indices.clone(),
-        zebra_odd: src.zebra_odd,
+        show_source: src.show_source,
     }
 }
 
@@ -1691,7 +1593,7 @@ fn section_for_provider(provider_name: &str) -> &'static str {
     match provider_name {
         "Apps" => "Apps",
         "Web search" | "Arch packages" => "Search",
-        "Providers" => "Help",
+        "Providers" | super::keys_provider::NAME => "Help",
         _ => "Actions",
     }
 }
@@ -1759,7 +1661,7 @@ fn make_section_header(section: &str) -> DisplayItem {
         quick_key: String::new(),
         hidden: false,
         match_indices: Vec::new(),
-        zebra_odd: false,
+        show_source: false,
     }
 }
 
@@ -1785,6 +1687,8 @@ fn should_auto_close_after_activation(id: &str) -> bool {
     // launcher open so selecting "player", "audio", "bt", "tag", "ssh",
     // "Google search", etc. immediately reveals the real result set.
     if id.starts_with("providers:")
+        // The rows that name a key do nothing.
+        || id.starts_with("keys:")
         || id.starts_with("websearch:engine:")
         || id == "archpkgs:engine"
         // `ai`: asking (and the answer streaming in) happens in place.
@@ -1885,6 +1789,7 @@ mod tests {
     #[test]
     fn prefix_seed_rows_keep_launcher_open() {
         assert!(!should_auto_close_after_activation("providers:14"));
+        assert!(!should_auto_close_after_activation("keys:2"));
         assert!(!should_auto_close_after_activation("websearch:engine:g"));
         assert!(!should_auto_close_after_activation("archpkgs:engine"));
     }

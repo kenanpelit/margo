@@ -12,7 +12,7 @@ pub(super) enum IPCCommand {
     DockHide,
     DockActivate(u32),
     AppLauncher,
-    /// `mshellctl menu app-launcher --tab <name>` — open the
+    /// `mshellctl menu launcher --tab <name>` — open the
     /// launcher and pre-select the named category tab (canonical
     /// spelling; unknown names are rejected at the bus).
     AppLauncherTab(String),

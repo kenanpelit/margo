@@ -37,6 +37,15 @@ fn activation_example(example: &str) -> &str {
     example.split(" / ").next().unwrap_or(example)
 }
 
+/// How the entry is typed: its prefix and an example, or the example alone.
+fn how_to_ask(entry: &Entry) -> String {
+    if entry.prefix.is_empty() || entry.prefix == entry.example {
+        entry.example.to_string()
+    } else {
+        format!("{}, for example {}", entry.prefix, entry.example)
+    }
+}
+
 /// Static catalogue. Order is "most commonly reached for" —
 /// users skim from the top.
 const ENTRIES: &[Entry] = &[
@@ -318,12 +327,8 @@ impl Provider for ProviderListProvider {
                 let target = activation_example(entry.example).to_string();
                 LauncherItem {
                     id: format!("providers:{idx}"),
-                    name: if entry.prefix.is_empty() {
-                        format!("(no prefix)  e.g. `{}`", entry.example)
-                    } else {
-                        format!("{}  e.g. `{}`", entry.prefix, entry.example)
-                    },
-                    description: entry.description.into(),
+                    name: entry.description.into(),
+                    description: how_to_ask(entry),
                     icon: entry.icon.into(),
                     icon_is_path: false,
                     // Stable order — the catalogue's hand-curated
@@ -390,7 +395,7 @@ mod tests {
         let items = p.search(";");
         let google = items
             .iter()
-            .find(|i| i.name.starts_with("g <query>"))
+            .find(|i| i.description.starts_with("g <query>"))
             .unwrap();
         (google.on_activate)();
         assert_eq!(*captured.borrow(), "g rust async");
@@ -403,21 +408,18 @@ mod tests {
         let items = p.search(";");
         let session = items
             .iter()
-            .find(|i| i.description.starts_with("Session"))
+            .find(|i| i.name.starts_with("Session"))
             .unwrap();
         (session.on_activate)();
         assert_eq!(*captured.borrow(), "lock");
 
-        let margo = items
-            .iter()
-            .find(|i| i.description.starts_with("Margo"))
-            .unwrap();
+        let margo = items.iter().find(|i| i.name.starts_with("Margo")).unwrap();
         (margo.on_activate)();
         assert_eq!(*captured.borrow(), "wallpaper next");
 
         let settings = items
             .iter()
-            .find(|i| i.description.starts_with("Settings"))
+            .find(|i| i.name.starts_with("Settings"))
             .unwrap();
         (settings.on_activate)();
         assert_eq!(*captured.borrow(), "display");
@@ -437,7 +439,10 @@ mod tests {
             let captured = Rc::new(RefCell::new(String::new()));
             let p = make(captured.clone());
             let items = p.search(";");
-            let row = items.iter().find(|i| i.name.starts_with(prefix)).unwrap();
+            let row = items
+                .iter()
+                .find(|i| i.description.starts_with(prefix))
+                .unwrap();
             (row.on_activate)();
             assert_eq!(*captured.borrow(), expected);
         }
@@ -451,7 +456,7 @@ mod tests {
         assert!(
             items
                 .iter()
-                .all(|i| i.description.to_lowercase().contains("emoji"))
+                .all(|i| i.name.to_lowercase().contains("emoji"))
         );
     }
 
@@ -464,7 +469,10 @@ mod tests {
             ("cc [query]", "cc margo"),
             ("ai <question>", "ai what does set -euo pipefail do"),
         ] {
-            let row = items.iter().find(|i| i.name.starts_with(prefix)).unwrap();
+            let row = items
+                .iter()
+                .find(|i| i.description.starts_with(prefix))
+                .unwrap();
             (row.on_activate)();
             assert_eq!(*captured.borrow(), expected);
         }

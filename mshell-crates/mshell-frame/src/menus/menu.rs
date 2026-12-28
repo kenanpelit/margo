@@ -285,7 +285,7 @@ pub(crate) enum MenuInput {
     AddWizardWidget,
     /// Forward a category-tab pick to the embedded
     /// AppLauncherModel when this menu hosts one. Used by
-    /// `mshellctl menu app-launcher --tab <name>` to open the
+    /// `mshellctl menu launcher --tab <name>` to open the
     /// launcher on a specific tab — frame fires the toggle,
     /// then sends this so the runtime's `select_category` runs.
     AppLauncherSelectCategory(String),
@@ -496,7 +496,7 @@ impl Component for MenuModel {
                 effect_max_height!(effects, base_config, sender, screenshot_menu);
             }
             MenuType::AppLauncher => {
-                css_class = "app-launcher-menu".to_string();
+                css_class = "launcher-menu".to_string();
                 effect_widgets!(effects, base_config, sender, app_launcher_menu);
                 effect_min_width!(effects, base_config, sender, app_launcher_menu);
                 effect_max_height!(effects, base_config, sender, app_launcher_menu);

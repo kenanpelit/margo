@@ -180,7 +180,8 @@ fn is_plain_mode(mode: &str) -> bool {
 }
 
 /// The keys that run `command`, as they are said: `Super + Shift + D`. `None`
-/// if nothing is bound to exactly that.
+/// if nothing is bound to exactly that. A bind may still use the launcher's old
+/// name, `app-launcher`.
 pub(crate) fn keys_of(command: &str) -> Option<String> {
     keys_of_from(&config_path(), command)
 }
@@ -189,7 +190,14 @@ fn keys_of_from(path: &Path, command: &str) -> Option<String> {
     let command = command.to_lowercase();
     read_binds(path)
         .into_iter()
-        .find(|(mode, _, kb)| is_plain_mode(mode) && kb.search.trim_end().ends_with(&command))
+        .find(|(mode, _, kb)| {
+            is_plain_mode(mode)
+                && kb
+                    .search
+                    .replace("menu app-launcher", "menu launcher")
+                    .trim_end()
+                    .ends_with(&command)
+        })
         .map(|(_, _, kb)| {
             let mut keys = kb.mods;
             keys.push(&kb.key);
@@ -734,8 +742,9 @@ mod tests {
         .unwrap();
         let keys = |c: &str| keys_of_from(&conf, c);
         assert_eq!(
-            keys("mshellctl menu app-launcher").as_deref(),
-            Some("Super + D")
+            keys("mshellctl menu launcher").as_deref(),
+            Some("Super + D"),
+            "bound under the old name"
         );
         assert_eq!(
             keys("mshellctl menu control-center").as_deref(),

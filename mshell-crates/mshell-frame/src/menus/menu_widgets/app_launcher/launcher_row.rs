@@ -1,10 +1,7 @@
-//! Generic row component for the unified launcher result list.
-//!
-//! Renders any [`DisplayItem`] uniformly: small numeric
-//! quick-activate hint, 32 px icon, bold name, greyed description,
-//! optional ★ pin marker, hover highlight, selection ring. The
-//! activation callback baked into the item is invoked on click —
-//! the row doesn't know whether it's launching an app, copying a
+//! One row of the launcher's list: a `kit::Row` with, at its end, a ★ when
+//! pinned, the name of its source where several are mixed, and the digit that
+//! opens it with Ctrl. The activation callback baked into the item is invoked
+//! on click: the row doesn't know whether it's launching an app, copying a
 //! calculator result or jumping to a Settings tab.
 //!
 //! Apps get the matugen-filtered icon treatment so they look
@@ -13,14 +10,15 @@
 //! ids it resolves the desktop entry and calls `set_icon` (the
 //! same helper the legacy app launcher used).
 
+use crate::menus::kit;
 use gio_unix::DesktopAppInfo;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, IconsStoreFields, ThemeStoreFields};
 use mshell_launcher::{DisplayItem, LauncherItem};
 use mshell_utils::app_icon::app_icon::set_icon;
 use reactive_graph::traits::GetUntracked;
+use relm4::gtk::gio;
 use relm4::gtk::prelude::*;
-use relm4::gtk::{gio, pango};
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, Sender, gtk};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -50,16 +48,12 @@ pub(crate) struct LauncherRowModel {
     /// `"1".."9"` quick-activate digit, or empty string for rows
     /// past the first nine.
     quick_key: String,
-    /// Clipboard-style alternating resting surface, stamped by the parent
-    /// over the final visual order (`app-launcher-item-even` / `-odd`).
-    zebra_odd: bool,
     is_selected: bool,
     /// Per-provider CSS modifier class (`row-apps`, `row-calc`, …) so
     /// SCSS can specialise the row layout/typography by source.
     variant: String,
-    /// Short human label for the trailing source chip ("App", "Calc",
-    /// "SSH", …) derived from `item.provider_name`. Empty → no chip.
-    source_label: String,
+    /// The name of the row's source, empty where it goes without saying.
+    source: String,
     /// True when this is a synthetic in-list section header (the "All"
     /// view groups rows under Apps / Actions / Insert / … captions).
     /// Header rows render a dim non-interactive caption instead of the
@@ -107,6 +101,7 @@ pub(crate) enum LauncherRowOutput {
 
 pub(crate) struct LauncherRowInit {
     pub display: DisplayItem,
+    pub selected: bool,
 }
 
 #[relm4::component(pub(crate))]
@@ -121,28 +116,20 @@ impl Component for LauncherRowModel {
         #[name = "button"]
         gtk::Button {
             #[watch]
-            set_css_classes: &{
-                if model.is_header {
-                    // Non-interactive section caption — none of the
-                    // button-surface / result-row chrome.
-                    vec!["app-launcher-section-header"]
-                } else {
-                    let mut v =
-                        vec!["ok-button-surface", "app-launcher-item", model.variant.as_str()];
-                    v.push(if model.zebra_odd {
-                        "app-launcher-item-odd"
-                    } else {
-                        "app-launcher-item-even"
-                    });
-                    if model.is_selected {
-                        v.push("selected");
-                    }
-                    v
+            set_css_classes: &if model.is_header {
+                vec!["launcher-section"]
+            } else {
+                let mut classes = vec!["launcher-row", model.variant.as_str()];
+                if model.is_selected {
+                    classes.push("selected");
                 }
+                classes
             },
             set_vexpand: false,
             set_hexpand: true,
+            // The keys stay in the search field, also after a click.
             set_can_focus: false,
+            set_focus_on_click: false,
             // Headers must not steal pointer events (no hover wash, no
             // click) — they're pure labels sitting in the list flow.
             #[watch]
@@ -151,89 +138,39 @@ impl Component for LauncherRowModel {
                 sender.input(LauncherRowInput::Activate);
             },
 
-            gtk::Box {
-                set_orientation: gtk::Orientation::Horizontal,
-
-                #[name = "quick_key_label"]
+            #[template]
+            #[name = "row"]
+            kit::Row {
                 gtk::Label {
-                    add_css_class: "app-launcher-quick-key",
-                    set_label: &model.quick_key,
-                    set_visible: !model.quick_key.is_empty(),
-                    set_halign: gtk::Align::Center,
+                    add_css_class: "launcher-pin",
+                    set_label: "\u{2605}",
+                    set_tooltip_text: Some("Pinned"),
                     set_valign: gtk::Align::Center,
-                    set_margin_end: 8,
-                    set_width_chars: 1,
+                    #[watch]
+                    set_visible: model.pinned,
                 },
 
-                #[name = "image"]
-                gtk::Image {
-                    set_halign: gtk::Align::Center,
+                gtk::Label {
+                    add_css_class: "ok-row-detail",
                     set_valign: gtk::Align::Center,
-                    set_margin_end: 12,
-                    // Section headers carry no icon.
+                    #[watch]
+                    set_label: &model.source,
+                    #[watch]
+                    set_visible: !model.source.is_empty(),
+                },
+
+                // Keeps its place without a digit, so what stands before it
+                // is in one line all the way down.
+                gtk::Label {
+                    set_css_classes: &["ok-badge", "quiet", "numeric"],
+                    set_width_chars: 1,
+                    set_valign: gtk::Align::Center,
+                    #[watch]
+                    set_label: &model.quick_key,
+                    #[watch]
+                    set_opacity: if model.quick_key.is_empty() { 0.0 } else { 1.0 },
                     #[watch]
                     set_visible: !model.is_header,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_valign: gtk::Align::Center,
-                    set_hexpand: true,
-
-                    #[name = "title_label"]
-                    gtk::Label {
-                        add_css_class: "label-medium-bold",
-                        add_css_class: "app-launcher-item-title",
-                        set_label: &model.item.name,
-                        set_halign: gtk::Align::Start,
-                        set_ellipsize: pango::EllipsizeMode::End,
-                    },
-
-                    #[name = "subtitle_label"]
-                    gtk::Label {
-                        add_css_class: "label-small",
-                        add_css_class: "app-launcher-item-sub",
-                        set_label: &model.item.description,
-                        set_visible: !model.item.description.is_empty(),
-                        set_halign: gtk::Align::Start,
-                        set_ellipsize: pango::EllipsizeMode::End,
-                    },
-                },
-
-                // Trailing source chip — a dim metadata pill naming the
-                // provider this row came from ("App", "Calc", "SSH", …).
-                // Ranks below the title: it aids scanning a mixed result
-                // list without competing with the row's name.
-                #[name = "source_badge"]
-                gtk::Label {
-                    add_css_class: "app-launcher-source-badge",
-                    #[watch]
-                    set_label: &model.source_label,
-                    #[watch]
-                    set_visible: !model.is_header && !model.source_label.is_empty(),
-                    set_halign: gtk::Align::End,
-                    set_valign: gtk::Align::Center,
-                    set_margin_start: 8,
-                },
-
-                // ★ pin marker — always present in the layout (the
-                // glyph reserves the same physical space whether
-                // pinned or not so the row's width is stable
-                // across pin/unpin transitions). Opacity flips the
-                // glyph between visible (pinned) and invisible
-                // (unpinned) — using `set_visible: false` would
-                // collapse the label and shift the rest of the
-                // row right, which the user perceives as the
-                // panel "jittering" during keyboard navigation.
-                #[name = "pin_marker"]
-                gtk::Label {
-                    add_css_class: "app-launcher-pin-marker",
-                    set_label: "\u{2605}",
-                    #[watch]
-                    set_opacity: if model.pinned { 1.0 } else { 0.0 },
-                    set_halign: gtk::Align::End,
-                    set_valign: gtk::Align::Center,
-                    set_margin_start: 8,
                 },
             },
         }
@@ -250,7 +187,7 @@ impl Component for LauncherRowModel {
             quick_key,
             hidden,
             match_indices,
-            zebra_odd,
+            show_source,
         } = params.display;
         // Hide the context menu entirely for rows without a
         // usage_key — those are synthetic (commands palette, etc.)
@@ -263,11 +200,7 @@ impl Component for LauncherRowModel {
         // lowercased + sanitised so the class is a valid CSS ident.
         let variant = row_variant(&item.provider_name);
         let is_header = item.provider_name == SECTION_HEADER_PROVIDER;
-        let source_label = if is_header {
-            String::new()
-        } else {
-            source_badge_label(&item.provider_name)
-        };
+        let source = source_name(&item.provider_name, show_source);
         let model = LauncherRowModel {
             item,
             match_indices,
@@ -278,17 +211,15 @@ impl Component for LauncherRowModel {
             pin_button,
             hide_button,
             quick_key,
-            zebra_odd,
-            is_selected: false,
+            is_selected: params.selected,
             variant,
-            source_label,
+            source,
             is_header,
         };
 
         let widgets = view_output!();
 
-        apply_icon(&widgets.image, &model.item);
-        apply_name(&widgets.title_label, &model.item.name, &model.match_indices);
+        model.show_item(&widgets.row);
         model.context_menu.set_parent(&widgets.button);
 
         // Right-click → open the context popover anchored on the
@@ -351,36 +282,28 @@ impl Component for LauncherRowModel {
                     quick_key,
                     hidden,
                     match_indices,
-                    zebra_odd,
+                    show_source,
                 } = display;
                 self.variant = row_variant(&item.provider_name);
                 self.is_header = item.provider_name == SECTION_HEADER_PROVIDER;
-                self.source_label = if self.is_header {
-                    String::new()
-                } else {
-                    source_badge_label(&item.provider_name)
-                };
+                self.source = source_name(&item.provider_name, show_source);
                 self.item = item;
                 self.match_indices = match_indices;
                 self.pinned = pinned;
                 self.quick_key = quick_key;
-                self.zebra_odd = zebra_odd;
                 self.hidden = hidden;
                 *self.usage_key.borrow_mut() = self.item.usage_key.clone();
 
-                apply_name(&widgets.title_label, &self.item.name, &self.match_indices);
-                widgets.subtitle_label.set_label(&self.item.description);
-                widgets
-                    .subtitle_label
-                    .set_visible(!self.item.description.is_empty());
-                widgets.quick_key_label.set_label(&self.quick_key);
-                widgets
-                    .quick_key_label
-                    .set_visible(!self.quick_key.is_empty());
-                apply_icon(&widgets.image, &self.item);
+                self.show_item(&widgets.row);
             }
             LauncherRowInput::SelectionChanged(selected_id) => {
-                self.is_selected = selected_id == self.item.id;
+                let selected = selected_id == self.item.id;
+                if selected != self.is_selected {
+                    self.is_selected = selected;
+                    if !self.match_indices.is_empty() {
+                        self.show_name(&widgets.row);
+                    }
+                }
             }
             LauncherRowInput::PinChanged(pinned) => {
                 self.pinned = pinned;
@@ -402,6 +325,26 @@ impl Component for LauncherRowModel {
 }
 
 impl LauncherRowModel {
+    /// The accent is too faint on the fill of the selected row; bold does there.
+    fn show_name(&self, row: &kit::Row) {
+        let accent = match_accent_value().filter(|_| !self.is_selected);
+        apply_name(
+            &row.title,
+            &self.item.name,
+            &self.match_indices,
+            accent.as_deref(),
+        );
+    }
+
+    fn show_item(&self, row: &kit::Row) {
+        self.show_name(row);
+        row.detail.set_label(&self.item.description);
+        apply_icon(&row.icon, &self.item);
+        // An app's icon is a picture and has no name, by which the kit would
+        // take the slot for empty.
+        row.icon.set_visible(!self.is_header);
+    }
+
     fn update_context_menu_labels(&self) {
         self.pin_button
             .set_label(if self.pinned { "Unpin" } else { "Pin" });
@@ -410,32 +353,21 @@ impl LauncherRowModel {
     }
 }
 
-/// Short, human-readable source label for the trailing row chip. Maps
-/// each provider's full name to a compact tag so the badge stays
-/// metadata-rank (a hint, not a second title). Unknown providers fall
-/// back to their own name so a future source still gets a badge.
-fn source_badge_label(provider_name: &str) -> String {
+/// What a row calls its source. An app needs no word for it, and nothing does
+/// where every row comes from the same place.
+fn source_name(provider_name: &str, asked: bool) -> String {
+    if !asked {
+        return String::new();
+    }
     match provider_name {
-        "Apps" => "App",
+        "Apps" | "Providers" | super::keys_provider::NAME => "",
         "Windows" => "Window",
         "Tags" => "Tag",
-        "Calculator" => "Calc",
-        "Session" => "Session",
-        "Margo" => "Margo",
-        "Settings" => "Settings",
-        "Clipboard" => "Clip",
         "Scripts" => "Script",
         "Symbols" => "Symbol",
-        "Emoji" => "Emoji",
         "Web search" => "Web",
-        "Providers" => "Help",
         "Player" => "Media",
-        "Arch packages" => "Pkg",
-        "Audio" => "Audio",
-        "Bluetooth" => "BT",
-        "SSH" => "SSH",
-        "Pass" => "Pass",
-        "Command" => "Run",
+        "Arch packages" => "Package",
         other => other,
     }
     .to_string()
@@ -488,29 +420,33 @@ pub(crate) fn resolve_primary_var(widget: &impl IsA<gtk::Widget>) -> Option<Stri
     None
 }
 
-/// Render `name` into `label`, accent-colouring the chars at `indices`
-/// (fzf-style). Falls back to a plain label when there's nothing to highlight
-/// or no accent has been resolved yet.
-fn apply_name(label: &gtk::Label, name: &str, indices: &[u32]) {
-    let Some(accent) = match_accent_value().filter(|_| !indices.is_empty()) else {
+/// Render `name` into `label` with the chars at `indices` in bold, and in
+/// `accent` if there is one.
+fn apply_name(label: &gtk::Label, name: &str, indices: &[u32], accent: Option<&str>) {
+    if indices.is_empty() {
         label.set_label(name);
         return;
-    };
-    let matched: std::collections::HashSet<u32> = indices.iter().copied().collect();
+    }
+    label.set_markup(&match_markup(name, indices, accent));
+}
+
+fn match_markup(name: &str, indices: &[u32], accent: Option<&str>) -> String {
+    let open = accent.map_or_else(
+        || "<span weight=\"bold\">".to_string(),
+        |hex| format!("<span weight=\"bold\" foreground=\"{hex}\">"),
+    );
     let mut markup = String::new();
     for (i, ch) in name.chars().enumerate() {
         let esc = gtk::glib::markup_escape_text(&ch.to_string());
-        if matched.contains(&(i as u32)) {
-            markup.push_str("<span foreground=\"");
-            markup.push_str(&accent);
-            markup.push_str("\">");
+        if indices.contains(&(i as u32)) {
+            markup.push_str(&open);
             markup.push_str(esc.as_str());
             markup.push_str("</span>");
         } else {
             markup.push_str(esc.as_str());
         }
     }
-    label.set_markup(&markup);
+    markup
 }
 
 fn build_context_menu(pinned: bool, hidden: bool) -> (gtk::Popover, gtk::Button, gtk::Button) {
@@ -617,4 +553,29 @@ fn apply_app_icon(image: &gtk::Image, info: DesktopAppInfo) {
             .get_untracked()
             .get(),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_match_is_bold_and_the_rest_is_escaped() {
+        assert_eq!(
+            match_markup("A&b", &[0], None),
+            "<span weight=\"bold\">A</span>&amp;b"
+        );
+        assert_eq!(
+            match_markup("ab", &[1], Some("#abcdef")),
+            "a<span weight=\"bold\" foreground=\"#abcdef\">b</span>"
+        );
+    }
+
+    #[test]
+    fn a_source_is_named_only_where_it_tells_something() {
+        assert_eq!(source_name("Windows", true), "Window");
+        assert_eq!(source_name("Clipboard", true), "Clipboard");
+        assert_eq!(source_name("Apps", true), "", "an app is the usual thing");
+        assert_eq!(source_name("Windows", false), "", "all rows are windows");
+    }
 }

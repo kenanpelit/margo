@@ -1040,6 +1040,25 @@ track**, not N separate buttons, and it is as wide as the menu.
   is the surface's whole purpose, and it lights up while it holds the focus.
 - Icon and placeholder are `--text-muted`: low-emphasis, never unreadably faint.
 
+### The launcher
+The one menu that is a search field first. It has no header, the capsule is its
+title. Below it: the categories (`Segmented`), one card of results, and one
+`.ok-hint` line with the count, Enter and Tab. Every other key is a row of the
+Help tab.
+
+- A row is a `kit::Row` in `button.launcher-row`. Its end holds, in this order,
+  the ★ of a pinned one, the source, and the digit that opens it with Ctrl. The
+  digit keeps its place where there is none, so the column stands still.
+- The source is named only in a mixed list, and never for an app.
+- The selected row is one fill (`wash(selected)`), without a frame or a bar.
+  Matched letters are bold, and in the accent only where that reads: not on the
+  selected row.
+- The card is as tall as its rows. Nothing found is a line on the panel, without
+  a card.
+- `DynamicBox` wraps each row in a revealer, so the rows are not the card's
+  children: they take the look of a card's row from the mixin `list-row`, which
+  the kit uses too.
+
 ### Content rows (the clipboard)
 Rows of somebody's own content — a copied text, a picture — are lighter than a
 list card:
