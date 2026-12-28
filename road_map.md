@@ -1028,6 +1028,19 @@ bugs fixed, the visual overhaul shipped), the high-ROI debt is cleared.
 What's left is genuinely optional — pull an item up only when there's
 reason to. Recorded here so it isn't re-discovered from scratch.
 
+**Refresh the comparison with niri, Hyprland and mango (asked for
+2026-12-28).** The table in `docs/index.md` was last source-counted on
+2026-07-17 (margo 1.2.0, niri 26.04, Hyprland 0.55, mango 0.15.2); only
+margo's widget and launcher-provider counts are newer.
+- [ ] Update the reference clones, then recount all four: Wayland
+  protocols, automated tests, layouts, and every ✅ / BYO cell.
+- [ ] Consider rows for what came since: VRR, 10-bit output, gradient
+  borders, monitor state kept across a replug.
+- [ ] Bring `docs/protocol-comparison.md` along. Its headline (58) and its
+  note that the colour-management global is withheld predate the
+  `color_management` option.
+- [ ] Put the new date and versions in the table's footnote.
+
 **Remaining large files (low ROI).** Unlike `state.rs` / `udev/mod.rs`
 (free-function / method clusters that lifted-and-shifted cleanly), these
 are harder or less valuable to split:
