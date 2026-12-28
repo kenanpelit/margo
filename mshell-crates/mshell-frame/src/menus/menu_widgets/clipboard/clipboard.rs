@@ -3,19 +3,22 @@ use mshell_clipboard::{
 };
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::clipboard::{ClipboardDensity, ClipboardStoreFields};
-use mshell_config::schema::config::{ConfigStoreFields, MenuStoreFields, MenusStoreFields};
+use mshell_config::schema::config::{
+    ConfigStoreFields, GeneralStoreFields, MenuStoreFields, MenusStoreFields,
+};
+use mshell_text::{fold, fold_char};
 use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
+use crate::menus::day::{DaySection, day_section, local_day_start, row_time};
 use crate::menus::kit;
 use crate::menus::menu_widgets::app_launcher::launcher_row::{
     match_accent_value, resolve_primary_var, set_match_accent,
 };
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use time::OffsetDateTime;
 use tokio::sync::broadcast;
 use tracing::{error, warn};
 
@@ -46,7 +49,7 @@ fn set_search_active(active: bool) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ClipTab {
     All,
-    Text,
+    Links,
     Images,
     Favorites,
 }
@@ -54,7 +57,7 @@ pub(crate) enum ClipTab {
 impl ClipTab {
     const ALL: [ClipTab; 4] = [
         ClipTab::All,
-        ClipTab::Text,
+        ClipTab::Links,
         ClipTab::Images,
         ClipTab::Favorites,
     ];
@@ -73,7 +76,7 @@ impl ClipTab {
     fn base_label(self) -> &'static str {
         match self {
             ClipTab::All => "All",
-            ClipTab::Text => "Text",
+            ClipTab::Links => "Links",
             ClipTab::Images => "Images",
             ClipTab::Favorites => "★",
         }
@@ -83,37 +86,28 @@ impl ClipTab {
     fn matches_cat(self, cat: ClipCategory, pinned: bool) -> bool {
         match self {
             ClipTab::All => true,
-            // Text tab = the whole text family (plain text + the
-            // refined URL / colour / code / email categories).
-            ClipTab::Text => matches!(
-                cat,
-                ClipCategory::Text
-                    | ClipCategory::Url
-                    | ClipCategory::Color
-                    | ClipCategory::Code
-                    | ClipCategory::Email
-            ),
+            // What opens somewhere: a page or a mail address.
+            ClipTab::Links => matches!(cat, ClipCategory::Url | ClipCategory::Email),
             ClipTab::Images => cat == ClipCategory::Image,
             ClipTab::Favorites => pinned,
         }
     }
 
-    /// Symbolic icon name for a content category — drives the per-row
-    /// type glyph.
-    pub(crate) fn category_icon(cat: ClipCategory) -> &'static str {
-        match cat {
-            ClipCategory::Url => "insert-link-symbolic",
-            ClipCategory::Color => "color-select-symbolic",
-            ClipCategory::Code => "utilities-terminal-symbolic",
-            ClipCategory::Email => "mail-send-symbolic",
-            ClipCategory::Image => "image-x-generic-symbolic",
-            ClipCategory::File => "text-x-generic-symbolic",
-            ClipCategory::Text => "edit-paste-symbolic",
-        }
+    /// Icon and name of a row's type. Plain text has none: it says so itself.
+    fn category_sign(cat: ClipCategory) -> Option<(&'static str, &'static str)> {
+        Some(match cat {
+            ClipCategory::Url => ("insert-link-symbolic", "Link"),
+            ClipCategory::Color => ("color-select-symbolic", "Color"),
+            ClipCategory::Code => ("utilities-terminal-symbolic", "Code"),
+            ClipCategory::Email => ("mail-send-symbolic", "Mail address"),
+            ClipCategory::Image => ("image-x-generic-symbolic", "Image"),
+            ClipCategory::File => ("text-x-generic-symbolic", "File"),
+            ClipCategory::Text => return None,
+        })
     }
 }
 
-/// Tab button label: base name + live count, e.g. `Text 12`. The ★
+/// Tab button label: base name + live count, e.g. `Links 12`. The ★
 /// favorites tab keeps just its glyph + count.
 fn tab_label(tab: ClipTab, counts: &[usize; 4]) -> String {
     format!("{} {}", tab.base_label(), counts[tab.index()])
@@ -157,9 +151,9 @@ fn configured_list_max_height() -> i32 {
 /// no clipboard bytes. Built under the history lock via
 /// [`ClipboardHistory::views`].
 ///
-/// The keys, on one quiet line under the list.
-const HINT_LINE: &str =
-    "↵ copy · Ctrl+P pin · Del remove · Tab / 1-4 tabs · type or / to search · Esc close";
+/// The keys worth a line under the list. Pin and delete are buttons of the row,
+/// whose tooltips name their keys; the search field says how a search starts.
+const HINT_LINE: &str = "Enter copies · Tab next tab";
 
 /// How long the list is held at its top after it opens or repopulates:
 /// past the menu's reveal animation.
@@ -173,7 +167,7 @@ const IMAGE_ROW_HEIGHT: i32 = 140;
 /// re-binds rows without creating or destroying widgets.
 ///
 /// Layout: the entry's content (text, or an image) over one dim metadata
-/// line (type glyph, badge/swatch, time and size), with the pin and delete
+/// line (type glyph or colour swatch, and the time), with the pin and delete
 /// buttons on the right; those show on hover / selection, and the star
 /// stays on a pinned entry.
 struct RowWidgets {
@@ -182,12 +176,8 @@ struct RowWidgets {
     image_frame: gtk::Box,
     picture: gtk::Picture,
     type_icon: gtk::Image,
-    /// Refined-category badge (URL / CODE / MAIL / COLOR). Hidden for the
-    /// plain Text / Image / File categories.
-    badge_box: gtk::Box,
-    badge_label: gtk::Label,
-    /// Real colour swatch for `Color` entries — painted per-row by
-    /// `swatch_provider`. Hidden for every other type.
+    /// The colour of a `Color` entry, in the place of its glyph; painted per
+    /// row by `swatch_provider`.
     swatch: gtk::Box,
     swatch_provider: gtk::CssProvider,
     meta: gtk::Label,
@@ -201,7 +191,7 @@ impl RowWidgets {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 10);
         row.add_css_class("clipboard-item");
 
-        let content = gtk::Box::new(gtk::Orientation::Vertical, 4);
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 2);
         content.set_hexpand(true);
         content.set_valign(gtk::Align::Center);
 
@@ -244,15 +234,6 @@ impl RowWidgets {
                 .style_context()
                 .add_provider(&swatch_provider, gtk::STYLE_PROVIDER_PRIORITY_USER);
         }
-        let badge_label = gtk::Label::new(None);
-        badge_label.add_css_class("clipboard-type-badge-label");
-        badge_label.set_valign(gtk::Align::Center);
-        let badge_box = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        badge_box.add_css_class("clipboard-type-badge");
-        badge_box.set_valign(gtk::Align::Center);
-        badge_box.append(&swatch);
-        badge_box.append(&badge_label);
-
         let meta = gtk::Label::new(None);
         meta.add_css_class("clipboard-item-meta");
         meta.set_xalign(0.0);
@@ -261,7 +242,7 @@ impl RowWidgets {
 
         let meta_line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
         meta_line.append(&type_icon);
-        meta_line.append(&badge_box);
+        meta_line.append(&swatch);
         meta_line.append(&meta);
 
         content.append(&text);
@@ -279,7 +260,7 @@ impl RowWidgets {
         trash_button.add_css_class("clipboard-trash-button");
         trash_button.set_child(Some(&gtk::Image::from_icon_name("trash-symbolic")));
         trash_button.set_valign(gtk::Align::Center);
-        trash_button.set_tooltip_text(Some("Delete"));
+        trash_button.set_tooltip_text(Some("Delete (Del)"));
         mshell_common::a11y::name(&trash_button, "Delete entry");
 
         let actions = gtk::Box::new(gtk::Orientation::Horizontal, 2);
@@ -297,8 +278,6 @@ impl RowWidgets {
             image_frame,
             picture,
             type_icon,
-            badge_box,
-            badge_label,
             swatch,
             swatch_provider,
             meta,
@@ -308,38 +287,39 @@ impl RowWidgets {
         }
     }
 
-    /// Show `row`. `query_lower` highlights matches in the text, `day_start`
+    /// Show `row`. `query_folded` highlights matches in the text, `day_start`
     /// is local midnight today (for the time), `color` the swatch colour of
     /// a colour copy.
-    fn bind(&self, row: &EntryView, query_lower: &str, day_start: i64, color: Option<&str>) {
-        self.type_icon
-            .set_icon_name(Some(ClipTab::category_icon(row.category)));
-        match category_badge(row.category) {
-            Some(code) => {
-                self.badge_label.set_label(code);
-                self.badge_box.set_visible(true);
-            }
-            None => self.badge_box.set_visible(false),
+    fn bind(&self, row: &EntryView, query_folded: &str, day_start: i64, color: Option<&str>) {
+        // The type once: a glyph, or the colour itself.
+        let sign = ClipTab::category_sign(row.category);
+        if let Some((icon, name)) = sign {
+            self.type_icon.set_icon_name(Some(icon));
+            self.type_icon.set_tooltip_text(Some(name));
         }
-        if let Some(hex) = color {
+        self.type_icon
+            .set_visible(sign.is_some() && color.is_none());
+        if let Some(css) = color {
             self.swatch_provider.load_from_string(&format!(
-                ".clipboard-type-swatch {{ background-color: {hex}; }}"
+                ".clipboard-type-swatch {{ background-color: {css}; }}"
             ));
         }
         self.swatch.set_visible(color.is_some());
 
-        let time = row_time(row.timestamp, day_start);
-        let meta = match &row.preview {
-            EntryPreview::Text(_) => format!("{time} · {}", text_size(row.chars, row.lines)),
-            EntryPreview::Image { .. } | EntryPreview::ImagePending { .. } => {
-                format!("{time} · Image")
+        let time = row_time(
+            row.timestamp.unix_timestamp(),
+            day_start,
+            clock_24_h(),
+            true,
+        );
+        self.meta.set_label(&match &row.preview {
+            // The row shows the first lines only; how many there are is news.
+            EntryPreview::Text(_) if row.lines > 1 => format!("{time} · {} lines", row.lines),
+            EntryPreview::Binary { size, .. } => {
+                format!("{time} · {}", mshell_utils::units::bytes(*size as u64))
             }
-            EntryPreview::Binary { mime_type, size } => format!(
-                "{time} · {mime_type} · {}",
-                mshell_utils::units::bytes(*size as u64)
-            ),
-        };
-        self.meta.set_label(&meta);
+            _ => time,
+        });
 
         // Prose reads in the UI font; code, links, addresses, colours and
         // files keep the monospace face, where exact characters matter.
@@ -351,7 +331,7 @@ impl RowWidgets {
 
         match &row.preview {
             EntryPreview::Text(text) => {
-                self.show_text(text, query_lower);
+                self.show_text(text, query_folded);
                 self.picture.set_paintable(None::<&gdk::Paintable>);
                 self.image_frame.set_visible(false);
             }
@@ -387,11 +367,12 @@ impl RowWidgets {
             self.pin_image.set_icon_name(Some("non-starred-symbolic"));
             "Pin"
         };
-        self.pin_button.set_tooltip_text(Some(pin_label));
+        self.pin_button
+            .set_tooltip_text(Some(&format!("{pin_label} (Ctrl+P)")));
         mshell_common::a11y::name(&self.pin_button, pin_label);
     }
 
-    fn show_text(&self, text: &str, query_lower: &str) {
+    fn show_text(&self, text: &str, query_folded: &str) {
         // Pango's line limit doesn't cut at the text's own line breaks, so
         // cut there first: two lines of prose, three of code.
         let max_lines = if self.text.has_css_class("mono") {
@@ -405,7 +386,7 @@ impl RowWidgets {
         // back to the plain text when there's no query, no accent, or the
         // match is in the truncated-off tail.
         match match_accent_value()
-            .and_then(|accent| highlight_substring_markup(text, query_lower, &accent))
+            .and_then(|accent| highlight_substring_markup(text, query_folded, &accent))
         {
             Some(markup) => self.text.set_markup(&markup),
             None => self.text.set_label(text),
@@ -562,7 +543,7 @@ impl Component for ClipboardModel {
                 },
             },
 
-            // Type tabs — All · Text · Images · ★ (favorites),
+            // Type tabs — All · Links · Images · ★ (favorites),
             // each with a live count. Number keys 1–4 jump; Tab cycles.
             gtk::Box {
                 add_css_class: crate::common_widgets::segmented::TRACK_CLASS,
@@ -582,11 +563,11 @@ impl Component for ClipboardModel {
                 },
                 gtk::Button {
                     #[watch]
-                    set_css_classes: crate::common_widgets::segmented::segment_classes(crate::common_widgets::segmented::SegmentedStyle::Capsule, model.active_tab == ClipTab::Text),
+                    set_css_classes: crate::common_widgets::segmented::segment_classes(crate::common_widgets::segmented::SegmentedStyle::Capsule, model.active_tab == ClipTab::Links),
                     #[watch]
-                    set_label: &tab_label(ClipTab::Text, &model.tab_counts),
+                    set_label: &tab_label(ClipTab::Links, &model.tab_counts),
                     connect_clicked[sender] => move |_| {
-                        sender.input(ClipboardInput::SetTab(ClipTab::Text));
+                        sender.input(ClipboardInput::SetTab(ClipTab::Links));
                     },
                 },
                 gtk::Button {
@@ -674,20 +655,11 @@ impl Component for ClipboardModel {
 
             gtk::ScrolledWindow {
                 set_vscrollbar_policy: gtk::PolicyType::Automatic,
-                // `External`, not `Never`, on the horizontal axis: a
-                // `Never` hscrollbar makes the scroller demand its
-                // child's *minimum* width, and a GtkListView reports the
-                // widest row's width there — which propagated up to the
-                // menu's outer scroller and stopped the configured
-                // `minimum_width` from shrinking the panel (height worked
-                // because it's capped on this inner scroller; width is
-                // pinned on the outer one). `External` shows no scrollbar
-                // yet lets this scroller shrink horizontally, and since
-                // the ListView is itself scrollable its rows are still
-                // laid out at the viewport width (they ellipsize, never
-                // clip). `min_content_width: 0` lets it shrink freely so
-                // the outer `width_request = minimum_width` governs.
-                set_hscrollbar_policy: gtk::PolicyType::External,
+                // `Never`, so that GTK measures the rows at the width they get:
+                // with a scrollbar allowed (`External` too) it asks for their
+                // height with no text wrapped, and the last row was cut. The
+                // rows ellipsize or wrap, so their minimum width is small.
+                set_hscrollbar_policy: gtk::PolicyType::Never,
                 set_min_content_width: 0,
                 set_propagate_natural_width: false,
                 // Grow to fit the history, capped at the configured
@@ -793,7 +765,12 @@ impl Component for ClipboardModel {
         let section_sorter = gtk::CustomSorter::new(move |a, b| {
             let day = |obj: &glib::Object| {
                 obj.downcast_ref::<glib::BoxedAnyObject>()
-                    .map(|bo| day_section(bo.borrow::<EntryView>().timestamp, section_day.get()))
+                    .map(|bo| {
+                        day_section(
+                            bo.borrow::<EntryView>().timestamp.unix_timestamp(),
+                            section_day.get(),
+                        )
+                    })
                     .unwrap_or(DaySection::Earlier)
             };
             day(a).cmp(&day(b)).into()
@@ -835,7 +812,7 @@ impl Component for ClipboardModel {
 
         let bind_query = query_state.clone();
         let bind_day = day_start.clone();
-        // Colour swatches read the entry's `color_hex()` off the history —
+        // Colour swatches read the entry's `css_color()` off the history —
         // a lightweight `EntryView` doesn't carry the raw bytes. Colour
         // copies are tiny (a hex string) so this per-bind lookup is cheap.
         let bind_history = history.clone();
@@ -856,7 +833,7 @@ impl Component for ClipboardModel {
             };
             let row = bo.borrow::<EntryView>();
             let color = (row.category == ClipCategory::Color)
-                .then(|| bind_history.get(row.id).and_then(|e| e.color_hex()))
+                .then(|| bind_history.get(row.id).and_then(|e| e.css_color()))
                 .flatten();
             rw.bind(&row, &bind_query.borrow(), bind_day.get(), color.as_deref());
 
@@ -906,7 +883,10 @@ impl Component for ClipboardModel {
             ) else {
                 return;
             };
-            let section = day_section(item.borrow::<EntryView>().timestamp, header_day.get());
+            let section = day_section(
+                item.borrow::<EntryView>().timestamp.unix_timestamp(),
+                header_day.get(),
+            );
             label.set_label(&format!("{} · {}", section.title(), header.n_items()));
         });
 
@@ -1236,7 +1216,7 @@ impl Component for ClipboardModel {
             }
             ClipboardInput::ApplySearch(generation) => {
                 if generation == self.search_gen {
-                    *self.query_state.borrow_mut() = self.search_query.to_lowercase();
+                    *self.query_state.borrow_mut() = fold(self.search_query.trim());
                     // Rebuild the model so every visible row re-binds and picks
                     // up the new highlight: a FilterListModel leaves surviving
                     // rows untouched, which would freeze a stale highlight from
@@ -1443,22 +1423,19 @@ fn row_id_of(list_item: &gtk::ListItem) -> Option<u64> {
     Some(id)
 }
 
-/// Build Pango markup for `text` with every case-insensitive occurrence of
-/// `needle_lower` accent-coloured (`needle_lower` is already lower-cased).
+/// Build Pango markup for `text` with every occurrence of `needle_folded`
+/// accent-coloured, whatever its case or Turkish marks ([`fold`]).
 /// `None` when the needle is empty or doesn't occur in `text` (the caller then
 /// keeps the plain label — e.g. the match was in the truncated-off tail).
 /// Char-aligned and Pango-escaped.
-fn highlight_substring_markup(text: &str, needle_lower: &str, accent: &str) -> Option<String> {
-    if needle_lower.is_empty() {
+fn highlight_substring_markup(text: &str, needle_folded: &str, accent: &str) -> Option<String> {
+    if needle_folded.is_empty() {
         return None;
     }
-    let needle: Vec<char> = needle_lower.chars().collect();
+    let needle: Vec<char> = needle_folded.chars().collect();
     let chars: Vec<char> = text.chars().collect();
-    // 1:1 lower-cased view so matched-char indices line up with `chars`.
-    let lower: Vec<char> = chars
-        .iter()
-        .map(|c| c.to_lowercase().next().unwrap_or(*c))
-        .collect();
+    // One folded letter per letter, so that the places line up with `chars`.
+    let lower: Vec<char> = chars.iter().map(|c| fold_char(*c)).collect();
 
     let mut matched = vec![false; chars.len()];
     let mut any = false;
@@ -1514,19 +1491,6 @@ fn texture_of(rgba: &[u8], width: u32, height: u32) -> gdk::MemoryTexture {
     )
 }
 
-/// Short type-badge code for the refined text categories (URL / colour /
-/// code / email). `None` for plain Text / Image / File — those keep just
-/// the per-row type glyph, so most rows carry no badge.
-fn category_badge(cat: ClipCategory) -> Option<&'static str> {
-    match cat {
-        ClipCategory::Url => Some("URL"),
-        ClipCategory::Code => Some("CODE"),
-        ClipCategory::Email => Some("MAIL"),
-        ClipCategory::Color => Some("COLOR"),
-        ClipCategory::Text | ClipCategory::Image | ClipCategory::File => None,
-    }
-}
-
 /// Build one keycap chip for the footer hint bar (shared `.kbd-chip`
 /// contract): a row of `.kbd-key` caps followed by a `.kbd-caption`.
 pub(crate) fn kbd_chip(caps: &[&str], caption: &str) -> gtk::Box {
@@ -1544,109 +1508,13 @@ pub(crate) fn kbd_chip(caps: &[&str], caption: &str) -> gtk::Box {
     chip
 }
 
-/// The day section a row falls in, newest first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum DaySection {
-    Today,
-    Yesterday,
-    ThisWeek,
-    Earlier,
-}
-
-impl DaySection {
-    fn title(self) -> &'static str {
-        match self {
-            DaySection::Today => "Today",
-            DaySection::Yesterday => "Yesterday",
-            DaySection::ThisWeek => "This week",
-            DaySection::Earlier => "Earlier",
-        }
-    }
-}
-
-const DAY: i64 = 86_400;
-
-/// Section of an entry copied at `timestamp`, against local midnight today
-/// (`day_start`, unix). "This week" is the five days before yesterday.
-fn day_section(timestamp: OffsetDateTime, day_start: i64) -> DaySection {
-    let t = timestamp.unix_timestamp();
-    if t >= day_start {
-        DaySection::Today
-    } else if t >= day_start - DAY {
-        DaySection::Yesterday
-    } else if t >= day_start - 6 * DAY {
-        DaySection::ThisWeek
-    } else {
-        DaySection::Earlier
-    }
-}
-
-/// Local midnight today, as unix time.
-fn local_day_start() -> i64 {
-    let now = glib::DateTime::now_local().ok();
-    now.and_then(|n| {
-        glib::DateTime::new(
-            &n.timezone(),
-            n.year(),
-            n.month(),
-            n.day_of_month(),
-            0,
-            0,
-            0.0,
-        )
-        .ok()
-    })
-    .map(|d| d.to_unix())
-    .unwrap_or_else(|| {
-        let now = OffsetDateTime::now_utc().unix_timestamp();
-        now - now.rem_euclid(DAY)
-    })
-}
-
-/// When a row was copied, for its metadata line. The section header names
-/// the day, so a row shows the time of day: "just now" / "5m ago" within
-/// the hour, "14:32" today and yesterday, "Mon 14:32" this week and
-/// "3 Dec" (with the year when it isn't this one) before that.
-fn row_time(timestamp: OffsetDateTime, day_start: i64) -> String {
-    let then = timestamp.unix_timestamp();
-    let now = OffsetDateTime::now_utc().unix_timestamp();
-    let ago = (now - then).max(0);
-    if ago < 45 {
-        return "just now".to_string();
-    }
-    if ago < 3600 {
-        return format!("{}m ago", (ago / 60).max(1));
-    }
-    let Ok(local) = glib::DateTime::from_unix_local(then) else {
-        return String::new();
-    };
-    let this_year = glib::DateTime::now_local().map(|n| n.year()).unwrap_or(0);
-    let format = match day_section(timestamp, day_start) {
-        DaySection::Today | DaySection::Yesterday => "%H:%M",
-        DaySection::ThisWeek => "%a %H:%M",
-        DaySection::Earlier if local.year() == this_year => "%e %b",
-        DaySection::Earlier => "%e %b %Y",
-    };
-    local
-        .format(format)
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default()
-}
-
-/// "248 chars", "1.2k chars · 14 lines".
-fn text_size(chars: usize, lines: usize) -> String {
-    let chars = if chars >= 1000 {
-        format!("{:.1}k chars", chars as f64 / 1000.0)
-    } else if chars == 1 {
-        "1 char".to_string()
-    } else {
-        format!("{chars} chars")
-    };
-    if lines > 1 {
-        format!("{chars} · {lines} lines")
-    } else {
-        chars
-    }
+/// Settings → General: 24-hour clock.
+fn clock_24_h() -> bool {
+    config_manager()
+        .config()
+        .general()
+        .clock_format_24_h()
+        .get_untracked()
 }
 
 /// The character a key types, for type-to-search: printable and not one
@@ -1659,40 +1527,33 @@ fn typed_char(keyval: gdk::Key) -> Option<char> {
 
 #[cfg(test)]
 mod tests {
-    use super::{DAY, DaySection, day_section, first_lines, text_size};
-    use time::OffsetDateTime;
+    use super::{ClipCategory, ClipTab, first_lines, highlight_substring_markup};
 
-    fn at(unix: i64) -> OffsetDateTime {
-        OffsetDateTime::from_unix_timestamp(unix).unwrap()
+    #[test]
+    fn links_are_pages_and_addresses() {
+        for (cat, in_links) in [
+            (ClipCategory::Url, true),
+            (ClipCategory::Email, true),
+            (ClipCategory::Text, false),
+            (ClipCategory::Code, false),
+            (ClipCategory::Color, false),
+            (ClipCategory::Image, false),
+        ] {
+            assert_eq!(ClipTab::Links.matches_cat(cat, false), in_links, "{cat:?}");
+            assert!(ClipTab::All.matches_cat(cat, false));
+        }
     }
 
     #[test]
-    fn rows_fall_into_day_sections() {
-        let midnight = 1_000 * DAY;
-        assert_eq!(day_section(at(midnight + 5), midnight), DaySection::Today);
+    fn a_match_is_marked_through_turkish_letters() {
         assert_eq!(
-            day_section(at(midnight - 1), midnight),
-            DaySection::Yesterday
+            highlight_substring_markup("Ayşe & Işık", "ayse", "#fff").as_deref(),
+            Some(
+                "<span foreground=\"#fff\">A</span><span foreground=\"#fff\">y</span>\
+                 <span foreground=\"#fff\">ş</span><span foreground=\"#fff\">e</span> &amp; Işık"
+            )
         );
-        assert_eq!(
-            day_section(at(midnight - DAY), midnight),
-            DaySection::Yesterday
-        );
-        assert_eq!(
-            day_section(at(midnight - DAY - 1), midnight),
-            DaySection::ThisWeek
-        );
-        assert_eq!(
-            day_section(at(midnight - 6 * DAY), midnight),
-            DaySection::ThisWeek
-        );
-        assert_eq!(
-            day_section(at(midnight - 6 * DAY - 1), midnight),
-            DaySection::Earlier
-        );
-        // Newest first is section order: the sorter keeps the list's order.
-        assert!(DaySection::Today < DaySection::Yesterday);
-        assert!(DaySection::ThisWeek < DaySection::Earlier);
+        assert_eq!(highlight_substring_markup("Ayşe", "x", "#fff"), None);
     }
 
     #[test]
@@ -1704,12 +1565,5 @@ mod tests {
             first_lines("fn x() {\n  y\n  z\n}", 3),
             "fn x() {\n  y\n  z…"
         );
-    }
-
-    #[test]
-    fn text_size_reads_naturally() {
-        assert_eq!(text_size(1, 1), "1 char");
-        assert_eq!(text_size(248, 1), "248 chars");
-        assert_eq!(text_size(1234, 14), "1.2k chars · 14 lines");
     }
 }

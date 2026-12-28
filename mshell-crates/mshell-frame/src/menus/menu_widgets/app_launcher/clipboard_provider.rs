@@ -168,7 +168,7 @@ impl Provider for ClipboardProvider {
             return Vec::new();
         }
 
-        let filter = q.trim_start_matches(">clip").trim().to_ascii_lowercase();
+        let filter = mshell_text::fold(q.trim_start_matches(">clip").trim());
         let entries = clipboard_service().history().entries();
 
         // History is returned MRU-first by the underlying store
@@ -179,7 +179,7 @@ impl Provider for ClipboardProvider {
             .enumerate()
             .filter_map(|(idx, entry)| {
                 let label = render_label(&entry);
-                if !filter.is_empty() && !label.to_ascii_lowercase().contains(&filter) {
+                if !mshell_text::contains(&label, &filter) {
                     return None;
                 }
                 let entry_id = entry.id;

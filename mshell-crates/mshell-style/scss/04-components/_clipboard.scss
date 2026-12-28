@@ -68,7 +68,7 @@
 // is built in Rust; this styles its classes.
 .clipboard-item {
   all: unset;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  padding: 6px var(--space-3) 6px var(--space-3);
   border-radius: var(--card-radius);
   color: var(--on-surface);
   background-color: transparent;
@@ -79,7 +79,7 @@
 // more entries fit on screen.
 .clipboard-menu-widget.compact {
   .clipboard-item {
-    padding: var(--space-1) var(--space-3) var(--space-1) var(--space-4);
+    padding: var(--space-1) var(--space-3);
   }
 }
 
@@ -88,6 +88,7 @@
 
   row {
     background: transparent;
+    padding: 0;
     margin-bottom: 2px;
 
     &:selected {
@@ -195,37 +196,13 @@
   -gtk-icon-size: 14px;
 }
 
-// ── Refined-category badge + colour swatch ────────────────────────
-// A small tinted pill after the type glyph carrying a short code
-// (URL / CODE / MAIL / COLOR) so the refined text categories are
-// distinguishable at a glance. Translucent neutral fill so it reads on
-// both the resting row and the selected 32% --primary tint fill.
-.clipboard-type-badge {
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-xs);
-  background-color: tone(on-surface-variant, hover);
-}
-
-.clipboard-type-badge-label {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  color: var(--on-surface-variant);
-}
-
-// The real colour swatch (Color entries only). Fixed square with a
-// hairline ring; its background-color is painted per-row by a
-// widget-scoped CssProvider (see clipboard.rs), so no fill is set here.
+// The colour of a colour copy, in the place of the glyph. A fixed square with a
+// hairline ring; its fill is painted per row (see clipboard.rs).
 .clipboard-type-swatch {
-  min-width: 12px;
-  min-height: 12px;
+  min-width: 14px;
+  min-height: 14px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--outline-variant);
-}
-
-// On the selected row the badge sits on the 32% --primary tint; lift
-// its text to --on-surface so it stays legible.
-.clipboard-list row:selected .clipboard-type-badge-label {
-  color: var(--on-surface);
 }
 
 // ── Type tabs ─────────────────────────────────────────────────────

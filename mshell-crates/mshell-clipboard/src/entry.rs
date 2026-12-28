@@ -35,8 +35,8 @@ pub struct ClipboardEntry {
 #[derive(Clone, Debug)]
 pub struct EntryFacts {
     pub category: ClipCategory,
-    /// Lower-cased search target: the full text for text entries, the
-    /// MIME type for the others.
+    /// Search target, folded ([`mshell_text::fold`]): the full text for text
+    /// entries, the MIME type for the others.
     pub haystack: Arc<str>,
     /// Characters and lines of a text entry; 0 for the others.
     pub chars: usize,
@@ -65,7 +65,7 @@ pub fn detect_text_category(s: &str) -> ClipCategory {
     if t.is_empty() {
         return ClipCategory::Text;
     }
-    if parse_color_hex(t).is_some() || is_rgb_func(t) {
+    if parse_color_hex(t).is_some() || parse_color_func(t).is_some() {
         return ClipCategory::Color;
     }
     let lower = t.to_ascii_lowercase();
@@ -99,9 +99,27 @@ fn parse_color_hex(t: &str) -> Option<String> {
     Some(format!("#{}", hex.to_ascii_lowercase()))
 }
 
-fn is_rgb_func(t: &str) -> bool {
-    let l = t.to_ascii_lowercase();
-    (l.starts_with("rgb(") || l.starts_with("rgba(") || l.starts_with("hsl(")) && l.ends_with(')')
+/// `rgb(…)`, `rgba(…)`, `hsl(…)`, `hsla(…)`, lower-cased. The numbers are read
+/// here, because the text goes into a style sheet: three of them and perhaps an
+/// alpha, with nothing but digits, dots, signs, `%`, `deg` and separators.
+fn parse_color_func(t: &str) -> Option<String> {
+    let lower = t.to_ascii_lowercase();
+    let (name, rest) = lower.split_once('(')?;
+    if !matches!(name, "rgb" | "rgba" | "hsl" | "hsla") {
+        return None;
+    }
+    let numbers: Vec<&str> = rest
+        .strip_suffix(')')?
+        .split([',', '/', ' '])
+        .filter(|n| !n.is_empty())
+        .collect();
+    let is_number = |n: &&str| {
+        let n = n.strip_suffix('%').or(n.strip_suffix("deg")).unwrap_or(n);
+        n.bytes()
+            .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-'))
+            && n.parse::<f32>().is_ok()
+    };
+    (matches!(numbers.len(), 3 | 4) && numbers.iter().all(is_number)).then_some(lower)
 }
 
 fn looks_like_email(t: &str) -> bool {
@@ -127,14 +145,14 @@ impl ClipboardEntry {
         self.mime_type.starts_with("text/")
     }
 
-    /// Normalised colour hex (`#rrggbb`) when this entry is a colour
-    /// copy, for the menu's swatch. `None` otherwise.
-    pub fn color_hex(&self) -> Option<String> {
+    /// The colour of a colour copy as CSS takes it (`#rrggbb`, `rgb(…)`,
+    /// `hsl(…)`), for the menu's swatch. `None` otherwise.
+    pub fn css_color(&self) -> Option<String> {
         if !self.is_text() {
             return None;
         }
         let text = String::from_utf8_lossy(&self.data);
-        parse_color_hex(text.trim())
+        parse_color_hex(text.trim()).or_else(|| parse_color_func(text.trim()))
     }
 
     /// The cached [`EntryFacts`], worked out on first call.
@@ -167,16 +185,16 @@ impl ClipboardEntry {
         }
     }
 
-    /// Lower-cased haystack for substring search. Text entries match
+    /// Folded haystack for substring search. Text entries match
     /// on their *full* content (not the 200-char preview), so a query
     /// finds text that scrolled off the visible snippet. Image /
     /// binary entries match on their MIME type, so e.g. `png` still
     /// surfaces a copied image.
     pub fn search_haystack(&self) -> String {
         if self.is_text() {
-            String::from_utf8_lossy(&self.data).to_lowercase()
+            mshell_text::fold(&String::from_utf8_lossy(&self.data))
         } else {
-            self.mime_type.to_lowercase()
+            mshell_text::fold(&self.mime_type)
         }
     }
 
@@ -203,7 +221,7 @@ impl ClipboardEntry {
 
 /// Lightweight, displayable projection of a [`ClipboardEntry`] used as
 /// the clipboard menu's per-row model data. Carries only what a row
-/// renders — preview + metadata + a pre-lowercased search haystack —
+/// renders — preview + metadata + a folded search haystack —
 /// and deliberately **excludes** the entry's raw `data` bytes, so the
 /// list model never holds the full clipboard payloads.
 #[derive(Clone, Debug)]
@@ -213,7 +231,7 @@ pub struct EntryView {
     pub category: ClipCategory,
     pub pinned: bool,
     pub preview: EntryPreview,
-    /// Pre-lowercased search target (full text for text entries, MIME
+    /// Folded search target (full text for text entries, MIME
     /// for image/binary) so the live filter is a cheap substring test.
     /// Shared with the entry's cached [`EntryFacts`], so building a view
     /// copies no text.
@@ -316,6 +334,28 @@ impl PersistedEntry {
 #[cfg(test)]
 mod category_tests {
     use super::*;
+
+    #[test]
+    fn a_colour_function_is_read_before_it_is_used_as_css() {
+        for ok in [
+            "rgb(243, 139, 168)",
+            "RGBA(0,0,0,.5)",
+            "hsl(210deg 40% 98% / 0.8)",
+            "rgb(1 2 3)",
+        ] {
+            assert_eq!(parse_color_func(ok), Some(ok.to_ascii_lowercase()), "{ok}");
+        }
+        for no in [
+            "rgb(a, b, c)",
+            "rgb(1, 2)",
+            "rgb(1, 2, 3); } * { color: red",
+            "rgb(1, 2, 3); x: y()",
+            "calc(1 2 3)",
+            "rgb(var(--x), 2, 3)",
+        ] {
+            assert_eq!(parse_color_func(no), None, "{no}");
+        }
+    }
 
     #[test]
     fn detects_hex_colour() {

@@ -10,6 +10,7 @@ pub mod hidden_bar;
 pub mod motion;
 pub mod notification;
 mod notifying_layout;
+pub mod otp;
 pub mod scoped_effects;
 pub mod text_entry_dialog;
 pub mod watchers;

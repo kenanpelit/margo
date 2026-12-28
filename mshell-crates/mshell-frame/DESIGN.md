@@ -1074,6 +1074,19 @@ list card:
   a panel's roominess lives in its header / search / padding, not in
   ballooned list items.
 
+### A history (notifications, the clipboard)
+What came in over time is cut into days, newest first: Today, Yesterday, This
+week, Earlier (`menus/day.rs`). The section names the day, so a row under it says
+only the time.
+
+- A notification is a line in the card of its day: small icon, program and time,
+  summary, body. A critical one keeps its mark in the history too, as an icon and
+  not by colour alone. "×" shows on hover and on the row the keys stand on.
+- "Copy code" is offered only when a word for "code" stands near the number
+  (`mshell_common::otp`): a year, a pull request and a song title have four
+  digits too.
+- A search folds case and Turkish letters (`mshell_text`): `ayse` finds "Ayşe".
+
 ### Emotional tone
 A panel should feel **composed, intentional, fast, readable,
 cohesive** — never playful, flashy, "riced", toy-like, or

@@ -1,4 +1,5 @@
 mod builder;
+pub(crate) mod day;
 pub(crate) mod kit;
 pub(crate) mod list_fit;
 pub(crate) mod menu;

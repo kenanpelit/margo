@@ -103,7 +103,7 @@ parameter and use YAML tag syntax:
 | `Privacy` | Privacy | Lights up while the mic, camera, or screen is in use; click shows a per-sensor access log. |
 | `RecordingIndicator` | Recording Indicator | Lights up while a screen recording is in progress; click stops the recording. |
 | `Tray` | System Tray | StatusNotifierItem tray icons for apps that publish one. |
-| `Notifications` | Notifications | Bell pill with unread count; click opens the notification center (history + Do Not Disturb). |
+| `Notifications` | Notifications | Bell pill with unread count; click opens the notification center (history by day, search, Do Not Disturb). |
 
 ## Toggles & tools
 

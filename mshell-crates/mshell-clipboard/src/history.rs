@@ -317,7 +317,7 @@ mod tests {
             Arc::ptr_eq(&a[0].haystack, &b[0].haystack),
             "the search text is worked out once, not per view"
         );
-        assert_eq!(&*a[0].haystack, "  merhaba dünya\nikinci satır  ");
+        assert_eq!(&*a[0].haystack, "  merhaba dunya\nikinci satir  ");
         assert_eq!((a[0].chars, a[0].lines), (26, 2), "trimmed text");
         assert_eq!(a[0].category, crate::ClipCategory::Text);
     }

@@ -1,3 +1,4 @@
+use crate::otp::detect_code;
 use crate::scoped_effects::EffectScope;
 use mshell_config::schema::config::{
     ConfigStoreFields, GeneralStoreFields, NotificationsStoreFields,
@@ -404,31 +405,21 @@ impl Component for NotificationModel {
         let body = model.notification.body.get().unwrap_or_default();
         apply_body_text(&widgets.body_label, &body);
 
-        // ── Per-app icon in the header (icon name or absolute path).
-        if let Some(icon) = model.notification.app_icon.get() {
-            let icon = icon.trim();
-            if !icon.is_empty() {
-                let img = build_image(icon, APP_ICON_SIZE);
-                img.add_css_class("notification-app-icon");
-                widgets.header.prepend(&img);
-            }
+        // ── The program's icon in the header, a picture beside the text.
+        let art = Art::of(
+            model.notification.image_path.get(),
+            model.notification.app_icon.get(),
+        );
+        if let Some(icon) = art.icon {
+            let img = build_image(&icon, APP_ICON_SIZE);
+            img.add_css_class("notification-app-icon");
+            widgets.header.prepend(&img);
         }
-
-        // ── Body image / album art thumbnail. wayle resolves image-data
-        // hints to a cached file path, but the `image-path` hint may
-        // *also* be a bare freedesktop icon name (the spec allows both,
-        // and libnotify's `notify-send -i <name>` routes the icon there,
-        // leaving `app_icon` empty). Go through `build_image` so a name
-        // resolves via the icon theme instead of failing `from_file` and
-        // rendering a broken-image placeholder.
-        if let Some(path) = model.notification.image_path.get() {
-            let path = path.trim();
-            if !path.is_empty() {
-                let img = build_image(path, BODY_IMAGE_SIZE);
-                img.set_valign(gtk::Align::Start);
-                img.add_css_class("notification-image");
-                widgets.content.prepend(&img);
-            }
+        if let Some(picture) = art.picture {
+            let img = build_image(&picture, BODY_IMAGE_SIZE);
+            img.set_valign(gtk::Align::Start);
+            img.add_css_class("notification-image");
+            widgets.content.prepend(&img);
         }
 
         // ── Body-row gesture: one GestureDrag drives BOTH
@@ -477,23 +468,10 @@ impl Component for NotificationModel {
         });
         widgets.content.add_controller(drag);
 
-        // ── 2FA / OTP code detection → one-click copy. Scans summary +
-        // body for a 4–8 digit run or a 3-3 grouped code.
+        // ── Sign-in code → one-click copy.
         let haystack = format!("{} {}", model.notification.summary.get(), body);
         if let Some(code) = detect_code(&haystack) {
-            let btn = gtk::Button::new();
-            btn.add_css_class("notification-code-copy");
-            let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
-            let icon = gtk::Image::from_icon_name("edit-copy-symbolic");
-            let label = gtk::Label::new(Some(&format!("Copy code  {code}")));
-            content.append(&icon);
-            content.append(&label);
-            btn.set_child(Some(&content));
-            let code_for_click = code.clone();
-            btn.connect_clicked(move |b| {
-                b.clipboard().set_text(&code_for_click);
-            });
-            widgets.code_container.append(&btn);
+            widgets.code_container.append(&code_button(&code));
         }
 
         // ── Spec `value` hint → progress bar (downloads / transfers).
@@ -710,9 +688,39 @@ pub fn apply_body_text(label: &gtk::Label, body: &str) {
     }
 }
 
+/// What a notification shows of itself.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Art {
+    /// A file: an avatar, a cover, a screenshot.
+    pub picture: Option<String>,
+    /// The program's icon, a name or a file.
+    pub icon: Option<String>,
+}
+
+impl Art {
+    /// The `image-path` hint may be the name of an icon too: `notify-send -i mail`
+    /// sends it there and leaves the icon empty. A name is an icon, not a picture,
+    /// or a small sign is blown up to the size of a photo.
+    pub fn of(image_path: Option<String>, app_icon: Option<String>) -> Self {
+        let given = |s: Option<String>| s.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        let (picture, name) = match given(image_path) {
+            Some(p) if is_file(&p) => (Some(p), None),
+            other => (None, other),
+        };
+        Self {
+            picture,
+            icon: given(app_icon).or(name),
+        }
+    }
+}
+
+fn is_file(icon: &str) -> bool {
+    icon.starts_with('/') || icon.starts_with("file://")
+}
+
 /// Build a header/app image from either an icon name or a file path.
 pub fn build_image(icon: &str, pixel_size: i32) -> gtk::Image {
-    let img = if icon.starts_with('/') || icon.starts_with("file://") {
+    let img = if is_file(icon) {
         let path = icon.strip_prefix("file://").unwrap_or(icon);
         gtk::Image::from_file(path)
     } else {
@@ -726,7 +734,8 @@ pub fn build_image(icon: &str, pixel_size: i32) -> gtk::Image {
 /// but most apps send `notify-send -i` *plain* freedesktop names
 /// (`audio-volume-high`, `dialog-error`, …) which then resolve to
 /// nothing and render a blank header. When the plain name isn't in the
-/// active theme but its `-symbolic` sibling is, use that instead.
+/// active theme but its `-symbolic` sibling is, use that instead; when it has
+/// neither, a bell, not GTK's broken picture.
 fn resolve_icon_name(name: &str) -> String {
     if name.ends_with("-symbolic") {
         return name.to_string();
@@ -735,59 +744,28 @@ fn resolve_icon_name(name: &str) -> String {
         let theme = gtk::IconTheme::for_display(&display);
         if !theme.has_icon(name) {
             let symbolic = format!("{name}-symbolic");
-            if theme.has_icon(&symbolic) {
-                return symbolic;
-            }
+            return if theme.has_icon(&symbolic) {
+                symbolic
+            } else {
+                "notification-symbolic".to_string()
+            };
         }
     }
     name.to_string()
 }
 
-/// Detect a 2FA / OTP code in notification text: a standalone run of
-/// 4–8 digits, or a `123-456` / `123 456` grouped code. Returns the
-/// first match (digits only, separators stripped). Hand-rolled to
-/// avoid a regex dependency.
-pub fn detect_code(text: &str) -> Option<String> {
-    let bytes = text.as_bytes();
-    let n = bytes.len();
-    let mut i = 0;
-    while i < n {
-        if !bytes[i].is_ascii_digit() {
-            i += 1;
-            continue;
-        }
-        // Must start on a token boundary (not mid-number/word).
-        if i > 0 && (bytes[i - 1].is_ascii_digit() || bytes[i - 1].is_ascii_alphabetic()) {
-            while i < n && bytes[i].is_ascii_digit() {
-                i += 1;
-            }
-            continue;
-        }
-        let start = i;
-        while i < n && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        let first_len = i - start;
-
-        // `123-456` / `123 456` grouped form.
-        if first_len == 3
-            && i + 4 <= n
-            && (bytes[i] == b'-' || bytes[i] == b' ')
-            && bytes[i + 1..i + 4].iter().all(|b| b.is_ascii_digit())
-            && (i + 4 == n || !bytes[i + 4].is_ascii_digit())
-        {
-            let mut code = String::with_capacity(6);
-            code.push_str(&text[start..start + 3]);
-            code.push_str(&text[i + 1..i + 4]);
-            return Some(code);
-        }
-
-        // Plain 4–8 digit run on a token boundary.
-        if (4..=8).contains(&first_len) && (i == n || !bytes[i].is_ascii_alphabetic()) {
-            return Some(text[start..i].to_string());
-        }
-    }
-    None
+/// "Copy code 482913", for a notification with a sign-in code
+/// ([`crate::otp::detect_code`]). On the toast and in the history.
+pub fn code_button(code: &str) -> gtk::Button {
+    let content = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    content.append(&gtk::Image::from_icon_name("edit-copy-symbolic"));
+    content.append(&gtk::Label::new(Some(&format!("Copy code  {code}"))));
+    let button = gtk::Button::new();
+    button.add_css_class("notification-code-copy");
+    button.set_child(Some(&content));
+    let code = code.to_string();
+    button.connect_clicked(move |b| b.clipboard().set_text(&code));
+    button
 }
 
 #[cfg(test)]
@@ -804,54 +782,27 @@ mod countdown_tests {
 }
 
 #[cfg(test)]
-mod detect_code_tests {
-    use super::detect_code;
+mod art_tests {
+    use super::Art;
 
     #[test]
-    fn plain_codes_4_to_8_digits() {
+    fn the_name_of_an_icon_is_no_picture() {
+        let of = |image: &str, icon: &str| Art::of(Some(image.into()), Some(icon.into()));
+        let art = |picture: Option<&str>, icon: Option<&str>| Art {
+            picture: picture.map(Into::into),
+            icon: icon.map(Into::into),
+        };
+        assert_eq!(of("mail-unread", ""), art(None, Some("mail-unread")));
+        assert_eq!(of("/tmp/a.png", ""), art(Some("/tmp/a.png"), None));
         assert_eq!(
-            detect_code("Your code is 482913").as_deref(),
-            Some("482913")
+            of("file:///tmp/a.png", "spotify"),
+            art(Some("file:///tmp/a.png"), Some("spotify"))
         );
-        assert_eq!(detect_code("OTP: 1234").as_deref(), Some("1234"));
-        assert_eq!(detect_code("PIN 12345678 now").as_deref(), Some("12345678"));
-    }
-
-    #[test]
-    fn grouped_3_3_form_strips_separator() {
-        assert_eq!(detect_code("Code 123 456").as_deref(), Some("123456"));
-        assert_eq!(detect_code("123-456").as_deref(), Some("123456"));
-        assert_eq!(detect_code("G-839201").as_deref(), Some("839201"));
-    }
-
-    #[test]
-    fn rejects_runs_outside_the_length_window() {
-        // 3 digits alone, not grouped → no.
-        assert_eq!(detect_code("Only 123 here"), None);
-        // 9+ digits → no.
-        assert_eq!(detect_code("id 123456789"), None);
-        // Two short groups that aren't a 3-3 code.
-        assert_eq!(detect_code("12 34 56"), None);
-    }
-
-    #[test]
-    fn requires_a_token_boundary() {
-        // Mid-word digits (preceded by a letter) are skipped.
-        assert_eq!(detect_code("abc1234"), None);
-        // ...but a clean boundary after punctuation works.
-        assert_eq!(detect_code("ref#4821").as_deref(), Some("4821"));
-        // Trailing letter disqualifies the plain run (e.g. a hex-ish token).
-        assert_eq!(detect_code("1234abc"), None);
-    }
-
-    #[test]
-    fn no_digits_is_none() {
-        assert_eq!(detect_code(""), None);
-        assert_eq!(detect_code("no code in here"), None);
-    }
-
-    #[test]
-    fn returns_first_match() {
-        assert_eq!(detect_code("first 4821 then 9999").as_deref(), Some("4821"));
+        assert_eq!(
+            of("mail-unread", "thunderbird"),
+            art(None, Some("thunderbird"))
+        );
+        assert_eq!(of(" ", " "), Art::default());
+        assert_eq!(Art::of(None, None), Art::default());
     }
 }

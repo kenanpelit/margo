@@ -1,31 +1,7 @@
 @use "../02-functions/index" as *;
 
-// ── Notification history menu — audio-dashboard flat design language ─
-//
-// Visual language mirrors `.audio-dashboard-*` and `.clipboard-*`:
-//   * `.notification` cards sit on `--surface-container` with
-//     `--radius-md` corners and comfortable token-based padding.
-//   * Flat rows: `all: unset` + `@include state-layer()` hover wash.
-//   * `--on-surface` titles, `--on-surface-variant` metadata / icons.
-//   * `--primary` only as active/accent cue: unread dot, left accent
-//     strip, code-copy chip focus wash, action button highlight.
-//   * `--space-*` / `--font-*` tokens everywhere — no hardcoded
-//     colours or arbitrary px (hairlines / icon pixel-sizes / min-
-//     sizes remain integers where CSS custom-property math is noisy).
-//   * Motion: `--motion-fast` / `--ease-standard` on every transition.
-//
-// ENGINE PRESERVED: notifications.rs rebuild_list / grouping / mute /
-// DnD / action dispatch are untouched. Only widget classes + layout
-// chrome were changed (DnD already used panel-action-btn; Clear-all
-// migrated from ok-button-surface → panel-action-btn icon button).
-
-// ── Individual notification card ─────────────────────────────────────
-// The card ground (--card-bg, §5) so each notification
-// reads as a discrete tile when stacked — separation comes from the
-// tonal tier ALONE, never a per-card blurred box-shadow. The history
-// list is non-virtualized (a GtkBox of N cards), so a 12 px-blur shadow
-// on every card meant hundreds of blur passes on scroll/hover and a
-// sluggish menu. Flat (like the clipboard rows) keeps it responsive.
+// ── The toast ───────────────────────────────────────────────────────
+// One card per notification. The history is a list (below).
 .notification {
   background-color: var(--card-bg);
   border-radius: var(--card-radius);
@@ -98,48 +74,90 @@
   @include state-layer();
 }
 
-// ── Virtualized history list ─────────────────────────────────────────
-// The GtkListView is transparent; each `row` is just a spacing slot
-// (the .notification card / group header carries the visuals). Row
-// gap replaces the old Box `spacing: 10`.
+// ── The history ─────────────────────────────────────────────────────
+// One card per day. The rows are recycled by a ListView, so they are not the
+// card's children: each draws its part of it, the first and the last one the
+// round corners.
 .notifications-list {
   background: transparent;
 
   > row {
     padding: 0;
-    margin-bottom: var(--space-3);
     background: transparent;
   }
-
-  > row:last-child {
-    margin-bottom: 0;
+  .ok-section {
+    margin: var(--space-3) var(--space-1) var(--space-1);
   }
 }
 
-// ── Per-app collapsible group header ─────────────────────────────────
-// Reads like every section label (.ok-section). The whole row is the activatable
-// surface (click → toggle), so it gets the canonical hover wash.
-.notification-group-header {
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  @include state-layer();
+.notification-line {
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  background-color: var(--card-bg);
+  border-bottom: 1px solid var(--list-separator);
 
-  .notification-group-chevron {
-    -gtk-icon-size: var(--icon-sm);
-    color: var(--on-surface-variant);
+  &.first {
+    border-top-left-radius: var(--list-radius);
+    border-top-right-radius: var(--list-radius);
+  }
+  &.last {
+    border-bottom-left-radius: var(--list-radius);
+    border-bottom-right-radius: var(--list-radius);
+    border-bottom: none;
+  }
+  &.child {
+    padding-left: var(--space-6);
+  }
+  // A click on it does something.
+  &.group,
+  &.clickable {
+    @include state-layer(var(--card-bg));
+  }
+  &.group {
+    min-height: var(--row-min-height-compact);
+    padding-top: 0;
+    padding-bottom: 0;
   }
 
-  .notification-group-title {
+  // Buttons are cut into the card they lie in.
+  .ok-button-surface {
+    background-color: var(--surface);
     font-size: var(--font-sm);
-    font-weight: 600;
-    color: var(--text-muted);
+    @include state-layer(var(--surface));
   }
 }
 
-// Notifications nested inside an expanded group — indented so the
-// grouping reads at a glance.
-.notification-group-child {
-  margin-left: var(--space-3);
+.notification-line-title {
+  font-size: var(--font-md);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+.notification-line-body {
+  font-size: var(--font-sm);
+  color: var(--on-surface);
+}
+.notification-line-meta {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+.notification-line-icon {
+  color: var(--on-surface-variant);
+}
+.notification-line-picture {
+  border-radius: var(--radius-xs);
+}
+
+// Shown for the row under the pointer, and when the keys stand on it. It keeps
+// its place, so the text does not move.
+button.notification-dismiss {
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  &:focus {
+    opacity: 1;
+  }
+}
+.notifications-list > row:hover button.notification-dismiss {
+  opacity: 1;
 }
 
 // ── Muted-apps list row ───────────────────────────────────────────────

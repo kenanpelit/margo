@@ -9,7 +9,7 @@ use chrono::{DateTime, Utc};
 use derive_more::Debug;
 use rusqlite::{Connection, params};
 use tracing::{debug, instrument, warn};
-use zbus::zvariant::{OwnedValue, Str};
+use zbus::zvariant::{OwnedValue, Str, Value};
 
 use crate::{
     core::{
@@ -182,19 +182,7 @@ impl NotificationStore {
                         warn!(error = %err, "cannot deserialize actions");
                         Vec::new()
                     });
-                let hints_json_map: HashMap<String, serde_json::Value> =
-                    serde_json::from_str(&hints_json).unwrap_or_else(|err| {
-                        warn!(error = %err, "cannot deserialize hints");
-                        HashMap::new()
-                    });
-                let mut hints: HashMap<String, OwnedValue> = hints_json_map
-                    .into_iter()
-                    .filter_map(|(key, value)| {
-                        serde_json::from_value::<OwnedValue>(value)
-                            .ok()
-                            .map(|owned_value| (key, owned_value))
-                    })
-                    .collect();
+                let mut hints = read_hints(&hints_json);
 
                 if let Some(ref path) = image_path {
                     hints.insert(
@@ -246,5 +234,71 @@ impl NotificationStore {
             "loaded stored notifications (expired filtered)"
         );
         Ok(notifications)
+    }
+}
+
+/// The hints as [`NotificationStore::add`] wrote them; one that cannot be read is
+/// left out alone.
+fn read_hints(json: &str) -> HashMap<String, OwnedValue> {
+    let map: HashMap<String, serde_json::Value> =
+        serde_json::from_str(json).unwrap_or_else(|err| {
+            warn!(error = %err, "cannot deserialize hints");
+            HashMap::new()
+        });
+    map.into_iter()
+        .filter_map(|(key, value)| Some((key, read_hint(&value)?)))
+        .collect()
+}
+
+/// One hint, by the signature stored beside it. serde alone does not bring it back:
+/// zvariant reads every JSON number as 64 bits, and an `urgency` that is no byte any
+/// more counts as "normal".
+fn read_hint(hint: &serde_json::Value) -> Option<OwnedValue> {
+    let value = hint.get("value")?;
+    let int = || value.as_i64();
+    let value = match hint.get("signature")?.as_str()? {
+        "y" => Value::from(u8::try_from(int()?).ok()?),
+        "n" => Value::from(i16::try_from(int()?).ok()?),
+        "q" => Value::from(u16::try_from(int()?).ok()?),
+        "i" => Value::from(i32::try_from(int()?).ok()?),
+        "u" => Value::from(u32::try_from(int()?).ok()?),
+        "x" => Value::from(int()?),
+        "t" => Value::from(value.as_u64()?),
+        "d" => Value::from(value.as_f64()?),
+        "b" => Value::from(value.as_bool()?),
+        "s" => Value::from(value.as_str()?),
+        // Text, not `from_value`: zvariant borrows the signature from its input.
+        _ => return serde_json::from_str(&hint.to_string()).ok(),
+    };
+    value.try_to_owned().ok()
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use super::*;
+
+    #[test]
+    fn hints_come_back_from_the_disk_as_they_went() {
+        let mut hints: HashMap<String, OwnedValue> = HashMap::new();
+        hints.insert("urgency".into(), Value::from(2u8).try_to_owned().unwrap());
+        hints.insert("resident".into(), Value::from(true).try_to_owned().unwrap());
+        hints.insert("desktop-entry".into(), Value::from("firefox").try_to_owned().unwrap());
+        let json = serde_json::to_string(&hints).unwrap();
+        let back = read_hints(&json);
+        assert_eq!(back.len(), 3, "{json}");
+        assert_eq!(back["urgency"].downcast_ref::<u8>().unwrap(), 2);
+        assert!(back["resident"].downcast_ref::<bool>().unwrap());
+        assert_eq!(
+            back["desktop-entry"].downcast_ref::<String>().unwrap(),
+            "firefox"
+        );
+    }
+
+    #[test]
+    fn a_hint_that_cannot_be_read_costs_only_itself() {
+        let json = r#"{"urgency":{"signature":"y","value":2},"odd":{"signature":"y","value":"x"}}"#;
+        let back = read_hints(json);
+        assert_eq!(back.len(), 1);
+        assert!(read_hints("not json").is_empty());
     }
 }
