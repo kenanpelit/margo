@@ -66,6 +66,9 @@ struct State {
     loading: Option<String>,
     /// Keys known to have no index on disk.
     absent: HashSet<String>,
+    /// Keys whose fresh index is being written right now: their file is not
+    /// there yet, but it is not missing either.
+    saving: HashSet<String>,
     building: Option<Building>,
     last_used: Instant,
     reaper: bool,
@@ -88,6 +91,7 @@ impl IndexStore {
                 wanted: None,
                 loading: None,
                 absent: HashSet::new(),
+                saving: HashSet::new(),
                 building: None,
                 last_used: Instant::now(),
                 reaper: false,
@@ -118,7 +122,8 @@ impl IndexStore {
             .as_ref()
             .filter(|(k, _)| *k == job.key)
             .map(|(_, i)| Arc::clone(i));
-        if index.is_none() && !st.absent.contains(&job.key) && st.loading.is_none() {
+        let saving = index.is_none() && st.saving.contains(&job.key);
+        if index.is_none() && !saving && !st.absent.contains(&job.key) && st.loading.is_none() {
             match &self.dir {
                 Some(dir) => self.start_load(&mut st, dir.clone(), job.key.clone()),
                 None => {
@@ -136,7 +141,7 @@ impl IndexStore {
             }
         }
         View {
-            loading: st.loading.as_deref() == Some(job.key.as_str()),
+            loading: saving || st.loading.as_deref() == Some(job.key.as_str()),
             building: st
                 .building
                 .as_ref()
@@ -233,6 +238,9 @@ impl IndexStore {
                 }
                 if let Some(index) = &built {
                     st.absent.remove(&job.key);
+                    if dir.is_some() {
+                        st.saving.insert(job.key.clone());
+                    }
                     if st.wanted.as_deref() == Some(job.key.as_str()) {
                         st.current = Some((job.key.clone(), Arc::clone(index)));
                         ensure_reaper(&state, &mut st, idle);
@@ -245,6 +253,11 @@ impl IndexStore {
                     tracing::warn!(?err, "file search: could not save the index");
                 }
                 prune_cache_dir(&dir);
+                if let Ok(mut st) = state.lock() {
+                    st.saving.remove(&job.key);
+                }
+                // Who came back to it meanwhile can load it now.
+                Self::notify(&notifier);
             }
         });
     }
@@ -255,11 +268,9 @@ impl IndexStore {
             if self
                 .state
                 .lock()
-                .map(|s| s.building.is_none() && s.loading.is_none())
+                .map(|s| s.building.is_none() && s.loading.is_none() && s.saving.is_empty())
                 .unwrap_or(true)
             {
-                // Let a finishing thread's save land too.
-                std::thread::sleep(Duration::from_millis(20));
                 return;
             }
             std::thread::sleep(Duration::from_millis(5));
