@@ -695,6 +695,26 @@ pub(crate) fn rate_text(kind: WindowKind, per_hour: f64) -> String {
     }
 }
 
+/// The state of a window in a word or two, so that a closed row says it without
+/// its colour. Nothing while all is well, except that a week about to end with
+/// much of it left says so: what is not used by then is gone.
+pub(crate) fn state_word(w: &LimitWindow, p: &Pace) -> &'static str {
+    match p.status {
+        PaceStatus::Limit => "Used up",
+        PaceStatus::Soon => "Nearly out",
+        PaceStatus::Hit => "Too fast",
+        PaceStatus::Tight => "Tight",
+        PaceStatus::Ok
+            if w.kind != WindowKind::Session
+                && p.remaining_ms.is_some_and(|ms| ms <= DAY_MS)
+                && p.projected.is_some_and(|percent| percent <= 60.0) =>
+        {
+            "Room left"
+        }
+        _ => "",
+    }
+}
+
 /// One line saying where the window is heading.
 pub(crate) fn forecast_text(w: &LimitWindow, p: &Pace) -> String {
     match p.status {

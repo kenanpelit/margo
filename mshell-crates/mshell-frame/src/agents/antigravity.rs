@@ -413,7 +413,8 @@ mod tests {
             run(&fake).unwrap_err(),
             LimitsError::Command("boom: no local server found".into())
         );
-        std::fs::write(&fake, "#!/bin/sh\necho 'Please log in first' >&2\nexit 1\n").unwrap();
+        margo_fs::test_program::write(&fake, "#!/bin/sh\necho 'Please log in first' >&2\nexit 1\n")
+            .unwrap();
         assert_eq!(run(&fake).unwrap_err(), LimitsError::NotSignedIn);
     }
 

@@ -287,6 +287,7 @@ impl DashboardFixture {
                     level: "warn",
                     title: "Claude weekly runs out Thu 14:57".into(),
                     detail: "1d 4h before it resets. Up to 11%/day lasts.".into(),
+                    pick: None,
                 }),
                 rows: vec![
                     row("Claude weekly", 81.0, "warn"),

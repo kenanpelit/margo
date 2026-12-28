@@ -763,7 +763,9 @@ cards (`card.rs`). Its rules:
 - The accent on the Today card marks now and next, nothing else. What is over
   folds into one quiet line.
 - Whether the AI plans last is said by `agents/verdict.rs`, here and in the
-  AI Agents menu. A limit is coloured by its forecast, not by how full it is.
+  AI Agents menu. A limit is coloured by its forecast, not by how full it is,
+  and has a word for it (`limits::state_word`): colour alone says nothing to
+  somebody who does not see it.
 - A launcher grid has its kinds as named rows, each of them full.
 - A menu without a typing field that listens to keys marks its own root for
   the focus (`autofocus::mark`), or the keys reach nobody.

@@ -7,7 +7,7 @@
 use crate::agents::limits::{self, LimitWindow, Pace, PaceStatus, Provider};
 use crate::agents::local_stats::compact_count;
 use crate::agents::spending::{Bar, Range, Source, Spending, spending};
-use crate::agents::verdict::{Verdict, pace_of, providers, verdict, when};
+use crate::agents::verdict::{Verdict, entries, pace_of, providers, verdict, when};
 use crate::agents::{HistorySnapshot, ProviderLimits, UsageSnapshot, history, pricing, sessions};
 use crate::common_widgets::segmented::{Segmented, SegmentedStyle};
 use crate::menus::kit;
@@ -122,15 +122,21 @@ fn pace_bar(fraction: f64, marker: Option<f64>, class: &str) -> gtk::DrawingArea
 /// The columns of the rows with a bar: all of them line up over the page.
 struct Columns {
     name: gtk::SizeGroup,
+    /// The state words of the limits; a page where no limit has one has no
+    /// column for them.
+    word: gtk::SizeGroup,
+    words: bool,
     figure: gtk::SizeGroup,
     end: gtk::SizeGroup,
 }
 
 impl Columns {
-    fn new() -> Self {
+    fn new(words: bool) -> Self {
         let g = || gtk::SizeGroup::new(gtk::SizeGroupMode::Horizontal);
         Columns {
             name: g(),
+            word: g(),
+            words,
             figure: g(),
             end: g(),
         }
@@ -233,7 +239,11 @@ impl UsagePage {
             self.verdict.append(&verdict_card(&v));
         }
         kit::clear(&self.limits);
-        let cols = Columns::new();
+        let cols = Columns::new(
+            entries(s)
+                .iter()
+                .any(|e| !limits::state_word(e.window, &e.pace).is_empty()),
+        );
         let (unused, used): (Vec<_>, Vec<_>) = providers(s).into_iter().partition(|(_, p)| idle(p));
         for (who, p) in used {
             self.provider(&who, p, s, &cols, &clock);
@@ -326,6 +336,14 @@ impl UsagePage {
         figure.set_css_classes(&["agents-window-pct", level]);
         let reset = pace.remaining_ms.map(|ms| clock(w.resets_at.unwrap_or(ms)));
         let line = cols.line(&w.label, &bar, &figure, reset.as_deref().unwrap_or("—"));
+        let word = limits::state_word(w, pace);
+        if cols.words {
+            let state = gtk::Label::new(Some(word));
+            state.set_css_classes(&["agents-limit-word", level]);
+            state.set_xalign(1.0);
+            cols.word.add_widget(&state);
+            line.insert_child_after(&state, Some(&bar));
+        }
         let arrow = gtk::Image::new();
         arrow.add_css_class("agents-session-go");
         line.append(&arrow);
@@ -335,9 +353,14 @@ impl UsagePage {
         mshell_common::a11y::name(
             &button,
             &format!(
-                "{who} {}: {:.0}% used{}",
+                "{who} {}: {:.0}% used{}{}",
                 w.label,
                 w.percent,
+                if word.is_empty() {
+                    String::new()
+                } else {
+                    format!(", {}", word.to_lowercase())
+                },
                 reset.map_or_else(String::new, |r| format!(", resets {r}"))
             ),
         );
@@ -451,9 +474,11 @@ fn verdict_card(v: &Verdict) -> gtk::Box {
     let text = gtk::Box::new(gtk::Orientation::Vertical, 2);
     text.set_hexpand(true);
     text.set_valign(gtk::Align::Center);
+    let pick = v.pick.clone().unwrap_or_default();
     for (words, class) in [
         (&v.title, "agents-verdict-title"),
         (&v.detail, "agents-verdict-detail"),
+        (&pick, "agents-verdict-pick"),
     ] {
         if words.is_empty() {
             continue;
@@ -532,7 +557,7 @@ fn spending_cards(container: &gtk::Box, s: &Spending) {
     let max = s.projects.first().map_or(1, |(_, t)| t.tokens().max(1)) as f64;
     let shown = &s.projects[..s.projects.len().min(TOP_PROJECTS)];
     let paths: Vec<&str> = shown.iter().map(|(p, _)| p.as_str()).collect();
-    let cols = Columns::new();
+    let cols = Columns::new(false);
     for ((path, t), name) in shown.iter().zip(short_names(&paths)) {
         let bar = pace_bar(t.tokens() as f64 / max, None, "calm");
         let figure = gtk::Label::new(Some(&value(t)));

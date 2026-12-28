@@ -77,6 +77,69 @@ pub(crate) struct Verdict {
     pub(crate) level: &'static str,
     pub(crate) title: String,
     pub(crate) detail: String,
+    /// Which agent to take next ([`best_now`]), where there is a choice.
+    pub(crate) pick: Option<String>,
+}
+
+/// The agents without a limit that is used up.
+fn still_open<'a>(all: &'a [Entry]) -> Vec<&'a str> {
+    let mut open: Vec<&str> = Vec::new();
+    for e in all {
+        let used_up = all
+            .iter()
+            .any(|o| o.who == e.who && o.pace.status == PaceStatus::Limit);
+        if !used_up && !open.contains(&e.who.as_str()) {
+            open.push(&e.who);
+        }
+    }
+    open
+}
+
+/// Less to spare than this is no recommendation.
+const WORTH_PICKING: f64 = 15.0;
+
+/// The agent with the most room: "Best now: Codex, nothing used yet." An agent
+/// is as good as its closest limit, by where that ends and not by where it
+/// stands. `None` with one agent, or when no agent has room worth the name.
+fn best_now(all: &[Entry]) -> Option<String> {
+    let mut agents: Vec<(&str, f64, bool, i64)> = Vec::new();
+    for e in all {
+        let room = match e.pace.status {
+            PaceStatus::Limit | PaceStatus::Soon | PaceStatus::Hit => 0.0,
+            _ => 100.0 - e.pace.projected.unwrap_or(e.window.percent).min(100.0),
+        };
+        let unused = e.window.percent <= 0.0;
+        // Two with the same room: first the one whose week ends sooner.
+        let ends = match e.window.kind {
+            WindowKind::Session => i64::MAX,
+            _ => e.pace.remaining_ms.unwrap_or(i64::MAX),
+        };
+        match agents.iter_mut().find(|(who, ..)| *who == e.who) {
+            Some(agent) => {
+                *agent = (
+                    agent.0,
+                    agent.1.min(room),
+                    agent.2 && unused,
+                    agent.3.min(ends),
+                )
+            }
+            None => agents.push((&e.who, room, unused, ends)),
+        }
+    }
+    if agents.len() < 2 {
+        return None;
+    }
+    let (who, room, unused, _) = agents
+        .into_iter()
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.3.cmp(&a.3)))?;
+    if room < WORTH_PICKING {
+        return None;
+    }
+    Some(if unused {
+        format!("Best now: {who}, nothing used yet.")
+    } else {
+        format!("Best now: {who}, about {room:.0}% to spare at its closest limit.")
+    })
 }
 
 /// What the limits come down to; `None` without any reading. `clock` writes a
@@ -97,15 +160,7 @@ pub(crate) fn verdict(s: &UsageSnapshot, clock: &dyn Fn(i64) -> String) -> Optio
         .map(|b| format!("Up to {} lasts.", limits::rate_text(worst.window.kind, b)));
     let (title, mut detail) = match (pace.status, pace.eta_ms) {
         (PaceStatus::Limit, _) => {
-            let mut open: Vec<&str> = Vec::new();
-            for e in &all {
-                let used_up = all
-                    .iter()
-                    .any(|o| o.who == e.who && o.pace.status == PaceStatus::Limit);
-                if !used_up && !open.contains(&e.who.as_str()) {
-                    open.push(&e.who);
-                }
-            }
+            let open = still_open(&all);
             let mut d = reset.map_or_else(String::new, |r| format!("Back {r}."));
             if !open.is_empty() {
                 d.push_str(&format!(" Still open: {}.", open.join(", ")));
@@ -163,6 +218,10 @@ pub(crate) fn verdict(s: &UsageSnapshot, clock: &dyn Fn(i64) -> String) -> Optio
             ));
         }
     }
+    // "Still open: Codex." has said it when only one is left.
+    let named = matches!(pace.status, PaceStatus::Limit) && still_open(&all).len() < 2;
+    let untouched = all.iter().all(|e| e.window.percent <= 0.0);
+    let pick = best_now(&all).filter(|_| !named && !untouched);
     let outcome = match (pace.status, pace.eta_ms) {
         (PaceStatus::Limit, _) => Outcome::UsedUp,
         (PaceStatus::Hit | PaceStatus::Soon, Some(_)) => Outcome::RunsOut,
@@ -174,6 +233,7 @@ pub(crate) fn verdict(s: &UsageSnapshot, clock: &dyn Fn(i64) -> String) -> Optio
         level: pace.status.severity_class(),
         title,
         detail: detail.trim().to_string(),
+        pick,
     })
 }
 
@@ -305,6 +365,63 @@ pub(crate) mod tests {
             ("danger", "Claude 5-hour is used up")
         );
         assert_eq!(detail, "Back +2h. Still open: Codex.");
+    }
+
+    #[test]
+    fn the_pick_is_the_agent_whose_closest_limit_has_the_most_room() {
+        let pick = |s: &UsageSnapshot| verdict(s, &|_| String::new()).unwrap().pick;
+        // Claude's week ends at 82 %, Codex' at 12 %.
+        let claude = || vec![window(WindowKind::Weekly, 70.0, 24)];
+        let used = |percent| Some(vec![window(WindowKind::Weekly, percent, 100)]);
+        assert_eq!(
+            pick(&snapshot(claude(), used(5.0))).as_deref(),
+            Some("Best now: Codex, about 88% to spare at its closest limit.")
+        );
+        assert_eq!(
+            pick(&snapshot(claude(), used(0.0))).as_deref(),
+            Some("Best now: Codex, nothing used yet.")
+        );
+        // An empty week doesn't help while the 5 hours are gone.
+        let blocked = Some(vec![
+            window(WindowKind::Session, 100.0, 2),
+            window(WindowKind::Weekly, 0.0, 100),
+        ]);
+        assert_eq!(pick(&snapshot(claude(), blocked)), None, "already named");
+        // No choice, no room, nothing to compare.
+        assert_eq!(pick(&snapshot(claude(), None)), None);
+        let tight = || vec![window(WindowKind::Weekly, 90.0, 12)];
+        assert_eq!(pick(&snapshot(tight(), Some(tight()))), None);
+        let fresh = || vec![window(WindowKind::Weekly, 0.0, 100)];
+        assert_eq!(pick(&snapshot(fresh(), Some(fresh()))), None);
+        // The same room: the week that ends first.
+        let s = snapshot(
+            vec![
+                window(WindowKind::Weekly, 0.0, 100),
+                window(WindowKind::Session, 2.0, 5),
+            ],
+            Some(vec![
+                window(WindowKind::Weekly, 0.0, 20),
+                window(WindowKind::Session, 2.0, 5),
+            ]),
+        );
+        assert!(pick(&s).unwrap().starts_with("Best now: Codex"));
+    }
+
+    #[test]
+    fn a_limit_has_a_word_only_when_there_is_news() {
+        let word = |kind, percent, resets_in| {
+            let w = window(kind, percent, resets_in);
+            limits::state_word(&w, &limits::pace(&w, NOW, None))
+        };
+        use WindowKind::{Session, Weekly};
+        assert_eq!(word(Weekly, 100.0, 24), "Used up");
+        assert_eq!(word(Weekly, 98.0, 60), "Nearly out");
+        assert_eq!(word(Weekly, 60.0, 84), "Too fast");
+        assert_eq!(word(Weekly, 80.0, 20), "Tight");
+        assert_eq!(word(Weekly, 40.0, 20), "Room left");
+        assert_eq!(word(Weekly, 40.0, 60), "", "the week still has days");
+        assert_eq!(word(Session, 10.0, 1), "", "the next five hours come soon");
+        assert_eq!(word(Weekly, 1.0, 167), "");
     }
 
     #[test]

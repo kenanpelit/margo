@@ -73,6 +73,13 @@
   color: var(--on-surface-variant);
 }
 
+.agents-verdict-pick {
+  margin-top: var(--space-1);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
 // A section label with something beside it: one height with or without the
 // button, all of it on one line.
 .agents-head {
@@ -97,6 +104,13 @@
 }
 .ok-boxed-list > .ok-note.agents-limit-error {
   color: var(--error-text);
+}
+
+.agents-limit-word {
+  font-size: var(--font-sm);
+  color: var(--on-surface-variant);
+  &.warn { color: var(--warning); }
+  &.danger { color: var(--error-text); }
 }
 
 .agents-window-pct {
