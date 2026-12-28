@@ -3,13 +3,14 @@
 //! We keep everything the agenda needs (summary, time range, location, url,
 //! status, categories) and preserve the raw recurrence lines for `recur`. All
 //! datetimes are normalised to UTC here; `TZID` values are resolved through
-//! `chrono-tz`, floating times are read as UTC (slice-1 simplification).
+//! `chrono-tz`, floating times are this machine's own (RFC 5545 §3.3.5).
 
 use crate::error::McalError;
 use crate::model::Event;
-use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use icalendar::{
     Calendar as IcalCalendar, CalendarDateTime, Component, DatePerhapsTime, Event as IcalEvent,
+    Property,
 };
 
 /// Parse an `.ics` payload into events, tagging each with `calendar_id`.
@@ -97,19 +98,53 @@ fn date_start_utc(d: NaiveDate) -> DateTime<Utc> {
     d.and_time(NaiveTime::MIN).and_utc()
 }
 
-/// Resolve a `CalendarDateTime` to UTC. A `TZID` we can't resolve, and floating
-/// local time, both fall back to reading the wall-clock value as UTC.
+/// Resolve a `CalendarDateTime` to UTC.
 fn cdt_to_utc(cdt: &CalendarDateTime) -> DateTime<Utc> {
     match cdt {
         CalendarDateTime::Utc(dt) => *dt,
-        CalendarDateTime::Floating(naive) => naive.and_utc(),
-        CalendarDateTime::WithTimezone { date_time, tzid } => tzid
-            .parse::<chrono_tz::Tz>()
-            .ok()
-            .and_then(|tz| tz.from_local_datetime(date_time).single())
-            .map(|dt| dt.with_timezone(&Utc))
-            .unwrap_or_else(|| date_time.and_utc()),
+        CalendarDateTime::Floating(naive) => wall_clock_to_utc(*naive, None),
+        CalendarDateTime::WithTimezone { date_time, tzid } => {
+            wall_clock_to_utc(*date_time, Some(tzid))
+        }
     }
+}
+
+/// A wall-clock time in `tzid`; without a zone, or with a name nobody knows,
+/// it means the time on this machine's clock. An hour a clock change repeats
+/// is its first pass; one it skips is read as UTC.
+fn wall_clock_to_utc(naive: NaiveDateTime, tzid: Option<&str>) -> DateTime<Utc> {
+    let zoned = match tzid.and_then(|t| t.parse::<chrono_tz::Tz>().ok()) {
+        Some(tz) => tz
+            .from_local_datetime(&naive)
+            .earliest()
+            .map(|dt| dt.with_timezone(&Utc)),
+        None => Local
+            .from_local_datetime(&naive)
+            .earliest()
+            .map(|dt| dt.with_timezone(&Utc)),
+    };
+    zoned.unwrap_or_else(|| naive.and_utc())
+}
+
+/// An `EXDATE` / `RDATE` line in UTC like the `DTSTART` it is held against:
+/// a wall-clock value would name another hour and match no occurrence.
+fn recurrence_dates(key: &str, prop: &Property) -> String {
+    const WALL_CLOCK: &str = "%Y%m%dT%H%M%S";
+    let tzid = prop.params().get("TZID").map(|p| p.value());
+    let dates: Vec<String> = prop
+        .value()
+        .split(',')
+        .map(
+            |date| match NaiveDateTime::parse_from_str(date.trim(), WALL_CLOCK) {
+                Ok(naive) => wall_clock_to_utc(naive, tzid)
+                    .format("%Y%m%dT%H%M%SZ")
+                    .to_string(),
+                // Already UTC, or a plain date.
+                Err(_) => date.trim().to_string(),
+            },
+        )
+        .collect();
+    format!("{key}:{}", dates.join(","))
 }
 
 /// Reconstruct the raw `RRULE` / `RDATE` / `EXDATE` lines for `recur::expand`.
@@ -119,12 +154,12 @@ fn collect_recurrence(ev: &IcalEvent) -> Vec<String> {
         lines.push(format!("RRULE:{rrule}"));
     }
     for key in ["EXDATE", "RDATE"] {
-        if let Some(v) = ev.property_value(key) {
-            lines.push(format!("{key}:{v}"));
+        if let Some(prop) = ev.properties().get(key) {
+            lines.push(recurrence_dates(key, prop));
         }
         if let Some(multi) = ev.multi_properties().get(key) {
             for prop in multi {
-                lines.push(format!("{key}:{}", prop.value()));
+                lines.push(recurrence_dates(key, prop));
             }
         }
     }
@@ -187,6 +222,37 @@ END:VCALENDAR\r
         // Europe/Istanbul is UTC+3 → 13:00 local == 10:00 UTC.
         assert_eq!(lunch.start.to_rfc3339(), "2026-07-03T10:00:00+00:00");
         assert!(!lunch.all_day);
+    }
+
+    #[test]
+    fn a_time_without_a_zone_is_this_machines_time() {
+        let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:f@test\r\n\
+                   DTSTART:20260703T130000\r\nDTEND:20260703T140000\r\nEND:VEVENT\r\n\
+                   END:VCALENDAR\r\n";
+        let events = parse_ics(ics, "cal1").expect("parse");
+        let start = events[0].start.with_timezone(&Local).naive_local();
+        assert_eq!(start.to_string(), "2026-07-03 13:00:00");
+    }
+
+    #[test]
+    fn an_excluded_date_is_held_against_the_series_in_utc() {
+        let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:w@test\r\n\
+                   DTSTART;TZID=Europe/Istanbul:20260706T100000\r\n\
+                   DTEND;TZID=Europe/Istanbul:20260706T110000\r\n\
+                   RRULE:FREQ=WEEKLY;COUNT=3\r\n\
+                   EXDATE;TZID=Europe/Istanbul:20260713T100000\r\n\
+                   END:VEVENT\r\nEND:VCALENDAR\r\n";
+        let events = parse_ics(ics, "cal1").expect("parse");
+        let at = |d| {
+            Utc.with_ymd_and_hms(2026, 7, d, 0, 0, 0)
+                .single()
+                .expect("day")
+        };
+        let days: Vec<String> = crate::recur::expand(&events[0], at(1), at(31))
+            .iter()
+            .map(|e| e.start.format("%d %H:%M").to_string())
+            .collect();
+        assert_eq!(days, ["06 07:00", "20 07:00"], "the 13th was cancelled");
     }
 
     #[test]
