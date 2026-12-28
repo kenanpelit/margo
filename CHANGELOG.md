@@ -5,7 +5,7 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.5.0] – 2026-12-28
 
 **The AI Agents menu answers whether your plans last, and counts Hermes. The dashboard
 names what wants something and what comes next.**
