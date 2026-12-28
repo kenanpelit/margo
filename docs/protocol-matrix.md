@@ -115,12 +115,12 @@ runtime-checked even where the per-protocol behaviour isn't.
 | Protocol | Advertised | Implemented | Runtime-tested | Unit/snapshot | Known gaps |
 |---|---|---|---|---|---|
 | `zwlr_output_manager_v1` | ✅ | ✅ | 🟢 `output_management.rs` (2) | ❌ | apply + test scale/transform/position/mode/on-off (a mirror target reads as off); adaptive sync on VRR-capable heads; multi-output assignment is 🟡 manual |
-| `wp_color_management_v1` (HDR) | ✅ | ✅ | 🟢 `color_management.rs` (2) | ✅ `render/icc_lut` (6), `render/hdr_metadata` (5), `render/linear_composite` (8) | best dual-covered protocol; see [`hdr-design.md`](hdr-design.md) |
+| `wp_color_management_v1` (HDR) | opt-in | ✅ | 🟢 `color_management.rs` (2) | ✅ `render/icc_lut` (6), `render/hdr_metadata` (5), `render/linear_composite` (8) | best dual-covered protocol; see [`hdr-design.md`](hdr-design.md) |
 | `zwlr_gamma_control_manager_v1` | ✅ | ✅ | 🟢 `gamma_control.rs` (3) + 🟡 | ✅ `twilight/*` (gamma LUT / schedule / interpolation, ~28) | day-night shift is 🟡 manual |
 | `zwlr_screencopy_manager_v1` | ✅ | ✅ | 🟢 `screencopy.rs` (2) + 🟡 | ✅ `mpicker` / `mscreenshot` (grim) | hand-rolled (`protocols/screencopy.rs`) |
 | `ext_image_copy_capture_v1` (+ capture-source) | ✅ | ✅ | ❌ | ❌ | modern capture; output/toplevel source globals advertised, capture loop only manually exercised |
 | `linux_dmabuf_v1` | ✅ | ✅ | 🟢 `dmabuf.rs` (3) | ❌ | format/modifier advertisement asserted |
-| `linux_drm_syncobj_v1` | ✅ | ✅ | ❌ | ❌ | explicit-sync; needs real GPU timeline |
+| `linux_drm_syncobj_v1` | opt-in | ✅ | ❌ | ❌ | explicit-sync; off until `syncobj_enable = 1`; needs real GPU timeline |
 | `wp_fifo_v1` | ✅ | ✅ | 🟢 `pacing.rs` (2) + `globals.rs` registry assertion | ❌ | barriers released per-output present + hidden fallback (`state/pacing.rs`, 1.1.9); blocked-commit → present-release round trip asserted |
 | `wp_commit_timing_v1` | ✅ | ✅ | 🟢 `pacing.rs` (2) + `globals.rs` registry assertion | ❌ | deadline held past next refresh, released by `release_commit_timers_until` and the idle-output deadline wake |
 

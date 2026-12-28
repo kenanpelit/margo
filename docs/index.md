@@ -48,38 +48,52 @@ You don't assemble a desktop around margo. You install it and you have one.
 
 ## Why margo?
 
-niri, Hyprland, and mango are excellent **compositors** — but each leaves the
-desktop to you: pick a bar (waybar), a launcher (rofi/fuzzel), a notification
-daemon (mako/swaync), a lock screen, an OSD, a portal, a theming pipeline, and
-wire them together. margo is a compositor **and** the desktop, designed as one
-piece and themed as one piece.
+niri, Hyprland, and mango are excellent **compositors**, but each leaves the
+desktop to you: pick a bar, a launcher, a notification daemon, a lock screen, an
+OSD, a portal and a theming pipeline, or put a separate shell such as
+[DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell) or
+[Noctalia](https://github.com/noctalia-dev/noctalia-shell) on top. margo is a
+compositor **and** the desktop, designed as one piece and themed as one piece.
 
 | | **margo + mshell** | niri | Hyprland | mango |
 |---|:---:|:---:|:---:|:---:|
 | Language | Rust | Rust | C++ | C |
-| **Bundled desktop shell** | ✅ mshell | ➖ BYO | ➖ BYO¹ | ➖ BYO |
-| Bar + 70 widgets | ✅ | waybar | waybar | waybar-dwl |
-| App launcher (30 providers) | ✅ | rofi | rofi | rofi |
-| Dashboard + quick-settings | ✅ | — | — | — |
-| Notifications / OSD / lock | ✅ | BYO | hypr* | BYO |
-| **GNOME-free window screen-share** | ✅ margo-portal | xdp-gnome | xdph | — |
-| Native screenshot portal | ✅ margo-portal | xdp-gnome | xdph | — |
-| Material You from wallpaper | ✅ matugen | BYO | BYO | BYO |
-| Blue-light filter (built-in) | ✅ twilight | — | hyprsunset | — |
-| Tags (not workspaces) | ✅ 9 multi-select | columns | workspaces | ✅ dwm tags |
-| Tiling layouts | 11 | scrollable + tabs | 4 + Lua layouts | 14 + overview |
+| **The desktop** | | | | |
+| **Shell from the same project** | ✅ mshell | — | —¹ | — |
+| Bar | ✅ 70 widgets | waybar | waybar | waybar |
+| App launcher | ✅ 30 providers | fuzzel | hyprlauncher | rofi |
+| Dashboard + quick settings | ✅ | BYO | BYO | BYO |
+| Notifications + OSD | ✅ | BYO | BYO | BYO |
+| Lock screen | ✅ mlock | swaylock | hyprlock | swaylock |
+| Blue-light filter | ✅ twilight | BYO | hyprsunset | wlsunset |
+| Material You from the wallpaper | ✅ matugen | BYO | BYO | BYO |
+| Screen + window sharing | margo-portal | xdp-gnome | xdph | xdpw |
+| **The compositor** | | | | |
+| Tags or workspaces | 9 tags, multi-select | dynamic workspaces | workspaces | 9 tags, multi-select |
+| Tiling layouts | 11 | scrolling + tabs | 4 + your own in Lua | 14 |
 | Embedded scripting | ✅ Rhai | — | ✅ Lua | — |
-| Hot-reload everything | ✅ `mctl reload` | ✅ | ✅ | ✅ |
-| [Wayland protocols](protocol-comparison.md)² | 58 | 41 | 69 | ~55 |
-| Automated tests² | 1.2k unit + snapshot | 216 + proptest fuzzer | 269 + integration rig | — |
+| Hot-reload | ✅ | ✅ | ✅ | ✅ |
+| Gradient borders | ✅ | ✅ | ✅ | — |
+| Back after a monitor is replugged | tags, layouts, windows | workspaces | workspaces | windows |
+| Variable refresh rate | ✅ | ✅ | ✅ | ✅ |
+| 10-bit output | ✅ | — | ✅ | —² |
+| HDR output | — | — | ✅ | —² |
+| Tearing for games | — | — | ✅ | ✅ |
+| Monitors on a second GPU | — | ✅ | ✅ | ✅ |
+| Pen tablets | — | ✅ | ✅ | ✅ |
+| [Wayland protocols](protocol-comparison.md)³ | 58 | 44 | 73 | 56 |
+| Automated tests³ | 5.0k, 1.3k of them for the compositor | 216 + 5.3k snapshots | 1.1k | — |
 
-<small>¹ Hyprland's desktop is a family of separate `hypr*` projects you install and configure individually.</small>
-<small>² Source-counted 2026-07-17 at margo 1.2.0, niri 26.04, Hyprland 0.55, mango 0.15.2.</small>
+<small>BYO: bring your own. A program named in another column is the one that project's own default configuration or guide uses.</small><br>
+<small>¹ Hyprland has a family of separate `hypr*` programs that you install and configure one by one.</small><br>
+<small>² mango has both on a separate branch without its window effects.</small><br>
+<small>³ Counted 2026-12-28 in the source of margo 6.5.1, niri 26.04, Hyprland 0.57.2 and mango 0.19.22.</small>
 
-The honest pitch: niri's scrollable tiling and Hyprland's ecosystem are great.
-margo's bet is **one integrated, modern, Rust stack** — compositor + shell +
-login (`mlogind` with the GTK4 `mgreet` greeter) + portals — that looks polished
-and works out of the box.
+The honest pitch: niri's scrolling and Hyprland's ecosystem are great, and if you
+need HDR, a drawing tablet or monitors on two graphics cards, margo isn't there yet.
+margo's bet is **one integrated, modern, Rust stack**: compositor, shell, login
+(`mlogind` with the GTK4 `mgreet` greeter) and portals that look polished and work
+out of the box.
 
 ---
 
