@@ -11,6 +11,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - Launcher file search: going back to a folder set whose index is still being written
   waits for it. It walked the disk a second time.
+- `mshellctl menu mdash <tab>` opens that tab on the first open after login too, not
+  the one last used.
 
 ## [6.5.0] – 2026-12-28
 

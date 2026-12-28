@@ -1368,11 +1368,8 @@ impl Component for MenuModel {
                 }
             }
             MenuInput::MdashSelectTab { tab, was_open } => {
-                if self.built {
-                    self.send_mdash_tab(tab, was_open);
-                } else {
-                    self.pending_mdash_tab = Some((tab, was_open));
-                }
+                self.pending_mdash_tab = Some((tab, was_open));
+                self.deliver_mdash_tab();
             }
             MenuInput::AppLauncherSelectCategory(label) => {
                 // Forward to the AppLauncherModel if this menu
@@ -1422,18 +1419,22 @@ impl MenuModel {
         self.widget_kinds = kinds;
         self.built = true;
         self.fit_lists();
-        if let Some((tab, was_open)) = self.pending_mdash_tab.take() {
-            self.send_mdash_tab(tab, was_open);
-        }
+        self.deliver_mdash_tab();
     }
 
-    /// Forward a tab request to the hosted dashboard(s).
-    fn send_mdash_tab(&self, tab: mshell_config::schema::dashboard::DashboardTab, was_open: bool) {
+    /// Forward the waiting tab request to the hosted dashboard(s). It waits on
+    /// while there is none: on the first open the content is built from an
+    /// empty list before the config's widgets arrive.
+    fn deliver_mdash_tab(&mut self) {
+        let Some((tab, was_open)) = self.pending_mdash_tab else {
+            return;
+        };
         for controller in &self.widget_controllers {
             if let Some(dash) = controller.downcast_ref::<Controller<DashboardModel>>() {
                 dash.sender()
                     .send(DashboardInput::Request { tab, was_open })
                     .ok();
+                self.pending_mdash_tab = None;
             }
         }
     }
