@@ -4,7 +4,7 @@ use mshell_config::schema::themes::Themes;
 use reactive_graph::prelude::GetUntracked;
 use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
 use relm4::prelude::FactoryComponent;
-use relm4::{FactorySender, gtk};
+use relm4::{FactorySender, RelmWidgetExt, gtk};
 
 #[derive(Debug)]
 pub(crate) struct ThemeCardModel {
@@ -37,6 +37,8 @@ impl FactoryComponent for ThemeCardModel {
         gtk::Overlay {
             set_width_request: 100,
             add_css_class: "theme-card",
+            #[watch]
+            set_class_active: ("selected", self.is_selected),
 
             #[name = "bg"]
             gtk::DrawingArea {
@@ -71,13 +73,6 @@ impl FactoryComponent for ThemeCardModel {
                     },
                 },
 
-                gtk::Image {
-                    add_css_class: "image-surface",
-                    set_visible: self.theme == Themes::Default,
-                    set_halign: gtk::Align::Center,
-                    set_icon_name: Some("palette-symbolic"),
-                    set_pixel_size: 60,
-                },
 
                 gtk::Image {
                     add_css_class: "image-surface",
@@ -88,7 +83,7 @@ impl FactoryComponent for ThemeCardModel {
                 },
 
                 gtk::Box {
-                    set_visible: self.theme != Themes::Wallpaper && self.theme != Themes::Default,
+                    set_visible: self.theme != Themes::Wallpaper,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_halign: gtk::Align::Center,
                     set_spacing: 8,
@@ -100,7 +95,7 @@ impl FactoryComponent for ThemeCardModel {
                 },
 
                 gtk::Box {
-                    set_visible: self.theme != Themes::Wallpaper && self.theme != Themes::Default,
+                    set_visible: self.theme != Themes::Wallpaper,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_halign: gtk::Align::Center,
                     set_spacing: 8,

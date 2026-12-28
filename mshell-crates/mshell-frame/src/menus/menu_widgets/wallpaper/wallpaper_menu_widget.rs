@@ -217,32 +217,22 @@ impl Component for WallpaperMenuWidgetModel {
                         #[watch]
                         set_label: model.wallpaper_directory.as_str(),
                     },
-                },
-
-                #[name = "brightness_slot"]
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
+                    #[template_child]
+                    tools {
+                        gtk::Button {
+                            add_css_class: "panel-action-btn",
+                            set_icon_name: "folder-symbolic",
+                            set_tooltip_text: Some("Change wallpaper folder"),
+                            update_property: &[gtk::accessible::Property::Label("Change wallpaper folder")],
+                            connect_clicked => WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked,
+                        },
+                    },
                 },
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Horizontal,
                     set_hexpand: true,
                     set_spacing: 16,
-
-                    gtk::Button {
-                        set_tooltip_text: Some("Change wallpaper folder"),
-                        update_property: &[gtk::accessible::Property::Label("Change wallpaper folder")],
-                        set_css_classes: &["ok-button-primary"],
-                        set_halign: gtk::Align::Start,
-                        set_hexpand: false,
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked);
-                        },
-
-                        gtk::Image {
-                            set_icon_name: Some("folder-symbolic"),
-                        }
-                    },
 
                     #[name = "search_entry"]
                     gtk::Entry {
@@ -280,160 +270,187 @@ impl Component for WallpaperMenuWidgetModel {
                             ));
                         } @handler,
                     },
+
+                    // Brightness and colours: set once, then in the way of
+                    // the pictures.
+                    #[name = "adjust_button"]
+                    gtk::ToggleButton {
+                        add_css_class: "ok-button-surface",
+                        set_label: "Adjust",
+                        set_tooltip_text: Some("Brightness and colors"),
+                    },
                 },
 
-                gtk::Stack {
-                    #[watch]
-                    set_visible_child_name: model.settings_visible_child.as_str(),
-                    set_transition_type: gtk::StackTransitionType::Crossfade,
+                #[name = "adjust"]
+                gtk::Revealer {
+                    set_transition_type: gtk::RevealerTransitionType::SlideDown,
+                    set_transition_duration: mshell_common::motion::MEDIUM_MS,
 
-                    add_named[Some("static")] = &gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_hexpand: false,
-                        set_width_request: 200,
-                        set_halign: gtk::Align::Start,
-                        set_spacing: 16,
+                    #[wrap(Some)]
+                    set_child = &gtk::Box {
+                        set_orientation: gtk::Orientation::Vertical,
+                        set_spacing: kit::GAP,
 
+                        #[name = "brightness_slot"]
                         gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 16,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Theme filter",
-                                set_hexpand: true,
-                            },
-
-                            gtk::Switch {
-                                set_valign: gtk::Align::Center,
-                                #[watch]
-                                #[block_signal(apply_theme_filter_handler)]
-                                set_active: model.apply_theme_filter,
-                                connect_state_set[sender] => move |_, enabled| {
-                                    sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
-                                    glib::Propagation::Proceed
-                                } @apply_theme_filter_handler,
-                            }
+                            set_orientation: gtk::Orientation::Vertical,
                         },
 
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 16,
+                        gtk::Stack {
+                            #[watch]
+                            set_visible_child_name: model.settings_visible_child.as_str(),
+                            set_transition_type: gtk::StackTransitionType::Crossfade,
+                            set_vhomogeneous: false,
 
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
+                            add_named[Some("static")] = &gtk::Box {
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_hexpand: false,
+                                set_width_request: 200,
                                 set_halign: gtk::Align::Start,
-                                set_label: "Strength",
-                                set_hexpand: true,
+                                set_spacing: 16,
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 16,
+
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_halign: gtk::Align::Start,
+                                        set_label: "Theme filter",
+                                        set_hexpand: true,
+                                    },
+
+                                    gtk::Switch {
+                                        set_valign: gtk::Align::Center,
+                                        #[watch]
+                                        #[block_signal(apply_theme_filter_handler)]
+                                        set_active: model.apply_theme_filter,
+                                        connect_state_set[sender] => move |_, enabled| {
+                                            sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
+                                            glib::Propagation::Proceed
+                                        } @apply_theme_filter_handler,
+                                    }
+                                },
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 16,
+
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_halign: gtk::Align::Start,
+                                        set_label: "Strength",
+                                        set_hexpand: true,
+                                    },
+
+                                    gtk::SpinButton {
+                                        set_valign: gtk::Align::Center,
+                                        set_range: (0.0, 1.0),
+                                        set_increments: (0.1, 0.1),
+                                        set_digits: 2,
+                                        #[watch]
+                                        #[block_signal(filter_strength_handler)]
+                                        set_value: model.filter_strength,
+                                        connect_value_changed[sender] => move |s| {
+                                            sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
+                                        } @filter_strength_handler,
+                                    },
+                                },
                             },
 
-                            gtk::SpinButton {
-                                set_valign: gtk::Align::Center,
-                                set_range: (0.0, 1.0),
-                                set_increments: (0.1, 0.1),
-                                set_digits: 2,
-                                #[watch]
-                                #[block_signal(filter_strength_handler)]
-                                set_value: model.filter_strength,
-                                connect_value_changed[sender] => move |s| {
-                                    sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
-                                } @filter_strength_handler,
+                            add_named[Some("wallpaper")] = &gtk::Box {
+                                set_orientation: gtk::Orientation::Horizontal,
+                                set_hexpand: false,
+                                set_width_request: 200,
+                                set_halign: gtk::Align::Start,
+                                set_spacing: 16,
+
+                                #[name = "matugen_type_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_types),
+                                    #[watch]
+                                    #[block_signal(type_handler)]
+                                    set_selected: MatugenType::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_type)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let idx = dd.selected() as usize;
+                                        if let Some(kind) = MatugenType::all().get(idx) {
+                                            sender.input(WallpaperMenuWidgetInput::MatugenTypeSelected(*kind));
+                                        }
+                                    } @type_handler,
+                                },
+
+                                #[name = "matugen_preference_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_preferences),
+                                    #[watch]
+                                    #[block_signal(preference_handler)]
+                                    set_selected: MatugenPreference::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_preference)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let idx = dd.selected() as usize;
+                                        if let Some(kind) = MatugenPreference::all().get(idx) {
+                                            sender.input(WallpaperMenuWidgetInput::MatugenPreferenceSelected(*kind));
+                                        }
+                                    } @preference_handler,
+                                },
+
+                                #[name = "matugen_mode_dropdown"]
+                                gtk::DropDown {
+                                    set_width_request: 200,
+                                    set_valign: gtk::Align::Center,
+                                    set_model: Some(&model.matugen_modes),
+                                    #[watch]
+                                    #[block_signal(mode_handler)]
+                                    set_selected: MatugenMode::all()
+                                        .iter()
+                                        .position(|k| k == &model.active_matugen_mode)
+                                        .unwrap_or(0) as u32,
+                                    connect_selected_notify[sender] => move |dd| {
+                                        let idx = dd.selected() as usize;
+                                        if let Some(kind) = MatugenMode::all().get(idx) {
+                                            sender.input(WallpaperMenuWidgetInput::MatugenModeSelected(*kind));
+                                        }
+                                    } @mode_handler,
+                                },
+
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Horizontal,
+                                    set_spacing: 16,
+
+                                    gtk::Label {
+                                        add_css_class: "label-medium-bold",
+                                        set_halign: gtk::Align::Start,
+                                        set_label: "Contrast",
+                                        set_hexpand: true,
+                                    },
+
+                                    gtk::SpinButton {
+                                        set_valign: gtk::Align::Center,
+                                        set_range: (-1.0, 1.0),
+                                        set_increments: (0.1, 0.1),
+                                        set_digits: 2,
+                                        #[watch]
+                                        #[block_signal(matugen_contrast_handler)]
+                                        set_value: model.matugen_contrast,
+                                        connect_value_changed[sender] => move |s| {
+                                            sender.input(WallpaperMenuWidgetInput::MatugenContrastSelected(s.value()));
+                                        } @matugen_contrast_handler,
+                                    },
+                                },
                             },
+
+                            add_named[Some("none")] = &gtk::Box {}
                         },
                     },
-
-                    add_named[Some("wallpaper")] = &gtk::Box {
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_hexpand: false,
-                        set_width_request: 200,
-                        set_halign: gtk::Align::Start,
-                        set_spacing: 16,
-
-                        #[name = "matugen_type_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_types),
-                            #[watch]
-                            #[block_signal(type_handler)]
-                            set_selected: MatugenType::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_type)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenType::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenTypeSelected(*kind));
-                                }
-                            } @type_handler,
-                        },
-
-                        #[name = "matugen_preference_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_preferences),
-                            #[watch]
-                            #[block_signal(preference_handler)]
-                            set_selected: MatugenPreference::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_preference)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenPreference::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenPreferenceSelected(*kind));
-                                }
-                            } @preference_handler,
-                        },
-
-                        #[name = "matugen_mode_dropdown"]
-                        gtk::DropDown {
-                            set_width_request: 200,
-                            set_valign: gtk::Align::Center,
-                            set_model: Some(&model.matugen_modes),
-                            #[watch]
-                            #[block_signal(mode_handler)]
-                            set_selected: MatugenMode::all()
-                                .iter()
-                                .position(|k| k == &model.active_matugen_mode)
-                                .unwrap_or(0) as u32,
-                            connect_selected_notify[sender] => move |dd| {
-                                let idx = dd.selected() as usize;
-                                if let Some(kind) = MatugenMode::all().get(idx) {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenModeSelected(*kind));
-                                }
-                            } @mode_handler,
-                        },
-
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            set_spacing: 16,
-
-                            gtk::Label {
-                                add_css_class: "label-medium-bold",
-                                set_halign: gtk::Align::Start,
-                                set_label: "Contrast",
-                                set_hexpand: true,
-                            },
-
-                            gtk::SpinButton {
-                                set_valign: gtk::Align::Center,
-                                set_range: (-1.0, 1.0),
-                                set_increments: (0.1, 0.1),
-                                set_digits: 2,
-                                #[watch]
-                                #[block_signal(matugen_contrast_handler)]
-                                set_value: model.matugen_contrast,
-                                connect_value_changed[sender] => move |s| {
-                                    sender.input(WallpaperMenuWidgetInput::MatugenContrastSelected(s.value()));
-                                } @matugen_contrast_handler,
-                            },
-                        },
-                    },
-
-                    add_named[Some("none")] = &gtk::Box {}
                 },
 
                 // Today's daily wallpaper: what it shows, who took it, and
@@ -863,6 +880,13 @@ impl Component for WallpaperMenuWidgetModel {
         };
 
         let widgets = view_output!();
+        kit::closed_revealer(&widgets.adjust);
+        let adjust = widgets.adjust.clone();
+        widgets.adjust_button.connect_toggled(move |button| {
+            button.set_class_active("selected", button.is_active());
+            kit::reveal(&adjust, button.is_active());
+        });
+
         widgets
             .brightness_slot
             .append(&mshell_settings::wallpaper_brightness::brightness_row(true));

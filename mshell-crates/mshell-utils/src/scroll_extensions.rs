@@ -18,6 +18,10 @@ pub fn wire_vertical_to_horizontal(scroll_window: &gtk::ScrolledWindow, step: f6
 
     controller.connect_scroll(move |_, dx, dy| {
         let delta = if dx.abs() > dy.abs() { dx } else { dy };
+        // Somebody else may have moved it since: go on from where it is.
+        if !animating_clone.get() {
+            target_clone.set(hadj_clone.value());
+        }
         let new_target = (target_clone.get() + delta * step).clamp(
             hadj_clone.lower(),
             hadj_clone.upper() - hadj_clone.page_size(),
@@ -52,4 +56,31 @@ pub fn wire_vertical_to_horizontal(scroll_window: &gtk::ScrolledWindow, step: f6
     });
 
     scroll_window.add_controller(controller);
+}
+
+/// How many frames content may take to get its size before it is left alone.
+const LAYOUT_FRAMES: u32 = 30;
+
+/// Call `place` once per frame until it says that it is done. A scroll position
+/// can only be set when the content has its final size, and that is a few frames
+/// after it was filled or shown. `place` gets the number of the frame; in the
+/// first one nothing has been laid out yet.
+pub fn place_when_laid_out(
+    scroller: &gtk::ScrolledWindow,
+    place: impl Fn(&gtk::ScrolledWindow, u32) -> bool + 'static,
+) {
+    let frame = Cell::new(0);
+    scroller.add_tick_callback(move |scroller, _| {
+        frame.set(frame.get() + 1);
+        if place(scroller, frame.get()) || frame.get() >= LAYOUT_FRAMES {
+            glib::ControlFlow::Break
+        } else {
+            glib::ControlFlow::Continue
+        }
+    });
+}
+
+/// Whether there is more than fits: only then a position can be set.
+pub fn can_scroll(adjustment: &gtk::Adjustment) -> bool {
+    adjustment.upper() - adjustment.page_size() > 1.0
 }

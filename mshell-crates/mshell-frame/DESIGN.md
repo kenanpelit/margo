@@ -466,7 +466,14 @@ styles what no other menu has (a graph, a cover, a dial).
   equal things side by side. The menu gives the outer inset, a menu's root has
   none.
 - **Say it once**: what the header says is not repeated in a row, and a tab is
-  not followed by a section of the same name.
+  not followed by a section of the same name. The clock menu says the date in
+  one place; the agenda under it says "Today".
+- **Another menu's subject is one row** that opens that menu: the weather in the
+  clock menu (`weather/summary.rs`), not a small copy of the Weather menu.
+- **Set once, then in the way**: brightness and colour filter of the wallpaper
+  stand behind "Adjust", the pictures have the room.
+- **A strip opens on the one in use** (`place_when_laid_out`): a choice that is
+  scrolled out of sight reads as no choice.
 - **A menu stays short**: the first view holds what is worth a glance, the rest
   has a tab (the CPU dashboard keeps cores, GPU and fan on "Hardware").
 - **Figures** are `.numeric` (tabular) in the interface font. The fixed-width
@@ -1490,6 +1497,9 @@ existing part. Reuse keeps the system coherent (§0) and is faster.
 | **Device / list row** | §5 row pattern | selectable item in a list | expandable row (use RevealerRow) |
 | **Boxed-list** | `03-primitives/_boxed_list.scss` (`.ok-boxed-list[.compact]`) | a group of related form/switch/device rows (§5) | a lone row or a free-form tile |
 | **Dynamic box** | `mshell-common/.../dynamic_box` | animated add/remove/reorder in a `Box` (dock) | a static or relm4-factory list |
+| **Day sections** | `menus/day.rs` (`day_section`, `row_time`) | a list that is a history (§12) | a list with an order of its own |
+| **`mshell_text::{fold, contains}`** | `mshell-text/src/lib.rs` | every search field: case and Turkish letters folded, one character for one, so a match can be marked in the text as it is | — never `to_lowercase().contains()` for what somebody types |
+| **`place_when_laid_out`** | `mshell-utils/src/scroll_extensions.rs` | setting a scroll position after filling or showing a list | — never `set_value` right after a rebuild: the size is still the old one |
 | **Severity class** | Rust `severity_class` + §2 SCSS | any thresholded metric | binary on/off (use §3 active tint) |
 | **`spawn_reaped`** | `mshell-process` (`SpawnReaped` trait) | any fire-and-forget `std::process::Command` (xdg-open, a terminal, `sh -c`) — the child is reaped when it exits | you need its output/status (`.output()` / `.status()` / tokio) |
 | **`margo_fs::path::on_path` / `find_in_path`** | `margo-fs/src/path.rs` | "is this tool installed?" — an executable file on `$PATH` (a stat walk, no fork) | — never fork `which` / `sh -c "command -v"`, never a hand-rolled `split_paths` loop |

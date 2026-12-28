@@ -70,17 +70,6 @@ impl FactoryComponent for ThemeCardModel {
                 },
 
                 gtk::Label {
-                    set_visible: self.theme == Themes::Default,
-                    add_css_class: "label-small",
-                    set_halign: gtk::Align::Center,
-                    set_label: "Default colors with no extra style sheets.",
-                    set_wrap: true,
-                    set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                    set_margin_start: 40,
-                    set_margin_end: 40,
-                },
-
-                gtk::Label {
                     set_visible: self.theme == Themes::Wallpaper,
                     add_css_class: "label-small",
                     set_halign: gtk::Align::Center,
@@ -92,7 +81,7 @@ impl FactoryComponent for ThemeCardModel {
                 },
 
                 gtk::Box {
-                    set_visible: self.theme != Themes::Wallpaper && self.theme != Themes::Default,
+                    set_visible: self.theme != Themes::Wallpaper,
                     set_orientation: gtk::Orientation::Horizontal,
                     set_halign: gtk::Align::Center,
                     set_spacing: 8,

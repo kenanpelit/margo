@@ -8,11 +8,13 @@ use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, ThemeBundle, ThemeStoreFields};
 use mshell_config::schema::themes::Themes;
 use mshell_matugen::static_theme_mapping::static_theme;
-use mshell_utils::scroll_extensions::wire_vertical_to_horizontal;
+use mshell_utils::scroll_extensions::{
+    can_scroll, place_when_laid_out, wire_vertical_to_horizontal,
+};
 use reactive_graph::prelude::Get;
 use reactive_graph::traits::GetUntracked;
 use relm4::factory::FactoryVecDeque;
-use relm4::gtk::prelude::{BoxExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{AdjustmentExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -218,6 +220,10 @@ impl Component for ThemePickerMenuWidgetModel {
         model.theme_cards = Some(theme_cards);
 
         wire_vertical_to_horizontal(&widgets.scroll_window, 64.0);
+        let cards = widgets.flow_box.clone();
+        widgets
+            .scroll_window
+            .connect_map(move |scroller| show_selected(scroller, &cards));
         wire_vertical_to_horizontal(&widgets.bundle_scroll, 64.0);
 
         ComponentParts { model, widgets }
@@ -299,9 +305,29 @@ impl Component for ThemePickerMenuWidgetModel {
                 for i in 0..guard.len() {
                     guard.send(i, ThemeCardInput::SelectionChanged(current));
                 }
+                drop(guard);
+                show_selected(&widgets.scroll_window, &widgets.flow_box);
             }
         }
 
         self.update_view(widgets, sender);
     }
+}
+
+/// Scroll the strip so that the theme in use stands in the middle.
+fn show_selected(scroller: &gtk::ScrolledWindow, cards: &gtk::Box) {
+    let cards = cards.clone();
+    place_when_laid_out(scroller, move |scroller, _| {
+        let place = std::iter::successors(cards.first_child(), |card| card.next_sibling())
+            .find(|card| card.has_css_class("selected"))
+            .and_then(|card| card.compute_bounds(&cards))
+            .filter(|bounds| bounds.width() > 0.0);
+        let strip = scroller.hadjustment();
+        let Some(bounds) = place.filter(|_| can_scroll(&strip)) else {
+            return false;
+        };
+        let middle = f64::from(bounds.x() + bounds.width() / 2.0);
+        strip.set_value(middle - strip.page_size() / 2.0);
+        true
+    });
 }

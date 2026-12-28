@@ -3,6 +3,9 @@
 // no Adwaita under it: without this a gtk::Scale has no track and no knob at
 // all. On the element, so a new slider cannot be left without a look.
 //
+// `background`, not `background-color`: a GTK theme may paint the track with a
+// `background-image`, which would lie over our colour.
+//
 // A bar that only shows a level is `.ok-progress-bar`: the same track, no knob.
 scale {
   min-height: 0;
@@ -12,18 +15,18 @@ scale {
     min-height: 6px;
     border-radius: var(--radius-pill);
     // Reads on the panel and on a card alike.
-    background-color: tone(on-surface, press);
+    background: tone(on-surface, press);
   }
   highlight {
     min-height: 6px;
     border-radius: var(--radius-pill);
-    background-color: var(--primary);
+    background: var(--primary);
   }
   slider {
     min-width: 14px;
     min-height: 14px;
     border-radius: var(--radius-pill);
-    background-color: var(--primary);
+    background: var(--primary);
     margin: calc(var(--space-1) * -1);
     box-shadow: 0 1px 3px tone(on-surface, selected);
   }
@@ -36,7 +39,7 @@ scale {
   &:disabled {
     highlight,
     slider {
-      background-color: tone(on-surface, line);
+      background: tone(on-surface, line);
     }
   }
 }

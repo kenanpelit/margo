@@ -3,8 +3,8 @@
 // `.wallpaper-thumbnail`: one shared --primary hover identity
 // (DESIGN.md §7), a soft --outline-variant frame at rest rather than a
 // heavy ring (§0.1 surfaces over borders), eased on the motion tokens.
-// (The active theme is flagged by the check overlay in theme_card.rs,
-// so the frame stays purely a hover/affordance cue.)
+// The theme in use keeps the frame, beside the check overlay in
+// theme_card.rs: one of thirty cards has to be found at a glance.
 .theme-card {
   border-radius: var(--radius-md);
   border: 2px solid var(--outline-variant);
@@ -12,8 +12,12 @@
     border var(--motion-medium) var(--ease-standard),
     transform var(--motion-medium) var(--ease-standard);
 
-  &:hover {
+  &:hover,
+  &.selected {
     border: 2px solid var(--primary);
+  }
+
+  &:hover {
     transform: scale(1.02);
   }
 }
