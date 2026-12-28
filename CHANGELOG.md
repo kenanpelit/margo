@@ -5,6 +5,14 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The starter configuration has two key modes: Super+P, then one key, opens a menu
+  (`a` agents, `w` weather, `y` network, …), and Super+Alt+R resizes with the arrows.
+  Super+Shift+U opens AI Agents. Existing configurations are not touched.
+
 ## [6.5.1] – 2026-12-28
 
 **The dashboard opens on the tab you ask for, the first time too.**

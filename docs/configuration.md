@@ -437,8 +437,10 @@ keymoderule = name:media, fallthrough:1, swallow:1, timeout:15000
 keymoderule = name:widgets, fallthrough:1, swallow:1, once:1, timeout:15000
 ```
 
-Keep modes in a file of their own (`source = modes.conf`): Settings → Keybinds
-rewrites `binds.conf` and knows no modes.
+Keep modes out of `binds.conf`: Settings → Keybinds rewrites that file and knows
+no modes. The starter configuration has two at the end of `config.conf`, Super+P
+for menus and Super+Alt+R for resizing; a larger set reads better in a file of its
+own (`source = modes.conf`).
 
 `setkeymode` ignores (and logs) a mode no bind declares, so a typo can't
 strand the keyboard in a mode where no key leads back; a reload that removes
