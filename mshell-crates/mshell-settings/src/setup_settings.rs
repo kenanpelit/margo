@@ -24,18 +24,6 @@ use relm4::gtk::prelude::{
 use relm4::gtk::{gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-/// Curated theme presets (the full theme catalogue lives on the
-/// Theme page). `Wallpaper` is the matugen-from-wallpaper Material You mode.
-const SETUP_THEMES: &[(Themes, &str)] = &[
-    (Themes::Wallpaper, "Wallpaper (Material You)"),
-    (Themes::Default, "Default"),
-    (Themes::Iznik, "İznik"),
-    (Themes::RosePine, "Rosé Pine"),
-    (Themes::CatppuccinMocha, "Catppuccin Mocha"),
-    (Themes::KanagawaWave, "Kanagawa Wave"),
-    (Themes::TokyoNight, "Tokyo Night"),
-];
-
 /// Global UI font-scale presets (multiplies every `--font-*` token).
 const SETUP_FONT_SCALES: &[(f64, &str)] = &[
     (0.9, "Compact (90%)"),
@@ -43,6 +31,12 @@ const SETUP_FONT_SCALES: &[(f64, &str)] = &[
     (1.1, "Large (110%)"),
     (1.25, "Larger (125%)"),
 ];
+
+/// The line of a drop-down for a value, and no line for one it doesn't offer:
+/// the first one would claim something that is not so.
+fn line_of(position: Option<usize>) -> u32 {
+    position.map_or(gtk::INVALID_LIST_POSITION, |i| i as u32)
+}
 
 pub(crate) struct SetupSettingsModel {
     available_profiles: gtk::StringList,
@@ -228,18 +222,18 @@ impl Component for SetupSettingsModel {
                         gtk::DropDown {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(
-                                &SETUP_THEMES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
+                                &Themes::all().iter().map(Themes::label).collect::<Vec<_>>(),
                             )),
                             #[watch]
-                            set_selected: SETUP_THEMES
-                                .iter()
-                                .position(|(t, _)| *t == model.theme_scheme)
-                                .unwrap_or(0) as u32,
+                            #[block_signal(theme_handler)]
+                            set_selected: line_of(
+                                Themes::all().iter().position(|t| *t == model.theme_scheme),
+                            ),
                             connect_selected_notify[sender] => move |dd| {
-                                if let Some((t, _)) = SETUP_THEMES.get(dd.selected() as usize) {
+                                if let Some(t) = Themes::all().get(dd.selected() as usize) {
                                     sender.input(SetupSettingsInput::ThemeSelected(*t));
                                 }
-                            },
+                            } @theme_handler,
                         },
                     },
 
@@ -251,6 +245,7 @@ impl Component for SetupSettingsModel {
                             set_valign: gtk::Align::Center,
                             set_model: Some(&gtk::StringList::new(&["Dark", "Light"])),
                             #[watch]
+                            #[block_signal(mode_handler)]
                             set_selected: match model.matugen_mode {
                                 MatugenMode::Dark => 0,
                                 MatugenMode::Light => 1,
@@ -262,7 +257,7 @@ impl Component for SetupSettingsModel {
                                     MatugenMode::Light
                                 };
                                 sender.input(SetupSettingsInput::ModeSelected(mode));
-                            },
+                            } @mode_handler,
                         },
                     },
 
@@ -276,15 +271,17 @@ impl Component for SetupSettingsModel {
                                 &SETUP_FONT_SCALES.iter().map(|(_, n)| *n).collect::<Vec<_>>(),
                             )),
                             #[watch]
-                            set_selected: SETUP_FONT_SCALES
-                                .iter()
-                                .position(|(s, _)| (*s - model.font_scale).abs() < 0.001)
-                                .unwrap_or(1) as u32,
+                            #[block_signal(font_scale_handler)]
+                            set_selected: line_of(
+                                SETUP_FONT_SCALES
+                                    .iter()
+                                    .position(|(s, _)| (*s - model.font_scale).abs() < 0.001),
+                            ),
                             connect_selected_notify[sender] => move |dd| {
                                 if let Some((s, _)) = SETUP_FONT_SCALES.get(dd.selected() as usize) {
                                     sender.input(SetupSettingsInput::FontScaleSelected(*s));
                                 }
-                            },
+                            } @font_scale_handler,
                         },
                     },
                 },

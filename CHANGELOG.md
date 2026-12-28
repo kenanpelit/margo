@@ -27,6 +27,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   to `us` and dropped the variant and the options.
 - It no longer switches to the `margo` profile, ends a power profile set by hand, or
   changes the scrolling of the mouse when nobody asked for it.
+- Settings → Setup offers every theme. With one it did not know it showed "Wallpaper",
+  and a change made elsewhere while the page was open could set that; the same with a
+  text size of its own.
 
 ## [6.5.1] – 2026-12-28
 
