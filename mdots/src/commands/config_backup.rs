@@ -61,11 +61,9 @@ pub fn save_config(paths: &ConfigPaths, backup_type: &str, json: bool) -> Result
         .context("Failed to create config-backups directory")?;
 
     // Step 4: Generate timestamp and filenames
-    let timestamp = chrono::Utc::now();
-    let timestamp_str = timestamp.format("%Y%m%d_%H%M%S").to_string();
+    let (timestamp, backup_name) =
+        free_backup_name(&paths.config_backups_dir, &hostname, chrono::Utc::now());
     let timestamp_display = timestamp.format("%Y-%m-%d %H:%M").to_string();
-
-    let backup_name = format!("{}-{}", hostname, timestamp_str);
     let backup_file = paths
         .config_backups_dir
         .join(format!("{}.tar.gz", backup_name));
@@ -87,34 +85,7 @@ pub fn save_config(paths: &ConfigPaths, backup_type: &str, json: bool) -> Result
         println!("  {} Copying configuration files...", "→".blue());
     }
 
-    // Copy config.yaml (pointer)
-    if paths.config_file.exists() {
-        fs::copy(&paths.config_file, staging_dir.join("config.yaml"))?;
-    }
-
-    // Copy active host file(s) — supports both flat files and directory structure
-    let hosts_dir = paths.hosts_dir();
-    let host_dir = hosts_dir.join(&hostname);
-    if host_dir.is_dir() {
-        let hosts_staging = staging_dir.join("hosts");
-        copy_dir_recursive(&host_dir, &hosts_staging.join(&hostname))?;
-    } else {
-        let active_host_yaml = hosts_dir.join(format!("{}.yaml", hostname));
-        let active_host_lua = hosts_dir.join(format!("{}.lua", hostname));
-        let active_host_file = if active_host_lua.exists() {
-            active_host_lua
-        } else {
-            active_host_yaml
-        };
-        if active_host_file.exists() {
-            let hosts_staging = staging_dir.join("hosts");
-            fs::create_dir_all(&hosts_staging)?;
-            fs::copy(
-                &active_host_file,
-                hosts_staging.join(active_host_file.file_name().unwrap()),
-            )?;
-        }
-    }
+    stage_config(paths, &hostname, &staging_dir)?;
 
     // Copy entire modules directory
     let modules_dir = paths.modules_dir();
@@ -290,6 +261,88 @@ fn format_file_size(bytes: u64) -> String {
     }
 }
 
+/// The name of a new backup, and its time. A name has only whole seconds, and a
+/// restore saves the present state first: right after a backup that would write
+/// over the very one to restore. So a taken name moves on to the next second.
+fn free_backup_name(
+    dir: &Path,
+    hostname: &str,
+    mut at: chrono::DateTime<chrono::Utc>,
+) -> (chrono::DateTime<chrono::Utc>, String) {
+    loop {
+        let name = format!("{}-{}", hostname, at.format("%Y%m%d_%H%M%S"));
+        if !dir.join(format!("{name}.tar.gz")).exists() {
+            return (at, name);
+        }
+        at += chrono::Duration::seconds(1);
+    }
+}
+
+/// The file that names the host, in each of the three languages.
+const POINTERS: [&str; 3] = ["config.yaml", "config.lua", "config.nix"];
+
+/// Copy what says which configuration this is: the pointer file and the active
+/// host, a file or a directory. Other hosts stay out of the backup.
+fn stage_config(paths: &ConfigPaths, hostname: &str, staging: &Path) -> Result<()> {
+    for pointer in POINTERS {
+        let src = paths.config_dir.join(pointer);
+        if src.exists() {
+            fs::copy(&src, staging.join(pointer))?;
+        }
+    }
+
+    let hosts_staging = staging.join("hosts");
+    let host_dir = paths.hosts_dir().join(hostname);
+    if host_dir.is_dir() {
+        return copy_dir_recursive(&host_dir, &hosts_staging.join(hostname));
+    }
+    let host_file = paths.host_packages_file(hostname);
+    if let Some(name) = host_file.file_name().filter(|_| host_file.exists()) {
+        fs::create_dir_all(&hosts_staging)?;
+        fs::copy(&host_file, hosts_staging.join(name))?;
+    }
+    Ok(())
+}
+
+/// Put back what [`stage_config`] took. Returns what was restored, for the
+/// report. A failure is an error: a restore that leaves the host out must not
+/// say that it is done.
+fn restore_config_files(paths: &ConfigPaths, hostname: &str, from: &Path) -> Result<Vec<String>> {
+    let mut restored = Vec::new();
+    for pointer in POINTERS {
+        let src = from.join(pointer);
+        if src.exists() {
+            restore_file_safely(&src, &paths.config_dir.join(pointer))?;
+            restored.push(pointer.to_string());
+        }
+    }
+
+    let hosts_src = from.join("hosts");
+    if !hosts_src.exists() {
+        return Ok(restored);
+    }
+    let hosts_dst = paths.hosts_dir();
+    fs::create_dir_all(&hosts_dst)?;
+    for entry in fs::read_dir(&hosts_src)? {
+        let src = entry?.path();
+        // Only the active host, and not "hay2" for "hay".
+        let (Some(name), Some(stem)) = (src.file_name(), src.file_stem()) else {
+            continue;
+        };
+        if name != hostname && stem != hostname {
+            continue;
+        }
+        let dst = hosts_dst.join(name);
+        if src.is_dir() {
+            restore_dir_safely(&src, &dst)?;
+        } else {
+            restore_file_safely(&src, &dst)?;
+        }
+        restored.push(format!("hosts/{}", name.to_string_lossy()));
+    }
+    Ok(restored)
+}
+
 /// Recursively copy a directory
 fn copy_dir_recursive(src: &std::path::Path, dst: &std::path::Path) -> Result<()> {
     fs::create_dir_all(dst)?;
@@ -440,31 +493,9 @@ pub fn restore_config(paths: &ConfigPaths, backup_name: Option<String>, json: bo
         println!("{}", "Restoring configuration files...".blue());
     }
 
-    // Restore config.yaml
-    let config_yaml_src = extract_dir.join("config.yaml");
-    if config_yaml_src.exists() {
-        fs::copy(&config_yaml_src, &paths.config_file)?;
+    for name in restore_config_files(paths, &hostname, extract_dir)? {
         if !json {
-            println!("  {} config.yaml", "✓".green());
-        }
-    }
-
-    // Restore host file
-    let hosts_src = extract_dir.join("hosts");
-    if hosts_src.exists() {
-        let hosts_dst = paths.hosts_dir();
-        fs::create_dir_all(&hosts_dst)?;
-        // Only restore the active host file (don't touch other hosts)
-        if let Ok(entries) = fs::read_dir(&hosts_src) {
-            for entry in entries.flatten() {
-                let filename = entry.file_name();
-                if filename.to_string_lossy().contains(&hostname) {
-                    fs::copy(entry.path(), hosts_dst.join(&filename))?;
-                    if !json {
-                        println!("  {} hosts/{}", "✓".green(), filename.to_string_lossy());
-                    }
-                }
-            }
+            println!("  {} {}", "✓".green(), name);
         }
     }
 
@@ -680,6 +711,83 @@ fn verify_archive(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Write `files` (path, content) under `root`.
+    fn write(root: &Path, files: &[(&str, &str)]) {
+        for (path, content) in files {
+            let path = root.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, content).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_backup_holds_every_config_format_and_gives_it_back() {
+        // A host is a file or a directory, and the pointer is in its language.
+        for (pointer, host) in [
+            ("config.yaml", "hosts/hay.yaml"),
+            ("config.lua", "hosts/hay.lua"),
+            ("config.nix", "hosts/hay.nix"),
+            ("config.lua", "hosts/hay/host.lua"),
+            ("config.nix", "hosts/hay/host.nix"),
+        ] {
+            let tmp = tempfile::tempdir().unwrap();
+            let live = tmp.path().join("live");
+            write(
+                &live,
+                &[
+                    (pointer, "old"),
+                    (host, "old"),
+                    ("hosts/hay2.yaml", "other"),
+                ],
+            );
+            let paths = ConfigPaths::at(&live);
+            let staging = tmp.path().join("staging");
+            std::fs::create_dir_all(&staging).unwrap();
+            stage_config(&paths, "hay", &staging).unwrap();
+            assert!(!staging.join("hosts/hay2.yaml").exists(), "{host}");
+
+            write(&live, &[(pointer, "new"), (host, "new")]);
+            let restored = restore_config_files(&paths, "hay", &staging).unwrap();
+            assert_eq!(restored.len(), 2, "{host}: {restored:?}");
+            for path in [pointer, host] {
+                let text = std::fs::read_to_string(live.join(path)).unwrap();
+                assert_eq!(text, "old", "{path}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_second_backup_in_the_same_second_gets_its_own_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let now = chrono::Utc::now();
+        let (_, first) = free_backup_name(tmp.path(), "hay", now);
+        std::fs::write(tmp.path().join(format!("{first}.tar.gz")), "").unwrap();
+        let (at, second) = free_backup_name(tmp.path(), "hay", now);
+        assert_ne!(first, second);
+        assert_eq!((at - now).num_seconds(), 1);
+    }
+
+    #[test]
+    fn a_restore_leaves_a_host_with_a_similar_name_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (live, from) = (tmp.path().join("live"), tmp.path().join("from"));
+        write(
+            &live,
+            &[("hosts/hay.yaml", "new"), ("hosts/hay2.yaml", "new")],
+        );
+        write(
+            &from,
+            &[("hosts/hay.yaml", "old"), ("hosts/hay2.yaml", "old")],
+        );
+        let paths = ConfigPaths::at(&live);
+        assert_eq!(
+            restore_config_files(&paths, "hay", &from).unwrap(),
+            ["hosts/hay.yaml"]
+        );
+        let text = std::fs::read_to_string(live.join("hosts/hay2.yaml")).unwrap();
+        assert_eq!(text, "new");
+    }
 
     #[test]
     fn test_verify_archive_distinguishes_valid_and_corrupt() {

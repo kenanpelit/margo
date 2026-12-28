@@ -44,6 +44,12 @@ impl ConfigPaths {
             }
         };
 
+        Ok(Self::at(&config_dir))
+    }
+
+    /// The paths of a configuration that lies in `config_dir`.
+    pub fn at(config_dir: &Path) -> Self {
+        let config_dir = config_dir.to_path_buf();
         let config_file = config_dir.join("config.yaml");
         let packages_dir = config_dir.join("packages");
         let state_dir = config_dir.join("state");
@@ -54,7 +60,7 @@ impl ConfigPaths {
         let theming_state_file = state_dir.join("theming-state.yaml");
         let config_backups_dir = state_dir.join("config-backups");
 
-        Ok(Self {
+        Self {
             config_dir,
             config_file,
             packages_dir,
@@ -65,7 +71,7 @@ impl ConfigPaths {
             defaults_state_file,
             theming_state_file,
             config_backups_dir,
-        })
+        }
     }
 
     /// Get the hosts directory (supports both old and new structure)
@@ -88,6 +94,27 @@ impl ConfigPaths {
             // Fallback to old location
             self.packages_dir.join("modules")
         }
+    }
+
+    /// Where the module `name` is: its directory, or its file. `None` when there
+    /// is neither. The order is the one a module is loaded in.
+    pub fn find_module(&self, name: &str) -> Option<PathBuf> {
+        let modules_dir = self.modules_dir();
+        let dir = modules_dir.join(name);
+        if Self::is_module_dir(&dir) {
+            return Some(dir);
+        }
+        ["yaml", "lua", "nix"]
+            .iter()
+            .map(|ext| modules_dir.join(format!("{name}.{ext}")))
+            .find(|file| file.exists())
+    }
+
+    /// A directory module is a directory with a manifest, in any of the three languages.
+    pub fn is_module_dir(dir: &Path) -> bool {
+        ["module.yaml", "module.lua", "module.nix"]
+            .iter()
+            .any(|manifest| dir.join(manifest).exists())
     }
 
     /// Get the services profiles directory
@@ -308,4 +335,43 @@ pub fn declared_packages_paths(paths: &ConfigPaths) -> Result<(PathBuf, PathBuf)
         base_dir.join(format!("declared-packages.{}", preferred_ext)),
         base_dir.join(format!("declared-packages.{}", fallback_ext)),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_module_is_found_in_every_format() {
+        let tmp = tempfile::tempdir().unwrap();
+        let modules = tmp.path().join("modules");
+        for dir in ["a", "b", "c", "empty"] {
+            std::fs::create_dir_all(modules.join(dir)).unwrap();
+        }
+        for file in [
+            "a/module.yaml",
+            "b/module.lua",
+            "c/module.nix",
+            "d.yaml",
+            "e.lua",
+            "f.nix",
+            "empty.nix",
+        ] {
+            std::fs::write(modules.join(file), "").unwrap();
+        }
+        let paths = ConfigPaths::at(tmp.path());
+        for (name, place) in [
+            ("a", "a"),
+            ("b", "b"),
+            ("c", "c"),
+            ("d", "d.yaml"),
+            ("e", "e.lua"),
+            ("f", "f.nix"),
+            // A directory without a manifest is no module, the file beside it is.
+            ("empty", "empty.nix"),
+        ] {
+            assert_eq!(paths.find_module(name), Some(modules.join(place)), "{name}");
+        }
+        assert_eq!(paths.find_module("gone"), None);
+    }
 }

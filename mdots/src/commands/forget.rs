@@ -93,35 +93,21 @@ pub fn run(paths: &ConfigPaths, package_name: &str) -> Result<()> {
 
     // 5. Check enabled modules (read-only warning)
     for module_name in &config.enabled_modules {
-        let modules_dir = paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            if module_dir.join("module.lua").exists() {
-                module_dir.join("module.lua")
-            } else {
-                module_dir.join("module.yaml")
-            }
-        } else if module_lua.exists() {
-            module_lua
-        } else if module_file.exists() {
-            module_file
-        } else {
+        let Some(module_path) = paths.find_module(module_name) else {
             continue;
         };
-
-        if let Ok(module) = crate::config::load_module(modules_dir.join(module_name)) {
-            if module.packages().iter().any(|p| p.name() == package_name) {
-                found_in_readonly.push((format!("module ({})", module_name), module_path));
-            }
-        } else if let Ok(module) = crate::config::load_module(&module_path)
+        if let Ok(module) = crate::config::load_module(&module_path)
             && module.packages().iter().any(|p| p.name() == package_name)
         {
-            found_in_readonly.push((format!("module ({})", module_name), module_path));
+            // Name the file to edit, not the directory it is in.
+            let manifest = ["module.nix", "module.lua", "module.yaml"]
+                .iter()
+                .map(|name| module_path.join(name))
+                .find(|file| file.exists());
+            found_in_readonly.push((
+                format!("module ({})", module_name),
+                manifest.unwrap_or(module_path),
+            ));
         }
     }
 

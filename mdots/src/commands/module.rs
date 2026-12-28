@@ -437,23 +437,7 @@ pub fn disable(paths: &ConfigPaths, module_name: &str, json: bool) -> Result<()>
 
     // Execute post-disable hook if present
     if !json {
-        let modules_dir = paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", resolved_name));
-        let module_lua = modules_dir.join(format!("{}.lua", resolved_name));
-        let module_dir = modules_dir.join(&resolved_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            Some(module_dir)
-        } else if module_file.exists() {
-            Some(module_file)
-        } else if module_lua.exists() {
-            Some(module_lua)
-        } else {
-            // Module not found, skip hook execution
-            None
-        };
+        let module_path = paths.find_module(&resolved_name);
 
         if let Some(path) = module_path
             && let Ok(module) = load_module(&path)
@@ -800,20 +784,7 @@ pub fn run_hook(paths: &ConfigPaths, module_name: &str) -> Result<()> {
     }
 
     // Find and load the module
-    let modules_dir = paths.modules_dir();
-    let module_file = modules_dir.join(format!("{}.yaml", resolved_name));
-    let module_lua = modules_dir.join(format!("{}.lua", resolved_name));
-    let module_dir = modules_dir.join(&resolved_name);
-
-    let module_path = if module_dir.exists()
-        && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-    {
-        module_dir
-    } else if module_file.exists() {
-        module_file
-    } else if module_lua.exists() {
-        module_lua
-    } else {
+    let Some(module_path) = paths.find_module(&resolved_name) else {
         anyhow::bail!("Module '{}' not found", resolved_name);
     };
 
@@ -879,23 +850,10 @@ pub fn run_hook_interactive(paths: &ConfigPaths) -> Result<()> {
     }
 
     // Find modules with hooks
-    let modules_dir = paths.modules_dir();
     let mut modules_with_hooks = Vec::new();
 
     for module_name in &config.enabled_modules {
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            module_file
-        } else if module_lua.exists() {
-            module_lua
-        } else {
+        let Some(module_path) = paths.find_module(module_name) else {
             continue;
         };
 

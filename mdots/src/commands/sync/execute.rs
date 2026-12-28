@@ -47,20 +47,7 @@ pub(super) fn load_module_by_name(
 ) -> Result<crate::config::ModuleStructure> {
     use crate::config::load_module;
 
-    let modules_dir = paths.modules_dir();
-    let module_yaml = modules_dir.join(format!("{}.yaml", module_name));
-    let module_lua = modules_dir.join(format!("{}.lua", module_name));
-    let module_dir = modules_dir.join(module_name);
-
-    let module_path = if module_dir.exists()
-        && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-    {
-        module_dir
-    } else if module_yaml.exists() {
-        module_yaml
-    } else if module_lua.exists() {
-        module_lua
-    } else {
+    let Some(module_path) = paths.find_module(module_name) else {
         return Err(anyhow!("Module '{}' not found", module_name));
     };
 

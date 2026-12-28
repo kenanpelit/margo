@@ -35,20 +35,7 @@ pub(crate) fn gather_hooks(paths: &ConfigPaths) -> Result<Vec<HookStatus>> {
 
     // Check all enabled modules
     for module_name in &config.enabled_modules {
-        let modules_dir = paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            module_file
-        } else if module_lua.exists() {
-            module_lua
-        } else {
+        let Some(module_path) = paths.find_module(module_name) else {
             continue;
         };
 
@@ -354,20 +341,7 @@ pub fn skip(paths: &ConfigPaths, module: &str, pre: bool, disable: bool) -> Resu
     }
 
     // Verify module has a hook
-    let modules_dir = paths.modules_dir();
-    let module_file = modules_dir.join(format!("{}.yaml", module));
-    let module_lua = modules_dir.join(format!("{}.lua", module));
-    let module_dir = modules_dir.join(module);
-
-    let module_path = if module_dir.exists()
-        && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-    {
-        module_dir
-    } else if module_file.exists() {
-        module_file
-    } else if module_lua.exists() {
-        module_lua
-    } else {
+    let Some(module_path) = paths.find_module(module) else {
         anyhow::bail!("Module '{}' not found", module);
     };
 
@@ -427,20 +401,7 @@ pub fn run(paths: &ConfigPaths, module: &str, pre: bool, disable: bool) -> Resul
         anyhow::bail!("Module '{}' is not enabled", module);
     }
 
-    let modules_dir = paths.modules_dir();
-    let module_file = modules_dir.join(format!("{}.yaml", module));
-    let module_lua = modules_dir.join(format!("{}.lua", module));
-    let module_dir = modules_dir.join(module);
-
-    let module_path = if module_dir.exists()
-        && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-    {
-        module_dir
-    } else if module_file.exists() {
-        module_file
-    } else if module_lua.exists() {
-        module_lua
-    } else {
+    let Some(module_path) = paths.find_module(module) else {
         anyhow::bail!("Module '{}' not found", module);
     };
 

@@ -473,21 +473,10 @@ fn collect_all_dotfiles(paths: &ConfigPaths, config: &Config) -> Result<Vec<Reso
     use std::collections::HashSet;
 
     let mut all_dotfiles = Vec::new();
-    let modules_dir = paths.modules_dir();
 
     for module_name in &config.enabled_modules {
-        // Load the module
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            // Legacy modules don't have dotfiles
-            continue;
-        } else {
+        // Only directory modules have dotfiles.
+        let Some(module_path) = paths.find_module(module_name).filter(|p| p.is_dir()) else {
             continue;
         };
 

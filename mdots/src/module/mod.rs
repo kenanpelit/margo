@@ -36,8 +36,7 @@ impl ModuleManager {
             if path == modules_dir {
                 continue;
             }
-            // Check for both module.lua and module.yaml
-            if path.join("module.lua").exists() || path.join("module.yaml").exists() {
+            if ConfigPaths::is_module_dir(path) {
                 dir_module_paths.insert(path.to_path_buf());
             }
         }
@@ -119,10 +118,7 @@ impl ModuleManager {
                 continue;
             }
 
-            // Check if this directory contains a module.lua or module.yaml
-            let has_lua_manifest = path.join("module.lua").exists();
-            let has_yaml_manifest = path.join("module.yaml").exists();
-            if !has_lua_manifest && !has_yaml_manifest {
+            if !ConfigPaths::is_module_dir(path) {
                 continue;
             }
 
@@ -145,7 +141,15 @@ impl ModuleManager {
             }
 
             // Load directory module
-            let module = crate::config::load_module(path)?;
+            let module = match crate::config::load_module(path) {
+                Ok(module) => module,
+                // It needs `nix` to be read: without it the others still are listed.
+                Err(e) if path.join("module.nix").exists() => {
+                    log::warn!("Module '{}' can't be read: {}", module_name, e);
+                    continue;
+                }
+                Err(e) => return Err(e),
+            };
             let pkg_count = module.packages().len();
 
             modules.push(ModuleInfo {
@@ -179,8 +183,7 @@ impl ModuleManager {
 
         let yaml_exists = yaml_path.exists();
         let lua_exists = lua_path.exists();
-        let dir_exists = dir_path.exists()
-            && (dir_path.join("module.lua").exists() || dir_path.join("module.yaml").exists());
+        let dir_exists = ConfigPaths::is_module_dir(&dir_path);
 
         let count = [yaml_exists, lua_exists, dir_exists]
             .iter()
@@ -213,9 +216,7 @@ impl ModuleManager {
             }
 
             // Prefer directory module over file, then yaml, then lua
-            if (module_dir.exists()
-                && (module_dir.join("module.lua").exists()
-                    || module_dir.join("module.yaml").exists()))
+            if ConfigPaths::is_module_dir(&module_dir)
                 || module_yaml.exists()
                 || module_lua.exists()
             {
@@ -281,8 +282,7 @@ impl ModuleManager {
                 continue;
             }
 
-            // Check if it's a directory module (has module.lua or module.yaml)
-            if !path.join("module.lua").exists() && !path.join("module.yaml").exists() {
+            if !ConfigPaths::is_module_dir(path) {
                 continue;
             }
 
@@ -322,20 +322,7 @@ impl ModuleManager {
         enabled_modules: &[String],
     ) -> Result<Vec<String>> {
         // Resolve module path for any format (yaml, lua, or directory)
-        let modules_dir = self.paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            module_file
-        } else if module_lua.exists() {
-            module_lua
-        } else {
+        let Some(module_path) = self.paths.find_module(module_name) else {
             return Ok(Vec::new());
         };
 

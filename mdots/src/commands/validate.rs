@@ -299,9 +299,7 @@ fn run_internal(paths: &ConfigPaths, check_packages: bool, json: bool, quiet: bo
             // (i.e., if there's a module.yaml, module.lua, or module.nix in the same directory)
             if let Some(parent) = path.parent()
                 && parent != modules_dir
-                && (parent.join("module.yaml").exists()
-                    || parent.join("module.lua").exists()
-                    || parent.join("module.nix").exists())
+                && ConfigPaths::is_module_dir(parent)
             {
                 continue;
             }
@@ -484,13 +482,7 @@ fn run_internal(paths: &ConfigPaths, check_packages: bool, json: bool, quiet: bo
                 let module_nix = modules_dir.join(format!("{}.nix", module));
                 let module_dir = modules_dir.join(module);
 
-                let exists = module_yaml.exists()
-                    || module_lua.exists()
-                    || module_nix.exists()
-                    || (module_dir.exists()
-                        && (module_dir.join("module.yaml").exists()
-                            || module_dir.join("module.lua").exists()
-                            || module_dir.join("module.nix").exists()));
+                let exists = paths.find_module(module).is_some();
 
                 if !exists {
                     errors += 1;

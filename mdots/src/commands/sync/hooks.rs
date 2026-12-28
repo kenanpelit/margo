@@ -120,20 +120,7 @@ pub(super) fn run_pre_install_hooks(
     // First pass: check which hooks need to run
     for module_name in &config.enabled_modules {
         // Load the module to get hook info and resolve paths correctly
-        let modules_dir = paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            module_file
-        } else if module_lua.exists() {
-            module_lua
-        } else {
+        let Some(module_path) = paths.find_module(module_name) else {
             continue;
         };
 
@@ -327,20 +314,7 @@ pub(super) fn run_post_install_hooks(
     // First pass: check which hooks need to run
     for module_name in &config.enabled_modules {
         // Load the module to get hook info and resolve paths correctly
-        let modules_dir = paths.modules_dir();
-        let module_file = modules_dir.join(format!("{}.yaml", module_name));
-        let module_lua = modules_dir.join(format!("{}.lua", module_name));
-        let module_dir = modules_dir.join(module_name);
-
-        let module_path = if module_dir.exists()
-            && (module_dir.join("module.yaml").exists() || module_dir.join("module.lua").exists())
-        {
-            module_dir
-        } else if module_file.exists() {
-            module_file
-        } else if module_lua.exists() {
-            module_lua
-        } else {
+        let Some(module_path) = paths.find_module(module_name) else {
             continue;
         };
 
