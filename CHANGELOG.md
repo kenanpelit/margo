@@ -5,6 +5,55 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.7.0] – 2026-12-28
+
+**A round over the menus: each says a thing once and shows first what is used most.
+Notifications and the clipboard are a history by day, and the AI Agents menu names the
+agent to take next.**
+
+### Added
+
+- The clipboard shows a color next to `rgb(…)` and `hsl(…)` text, not only next to hex.
+- The strip of color schemes opens on the one in use and frames it.
+- The AI Agents menu names the agent to take next ("Best now: Codex, nothing used yet"),
+  and a limit has a word for its state beside the bar: Tight, Too fast, Nearly out, Used
+  up, or Room left when a week is about to end with much of it unused.
+
+### Changed
+
+- The notification center is one flat card per day (Today, Yesterday, This week,
+  Earlier) with one line per notification. A critical one keeps its mark in the history.
+- The Control Center shows eight tiles, the rest behind "More". The tiles for output and
+  microphone are gone: the sliders have both. A tile that can do nothing on this machine
+  is no longer shown.
+- The clipboard says what an entry is once, its rows are lower, and the "Text" tab is
+  "Links" now.
+- The Wallpaper menu keeps brightness and color filter behind "Adjust".
+- The clock menu says the date once, and the weather there is one row that opens the
+  Weather menu.
+- Temperatures are whole degrees. The hourly forecast has a UV line only when the index
+  reaches 3 (moderate).
+- The CPU dashboard says in one line that the firmware sets the fan speed; how to pick a
+  level is its tooltip.
+- The AI menu writes on one line, opens at the end of the conversation and says in one
+  sentence why a request failed; the whole message is its tooltip.
+
+### Fixed
+
+- "Copy code" no longer appears for a year, a pull request number or a song title.
+- Searching notifications and the clipboard finds Turkish letters: `ayse` finds "Ayşe".
+- Notifications loaded from disk keep their urgency and other hints.
+- A failed AI request is no longer sent back to the model as its own words.
+- `mdots save-config` takes `config.lua`, `config.nix` and `.nix` hosts along, and
+  `restore-config` puts a host that is a directory back. It stopped half-way before. A
+  restore within the same second as the backup no longer writes over that backup.
+- `mdots` finds modules written in Nix everywhere: their hooks run, their dotfiles are
+  linked, and `module`, `find` and `forget` know them. Only their packages were used.
+- Sliders are filled with the accent of the color scheme. A GTK theme that paints the
+  track itself (Catppuccin) laid its own color over it.
+- The "Default" color scheme shows its colors. Its icon could not be seen in a light
+  scheme.
+
 ## [6.6.0] – 2026-12-28
 
 **The setup wizard and the launcher take the look of the other menus. The wizard opens
