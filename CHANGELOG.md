@@ -5,6 +5,23 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `mtm session layout <1-5>` opens the layout in the session it is run from when no
+  session is named, so it works from a tmux key.
+
+### Fixed
+
+- `mtm` no longer deletes the tmux sockets when a session cannot be created or killed.
+  That cut off every other session on the server.
+- `mtm config backup` archived only the link when `~/.config/tmux` is one, as with
+  dotfiles managers, and still reported success. It now archives what the link points to,
+  and `mtm config restore` writes through the link.
+- Windows `mtm` opens keep tmux's automatic name instead of being called "kenp".
+- `mtm speed` lists launchers that are links to a script kept elsewhere.
+
 ## [6.7.0] – 2026-12-28
 
 **A round over the menus: each says a thing once and shows first what is used most.

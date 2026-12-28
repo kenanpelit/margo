@@ -84,7 +84,8 @@ fn scripts() -> Vec<String> {
     };
     let mut names: Vec<String> = entries
         .flatten()
-        .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+        // Through links: a launcher may be one to a script kept elsewhere.
+        .filter(|e| e.path().is_file())
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .filter(|n| n.starts_with('_'))
         .collect();

@@ -81,6 +81,49 @@ pub fn has_session_exact(name: &str) -> bool {
     ok(&["has-session", "-t", &target(name)])
 }
 
+/// The id (`$3`) of the session called exactly `name`. An id needs no
+/// quoting and never reads as a window or pane.
+pub fn session_id(name: &str) -> Result<String> {
+    let listed = run(&["list-sessions", "-F", "#{session_id} #{session_name}"])?;
+    match find_session_id(&listed, name) {
+        Some(id) => Ok(id.to_string()),
+        None => bail!("session '{name}' not found"),
+    }
+}
+
+fn find_session_id<'a>(listed: &'a str, name: &str) -> Option<&'a str> {
+    listed
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find(|(_, listed_name)| *listed_name == name)
+        .map(|(id, _)| id)
+}
+
+/// The id of the session this process runs in. A pane asks tmux, because it
+/// may have moved to another session since; a key binding's `run-shell` has no
+/// pane, only the `socket,pid,session` that tmux puts into `$TMUX`.
+pub fn current_session_id() -> Result<String> {
+    if let Ok(pane) = std::env::var("TMUX_PANE")
+        && let Ok(id) = run(&["display-message", "-p", "-t", &pane, "#{session_id}"])
+        && !id.trim().is_empty()
+    {
+        return Ok(id.trim().to_string());
+    }
+    match std::env::var("TMUX")
+        .ok()
+        .as_deref()
+        .and_then(id_in_tmux_var)
+    {
+        Some(id) => Ok(id),
+        None => bail!("not inside a tmux session, name the one you mean"),
+    }
+}
+
+fn id_in_tmux_var(value: &str) -> Option<String> {
+    let id: u32 = value.rsplit(',').next()?.parse().ok()?;
+    Some(format!("${id}"))
+}
+
 /// Session name rule: non-empty, ≤ 50 chars, no control characters (they'd
 /// corrupt tmux's line-based status/option output). Everything else —
 /// spaces, Unicode, `.`/`:` — is fine once callers target it via
@@ -167,6 +210,23 @@ mod tests {
     fn rejects_control_characters() {
         assert!(validate_session_name("bad\nname").is_err());
         assert!(validate_session_name("bad\tname").is_err());
+    }
+
+    #[test]
+    fn finds_the_id_of_exactly_that_session() {
+        let listed = "$0 KENP\n$3 KENP 2\n$12 SSH Hub 󰢹\n";
+        assert_eq!(find_session_id(listed, "KENP"), Some("$0"));
+        assert_eq!(find_session_id(listed, "KENP 2"), Some("$3"));
+        assert_eq!(find_session_id(listed, "SSH Hub 󰢹"), Some("$12"));
+        assert_eq!(find_session_id(listed, "SSH"), None);
+    }
+
+    #[test]
+    fn reads_the_session_from_the_tmux_variable() {
+        let id = |value| id_in_tmux_var(value);
+        assert_eq!(id("/tmp/tmux-1000/default,4988,7").as_deref(), Some("$7"));
+        assert_eq!(id("/tmp/tmux-1000/default,4988,-1"), None);
+        assert_eq!(id(""), None);
     }
 
     #[test]

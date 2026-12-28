@@ -1,11 +1,14 @@
-//! `mtm config ...` — tmux config backup/restore. Rust port of `tm.sh`'s
-//! CONFIGURATION BACKUP/RESTORE section.
+//! `mtm config ...` — tmux config backup/restore.
 
-use anyhow::{Result, bail};
+use crate::config::tmux_config_dir;
+use anyhow::{Context, Result, bail};
 use clap::Subcommand;
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
+
+/// Archived too when it is there, relative to `$HOME`.
+const CACHE: &str = ".cache/tmux-manager";
 
 #[derive(Subcommand, Debug)]
 pub enum ConfigCommands {
@@ -30,7 +33,14 @@ fn home() -> PathBuf {
         .unwrap_or_default()
 }
 
+/// Everything in `~/.config/tmux` except what a plugin build left behind.
+///
+/// tar stores a link as a link, and with dotfiles `~/.config/tmux` often is
+/// one, so the archive is made from inside the directory and gets the
+/// `.config/tmux` in front of its names back.
 fn backup() -> Result<()> {
+    let config = std::fs::canonicalize(tmux_config_dir())
+        .with_context(|| format!("nothing to back up in {}", tmux_config_dir().display()))?;
     let stamp = Command::new("date")
         .arg("+%Y%m%d_%H%M%S")
         .output()
@@ -40,15 +50,19 @@ fn backup() -> Result<()> {
     let backup_path = home().join(format!("tmux_backup_{stamp}.tar.gz"));
 
     println!("Backing up tmux configuration...");
-    let status = Command::new("tar")
-        .arg("czf")
+    let mut tar = Command::new("tar");
+    tar.arg("czf")
         .arg(&backup_path)
+        .args(["--transform", r"s,^\.\(/\|$\),.config/tmux\1,S"])
+        .args(["--exclude", "./plugins/*/target"])
         .arg("-C")
-        .arg(home())
-        .args([".config/tmux", ".cache/tmux-manager"])
-        .status()?;
-
-    if !status.success() {
+        .arg(&config)
+        .arg(".");
+    if home().join(CACHE).is_dir() {
+        tar.arg("-C").arg(home()).arg(CACHE);
+    }
+    if !tar.status()?.success() {
+        let _ = std::fs::remove_file(&backup_path);
         bail!("backup failed");
     }
 
@@ -88,6 +102,8 @@ fn restore(path: Option<&str>) -> Result<()> {
     let status = Command::new("tar")
         .arg("xzf")
         .arg(&backup_path)
+        // Into the linked directory, not over the link.
+        .arg("--keep-directory-symlink")
         .arg("-C")
         .arg(home())
         .status()?;

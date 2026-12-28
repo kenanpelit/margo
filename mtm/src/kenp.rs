@@ -95,7 +95,7 @@ pub fn default_session(name: Option<&str>, cfg: &Config) -> Result<()> {
     // race: attaches to what's there instead of erroring "duplicate session".
     if !tmux::has_session_exact(name) {
         let created = Command::new("tmux")
-            .args(["new-session", "-A", "-d", "-s", name, "-n", "terminal"])
+            .args(["new-session", "-A", "-d", "-s", name])
             .output();
         if !created.map(|o| o.status.success()).unwrap_or(false) {
             bail!("failed to create session '{name}'");

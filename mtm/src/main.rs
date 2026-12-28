@@ -1,6 +1,5 @@
 //! mtm — native tmux session/layout/buffer/clipboard/plugin manager for
-//! margo. Rust port of `tm.sh` (speed launcher + config backup/restore
-//! modules land in follow-up commits).
+//! margo. Rust port of `tm.sh`.
 
 mod backup;
 mod buffer;

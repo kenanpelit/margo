@@ -580,6 +580,12 @@ launcher with pins and recency) and `mtm config` (config backup / restore).
 Bare `mtm` attaches to the default session; any other word is taken as a
 session name to create or attach to.
 
+`mtm session layout 3` opens a window with three panes in the session it is
+run from, so it can sit on a tmux key: `bind 0 run-shell -b "mtm session
+layout 3"`. Name a session to open it elsewhere. The window keeps tmux's
+automatic name. `mtm config backup` follows a `~/.config/tmux` that is a link
+into a dotfiles repository and leaves out what plugin builds left behind.
+
 ## `mvisual`
 
 An interactive GTK4 design tool for the layouts: every layout renders side by

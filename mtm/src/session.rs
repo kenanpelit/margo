@@ -1,5 +1,4 @@
-//! `mtm session ...` — create/list/kill/attach/layout/term. Rust port of
-//! `tm.sh`'s SESSION MANAGEMENT + LAYOUT FUNCTIONS sections.
+//! `mtm session ...` — create/list/kill/attach/layout/term.
 
 use crate::config::Config;
 use crate::tmux;
@@ -15,7 +14,8 @@ pub enum SessionCommands {
     Create {
         /// Defaults to the current directory / git worktree name
         name: Option<String>,
-        /// Apply a layout template (1-5) to a freshly created session
+        /// Open a layout template (1-5) in a freshly created session
+        #[arg(value_parser = layout_number())]
         layout: Option<u8>,
     },
     /// List every tmux session
@@ -27,16 +27,27 @@ pub enum SessionCommands {
     /// Attach to (or switch to) an existing session
     #[command(aliases = ["a"])]
     Attach { name: String },
-    /// Apply a panel layout template (1-5) to an existing session
-    #[command(aliases = ["lo"])]
-    Layout { name: String, number: u8 },
+    /// Open a new window with a panel layout template (1-5)
+    #[command(aliases = ["lo"], allow_missing_positional = true)]
+    Layout {
+        /// Session to open it in [default: the one mtm runs in]
+        name: Option<String>,
+        /// 1 one pane, 2 two rows, 3 L shape, 4 grid, 5 five panes
+        #[arg(value_parser = layout_number())]
+        number: u8,
+    },
     /// Open a session in a new terminal window (kitty/alacritty)
     #[command(aliases = ["t"])]
     Term {
         terminal: String,
         name: String,
+        #[arg(value_parser = layout_number())]
         layout: Option<u8>,
     },
+}
+
+fn layout_number() -> clap::builder::RangedI64ValueParser<u8> {
+    clap::value_parser!(u8).range(1..=LAYOUTS.len() as i64)
 }
 
 pub fn run(cmd: SessionCommands, cfg: &Config) -> Result<()> {
@@ -54,7 +65,13 @@ pub fn run(cmd: SessionCommands, cfg: &Config) -> Result<()> {
             }
             tmux::attach_or_switch(&name)
         }
-        SessionCommands::Layout { name, number } => apply_layout(&name, number, cfg),
+        SessionCommands::Layout { name, number } => {
+            let session = match name {
+                Some(name) => tmux::session_id(&name)?,
+                None => tmux::current_session_id()?,
+            };
+            open_layout(&session, number, cfg)
+        }
         SessionCommands::Term {
             terminal,
             name,
@@ -112,20 +129,11 @@ fn kill_session(name: &str) -> Result<()> {
         }
     }
 
-    if tmux::ok(&["kill-session", "-t", &tmux::target(name)]) {
-        println!("Session '{name}' killed");
-        return Ok(());
-    }
-
-    // First attempt failed — try a socket cleanup + retry, matching
-    // tm.sh's fallback.
-    clean_sockets();
-    if tmux::ok(&["kill-session", "-t", &tmux::target(name)]) {
-        println!("Session '{name}' killed (after socket cleanup)");
-        Ok(())
-    } else {
-        bail!("failed to kill session '{name}'")
-    }
+    // The server also holds every other session: a failure here is reported,
+    // never answered by restarting it.
+    tmux::run(&["kill-session", "-t", &tmux::target(name)])?;
+    println!("Session '{name}' killed");
+    Ok(())
 }
 
 /// Create `name` (or attach if it already exists). Existing-but-detached
@@ -151,82 +159,88 @@ fn create_session(name: &str, layout: Option<u8>, cfg: &Config) -> Result<()> {
     }
 
     println!("Creating session '{name}'...");
-    if !tmux::ok(&["new-session", "-d", "-s", name]) {
-        clean_sockets();
-        if !tmux::ok(&["new-session", "-d", "-s", name]) {
-            bail!("failed to create session '{name}' even after socket cleanup");
-        }
-    }
+    let session = tmux::run(&["new-session", "-dP", "-F", "#{session_id}", "-s", name])?;
 
     if let Some(n) = layout {
-        create_layout(name, n, cfg)?;
+        open_layout(session.trim(), n, cfg)?;
     }
 
     println!("Session created, attaching...");
     tmux::attach_or_switch(name)
 }
 
-fn apply_layout(name: &str, number: u8, cfg: &Config) -> Result<()> {
-    if !tmux::has_session_exact(name) {
-        bail!("session '{name}' not found");
-    }
-    create_layout(name, number, cfg)
+/// One layout template: which pane is split, how, and how large the new pane
+/// gets. Panes count in the order they are made, the window's own is 0.
+struct Layout {
+    splits: &'static [(usize, &'static str, &'static str)],
+    focus: usize,
 }
 
-/// Panel layout templates 1-5, ported verbatim from `tm.sh create_layout`.
-fn create_layout(name: &str, number: u8, cfg: &Config) -> Result<()> {
+/// Templates 1-5.
+const LAYOUTS: [Layout; 5] = [
+    Layout {
+        splits: &[],
+        focus: 0,
+    },
+    Layout {
+        splits: &[(0, "-v", "80%")],
+        focus: 1,
+    },
+    Layout {
+        splits: &[(0, "-h", "80%"), (1, "-v", "85%")],
+        focus: 2,
+    },
+    Layout {
+        splits: &[(0, "-h", "80%"), (1, "-v", "80%"), (0, "-v", "80%")],
+        focus: 2,
+    },
+    Layout {
+        splits: &[
+            (0, "-h", "70%"),
+            (1, "-h", "50%"),
+            (0, "-v", "50%"),
+            (3, "-v", "50%"),
+        ],
+        focus: 2,
+    },
+];
+
+/// Open layout `number` in a new window of the session with the id `session`.
+///
+/// The window gets no name: `new-window -n` would turn off tmux's
+/// `automatic-rename` for it. Panes are addressed by id, since their index
+/// depends on `pane-base-index` and moves with every split.
+fn open_layout(session: &str, number: u8, cfg: &Config) -> Result<()> {
+    let Some(layout) = LAYOUTS.get(usize::from(number).wrapping_sub(1)) else {
+        bail!(
+            "invalid layout number: {number} (must be 1-{})",
+            LAYOUTS.len()
+        );
+    };
     let cwd = if cfg.layout_cwd.is_empty() {
         std::env::var("HOME").unwrap_or_default()
     } else {
         cfg.layout_cwd.clone()
     };
+    let pane = |args: &[&str]| -> Result<String> {
+        let mut args = args.to_vec();
+        args.extend(["-c", &cwd, "-P", "-F", "#{pane_id}"]);
+        Ok(tmux::run(&args)?.trim().to_string())
+    };
 
-    println!("Building layout {number} for session '{name}'...");
-    let target = tmux::target(name);
-    let win = |c: &str| tmux::ok(&["new-window", "-t", &target, "-n", "kenp", "-c", c]);
-    let split =
-        |axis: &str, pct: &str, c: &str| tmux::ok(&["split-window", axis, "-l", pct, "-c", c]);
-    let select = |pane: &str| tmux::ok(&["select-pane", "-t", pane]);
-
-    match number {
-        1 => {
-            win(&cwd);
-            select("1");
-        }
-        2 => {
-            win(&cwd);
-            split("-v", "80%", &cwd);
-            select("2");
-        }
-        3 => {
-            win(&cwd);
-            split("-h", "80%", &cwd);
-            select("2");
-            split("-v", "85%", &cwd);
-            select("3");
-        }
-        4 => {
-            win(&cwd);
-            split("-h", "80%", &cwd);
-            split("-v", "80%", &cwd);
-            select("1");
-            split("-v", "80%", &cwd);
-            select("4");
-        }
-        5 => {
-            win(&cwd);
-            split("-h", "70%", &cwd);
-            split("-h", "50%", &cwd);
-            select("1");
-            split("-v", "50%", &cwd);
-            select("2");
-            split("-v", "50%", &cwd);
-            select("5");
-        }
-        _ => bail!("invalid layout number: {number} (must be 1-5)"),
+    let mut panes = vec![pane(&["new-window", "-t", &format!("{session}:")])?];
+    for (from, axis, size) in layout.splits {
+        panes.push(pane(&[
+            "split-window",
+            axis,
+            "-l",
+            size,
+            "-t",
+            &panes[*from],
+        ])?);
     }
-
-    println!("Layout {number} built");
+    tmux::run(&["select-pane", "-t", &panes[layout.focus]])?;
+    println!("Layout {number} opened");
     Ok(())
 }
 
@@ -264,17 +278,17 @@ fn open_in_terminal(terminal: &str, name: &str, layout: u8) -> Result<()> {
     Ok(())
 }
 
-/// Remove stale tmux sockets under `/tmp/tmux-$UID` and kill any lingering
-/// server — `tm.sh`'s `clean_sockets`, the fallback path when a
-/// create/kill fails the first time.
-pub fn clean_sockets() {
-    let uid = unsafe { libc::getuid() };
-    let dir = std::path::PathBuf::from(format!("/tmp/tmux-{uid}"));
-    if let Ok(entries) = std::fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            let _ = std::fs::remove_file(entry.path());
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_layout_only_uses_panes_it_has_made() {
+        for layout in &LAYOUTS {
+            for (made, (from, ..)) in layout.splits.iter().enumerate() {
+                assert!(*from <= made);
+            }
+            assert!(layout.focus <= layout.splits.len());
         }
     }
-    let _ = Command::new("tmux").arg("kill-server").output();
-    std::thread::sleep(std::time::Duration::from_secs(1));
 }
