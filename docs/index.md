@@ -79,8 +79,6 @@ compositor **and** the desktop, designed as one piece and themed as one piece.
 | 10-bit output | ✅ | — | ✅ | —² |
 | HDR output | — | — | ✅ | —² |
 | Tearing for games | — | — | ✅ | ✅ |
-| Monitors on a second GPU | — | ✅ | ✅ | ✅ |
-| Pen tablets | — | ✅ | ✅ | ✅ |
 | [Wayland protocols](protocol-comparison.md)³ | 58 | 44 | 73 | 56 |
 | Automated tests³ | 5.0k, 1.3k of them for the compositor | 216 + 5.3k snapshots | 1.1k | — |
 
@@ -90,8 +88,7 @@ compositor **and** the desktop, designed as one piece and themed as one piece.
 <small>³ Counted 2026-12-28 in the source of margo 6.5.1, niri 26.04, Hyprland 0.57.2 and mango 0.19.22.</small>
 
 The honest pitch: niri's scrolling and Hyprland's ecosystem are great, and if you
-need HDR, a drawing tablet or monitors on two graphics cards, margo isn't there yet.
-margo's bet is **one integrated, modern, Rust stack**: compositor, shell, login
+need HDR, margo isn't there yet. margo's bet is **one integrated, modern, Rust stack**: compositor, shell, login
 (`mlogind` with the GTK4 `mgreet` greeter) and portals that look polished and work
 out of the box.
 
