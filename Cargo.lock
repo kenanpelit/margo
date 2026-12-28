@@ -5789,7 +5789,6 @@ version = "6.7.0"
 dependencies = [
  "anyhow",
  "clap",
- "libc",
  "margo-fs",
  "serde",
  "tempfile",
