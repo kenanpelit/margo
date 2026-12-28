@@ -936,7 +936,7 @@ unknown verbs / missing files with `InvalidArgs` (never fall back silently) so
   cargo build --release -p mshell && sudo install -m755 target/release/mshell /usr/bin/mshell
   systemctl --user restart mshell
   ```
-  (or `~/.kod/margo_build/rebuild.sh`).
+  (or `./install.sh`, which builds and installs the pushed HEAD).
 - **Verify before claiming done:** after restart, confirm mshell is
   healthy with *instantaneous* CPU (`top -bn2 -d 1 -p $(pgrep -x
   mshell)` — the second sample; `ps`'s %CPU is a cumulative average

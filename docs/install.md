@@ -37,7 +37,7 @@ still names its source file and line, but the backtrace frames are bare
 addresses. AUR helpers build it alongside the main package (paru keeps it
 in `~/.cache/paru/clone/margo-git/`); `./install.sh` leaves it in its build
 directory (or your `PKGDEST`):
-`sudo pacman -U ~/.kod/margo_build/margo-git-debug-*.pkg.tar.zst`.
+`sudo pacman -U ~/.cache/margo/build/margo-git-debug-*.pkg.tar.zst`.
 
 **From the repo.** `./install.sh` runs the bundled `PKGBUILD` through
 `makepkg` + `pacman` — the same flow as `makepkg -si`, handy when working

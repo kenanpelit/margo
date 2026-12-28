@@ -40,7 +40,7 @@ REPO_ROOT="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pw
 ARCH_PKGNAME="margo-git"
 DEB_DOCNAME="margo"                       # /usr/share/doc/<name> on Debian
 MANIFEST="/usr/local/share/margo/install-manifest.txt"
-MARGO_BUILD_DIR="${MARGO_BUILD_DIR:-${HOME}/.kod/margo_build}"
+MARGO_BUILD_DIR="${MARGO_BUILD_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/margo/build}"
 # Rust floor = the workspace `rust-version` (deps need it, not just edition
 # 2024), read from Cargo.toml so the two can't drift.
 MIN_RUST_MINOR="$(sed -n 's/^rust-version = "1\.\([0-9]\+\).*/\1/p' "${REPO_ROOT}/Cargo.toml")"
@@ -638,7 +638,7 @@ Usage:
   ./install.sh --help
 
 Env:
-  MARGO_BUILD_DIR   Arch build dir (default: ~/.kod/margo_build)
+  MARGO_BUILD_DIR   Arch build dir (default: ~/.cache/margo/build)
 
 Arch/CachyOS uses the repo PKGBUILD (installs the pushed GitHub HEAD).
 Debian/Ubuntu builds the local tree and installs to /usr, tracked in

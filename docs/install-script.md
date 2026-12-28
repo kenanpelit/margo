@@ -36,11 +36,8 @@ Parse `/etc/os-release`:
 
 ## Arch / CachyOS path
 
-Mirrors the existing `~/.kod/margo_build/rebuild.sh` workflow, made
-self-contained:
-
-- Build dir defaults to `~/.kod/margo_build` (override via
-  `MARGO_BUILD_DIR`).
+- Build dir defaults to `~/.cache/margo/build` (`XDG_CACHE_HOME` is
+  honoured; override via `MARGO_BUILD_DIR`).
 - Copy the repo's canonical `PKGBUILD` into the build dir (source-tree
   PKGBUILD is authoritative).
 - Every run: `makepkg -fsi`. makepkg refreshes the VCS cache and updates
