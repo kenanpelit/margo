@@ -95,7 +95,7 @@ use crate::menus::menu_widgets::wallpaper::wallpaper_menu_widget::{
     WallpaperMenuWidgetInput, WallpaperMenuWidgetModel,
 };
 use crate::menus::menu_widgets::wizard::wizard_menu_widget::{
-    WizardMenuWidgetInit, WizardMenuWidgetModel, WizardMenuWidgetOutput,
+    WizardMenuWidgetInit, WizardMenuWidgetInput, WizardMenuWidgetModel, WizardMenuWidgetOutput,
 };
 use mshell_common::dynamic_box::generic_widget_controller::{
     GenericWidgetController, GenericWidgetControllerExtSafe,
@@ -515,7 +515,7 @@ impl Component for MenuModel {
                 css_class = "wizard-menu".to_string();
                 // Built lazily on first reveal (see `lazy_wizard` +
                 // RevealChanged) — no eager AddWizardWidget here, so the
-                // 8-page Stack + its startup nmcli scan only happen when
+                // pages and their startup nmcli scan only happen when
                 // the user actually opens the wizard.
             }
             MenuType::Ufw => {
@@ -801,7 +801,7 @@ impl Component for MenuModel {
         // so it carries its own fixed start size here: a 640×720
         // layer-shell surface. The width is pinned (min == max content
         // width) and `fixed_height` pins the height too (min == max
-        // content height = 720), so the 8-page setup Stack opens at a
+        // content height = 720), so the wizard opens at a
         // stable size instead of jumping as the user steps through pages.
         let (minimum_width, maximum_height) = match params.menu_type {
             MenuType::Wizard => (640, 720),
@@ -928,6 +928,14 @@ impl Component for MenuModel {
                 }
                 // Let widgets that care know they are being revealed
                 for controller in &self.widget_controllers {
+                    if let Some(controller) =
+                        controller.downcast_ref::<Controller<WizardMenuWidgetModel>>()
+                    {
+                        controller
+                            .sender()
+                            .send(WizardMenuWidgetInput::ParentRevealChanged(visible))
+                            .ok();
+                    }
                     if let Some(controller) =
                         controller.downcast_ref::<Controller<AppLauncherModel>>()
                     {

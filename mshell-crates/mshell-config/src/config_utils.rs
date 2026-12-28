@@ -483,6 +483,18 @@ pub fn bundled_profile_yaml(name: &str) -> Option<&'static str> {
     }
 }
 
+/// What choosing profile `name` would give: the user's own file, or the one
+/// that comes along. `None` if there is neither, or it doesn't parse.
+pub fn profile_config(name: &str) -> Option<Config> {
+    let yaml = fs::read_to_string(profile_path(name))
+        .ok()
+        .or_else(|| bundled_profile_yaml(name).map(str::to_string))?;
+    Figment::from(Serialized::defaults(Config::default()))
+        .merge(Yaml::string(&yaml))
+        .extract()
+        .ok()
+}
+
 /// Write a bundled starter profile into the user's profiles dir, but only if
 /// no profile of that name exists yet — so re-running the wizard never
 /// clobbers a profile the user has customised. Returns whether a file for

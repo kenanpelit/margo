@@ -132,7 +132,7 @@ impl Component for SetupSettingsModel {
                     },
                 },
 
-                // Guided 5-step setup — opens as an in-shell menu (a
+                // Guided setup — opens as an in-shell menu (a
                 // layer-shell surface like every other menu), not a window.
                 gtk::Box {
                     add_css_class: "boxed-list",
@@ -143,7 +143,7 @@ impl Component for SetupSettingsModel {
                         #[template_child] title { set_label: "Guided setup" },
                         #[template_child]
                         desc {
-                            set_label: "Walk the five steps — theme, fonts, keyboard, wallpaper — in a menu.",
+                            set_label: "Look, keyboard, screen and Wi-Fi in a few pages. What you leave alone stays as it is.",
                         },
                         gtk::Button {
                             set_css_classes: &["ok-button-surface"],

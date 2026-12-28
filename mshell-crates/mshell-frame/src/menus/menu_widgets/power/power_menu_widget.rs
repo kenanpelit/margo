@@ -789,7 +789,7 @@ fn cycle_next(current: Profile) -> Profile {
 /// `$XDG_RUNTIME_DIR/mpower.paused` — the pause flag mpower's daemon
 /// honours (falls back to the temp dir, matching mpower's own path
 /// resolution).
-fn mpower_paused_path() -> PathBuf {
+pub(crate) fn mpower_paused_path() -> PathBuf {
     margo_fs::xdg::runtime_dir_or_tmp().join("mpower.paused")
 }
 

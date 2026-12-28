@@ -291,6 +291,40 @@ impl ConfigManager {
         }
     }
 
+    /// Show a change without saving it: the live config follows, the profile
+    /// stays as it is. [`Self::keep_preview`] saves it, [`Self::end_preview`]
+    /// takes it back.
+    pub fn preview<F>(&self, f: F)
+    where
+        F: FnOnce(&mut Config),
+    {
+        let mut updated = self.config.read_untracked().clone();
+        f(&mut updated);
+        let changed = updated != *self.config.read_untracked();
+        if changed {
+            self.config.patch(updated);
+        }
+    }
+
+    /// Save the live config, previewed changes included, to the active profile.
+    pub fn keep_preview(&self) {
+        let Some(name) = self.active_profile.read_untracked().clone() else {
+            return;
+        };
+        if self.degraded.get() {
+            self.degraded.notify_refused(&profile_path(&name));
+            return;
+        }
+        let mut live = self.config.read_untracked().clone();
+        crate::plugin_bridge::strip_plugin_widgets(&mut live);
+        self.persister.schedule(profile_path(&name), live);
+    }
+
+    /// Back to what the profile says.
+    pub fn end_preview(&self) {
+        self.reload_config();
+    }
+
     /// Write any queued profile change now (shutdown; before reading the
     /// profile file back).
     pub fn flush(&self) {

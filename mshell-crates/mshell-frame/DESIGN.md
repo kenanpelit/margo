@@ -496,6 +496,23 @@ can change each width in Settings. Content that does not fit makes GTK widen the
 menu; the log then names the part (`menu content is wider than the menu`), and
 the part is fixed, not the width.
 
+### A walk through pages (the setup wizard)
+`menu_widgets/wizard/` asks for several things in a row. It is a menu like the
+others (`kit::Header`, sections, one card per group) with these rules on top:
+
+- **A page is a subject, not a question.** Two or three cards that belong
+  together share a page; a page with one switch is a row of another page. What
+  the machine has no hardware for is not shown.
+- **It opens on what is in force** and writes only what differs. Walking to the
+  end without a touch changes no file.
+- **A pick is seen at once and saved at the end** (`ConfigManager::preview`,
+  `keep_preview`, `end_preview`). Cancel takes all of it back. What rebuilds the
+  surface it stands on (another profile) waits until the last page was seen.
+- The header says where one is ("2 of 6"). The footer stays in place while the
+  page scrolls: Cancel at the left, Back and Next at the right. Next is the one
+  solid accent and has the keys, so Enter walks through.
+- The last page lists what changed, old → new; a row leads back to its page.
+
 ### Several menu widgets on one surface (the dashboard)
 A menu needs no class to look right: the kit does that. `quick-settings-menu`
 on a menu's `css_class` (`menus/menu.rs`) is for a host that shows several menu

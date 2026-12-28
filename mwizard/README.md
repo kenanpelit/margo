@@ -1,8 +1,7 @@
 # mwizard
 
-The **first-launch setup wizard** for margo. Runs on a fresh install to seed a
-working configuration — a shell profile, sensible defaults — so the desktop is
-usable before you start hand-editing `config.conf`.
+Opens margo's **setup wizard** in the running shell, like `mshellctl wizard`. On
+a machine without a shell profile the wizard opens by itself at the first login.
 
 ## Usage
 
@@ -11,8 +10,9 @@ mwizard              # launch the setup wizard
 mwizard --help
 ```
 
-It writes the initial `mshell` profile (via `mshell-config`) and the starter
-config the rest of the stack expects, then hands off to the live session.
+The wizard is a menu of the shell: profile, look, keyboard and touchpad, screen
+and power, Wi-Fi, and a summary. It opens on your present settings, shows a
+choice at once, and writes only what you change; Cancel takes it back.
 
 ## Build
 

@@ -13,6 +13,21 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   (`a` agents, `w` weather, `y` network, …), and Super+Alt+R resizes with the arrows.
   Super+Shift+U opens AI Agents. Existing configurations are not touched.
 
+### Changed
+
+- The setup wizard has six pages instead of eleven steps, in the look of the other
+  menus: profile, look, keyboard and touchpad, screen and power, Wi-Fi, summary. Themes
+  are cards in their own colors, every keyboard layout and variant of the system can be
+  picked and tried, and the last page lists what changed.
+- A choice in the wizard shows at once and is saved at the end; Cancel takes it back.
+
+### Fixed
+
+- The setup wizard reads the keyboard in use. Walking to the end without a touch set it
+  to `us` and dropped the variant and the options.
+- It no longer switches to the `margo` profile, ends a power profile set by hand, or
+  changes the scrolling of the mouse when nobody asked for it.
+
 ## [6.5.1] – 2026-12-28
 
 **The dashboard opens on the tab you ask for, the first time too.**

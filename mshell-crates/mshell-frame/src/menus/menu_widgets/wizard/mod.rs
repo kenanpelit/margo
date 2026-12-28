@@ -1,3 +1,8 @@
+mod choices;
+mod conf;
 mod hw_info;
-mod steps;
+mod pages;
+mod view;
+mod wifi;
 pub(crate) mod wizard_menu_widget;
+mod xkb;

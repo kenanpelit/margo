@@ -593,6 +593,11 @@ A thin shim kept for old keybinds and autostart entries: it asks the running
 shell to open the in-shell setup wizard over D-Bus, exactly like
 `mshellctl wizard`. Legacy flags such as `--force` are accepted and ignored.
 
+The wizard walks through the profile, the look, keyboard and touchpad, screen
+and power, and Wi-Fi, and ends with a summary. It opens on your present
+settings, so it is as good for a later change as for a new machine: a choice
+shows at once, only what you change is written, and Cancel takes it back.
+
 ## `margo-portal` and `mshellshare`
 
 `margo-portal` is margo's own xdg-desktop-portal backend. It serves
