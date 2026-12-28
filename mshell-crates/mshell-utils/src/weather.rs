@@ -41,16 +41,30 @@ pub fn get_weather_icon_name(weather_condition: &WeatherCondition, is_day: bool)
     }
 }
 
+/// As people say it: whole, and "0" rather than "-0".
+fn whole_degrees(temperature: &Temperature, unit: &TemperatureUnit) -> i32 {
+    match unit {
+        TemperatureUnit::Metric => temperature.celsius(),
+        TemperatureUnit::Imperial => temperature.fahrenheit(),
+    }
+    .round() as i32
+}
+
+/// "6°": for a cell or a range, next to a reading that names the unit.
+pub fn get_degrees_string(temperature: &Temperature, temperature_unit: &TemperatureUnit) -> String {
+    format!("{}°", whole_degrees(temperature, temperature_unit))
+}
+
 pub fn get_temperature_string(
     temperature: &Temperature,
     temperature_unit: &TemperatureUnit,
 ) -> String {
     match temperature_unit {
         TemperatureUnit::Metric => {
-            format!("{}°C", temperature.celsius())
+            format!("{}°C", whole_degrees(temperature, temperature_unit))
         }
         TemperatureUnit::Imperial => {
-            format!("{}°F", temperature.fahrenheit())
+            format!("{}°F", whole_degrees(temperature, temperature_unit))
         }
     }
 }
@@ -284,5 +298,22 @@ mod tests {
         // Guard against a 0-minute config busy-looping the poller.
         let i = weather_poll_interval(&WeatherStatus::Loaded, 0, 0);
         assert_eq!(i, Some(Duration::from_secs(60)));
+    }
+}
+
+#[cfg(test)]
+mod degrees_tests {
+    use super::*;
+
+    #[test]
+    fn degrees_are_whole_and_never_minus_zero() {
+        let (metric, imperial) = (TemperatureUnit::Metric, TemperatureUnit::Imperial);
+        for (celsius, said) in [(6.4, "6°C"), (6.5, "7°C"), (-0.4, "0°C"), (-3.6, "-4°C")] {
+            let t = Temperature::new(celsius).expect("a real temperature");
+            assert_eq!(get_temperature_string(&t, &metric), said);
+        }
+        let t = Temperature::new(6.0).expect("a real temperature");
+        assert_eq!(get_temperature_string(&t, &imperial), "43°F");
+        assert_eq!(get_degrees_string(&t, &metric), "6°");
     }
 }

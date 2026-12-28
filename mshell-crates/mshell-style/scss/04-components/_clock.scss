@@ -74,8 +74,7 @@
   .overview-intel-menu-widget,
   .media-player-menu-widget,
   .quick-actions-menu-widget,
-  .calendar-menu-widget,
-  .weather-menu-widget {
+  .calendar-menu-widget {
     // Tile chrome — surface-container card. Switched from a
     // crisp inset outline ring to contrast-only separation:
     // the surface-container value itself is what reads the
@@ -207,36 +206,18 @@
   padding: var(--space-4);
 }
 
-.calendar-hero-day {
+.calendar-hero-time {
   font-size: var(--font-xxxl);
   font-weight: 700;
   color: var(--primary);
-  // Tabular-nums keeps the width steady across "1" → "31" so
-  // the rest of the header doesn't shift when the day rolls
-  // over.
+  // The width stays the same from one minute to the next.
   font-variant-numeric: tabular-nums;
-  min-width: 60px;
 }
 
-.calendar-hero-month {
+.calendar-hero-date {
   font-size: var(--font-md);
   font-weight: 600;
   color: var(--on-surface);
-  // Dropped uppercase + tracking — same rationale as the QS
-  // clock hero. Reads cleaner at compositor-strip scale.
-}
-
-.calendar-hero-weekday {
-  font-size: var(--font-xs);
-  color: var(--text-muted);
-  margin-top: 2px;
-}
-
-.calendar-hero-time {
-  font-size: var(--font-lg);
-  font-weight: 600;
-  color: var(--on-surface);
-  font-variant-numeric: tabular-nums;
 }
 
 // ── Month grid card ──────────────────────────────────────────

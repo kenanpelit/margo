@@ -607,7 +607,7 @@ impl Default for Menus {
                 position: Position::Top,
                 widgets: vec![
                     MenuWidget::Calendar,
-                    MenuWidget::Spacer(SpacerConfig { size: 20 }),
+                    MenuWidget::Spacer(SpacerConfig { size: 8 }),
                     MenuWidget::Weather,
                 ],
                 minimum_width: width::NORMAL,

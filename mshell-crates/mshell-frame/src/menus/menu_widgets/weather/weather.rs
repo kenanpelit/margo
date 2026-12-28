@@ -9,17 +9,11 @@ use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_services::weather_service;
 use mshell_utils::weather::{load_weather_cache, spawn_weather_watcher};
 use reactive_graph::traits::Get;
-use relm4::gtk::prelude::{
-    AccessibleExtManual, BoxExt, ButtonExt, ListModelExt, OrientableExt, WidgetExt,
-};
+use relm4::gtk::prelude::{BoxExt, ButtonExt, ListModelExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::ops::Not;
 use std::time::Duration;
 use wayle_weather::{WeatherErrorKind, WeatherStatus};
-
-const PAGE_CURRENT: &str = "current";
-const PAGE_HOURLY: &str = "hourly";
-const PAGE_DAILY: &str = "daily";
 
 enum LoadingState {
     Loading,
@@ -32,14 +26,6 @@ pub(crate) struct WeatherModel {
     hourly_controller: Option<Controller<HourlyModel>>,
     daily_controller: Option<Controller<DailyModel>>,
     location: String,
-    /// `true` for the standalone weather menu (bar pill) — Current,
-    /// Hourly and Daily stack vertically, all visible at once. `false`
-    /// for the dashboard embed — the original compact paged view behind
-    /// prev/next buttons, so the dashboard layout stays unchanged.
-    all_in_one: bool,
-    current_page: WeatherPage,
-    previous_button_sensitive: bool,
-    next_button_sensitive: bool,
     loading_state: LoadingState,
     error_msg: String,
     /// Saved-location bookmarks + the dropdown's backing string list.
@@ -52,27 +38,8 @@ pub(crate) struct WeatherModel {
     _effects: EffectScope,
 }
 
-#[derive(Debug, PartialEq, Clone)]
-enum WeatherPage {
-    Current,
-    Hourly,
-    Daily,
-}
-
-impl WeatherPage {
-    fn stack_name(&self) -> &'static str {
-        match self {
-            WeatherPage::Current => PAGE_CURRENT,
-            WeatherPage::Hourly => PAGE_HOURLY,
-            WeatherPage::Daily => PAGE_DAILY,
-        }
-    }
-}
-
 #[derive(Debug)]
 pub(crate) enum WeatherInput {
-    PreviousClicked,
-    NextClicked,
     RetryClicked,
     /// Saved bookmarks (and/or the active query) changed in config —
     /// resync the dropdown list + selected index.
@@ -85,10 +52,7 @@ pub(crate) enum WeatherInput {
 #[derive(Debug)]
 pub(crate) enum WeatherOutput {}
 
-pub(crate) struct WeatherInit {
-    /// See [`WeatherModel::all_in_one`].
-    pub all_in_one: bool,
-}
+pub(crate) struct WeatherInit {}
 
 #[derive(Debug)]
 pub(crate) enum WeatherCommandOutput {
@@ -107,12 +71,7 @@ impl Component for WeatherModel {
         gtk::Box {
             set_orientation: gtk::Orientation::Vertical,
             set_spacing: kit::GAP,
-            // Fill the column slot in both axes: the dashboard makes
-            // Weather the left column's anchor (last child + fill), so
-            // the card must stretch to the shared bottom edge — wrapping
-            // the Stack in this Box dropped that expansion (§7).
             set_hexpand: true,
-            set_vexpand: true,
 
             #[template]
             kit::Header {
@@ -125,37 +84,10 @@ impl Component for WeatherModel {
                     #[watch]
                     set_label: model.location.as_str(),
                 },
-                // One page at a time in the clock menu; the Weather menu shows
-                // all of them.
-                #[template_child]
-                tools {
-                    #[watch]
-                    set_visible: !model.all_in_one,
-                    gtk::Button {
-                        add_css_class: "panel-action-btn",
-                        set_icon_name: "go-previous-symbolic",
-                        set_tooltip_text: Some("Previous"),
-                        update_property: &[gtk::accessible::Property::Label("Previous")],
-                        #[watch]
-                        set_sensitive: model.previous_button_sensitive,
-                        connect_clicked => WeatherInput::PreviousClicked,
-                    },
-                    gtk::Button {
-                        add_css_class: "panel-action-btn",
-                        set_icon_name: "go-next-symbolic",
-                        set_tooltip_text: Some("Next"),
-                        update_property: &[gtk::accessible::Property::Label("Next")],
-                        #[watch]
-                        set_sensitive: model.next_button_sensitive,
-                        connect_clicked => WeatherInput::NextClicked,
-                    },
-                },
             },
 
             gtk::Stack {
                 add_css_class: "weather-menu-widget",
-                // Stretch to fill the (now vexpanded) wrapper Box so the
-                // weather card reaches the column's bottom edge.
                 set_hexpand: true,
                 set_vexpand: true,
                 set_transition_type: gtk::StackTransitionType::Crossfade,
@@ -231,25 +163,11 @@ impl Component for WeatherModel {
                 },
 
 
-                // Dashboard (paged) variant: one page at a time.
-                #[name = "stack"]
-                gtk::Stack {
-                    set_transition_type: gtk::StackTransitionType::SlideLeftRight,
-                    set_transition_duration: mshell_common::motion::MEDIUM_MS,
-                    set_hexpand: true,
-                    set_vexpand: false,
-                    #[watch]
-                    set_visible: !model.all_in_one,
-                },
-
-                // Standalone variant: Current + Hourly + Daily stacked.
                 #[name = "sections"]
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: kit::GAP,
                     set_hexpand: true,
-                    #[watch]
-                    set_visible: model.all_in_one,
                 },
             },
         }
@@ -257,7 +175,7 @@ impl Component for WeatherModel {
     }
 
     fn init(
-        params: Self::Init,
+        _params: Self::Init,
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
@@ -288,10 +206,6 @@ impl Component for WeatherModel {
             hourly_controller: None,
             daily_controller: None,
             location: "".to_string(),
-            all_in_one: params.all_in_one,
-            current_page: WeatherPage::Current,
-            previous_button_sensitive: false,
-            next_button_sensitive: false,
             loading_state: LoadingState::Loading,
             error_msg: "Error loading weather".to_string(),
             saved_locations: Vec::new(),
@@ -314,20 +228,6 @@ impl Component for WeatherModel {
         _root: &Self::Root,
     ) {
         match message {
-            WeatherInput::PreviousClicked => {
-                self.current_page = match self.current_page {
-                    WeatherPage::Current => WeatherPage::Current,
-                    WeatherPage::Hourly => WeatherPage::Current,
-                    WeatherPage::Daily => WeatherPage::Hourly,
-                };
-            }
-            WeatherInput::NextClicked => {
-                self.current_page = match self.current_page {
-                    WeatherPage::Current => WeatherPage::Hourly,
-                    WeatherPage::Hourly => WeatherPage::Daily,
-                    WeatherPage::Daily => WeatherPage::Daily,
-                };
-            }
             WeatherInput::RetryClicked => {
                 // there is no retry, so set the poll interval to the same normal value to
                 // kick off restarting the polling service.
@@ -346,9 +246,6 @@ impl Component for WeatherModel {
             }
         }
 
-        if !self.all_in_one {
-            self.update_page_state(&widgets.stack);
-        }
         self.update_view(widgets, sender);
     }
 
@@ -409,37 +306,13 @@ impl Component for WeatherModel {
                             })
                             .detach();
 
-                        if self.all_in_one {
-                            // Standalone: stack every section.
-                            widgets.sections.append(current_controller.widget());
-                            widgets.sections.append(hourly_controller.widget());
-                            widgets.sections.append(daily_controller.widget());
-                        } else {
-                            // Dashboard: page behind prev/next.
-                            widgets.stack.add_titled(
-                                current_controller.widget(),
-                                Some(PAGE_CURRENT),
-                                "Current",
-                            );
-                            widgets.stack.add_titled(
-                                hourly_controller.widget(),
-                                Some(PAGE_HOURLY),
-                                "Hourly",
-                            );
-                            widgets.stack.add_titled(
-                                daily_controller.widget(),
-                                Some(PAGE_DAILY),
-                                "Daily",
-                            );
-                        }
+                        widgets.sections.append(current_controller.widget());
+                        widgets.sections.append(hourly_controller.widget());
+                        widgets.sections.append(daily_controller.widget());
 
                         self.current_weather_controller = Some(current_controller);
                         self.hourly_controller = Some(hourly_controller);
                         self.daily_controller = Some(daily_controller);
-
-                        if !self.all_in_one {
-                            self.update_page_state(&widgets.stack);
-                        }
                     }
 
                     if weather.location.city.is_empty().not() {
@@ -523,14 +396,5 @@ impl WeatherModel {
 
         self.active_location_idx = saved.iter().position(|l| l.query == active).unwrap_or(0) as u32;
         self.saved_locations = saved;
-    }
-
-    fn update_page_state(&mut self, stack: &gtk::Stack) {
-        let has_pages = self.current_weather_controller.is_some();
-        self.previous_button_sensitive = has_pages && self.current_page != WeatherPage::Current;
-        self.next_button_sensitive = has_pages && self.current_page != WeatherPage::Daily;
-        if has_pages {
-            stack.set_visible_child_name(self.current_page.stack_name());
-        }
     }
 }

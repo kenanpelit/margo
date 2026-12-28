@@ -34,6 +34,9 @@ pub(crate) struct HourlyInit {
 #[derive(Debug)]
 pub(crate) enum HourlyCommandOutput {}
 
+/// From here on the sun is worth a line (WHO: protection from 3 up).
+const UV_MODERATE: u8 = 3;
+
 /// Repaint the cells as plain widgets (cheap — no per-cell component/effects).
 fn rebuild_items(
     container: &gtk::Box,
@@ -42,8 +45,9 @@ fn rebuild_items(
     format_24_h: bool,
 ) {
     container.remove_all();
+    let show_uv = hourly.iter().any(|hour| hour.uv_index.get() >= UV_MODERATE);
     for forecast in hourly {
-        container.append(&build_hourly_item(forecast, unit, format_24_h));
+        container.append(&build_hourly_item(forecast, unit, format_24_h, show_uv));
     }
 }
 

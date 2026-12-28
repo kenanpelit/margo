@@ -1,7 +1,7 @@
 //! Clock-menu calendar widget — noctalia-style card stack, now event-aware.
 //!
-//! Top card ("hero"): primary-coloured rectangle showing the big day number,
-//! month + year, weekday, and live clock readout — the panel header.
+//! Top card ("hero"): the time and today's date. It is the only place that says
+//! the date; the grid names the month it shows, the agenda says "Today".
 //!
 //! Middle card: month grid (built-in `gtk::Calendar` styled via CSS). Days that
 //! carry at least one event are marked. Prev / next month nav and today
@@ -20,6 +20,7 @@
 //! re-renders so the calendar's navigation state isn't disturbed.
 
 use super::calendar_data;
+use crate::menus::kit;
 use chrono::{Local, NaiveDate};
 use mshell_config::schema::config::{ConfigStoreFields, GeneralStoreFields};
 use reactive_graph::traits::GetUntracked;
@@ -45,26 +46,23 @@ static TIME_FORMAT_12: once_cell::sync::Lazy<Vec<time::format_description::Forma
         parse("[hour repr:12 padding:zero]:[minute padding:zero] [period case:lower]").unwrap()
     });
 
-static MONTH_FORMAT: once_cell::sync::Lazy<Vec<time::format_description::FormatItem<'static>>> =
-    once_cell::sync::Lazy::new(|| parse("[month repr:long] [year]").unwrap());
-
-static WEEKDAY_FORMAT: once_cell::sync::Lazy<Vec<time::format_description::FormatItem<'static>>> =
-    once_cell::sync::Lazy::new(|| parse("[weekday repr:long]").unwrap());
+static DATE_FORMAT: once_cell::sync::Lazy<Vec<time::format_description::FormatItem<'static>>> =
+    once_cell::sync::Lazy::new(|| {
+        parse("[weekday repr:long], [month repr:long] [day padding:none]").unwrap()
+    });
 
 #[derive(Debug)]
 pub(crate) struct CalendarModel {
     timer_id: Option<SourceId>,
     current_date: Date,
-    hero_day: String,
-    hero_month: String,
-    hero_weekday: String,
+    hero_date: String,
     hero_time: String,
     format_24_h: bool,
     /// All loaded events (recurrence already expanded) across the load window.
     events: Vec<mcal::Event>,
     /// The grid day the agenda is showing.
     selected: NaiveDate,
-    /// Agenda card heading, e.g. "Friday, July 4".
+    /// What the agenda is about: "Today", "Friday, July 4".
     agenda_heading: String,
 }
 
@@ -116,37 +114,17 @@ impl Component for CalendarModel {
                 set_hexpand: true,
 
                 gtk::Label {
-                    add_css_class: "calendar-hero-day",
-                    #[watch]
-                    set_label: model.hero_day.as_str(),
-                    set_valign: gtk::Align::Center,
-                },
-
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Vertical,
-                    set_hexpand: true,
-                    set_valign: gtk::Align::Center,
-                    set_spacing: 0,
-
-                    gtk::Label {
-                        add_css_class: "calendar-hero-month",
-                        #[watch]
-                        set_label: model.hero_month.as_str(),
-                        set_halign: gtk::Align::Start,
-                    },
-
-                    gtk::Label {
-                        add_css_class: "calendar-hero-weekday",
-                        #[watch]
-                        set_label: model.hero_weekday.as_str(),
-                        set_halign: gtk::Align::Start,
-                    },
-                },
-
-                gtk::Label {
                     add_css_class: "calendar-hero-time",
                     #[watch]
                     set_label: model.hero_time.as_str(),
+                    set_valign: gtk::Align::Center,
+                },
+
+                gtk::Label {
+                    add_css_class: "calendar-hero-date",
+                    #[watch]
+                    set_label: model.hero_date.as_str(),
+                    set_hexpand: true,
                     set_valign: gtk::Align::Center,
                     set_halign: gtk::Align::End,
                 },
@@ -184,19 +162,17 @@ impl Component for CalendarModel {
                 },
             },
 
-            // ── Agenda card ──────────────────────────────────
+            // ── Agenda ───────────────────────────────────────
+            #[template]
+            kit::Section {
+                #[watch]
+                set_label: model.agenda_heading.as_str(),
+            },
             gtk::Box {
                 add_css_class: "calendar-agenda-card",
                 set_orientation: gtk::Orientation::Vertical,
                 set_hexpand: true,
                 set_spacing: 6,
-
-                gtk::Label {
-                    add_css_class: "calendar-agenda-heading",
-                    #[watch]
-                    set_label: model.agenda_heading.as_str(),
-                    set_halign: gtk::Align::Start,
-                },
 
                 #[name = "agenda_list"]
                 gtk::Box {
@@ -237,9 +213,7 @@ impl Component for CalendarModel {
         let model = CalendarModel {
             timer_id: None,
             current_date: now.date(),
-            hero_day: now.day().to_string(),
-            hero_month: now.format(&MONTH_FORMAT).unwrap_or_default(),
-            hero_weekday: now.format(&WEEKDAY_FORMAT).unwrap_or_default(),
+            hero_date: now.format(&DATE_FORMAT).unwrap_or_default(),
             hero_time: format_time(&now, format_24_h),
             format_24_h,
             events: Vec::new(),
@@ -288,9 +262,7 @@ impl Component for CalendarModel {
 
                 if now.date() != self.current_date {
                     self.current_date = now.date();
-                    self.hero_day = now.day().to_string();
-                    self.hero_month = now.format(&MONTH_FORMAT).unwrap_or_default();
-                    self.hero_weekday = now.format(&WEEKDAY_FORMAT).unwrap_or_default();
+                    self.hero_date = now.format(&DATE_FORMAT).unwrap_or_default();
                     widgets.calendar.set_year(now.year());
                     widgets.calendar.set_month(now.month() as i32 - 1);
                     widgets.calendar.set_day(now.day() as i32);

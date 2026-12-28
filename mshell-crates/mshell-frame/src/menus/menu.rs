@@ -230,7 +230,7 @@ pub(crate) struct MenuModel {
     maximum_height: i32,
     css_class: String,
     /// The menu is there for one widget (weather, media); passed to
-    /// `build_widget`. Weather then stacks all its sections, and media says
+    /// `build_widget`. Elsewhere weather is one row that leads here, and media says
     /// that nothing plays instead of leaving an empty panel.
     own_menu: bool,
     /// `false` until the content widget tree has been built. Building is

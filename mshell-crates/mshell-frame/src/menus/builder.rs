@@ -158,6 +158,9 @@ use crate::menus::menu_widgets::vpn_indicator::vpn_indicator_menu_widget::{
 use crate::menus::menu_widgets::wallpaper::wallpaper_menu_widget::{
     WallpaperMenuWidgetInit, WallpaperMenuWidgetModel,
 };
+use crate::menus::menu_widgets::weather::summary::{
+    WeatherRowInit, WeatherRowModel, WeatherRowOutput,
+};
 use crate::menus::menu_widgets::weather::weather::{WeatherInit, WeatherModel};
 use mshell_common::dynamic_box::generic_widget_controller::GenericWidgetController;
 use mshell_config::schema::menu_widgets::MenuWidget;
@@ -552,12 +555,17 @@ pub fn build_widget(
                 .launch(crate::menus::menu_widgets::world_clocks::WorldClocksInit {})
                 .detach(),
         ),
+        MenuWidget::Weather if own_menu => {
+            Box::new(WeatherModel::builder().launch(WeatherInit {}).detach())
+        }
         MenuWidget::Weather => Box::new(
-            WeatherModel::builder()
-                .launch(WeatherInit {
-                    all_in_one: own_menu,
-                })
-                .detach(),
+            WeatherRowModel::builder()
+                .launch(WeatherRowInit {})
+                .forward(sender.output_sender(), |msg| match msg {
+                    WeatherRowOutput::OpenWeather => {
+                        MenuOutput::OpenMenu(crate::frame::MenuId::Weather)
+                    }
+                }),
         ),
         MenuWidget::SystemStatus => Box::new(
             SystemStatusModel::builder()

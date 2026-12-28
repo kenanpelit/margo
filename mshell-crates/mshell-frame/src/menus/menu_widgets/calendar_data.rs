@@ -96,6 +96,7 @@ pub(crate) fn rebuild_agenda(
     }
     let day_events = mcal::events_on_day(events, selected);
     empty.set_visible(day_events.is_empty());
+    list.set_visible(!day_events.is_empty());
     for event in &day_events {
         list.append(&agenda_row(event));
     }
@@ -158,7 +159,34 @@ pub(crate) fn time_label(event: &mcal::Event) -> String {
     }
 }
 
-/// The agenda heading for a day, e.g. "Friday, July 4".
+/// The agenda heading for a day: "Today", "Tomorrow", else "Friday, July 4".
 pub(crate) fn heading(date: NaiveDate) -> String {
-    date.format("%A, %B %-d").to_string()
+    heading_on(date, Local::now().date_naive())
+}
+
+fn heading_on(date: NaiveDate, today: NaiveDate) -> String {
+    match (date - today).num_days() {
+        0 => "Today".into(),
+        1 => "Tomorrow".into(),
+        -1 => "Yesterday".into(),
+        _ => date.format("%A, %B %-d").to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn near_days_have_a_word() {
+        let day = |d| NaiveDate::from_ymd_opt(2026, 12, d).expect("a day");
+        for (d, said) in [
+            (28, "Today"),
+            (29, "Tomorrow"),
+            (27, "Yesterday"),
+            (31, "Thursday, December 31"),
+        ] {
+            assert_eq!(heading_on(day(d), day(28)), said);
+        }
+    }
 }

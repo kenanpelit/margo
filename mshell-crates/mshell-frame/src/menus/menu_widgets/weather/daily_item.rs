@@ -3,7 +3,7 @@
 //! reactive config watcher each was hundreds of launches on the GTK main
 //! thread). The parent (`daily.rs`) owns the temperature-unit watch.
 
-use mshell_utils::weather::{get_percent_string, get_temperature_string, get_weather_icon_name};
+use mshell_utils::weather::{get_degrees_string, get_percent_string, get_weather_icon_name};
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, WidgetExt};
 use wayle_weather::{DailyForecast, TemperatureUnit};
@@ -29,13 +29,13 @@ pub(crate) fn build_daily_item(
     root.append(&icon);
 
     let high = gtk::Label::new(Some(
-        get_temperature_string(&daily.temp_high, temperature_unit).as_str(),
+        get_degrees_string(&daily.temp_high, temperature_unit).as_str(),
     ));
     high.add_css_class("label-small-bold");
     root.append(&high);
 
     let low = gtk::Label::new(Some(
-        get_temperature_string(&daily.temp_low, temperature_unit).as_str(),
+        get_degrees_string(&daily.temp_low, temperature_unit).as_str(),
     ));
     low.add_css_class("label-small-bold");
     root.append(&low);

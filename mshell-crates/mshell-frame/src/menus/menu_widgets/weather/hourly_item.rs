@@ -7,17 +7,19 @@
 //! (`hourly.rs`) now owns the unit/format watch centrally and rebuilds these
 //! cheap widgets on change.
 
-use mshell_utils::weather::{get_percent_string, get_temperature_string, get_weather_icon_name};
+use mshell_utils::weather::{get_degrees_string, get_percent_string, get_weather_icon_name};
 use relm4::gtk;
 use relm4::gtk::prelude::{BoxExt, WidgetExt};
 use wayle_weather::{HourlyForecast, TemperatureUnit};
 
-/// Build a single hourly cell (time · icon · temp · UV · rain%) as a plain
-/// widget tree. No component, no reactive effects.
+/// Build a single hourly cell (time · icon · temp · rain% · UV) as a plain
+/// widget tree. No component, no reactive effects. `show_uv` is for the whole
+/// strip: a night without any leaves the line out, an hour without it is blank.
 pub(crate) fn build_hourly_item(
     hourly: &HourlyForecast,
     temperature_unit: &TemperatureUnit,
     format_24_h: bool,
+    show_uv: bool,
 ) -> gtk::Box {
     let time_label = if format_24_h {
         hourly.time.format("%H").to_string()
@@ -43,14 +45,10 @@ pub(crate) fn build_hourly_item(
     root.append(&icon);
 
     let temp = gtk::Label::new(Some(
-        get_temperature_string(&hourly.temperature, temperature_unit).as_str(),
+        get_degrees_string(&hourly.temperature, temperature_unit).as_str(),
     ));
     temp.add_css_class("label-small-bold");
     root.append(&temp);
-
-    let uv = gtk::Label::new(Some(&format!("{} UV", hourly.uv_index)));
-    uv.add_css_class("label-small-bold");
-    root.append(&uv);
 
     // Rain chance.
     let rain = gtk::Box::builder()
@@ -67,6 +65,15 @@ pub(crate) fn build_hourly_item(
     rain_label.add_css_class("label-small");
     rain.append(&rain_label);
     root.append(&rain);
+
+    if show_uv {
+        let uv = gtk::Label::new(None);
+        if hourly.uv_index.get() > 0 {
+            uv.set_label(&format!("UV {}", hourly.uv_index.get()));
+        }
+        uv.add_css_class("label-small");
+        root.append(&uv);
+    }
 
     root
 }
