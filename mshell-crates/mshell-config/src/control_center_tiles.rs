@@ -43,8 +43,6 @@ macro_rules! cc_tiles {
 cc_tiles! {
     wifi => "Wi-Fi",
     bluetooth => "Bluetooth",
-    audio_out => "Audio Out",
-    mic => "Microphone",
     vpn => "VPN",
     valent => "Valent",
     battery => "Battery",

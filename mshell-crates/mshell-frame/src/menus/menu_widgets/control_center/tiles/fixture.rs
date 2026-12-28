@@ -23,8 +23,6 @@ impl TilesFixture {
         m.wifi_connected = true;
         m.bt_subtitle = "2 connected".into();
         m.bt_connected = true;
-        m.audio_out_subtitle = "Speakers · 45%".into();
-        m.mic_subtitle = "Built-in mic · 60%".into();
         m.vpn_subtitle = "Off".into();
         m.vpn_connected = false;
         m.valent_subtitle = "Pixel · 71%".into();

@@ -3,28 +3,20 @@
 //! and active tint.
 
 use super::ControlCenterTilesModel;
+use super::fold::Fold;
 use super::grid::ControlCenterTilesWidgets;
 use super::registry::TileId;
+use mshell_config::config_manager::config_manager;
+use mshell_config::schema::config::{ConfigStoreFields, ControlCenterConfigStoreFields};
 use mshell_config::schema::themes::MatugenMode;
 use mshell_utils::battery::{get_battery_icon, get_charging_battery_icon};
 use mshell_utils::power_profile::get_power_profile_label;
+use reactive_graph::traits::GetUntracked;
 use relm4::gtk::prelude::WidgetExt;
 use wayle_battery::types::DeviceState;
 use wayle_power_profiles::types::profile::PowerProfile;
 
 pub(super) fn apply_visuals(model: &ControlCenterTilesModel, w: &ControlCenterTilesWidgets) {
-    // A tile's overlay is always visible in edit mode; in normal mode only
-    // enabled tiles show, and the Battery tile additionally needs a battery.
-    for id in TileId::all() {
-        let enabled = (id.config().visible)();
-        let available = match id {
-            TileId::Battery => model.battery.present,
-            TileId::ThinkpadLed => model.led.available,
-            _ => true,
-        };
-        w.update_visibility(id, model.edit_mode, enabled, available);
-    }
-
     // Wi-Fi — active when connected to a network (has an SSID)
     let wifi = w.tile(TileId::Wifi);
     wifi.set_subtitle(&model.wifi_subtitle);
@@ -34,13 +26,6 @@ pub(super) fn apply_visuals(model: &ControlCenterTilesModel, w: &ControlCenterTi
     let bluetooth = w.tile(TileId::Bluetooth);
     bluetooth.set_subtitle(&model.bt_subtitle);
     bluetooth.set_active(model.bt_connected);
-
-    // Audio Out
-    w.tile(TileId::AudioOut)
-        .set_subtitle(&model.audio_out_subtitle);
-
-    // Mic
-    w.tile(TileId::Mic).set_subtitle(&model.mic_subtitle);
 
     // VPN — active when VPN is connected
     let vpn = w.tile(TileId::Vpn);
@@ -186,7 +171,30 @@ pub(super) fn apply_visuals(model: &ControlCenterTilesModel, w: &ControlCenterTi
     }
 
     // Last: which tiles can act shows in the subtitles set above.
-    w.repack_dashboard();
+    for id in TileId::all() {
+        let enabled = (id.config().visible)();
+        let available = match id {
+            // The header's chip says the same and opens the same page.
+            TileId::Battery => bat.present && !battery_chip_shown(),
+            TileId::ThinkpadLed => model.led.available,
+            _ => true,
+        };
+        w.update_visibility(id, model.edit_mode, enabled, available);
+    }
+    let fold = match (model.edit_mode, model.show_all) {
+        (true, _) => Fold::Off,
+        (false, true) => Fold::Open,
+        (false, false) => Fold::Closed,
+    };
+    w.layout(&model.tile_order, &model.wide_tiles, fold);
+}
+
+fn battery_chip_shown() -> bool {
+    config_manager()
+        .config()
+        .control_center()
+        .show_battery_chip()
+        .get_untracked()
 }
 
 /// The Battery tile's subtitle, most useful part first so an ellipsized

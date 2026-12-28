@@ -573,8 +573,6 @@ mod tests {
             [
                 "wifi",
                 "bluetooth",
-                "audio_out",
-                "mic",
                 "vpn",
                 "valent",
                 "battery",

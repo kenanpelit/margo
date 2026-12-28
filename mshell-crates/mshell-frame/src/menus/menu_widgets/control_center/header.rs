@@ -129,6 +129,8 @@ pub(crate) enum ControlCenterHeaderOutput {
     SessionPower,
     Settings,
     ToggleEdit,
+    /// The battery chip: open the battery page.
+    Battery,
 }
 
 pub(crate) struct ControlCenterHeaderInit {}
@@ -194,23 +196,30 @@ impl Component for ControlCenterHeaderModel {
             },
 
             // ── Battery chip (hidden on batteryless machines) ──
-            gtk::Box {
+            gtk::Button {
                 add_css_class: "control-center-battery-chip",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_spacing: 4,
                 set_valign: gtk::Align::Center,
+                set_tooltip_text: Some("Battery and power"),
                 #[watch]
                 set_visible: model.battery_present,
-
-                gtk::Image {
-                    add_css_class: "control-center-battery-icon",
-                    #[watch]
-                    set_icon_name: Some(model.battery_icon.as_str()),
+                connect_clicked[sender] => move |_| {
+                    let _ = sender.output(ControlCenterHeaderOutput::Battery);
                 },
-                gtk::Label {
-                    add_css_class: "control-center-battery-label",
-                    #[watch]
-                    set_label: &model.battery_percent,
+
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: 4,
+
+                    gtk::Image {
+                        add_css_class: "control-center-battery-icon",
+                        #[watch]
+                        set_icon_name: Some(model.battery_icon.as_str()),
+                    },
+                    gtk::Label {
+                        add_css_class: "control-center-battery-label",
+                        #[watch]
+                        set_label: &model.battery_percent,
+                    },
                 },
             },
 

@@ -10,6 +10,7 @@
 //! probes something) `pollers.rs` / `tile_probes.rs`.
 
 use super::{ControlCenterTilesInput, DetailPage};
+use crate::frame::MenuId;
 use mshell_config::control_center_tiles::{CONTROL_CENTER_TILES, CcTile};
 use std::collections::HashSet;
 
@@ -19,8 +20,6 @@ use std::collections::HashSet;
 pub(crate) enum TileId {
     Wifi,
     Bluetooth,
-    AudioOut,
-    Mic,
     Vpn,
     Valent,
     Battery,
@@ -47,7 +46,9 @@ pub(crate) enum PrimaryClick {
     Expand(DetailPage),
     /// Send this input to the tiles component.
     Input(fn() -> ControlCenterTilesInput),
-    /// Info-only tile, no click handler.
+    /// Open this menu in place of the Control Center (built with a chevron).
+    Menu(MenuId),
+    /// The tile wires its own click.
     None,
 }
 
@@ -82,7 +83,7 @@ const fn spec(
 }
 
 use ControlCenterTilesInput as In;
-use PrimaryClick::{Expand, Input};
+use PrimaryClick::{Expand, Input, Menu};
 
 /// Every tile in canonical (default) order.
 pub(crate) const TILES: &[TileSpec] = &[
@@ -103,22 +104,6 @@ pub(crate) const TILES: &[TileSpec] = &[
         "…",
         Expand(DetailPage::Bluetooth),
         Some(|| In::ToggleBluetooth),
-    ),
-    spec(
-        TileId::AudioOut,
-        "audio-speakers-symbolic",
-        "Audio Out",
-        "…",
-        Expand(DetailPage::AudioOut),
-        None,
-    ),
-    spec(
-        TileId::Mic,
-        "audio-input-microphone-symbolic",
-        "Mic",
-        "…",
-        Expand(DetailPage::Mic),
-        None,
     ),
     spec(
         TileId::Vpn,
@@ -199,7 +184,7 @@ pub(crate) const TILES: &[TileSpec] = &[
         "drive-harddisk-symbolic",
         "Disk",
         "",
-        PrimaryClick::None,
+        Menu(MenuId::CpuDashboard),
         None,
     ),
     spec(
@@ -336,8 +321,6 @@ mod tests {
             [
                 "wifi",
                 "bluetooth",
-                "audio_out",
-                "mic",
                 "vpn",
                 "valent",
                 "battery",

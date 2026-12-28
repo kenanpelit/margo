@@ -427,8 +427,6 @@ impl Default for AudioConfig {
 pub struct ControlCenterConfig {
     pub wifi: bool,
     pub bluetooth: bool,
-    pub audio_out: bool,
-    pub mic: bool,
     pub battery: bool,
     pub keep_awake: bool,
     pub dnd: bool,
@@ -530,8 +528,6 @@ pub(super) fn default_cc_tile_order() -> Vec<String> {
     vec![
         "wifi".to_string(),
         "bluetooth".to_string(),
-        "audio_out".to_string(),
-        "mic".to_string(),
         "vpn".to_string(),
         "valent".to_string(),
         "battery".to_string(),
@@ -553,8 +549,6 @@ impl Default for ControlCenterConfig {
         Self {
             wifi: true,
             bluetooth: true,
-            audio_out: true,
-            mic: true,
             battery: true,
             keep_awake: true,
             dnd: true,

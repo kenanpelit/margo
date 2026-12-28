@@ -195,6 +195,7 @@ pub fn build_widget(
                     ControlCenterMenuWidgetOutput::ToggleSessionMenu => {
                         MenuOutput::ToggleSessionMenu
                     }
+                    ControlCenterMenuWidgetOutput::OpenMenu(id) => MenuOutput::OpenMenu(id),
                 }),
         ),
         MenuWidget::AppLauncher => Box::new(

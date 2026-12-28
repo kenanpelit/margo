@@ -45,11 +45,10 @@ pub(crate) const ORDER: &[TileId] = &[
     TileId::CustomShortcut,
 ];
 
-/// Tiles of the Control Center this tab leaves out: the sliders above it
-/// name the audio devices, the System tab has the battery and the disk.
+/// Tiles of the Control Center this tab leaves out: the System tab has the
+/// battery and the disk.
 #[cfg(test)]
-pub(crate) const ELSEWHERE: &[TileId] =
-    &[TileId::AudioOut, TileId::Mic, TileId::Battery, TileId::Disk];
+pub(crate) const ELSEWHERE: &[TileId] = &[TileId::Battery, TileId::Disk];
 
 /// Whether a tile showing `subtitle` can do anything: not when its device
 /// or service is missing, or the custom tile has no command yet.
@@ -103,7 +102,6 @@ pub(crate) fn dash_actions(id: TileId) -> (DashPrimary, Option<MenuId>) {
     match id {
         TileId::Wifi => (Open(MenuId::Network), None),
         TileId::Bluetooth => (Input(|| In::ToggleBluetooth), Some(MenuId::Bluetooth)),
-        TileId::AudioOut | TileId::Mic => (Open(MenuId::AudioDashboard), None),
         TileId::Vpn => (Open(MenuId::Dns), None),
         TileId::Valent => (Open(MenuId::Valent), None),
         TileId::Battery => (Open(MenuId::Power), None),

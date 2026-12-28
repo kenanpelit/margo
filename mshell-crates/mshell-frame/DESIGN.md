@@ -752,7 +752,7 @@ cards (`card.rs`). Its rules:
 - A fact stands on one tab. What a slider or the System tab has gets no tile
   on Controls; what the header has is no tool.
 - A tile that can do nothing here (no device, no service, no command) is left
-  out (`dash_layout::can_act`). The Control Center keeps them all.
+  out (`dash_layout::can_act`), here and in the Control Center (§22).
 - The accent on the Today card marks now and next, nothing else. What is over
   folds into one quiet line.
 - Whether the AI plans last is said by `agents/verdict.rs`, here and in the
@@ -1665,6 +1665,11 @@ Three shapes, one grammar:
 - **Expandable** — same, plus a trailing `>` chevron (`go-next-symbolic`) that
   opens the detail/sub-page inline.
 - **Small** — icon-only (`.small`), for dense rows.
+
+**Eight, then "More"**: the first eight tiles in the user's order stand open, the
+rest unfold behind one row (`tiles/fold.rs`; never for a single tile). A tile that
+can do nothing here (no device, no command) is not shown, except in edit mode.
+What a slider or the header already has (output, microphone) gets no tile.
 
 **Active = the whole tile, softly** (not a coloured chip): it takes a
 `--primary-container` fill and icon/title/subtitle flip to

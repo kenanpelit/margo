@@ -5,9 +5,7 @@
 //! independently reviewable; their tests live here too.
 
 use crate::bars::bar_widgets::podman::{PodmanSummary, fetch_podman_summary};
-use mshell_services::{
-    audio_service, battery_service, bluetooth_service, line_power_service, network_service,
-};
+use mshell_services::{battery_service, bluetooth_service, line_power_service, network_service};
 use std::time::Duration;
 use wayle_battery::types::DeviceState;
 
@@ -365,20 +363,6 @@ pub(super) fn read_bt_state() -> (String, bool) {
         1 => (connected[0].alias.get(), true),
         n => (format!("{n} connected"), true),
     }
-}
-
-pub(super) fn read_audio_out_subtitle() -> String {
-    if let Some(dev) = audio_service().and_then(|a| a.default_output.get()) {
-        return dev.description.get();
-    }
-    "No device".to_string()
-}
-
-pub(super) fn read_mic_subtitle() -> String {
-    if let Some(dev) = audio_service().and_then(|a| a.default_input.get()) {
-        return dev.description.get();
-    }
-    "No device".to_string()
 }
 
 /// Returns (subtitle, is_connected). Connected = a VPN tunnel interface is up.

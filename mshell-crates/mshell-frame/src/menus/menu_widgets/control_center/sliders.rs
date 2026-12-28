@@ -534,15 +534,20 @@ impl Component for ControlCenterSlidersModel {
     }
 }
 
+/// USB devices pad their names (" Logitech Z205   Analog Stereo").
+fn one_spaced(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// Human-readable name for an output device — its description, falling
 /// back to the PipeWire node name.
 fn device_name_out(d: &Arc<OutputDevice>) -> String {
-    let desc = d.description.get();
+    let desc = one_spaced(&d.description.get());
     if desc.is_empty() { d.name.get() } else { desc }
 }
 
 /// Human-readable name for an input device.
 fn device_name_in(d: &Arc<InputDevice>) -> String {
-    let desc = d.description.get();
+    let desc = one_spaced(&d.description.get());
     if desc.is_empty() { d.name.get() } else { desc }
 }

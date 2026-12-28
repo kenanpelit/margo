@@ -4,8 +4,10 @@
 //! edit-mode visibility rules.
 
 use super::dash_layout::{self, DashPrimary, Placement};
+use super::fold::{Cell, Fold, What, behind_more, plan};
 use super::registry::{PrimaryClick, TILES, TileId, TileSpec, ordered_tile_ids};
 use super::{ControlCenterTilesInput, ControlCenterTilesModel, ControlCenterTilesOutput};
+use crate::menus::kit;
 use crate::menus::menu_widgets::control_center::tile::{TileWidget, build_expand_tile, build_tile};
 use crate::menus::menu_widgets::mdash::card::GAP as DASH_GAP;
 use relm4::ComponentSender;
@@ -30,6 +32,10 @@ pub(crate) struct TileSlot {
 /// its click handlers stay alive (the colour picker has no state to show).
 pub(crate) struct ControlCenterTilesWidgets {
     slots: Vec<TileSlot>,
+    grid: gtk::Grid,
+    more: MoreRow,
+    /// What the grid holds now, so that a change moves only what it changes.
+    placed: RefCell<Vec<Cell>>,
     /// mdash's Controls layout (`None` in the Control Center).
     dash: Option<DashGrid>,
 }
@@ -72,7 +78,7 @@ impl ControlCenterTilesWidgets {
             .iter()
             .map(|spec| {
                 let tile = match spec.click {
-                    PrimaryClick::Expand(_) => {
+                    PrimaryClick::Expand(_) | PrimaryClick::Menu(_) => {
                         build_expand_tile(spec.icon, spec.title, spec.subtitle)
                     }
                     _ => build_tile(spec.icon, spec.title, spec.subtitle),
@@ -87,6 +93,12 @@ impl ControlCenterTilesWidgets {
                     PrimaryClick::Input(make) => {
                         let s = sender.clone();
                         tile.button.connect_clicked(move |_| s.input(make()));
+                    }
+                    PrimaryClick::Menu(id) => {
+                        let s = sender.clone();
+                        tile.button.connect_clicked(move |_| {
+                            s.output(ControlCenterTilesOutput::OpenMenu(id)).ok();
+                        });
                     }
                     PrimaryClick::None => {}
                 }
@@ -104,7 +116,13 @@ impl ControlCenterTilesWidgets {
         if live {
             internal_keyboard::wire(&slots[TileId::InternalKeyboard as usize].tile);
         }
-        Self { slots, dash: None }
+        Self {
+            slots,
+            grid: grid.clone(),
+            more: MoreRow::new(sender),
+            placed: RefCell::default(),
+            dash: None,
+        }
     }
 
     /// mdash's tiles: the same registry rows as split tiles — the tile
@@ -130,6 +148,9 @@ impl ControlCenterTilesWidgets {
         }
         Self {
             slots,
+            grid: grid.clone(),
+            more: MoreRow::new(sender),
+            placed: RefCell::default(),
             dash: Some(DashGrid {
                 grid: grid.clone(),
                 packed: RefCell::new(None),
@@ -201,62 +222,73 @@ impl ControlCenterTilesWidgets {
         }
     }
 
-    /// Detach all tile overlays from `grid`, then reattach them in the order
-    /// described by `tile_order`. Tiles whose id is in `wide_tiles` span 2
-    /// columns. Each non-wide tile occupies one cell; we fill left-to-right,
-    /// creating a new row whenever the current column would overflow or a
-    /// wide tile needs a fresh row.
-    pub(super) fn rebuild_grid(
-        &self,
-        grid: &gtk::Grid,
-        tile_order: &[String],
-        wide_tiles: &HashSet<String>,
-    ) {
-        if let Some(dash) = &self.dash {
-            // The Controls tab ignores the Control Center's order / wide
-            // tiles; a config change only forces a re-pack.
-            *dash.packed.borrow_mut() = None;
+    /// Put the shown tiles into the grid. What keeps its place is not touched:
+    /// the "More" row must not lose the keyboard when it is pressed.
+    pub(super) fn layout(&self, order: &[String], wide: &HashSet<String>, fold: Fold) {
+        if self.dash.is_some() {
+            // The Controls tab has an order of its own.
             self.repack_dashboard();
             return;
         }
-        // Detach only the overlays actually parented to this grid.
-        // `TileId::all()` is the full universe of tiles, but hidden
-        // tiles (id not in `tile_order`) were never attached, and on
-        // the first build nothing is attached yet — an unconditional
-        // `grid.remove` on those tripped `gtk_grid_remove: parent ==
-        // grid` assertions (a burst of warnings per rebuild).
-        let grid_widget: gtk::Widget = grid.clone().upcast();
-        for id in TileId::all() {
-            let overlay = &self.slot(id).overlay;
-            if overlay.parent().as_ref() == Some(&grid_widget) {
-                grid.remove(overlay);
-            }
+        let shown: Vec<TileId> = ordered_tile_ids(order)
+            .into_iter()
+            .filter(|id| self.shows(*id, fold))
+            .collect();
+        self.more.show(behind_more(shown.len()), fold);
+        let cells = plan(&shown, |id| wide.contains(id.as_str()), fold);
+        let mut placed = self.placed.borrow_mut();
+        for old in placed.iter().filter(|c| !cells.contains(c)) {
+            self.grid.remove(&self.child(old.what));
         }
+        for new in cells.iter().filter(|c| !placed.contains(c)) {
+            self.grid
+                .attach(&self.child(new.what), new.col, new.row, new.width, 1);
+        }
+        *placed = cells;
+    }
 
-        // Re-attach in config order, appending unknowns at the end.
-        let ids = ordered_tile_ids(tile_order);
-        let mut col: i32 = 0;
-        let mut row: i32 = 0;
-        for id in ids {
-            let overlay = &self.slot(id).overlay;
-            let is_wide = wide_tiles.contains(id.as_str());
-            if is_wide {
-                // Wide tiles always start at column 0 of a fresh row.
-                if col != 0 {
-                    row += 1;
-                }
-                grid.attach(overlay, 0, row, 2, 1);
-                row += 1;
-                col = 0;
-            } else {
-                grid.attach(overlay, col, row, 1, 1);
-                col += 1;
-                if col >= 2 {
-                    col = 0;
-                    row += 1;
-                }
-            }
+    /// Edit mode shows every tile; else the ones that are on and can do
+    /// something here.
+    fn shows(&self, id: TileId, fold: Fold) -> bool {
+        let slot = self.slot(id);
+        slot.overlay.is_visible()
+            && (fold == Fold::Off || dash_layout::can_act(&slot.tile.subtitle.label()))
+    }
+
+    fn child(&self, what: What) -> gtk::Widget {
+        match what {
+            What::Tile(id) => self.slot(id).overlay.clone().upcast(),
+            What::More => self.more.root.clone().upcast(),
         }
+    }
+}
+
+/// The row that unfolds the tiles after the first ones.
+struct MoreRow {
+    root: gtk::Box,
+    row: kit::Row,
+}
+
+impl MoreRow {
+    fn new(sender: &ComponentSender<ControlCenterTilesModel>) -> Self {
+        let row = kit::row("go-next-symbolic", "More", "");
+        let button = kit::row_button(&row);
+        let s = sender.clone();
+        button.connect_clicked(move |_| s.input(ControlCenterTilesInput::ToggleMore));
+        let root = kit::list();
+        root.append(&button);
+        Self { root, row }
+    }
+
+    fn show(&self, count: usize, fold: Fold) {
+        let (icon, title, value) = if fold == Fold::Open {
+            ("go-down-symbolic", "Less", String::new())
+        } else {
+            ("go-next-symbolic", "More", count.to_string())
+        };
+        self.row.icon.set_icon_name(Some(icon));
+        self.row.title.set_label(title);
+        self.row.value.set_label(&value);
     }
 }
 

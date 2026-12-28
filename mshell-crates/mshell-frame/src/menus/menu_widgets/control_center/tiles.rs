@@ -1,11 +1,12 @@
-//! Control Center tile grid — 2-column grid of toggle/info tiles.
+//! Control Center tile grid — 2-column grid of toggle tiles.
 //!
-//! The grid order is driven by `ControlCenterConfig::tile_order`. Wide tiles
-//! (dnd, valent) span both columns. Tiles not present in `tile_order` append
-//! at the end in canonical order so nothing silently disappears after an
-//! upgrade.
+//! The order is `ControlCenterConfig::tile_order`; tiles not in it append at
+//! the end in canonical order, so nothing silently disappears after an upgrade.
+//! The first eight stand there, the rest behind a "More" row (`tiles/fold.rs`).
+//! A tile that can do nothing here (no device, no command yet) is left out;
+//! edit mode shows every one.
 //!
-//! Wi-Fi, Bluetooth, Audio Out, Mic, Battery, VPN, Valent, Twilight,
+//! Wi-Fi, Bluetooth, Battery, VPN, Valent, Twilight,
 //! Keep Awake, Firewall (UFW), and Podman tiles are *expandable*:
 //! left-clicking them emits `ControlCenterTilesOutput::ExpandPage` so the
 //! parent `ControlCenterMenuWidgetModel` can switch the Stack to the
@@ -22,8 +23,7 @@
 //! Dark Mode is a full labeled toggle tile. Mirror toggles margo's output
 //! mirroring (laptop panel onto the external display) and shows the
 //! running `source → target` pair.
-//! Do Not Disturb is `.wide` (spans 2 columns).
-//! Battery tile is hidden when no battery is present.
+//! The Battery tile stands in for the header's battery chip when that is off.
 //!
 //! All stateful tiles subscribe to their respective service watchers and
 //! start those watchers lazily on the first `Reveal(true)`.
@@ -38,6 +38,7 @@ mod custom;
 pub(crate) mod dash_layout;
 #[cfg(test)]
 pub(crate) mod fixture;
+mod fold;
 mod grid;
 mod led;
 pub(crate) mod led_auto;
@@ -72,10 +73,9 @@ use relm4::{Component, ComponentParts, ComponentSender};
 use std::collections::HashSet;
 use std::time::Duration;
 use tile_probes::{
-    BatterySnapshot, DiskUsage, read_airplane_state, read_audio_out_subtitle, read_battery,
-    read_bt_state, read_disk_usage, read_mic_subtitle, read_podman_tile_state, read_ufw_tile_state,
-    read_vpn_state, read_wifi_state, stop_podman_machines, toggle_mirror_and_probe,
-    toggle_twilight_and_probe,
+    BatterySnapshot, DiskUsage, read_airplane_state, read_battery, read_bt_state, read_disk_usage,
+    read_podman_tile_state, read_ufw_tile_state, read_vpn_state, read_wifi_state,
+    stop_podman_machines, toggle_mirror_and_probe, toggle_twilight_and_probe,
 };
 use visuals::apply_visuals;
 use wayle_power_profiles::types::profile::PowerProfile;
@@ -108,10 +108,6 @@ pub(crate) struct ControlCenterTilesModel {
     // Bluetooth subtitle + connected state
     bt_subtitle: String,
     bt_connected: bool,
-    // Audio out subtitle
-    audio_out_subtitle: String,
-    // Mic subtitle
-    mic_subtitle: String,
     // VPN subtitle + connected state
     vpn_subtitle: String,
     vpn_connected: bool,
@@ -152,11 +148,11 @@ pub(crate) struct ControlCenterTilesModel {
     valent_poll: PollSubscription<crate::valent::ValentReport>,
     // Edit mode — when true, all tiles visible + per-tile visibility toggles shown
     edit_mode: bool,
-    // Current tile order — mirrors config; used to detect changes that need
-    // a grid rebuild.
+    // The user's order and the tiles that span both columns, from the config.
     tile_order: Vec<String>,
-    // Current wide tiles — mirrors config; tiles in this set span 2 columns.
     wide_tiles: HashSet<String>,
+    // The "More" row is open; a closed menu folds it again.
+    show_all: bool,
     _effects: EffectScope,
 }
 
@@ -217,12 +213,13 @@ pub(crate) enum ControlCenterTilesInput {
     /// Enter or exit edit mode (forwarded from the pencil-icon toggle).
     SetEditMode(bool),
 
+    /// The "More" row was clicked.
+    ToggleMore,
+
     /// Edit-overlay checkbox toggled for a tile — write to config.
     EditTileVisibility(TileId, bool),
 
-    /// Config-driven tile order or wide_tiles changed — detach and reattach
-    /// all grid children in the new order / column spans. Also fires on
-    /// visibility changes so hidden gaps are eliminated in normal mode.
+    /// The order, the wide tiles or a visibility changed in the config.
     RebuildGrid(Vec<String>, Vec<String>),
     /// Render fixture: replace the live state with canned values.
     #[cfg(test)]
@@ -375,8 +372,6 @@ impl Component for ControlCenterTilesModel {
             wifi_connected,
             bt_subtitle,
             bt_connected,
-            audio_out_subtitle: read_audio_out_subtitle(),
-            mic_subtitle: read_mic_subtitle(),
             vpn_subtitle,
             vpn_connected,
             valent_subtitle,
@@ -398,15 +393,12 @@ impl Component for ControlCenterTilesModel {
             valent_poll: crate::valent::VALENT_POLL.subscribe(),
             watchers_started: false,
             edit_mode: false,
-            tile_order: initial_tile_order.clone(),
-            wide_tiles: initial_wide_tiles.clone(),
+            tile_order: initial_tile_order,
+            wide_tiles: initial_wide_tiles,
+            show_all: false,
             _effects: effects,
         };
 
-        // Attach all overlays to the grid in config order with correct spans.
-        widgets.rebuild_grid(&root, &initial_tile_order, &initial_wide_tiles);
-
-        // Apply initial visual state
         apply_visuals(&model, &widgets);
 
         ComponentParts { model, widgets }
@@ -417,7 +409,7 @@ impl Component for ControlCenterTilesModel {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        root: &Self::Root,
+        _root: &Self::Root,
     ) {
         match message {
             ControlCenterTilesInput::Reveal(true) => {
@@ -445,8 +437,6 @@ impl Component for ControlCenterTilesModel {
                 self.disk = read_disk_usage();
                 (self.wifi_subtitle, self.wifi_connected) = read_wifi_state();
                 (self.bt_subtitle, self.bt_connected) = read_bt_state();
-                self.audio_out_subtitle = read_audio_out_subtitle();
-                self.mic_subtitle = read_mic_subtitle();
                 (self.vpn_subtitle, self.vpn_connected) = read_vpn_state();
                 (self.airplane_mode, self.airplane_available) = read_airplane_state();
                 if !self.led.busy {
@@ -459,13 +449,12 @@ impl Component for ControlCenterTilesModel {
                 self.revealed.set(false);
                 self.podman_poll.set_active(false);
                 self.valent_poll.set_active(false);
+                self.show_all = false;
             }
 
             ControlCenterTilesInput::RefreshSubtitles => {
                 (self.wifi_subtitle, self.wifi_connected) = read_wifi_state();
                 (self.bt_subtitle, self.bt_connected) = read_bt_state();
-                self.audio_out_subtitle = read_audio_out_subtitle();
-                self.mic_subtitle = read_mic_subtitle();
                 (self.vpn_subtitle, self.vpn_connected) = read_vpn_state();
                 (self.airplane_mode, self.airplane_available) = read_airplane_state();
                 self.power_profile = power_profile_service()
@@ -629,6 +618,8 @@ impl Component for ControlCenterTilesModel {
                 self.edit_mode = on;
             }
 
+            ControlCenterTilesInput::ToggleMore => self.show_all = !self.show_all,
+
             ControlCenterTilesInput::EditTileVisibility(tile, visible) => {
                 let set_visible = tile.config().set_visible;
                 config_manager().update_config(|c| set_visible(&mut c.control_center, visible));
@@ -638,10 +629,8 @@ impl Component for ControlCenterTilesModel {
             }
 
             ControlCenterTilesInput::RebuildGrid(order, wide) => {
-                // Always rebuild — order, visibility, or wide_tiles may have changed.
-                self.tile_order = order.clone();
-                self.wide_tiles = wide.iter().cloned().collect();
-                widgets.rebuild_grid(root, &order, &self.wide_tiles);
+                self.tile_order = order;
+                self.wide_tiles = wide.into_iter().collect();
             }
             #[cfg(test)]
             ControlCenterTilesInput::Fixture(f) => f.apply(self),

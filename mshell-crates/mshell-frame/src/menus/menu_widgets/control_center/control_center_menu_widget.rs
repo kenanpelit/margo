@@ -120,6 +120,8 @@ pub(crate) enum ControlCenterMenuWidgetInput {
     ToggleEdit,
     /// Header SessionPower icon → ask the frame to open the session menu.
     RequestSessionMenu,
+    /// A tile that leads to a menu of its own.
+    RequestMenu(crate::frame::MenuId),
     /// Forwarded from header Lock/Settings outputs (handled in the header).
     _HeaderActionHandled,
     /// Tile grid emitted an expand request — open the matching detail page.
@@ -132,6 +134,8 @@ pub(crate) enum ControlCenterMenuWidgetInput {
 pub(crate) enum ControlCenterMenuWidgetOutput {
     /// Open the session / power menu (the header power icon).
     ToggleSessionMenu,
+    /// Open this menu in place of the Control Center.
+    OpenMenu(crate::frame::MenuId),
 }
 
 pub(crate) struct ControlCenterMenuWidgetInit {}
@@ -174,6 +178,9 @@ impl Component for ControlCenterMenuWidgetModel {
                     ControlCenterMenuWidgetInput::_HeaderActionHandled
                 }
                 ControlCenterHeaderOutput::ToggleEdit => ControlCenterMenuWidgetInput::ToggleEdit,
+                ControlCenterHeaderOutput::Battery => {
+                    ControlCenterMenuWidgetInput::OpenDetailPage(DetailPage::Battery)
+                }
             });
 
         // ── Main-page components ─────────────────────────────────────────────
@@ -201,9 +208,8 @@ impl Component for ControlCenterMenuWidgetModel {
                 ControlCenterTilesOutput::ExpandPage(page) => {
                     ControlCenterMenuWidgetInput::OpenDetailPage(page)
                 }
-                // Only the dashboard layout opens other menus.
-                ControlCenterTilesOutput::OpenMenu(_) => {
-                    ControlCenterMenuWidgetInput::_HeaderActionHandled
+                ControlCenterTilesOutput::OpenMenu(id) => {
+                    ControlCenterMenuWidgetInput::RequestMenu(id)
                 }
             });
 
@@ -258,9 +264,12 @@ impl Component for ControlCenterMenuWidgetModel {
         stack.set_transition_type(gtk::StackTransitionType::SlideLeftRight);
         stack.set_transition_duration(mshell_common::motion::MEDIUM_MS);
         stack.set_hexpand(true);
+        // As high as the page that shows, not as the longest one.
+        stack.set_vhomogeneous(false);
+        stack.set_interpolate_size(true);
 
         // Main page: power-profile (optional) + sliders + grid.
-        let main_page = gtk::Box::new(gtk::Orientation::Vertical, 16);
+        let main_page = gtk::Box::new(gtk::Orientation::Vertical, kit::GAP);
         let show_power_profile = config_manager()
             .config()
             .control_center()
@@ -372,6 +381,12 @@ impl Component for ControlCenterMenuWidgetModel {
             ControlCenterMenuWidgetInput::RequestSessionMenu => {
                 sender
                     .output(ControlCenterMenuWidgetOutput::ToggleSessionMenu)
+                    .ok();
+            }
+
+            ControlCenterMenuWidgetInput::RequestMenu(id) => {
+                sender
+                    .output(ControlCenterMenuWidgetOutput::OpenMenu(id))
                     .ok();
             }
 

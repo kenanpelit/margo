@@ -540,22 +540,6 @@
     background-color: var(--error);
   }
 
-  // The Control Center's power-profile switch inside a half-width card:
-  // tighter sides so three labelled segments fit, and the raised surface
-  // so it reads on the card (the CC paints it on the panel itself).
-  .control-center-power-profile .control-center-pp-btn {
-    padding: var(--space-2) var(--space-1);
-
-    &:not(.active) {
-      background: var(--surface-container-high);
-      @include state-layer(var(--surface-container-high));
-    }
-
-    label {
-      font-size: var(--font-sm);
-    }
-  }
-
   .mdash-ai-verdict {
     font-size: var(--font-sm);
     font-weight: 600;
