@@ -5,7 +5,11 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.8.0] – 2026-12-29
+
+**The Wallpaper menu is built like the others, with its brightness slider back in view,
+and there is a new colour scheme, Erguvan, for long evenings. An open menu closes when the
+focus moves on, and `mtm` no longer touches the tmux sockets.**
 
 ### Added
 
