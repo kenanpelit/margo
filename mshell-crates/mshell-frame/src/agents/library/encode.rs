@@ -96,6 +96,20 @@ impl<L: FnMut(&Path) -> Option<Vec<String>>> Walker<L> {
         self.walk(Path::new("/"), rest)
     }
 
+    /// The folder the first of `names` that leads anywhere stands for.
+    /// `Incomplete` when none does and one could not be searched.
+    pub(crate) fn resolve_any<'a>(&mut self, names: impl IntoIterator<Item = &'a str>) -> Found {
+        let mut result = Found::Nothing;
+        for name in names {
+            match self.resolve(name) {
+                Found::At(p) => return Found::At(p),
+                Found::Incomplete => result = Found::Incomplete,
+                Found::Nothing => {}
+            }
+        }
+        result
+    }
+
     fn listing(&mut self, dir: &Path) -> Option<Vec<String>> {
         if let Some(hit) = self.cache.get(dir) {
             return hit.clone();
@@ -235,6 +249,23 @@ mod tests {
         assert_eq!(w.resolve("-w-a-c"), Found::At(PathBuf::from("/w/a/c")));
         assert_eq!(w.resolve("-w-a-b"), Found::At(PathBuf::from("/w/a-b")));
         assert_eq!(w.resolve("-w-zz"), Found::Nothing);
+    }
+
+    #[test]
+    fn the_first_name_that_leads_anywhere_wins() {
+        let tree = ["/unreadable", "/w", "/w/a", "/w/b"];
+        let mut w = Walker::new(fake(&tree), None);
+        let at = |p: &str| Found::At(PathBuf::from(p));
+        assert_eq!(w.resolve_any(["-w-a", "-w-b"]), at("/w/a"));
+        assert_eq!(w.resolve_any(["-w-gone", "-w-b"]), at("/w/b"));
+        assert_eq!(w.resolve_any(["-unreadable-p", "-w-b"]), at("/w/b"));
+        // One name we could not check: not known to be gone.
+        assert_eq!(
+            w.resolve_any(["-unreadable-p", "-w-gone"]),
+            Found::Incomplete
+        );
+        assert_eq!(w.resolve_any(["-w-gone", "-w-zz"]), Found::Nothing);
+        assert_eq!(w.resolve_any([]), Found::Nothing);
     }
 
     #[test]

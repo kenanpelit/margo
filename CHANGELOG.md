@@ -40,6 +40,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   and `mtm config restore` writes through the link.
 - Windows `mtm` opens keep tmux's automatic name instead of being called "kenp".
 - `mtm speed` lists launchers that are links to a script kept elsewhere.
+- Agents → Sessions no longer calls the saved Claude Code sessions of a moved project
+  "Orphan" when their project folder is linked under the new name. Claude Code resumes
+  them, but the page refused to and offered to delete them. They now show as "moved" and
+  resume with a click.
 
 ## [6.7.0] – 2026-12-28
 

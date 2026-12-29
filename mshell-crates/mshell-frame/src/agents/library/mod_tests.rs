@@ -160,6 +160,43 @@ fn a_symlinked_project_folder_is_one_folder() {
 }
 
 #[test]
+fn a_moved_project_linked_under_its_new_name_is_not_an_orphan() {
+    // The project went from old/app to new/app and its project folder kept
+    // the old name, with a link (through a second one) under the new name:
+    // Claude Code resumes it from new/app.
+    let fx = Fx::new();
+    let projects = fx.cfg.join("projects");
+    let old = fx.root.join("old/app").to_string_lossy().into_owned();
+    let new = fx.dir("new/app");
+    let real = encode::encode_cwd(&old);
+    fx.write(&real, A, &[&with_cwd(&old)]);
+    let link = |to: &Path, name: &str| {
+        std::os::unix::fs::symlink(to, projects.join(name)).unwrap();
+    };
+    link(Path::new(&real), "-zz-older-name");
+    link(Path::new("-zz-older-name"), &encode::encode_cwd(&new));
+    // A gone project whose only links dangle or lead out of projects/.
+    let gone = fx.root.join("gone").to_string_lossy().into_owned();
+    fx.write(&encode::encode_cwd(&gone), B, &[&with_cwd(&gone)]);
+    let other = fx.dir("other");
+    link(Path::new("-zz-nothing-here"), &encode::encode_cwd(&other));
+    let outside = fx.dir("outside");
+    link(Path::new(&outside), &encode::encode_cwd(&outside));
+    let v = scan(
+        &fx.accounts(),
+        &HashSet::new(),
+        &|_| false,
+        &mut ScanCache::default(),
+    );
+    assert_eq!(v.len(), 2, "links are not scanned again");
+    let a = by_id(&v, A);
+    assert_eq!(a.status, LibStatus::Moved(PathBuf::from(&new)));
+    assert_eq!(a.resume_dir().as_deref(), Some(new.as_str()));
+    assert_eq!(a.project_dir, real, "actions still go to the real folder");
+    assert_eq!(by_id(&v, B).status, LibStatus::Orphan { memory: false });
+}
+
+#[test]
 fn rescans_read_only_what_was_appended() {
     let fx = Fx::new();
     let app = fx.dir("w");

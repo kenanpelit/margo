@@ -7,7 +7,9 @@
 //! The scan reads each transcript once, then only what was appended
 //! ([`meta`]); it runs in [`LIBRARY_POLL`] off the GTK thread, only while
 //! the Sessions tab is shown. A project folder that is a symlink to
-//! another one (an alias Claude Code follows) is not scanned twice.
+//! another one (an alias Claude Code follows) is not scanned twice, but
+//! its name counts when the real folder's own name leads nowhere: a
+//! project moved with such a link left behind still resumes.
 
 pub(crate) mod classify;
 pub(crate) mod encode;
@@ -173,8 +175,28 @@ fn mtime_ms(m: &std::fs::Metadata) -> i64 {
 struct Pending {
     session: LibSession,
     first: FirstPass,
+    /// Its project folder (real path).
+    dir: PathBuf,
     /// Its project folder holds memory files.
     memory: bool,
+}
+
+/// The other names of the project folders in `projects` (a canonical
+/// path): the symlinks there that end at one, by its real path, sorted.
+/// Links that dangle or lead out of `projects` are nobody's name.
+fn aliases(projects: &Path, links: Vec<String>) -> HashMap<PathBuf, Vec<String>> {
+    let mut out: HashMap<PathBuf, Vec<String>> = HashMap::new();
+    for link in links {
+        if let Ok(real) = std::fs::canonicalize(projects.join(&link))
+            && real.parent() == Some(projects)
+        {
+            out.entry(real).or_default().push(link);
+        }
+    }
+    for names in out.values_mut() {
+        names.sort();
+    }
+    out
 }
 
 /// Scan every account (primary first). `live`: ids of running sessions;
@@ -189,6 +211,7 @@ pub(crate) fn scan(
     let mut pending: Vec<Pending> = Vec::new();
     let mut seen_roots: Vec<PathBuf> = Vec::new();
     let mut seen_files: HashSet<PathBuf> = HashSet::new();
+    let mut other_names: HashMap<PathBuf, Vec<String>> = HashMap::new();
     for a in accounts {
         let Ok(projects) = guard::account_dir(&a.dir, "projects") else {
             continue;
@@ -200,12 +223,19 @@ pub(crate) fn scan(
         let Ok(rd) = std::fs::read_dir(&projects) else {
             continue;
         };
-        let mut folders: Vec<String> = rd
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .filter_map(|e| e.file_name().into_string().ok())
-            .collect();
+        let (mut folders, mut links) = (Vec::new(), Vec::new());
+        for e in rd.flatten() {
+            let (Ok(t), Ok(name)) = (e.file_type(), e.file_name().into_string()) else {
+                continue;
+            };
+            if t.is_dir() {
+                folders.push(name);
+            } else if t.is_symlink() {
+                links.push(name);
+            }
+        }
         folders.sort();
+        other_names.extend(aliases(&projects, links));
         for folder in folders {
             let dir = projects.join(&folder);
             let has_memory =
@@ -267,23 +297,29 @@ pub(crate) fn scan(
                 pending.push(Pending {
                     session,
                     first: classify::first_pass(&cwd, &folder, cwd_is_dir, same_folder),
+                    dir: dir.clone(),
                     memory: has_memory,
                 });
             }
         }
     }
     cache.files.retain(|p, _| seen_files.contains(p));
-    // The folder search, once per project folder name.
+    // The folder search, once per project folder: its own name first, then
+    // the names it is linked under.
     let mut walker = Walker::new(encode::list_subdirs, Some(Instant::now() + WALK_TIME));
-    let mut found: HashMap<String, Found> = HashMap::new();
+    let mut found: HashMap<PathBuf, Found> = HashMap::new();
     for p in pending {
         let mut s = p.session;
         s.status = match &p.first {
             FirstPass::Settled(st) => st.clone(),
             first => {
-                let f = found
-                    .entry(s.project_dir.clone())
-                    .or_insert_with(|| walker.resolve(&s.project_dir));
+                let links = other_names.get(&p.dir).map_or(&[][..], Vec::as_slice);
+                let f = found.entry(p.dir).or_insert_with(|| {
+                    walker.resolve_any(
+                        std::iter::once(s.project_dir.as_str())
+                            .chain(links.iter().map(String::as_str)),
+                    )
+                });
                 classify::settle(first.clone(), f, p.memory)
             }
         };
