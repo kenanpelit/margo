@@ -70,10 +70,7 @@ pub(crate) enum SessionMenuWidgetInput {
     Cancel,
     FocusNext,
     FocusPrev,
-    /// The parent menu was shown / hidden. On show we land
-    /// keyboard focus on the first button (after a short delay —
-    /// the layer-shell surface only gains keyboard focus once
-    /// `sync_keyboard_mode`'s debounce has applied).
+    /// The parent menu was shown / hidden: a countdown does not outlive it.
     ParentRevealChanged(bool),
     /// A click in the "Reboot into…" section.
     RebootInto(RebootIntoAction),
@@ -148,6 +145,9 @@ impl Component for SessionMenuWidgetModel {
             btn.connect_clicked(move |_| s.input(SessionMenuWidgetInput::Activate(action)));
             button_row.append(&btn);
             buttons.push(btn);
+        }
+        if let Some(first) = buttons.first() {
+            mshell_common::autofocus::mark(first);
         }
 
         let status_label = gtk::Label::new(None);
@@ -362,25 +362,8 @@ impl Component for SessionMenuWidgetModel {
                     self.pending = None;
                     self.focused = 0;
                     self.refresh_status();
-                    // NB: keyboard mode is owned centrally by the frame's
-                    // `sync_keyboard_mode` (Exclusive iff a menu is genuinely
-                    // revealed), which is what makes Tab / Ctrl+N reach our
-                    // EventControllerKey. We must NOT set it here:
-                    // `ParentRevealChanged` rides the menu ScrolledWindow's
-                    // `map` signal, which fires at startup even when the
-                    // frame never revealed us, and setting Exclusive there
-                    // strands the invisible frame layer in keyboard focus.
-                    if let Some(first) = self.buttons.first().cloned() {
-                        // The layer-shell surface only takes keyboard
-                        // focus after `sync_keyboard_mode`'s ~90 ms
-                        // debounce; grabbing focus synchronously sets
-                        // the window's focus pointer but it doesn't
-                        // stick. Re-grab once the surface is actually
-                        // keyboard-focused.
-                        glib::timeout_add_local_once(Duration::from_millis(160), move || {
-                            first.grab_focus();
-                        });
-                    }
+                    // The first button gets the keyboard from the frame
+                    // (`mshell_common::autofocus`).
                 } else {
                     self.generation += 1;
                     self.pending = None;

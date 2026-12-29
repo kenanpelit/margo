@@ -29,7 +29,6 @@ use relm4::{
 };
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
 /// A layout's row and what is in it.
 type LayoutRow = (gtk::Button, kit::Row);
@@ -66,10 +65,7 @@ pub(crate) enum MargoLayoutMenuWidgetInput {
     /// Move keyboard focus to the previous row (Shift+Tab / Up /
     /// Ctrl+P / Ctrl+K), wrapping at the start.
     FocusPrev,
-    /// The host menu was revealed / hidden. On reveal we grab keyboard
-    /// focus onto a row so the focus-walk controller starts receiving
-    /// Tab / Ctrl+N — without a focused descendant the root controller
-    /// stays dormant. Mirrors the session menu.
+    /// The host menu was revealed / hidden: the walk starts at the top.
     ParentRevealChanged(bool),
 }
 
@@ -165,6 +161,10 @@ impl Component for MargoLayoutMenuWidgetModel {
             widgets.row_box.append(&btn);
             button_vec.push((btn, content));
             row_canonical.push(*canonical_idx);
+        }
+        // Without a focused descendant the root's key controller is dormant.
+        if let Some((first, _)) = button_vec.first() {
+            mshell_common::autofocus::mark(first);
         }
         *buttons_cell.borrow_mut() = button_vec;
 
@@ -279,20 +279,10 @@ impl Component for MargoLayoutMenuWidgetModel {
                 }
             }
             MargoLayoutMenuWidgetInput::ParentRevealChanged(revealed) => {
+                // The first row gets the keyboard from the frame
+                // (`mshell_common::autofocus`).
                 if revealed {
                     self.focused = 0;
-                    // The layer-shell surface only takes keyboard focus after
-                    // the frame's `sync_keyboard_mode` debounce; grabbing a row
-                    // synchronously here sets the window focus pointer but it
-                    // doesn't stick. Re-grab once the surface is actually
-                    // keyboard-focused so a row shows the focus ring and Enter
-                    // activates it (the ShortcutController above handles the
-                    // walk regardless). Mirrors the session menu.
-                    if let Some(first) = self.buttons.borrow().first().map(|(b, _)| b.clone()) {
-                        glib::timeout_add_local_once(Duration::from_millis(160), move || {
-                            first.grab_focus();
-                        });
-                    }
                 }
             }
         }

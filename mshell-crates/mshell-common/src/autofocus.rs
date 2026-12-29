@@ -45,9 +45,7 @@ pub fn find(root: &gtk::Widget) -> Option<gtk::Widget> {
         if !widget.is_mapped() {
             continue;
         }
-        // A closed menu keeps its widgets mapped (the frame's revealers
-        // only shrink it away), so skip every revealer that is closing or
-        // closed.
+        // A menu that is closing stays mapped until it has slid away.
         if let Some(revealer) = widget.downcast_ref::<gtk::Revealer>()
             && !revealer.reveals_child()
         {
@@ -157,7 +155,7 @@ pub fn focus(target: &gtk::Widget) {
         );
         // A field the user clicked into meanwhile keeps the focus — but
         // only one on screen: the focus GTK left in a menu closed earlier
-        // (still mapped behind its shrunk revealer) is no choice of theirs.
+        // is no choice of theirs.
         let elsewhere = focus.is_some_and(|f| {
             is_text_field(&f) && !f.is_ancestor(&target) && f != target && on_screen(&f)
         });
@@ -204,11 +202,17 @@ pub fn focus_in(root: &gtk::Widget) {
             other.remove_css_class(DONE);
         }
     }
-    if let Some(found) = found
-        && !found.has_css_class(DONE)
+    if let Some(found) = found {
+        if !found.has_css_class(DONE) {
+            found.add_css_class(DONE);
+            focus(&found);
+        }
+    } else if let Some(window) = root.root().and_downcast::<gtk::Window>()
+        && gtk::prelude::GtkWindowExt::focus(&window).is_some_and(|f| !on_screen(&f))
     {
-        found.add_css_class(DONE);
-        focus(&found);
+        // Nothing to type into here. Keys must not go to what had the focus
+        // in the menu before: Enter would press a button nobody sees.
+        gtk::prelude::GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
     }
 }
 

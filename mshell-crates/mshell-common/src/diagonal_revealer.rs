@@ -69,6 +69,18 @@ mod imp {
             child.allocate(width, height, baseline, None);
         }
 
+        fn unmap(&self) {
+            self.parent_unmap();
+            // No frames any more: a slide that was still under way ends here,
+            // or its child would come back mapped with the next menu.
+            if let Some(tick_id) = self.tick_id.take() {
+                tick_id.remove();
+            }
+            self.current_pos
+                .set(if self.revealed.get() { 1.0 } else { 0.0 });
+            self.obj().sync_child_visible();
+        }
+
         fn snapshot(&self, snapshot: &gtk::Snapshot) {
             let Some(child) = self.child.upgrade() else {
                 return;
@@ -107,6 +119,21 @@ impl DiagonalRevealer {
             let widget = child.upcast_ref::<gtk::Widget>();
             widget.set_parent(self);
             self.imp().child.set(Some(widget));
+            self.sync_child_visible();
+        }
+    }
+
+    /// The child is mapped only while something of it shows, as in a
+    /// `gtk::Revealer`. A menu takes `map` for "I was opened": one that was
+    /// only shrunk away took the focus from the menu that really opened,
+    /// marked the notifications as read, and polled.
+    fn sync_child_visible(&self) {
+        if let Some(child) = self.imp().child.upgrade() {
+            let shows = self.imp().revealed.get() || self.imp().current_pos.get() > 0.0;
+            if child.is_child_visible() != shows {
+                child.set_child_visible(shows);
+                self.queue_resize();
+            }
         }
     }
 
@@ -121,6 +148,7 @@ impl DiagonalRevealer {
             return;
         }
         self.imp().revealed.set(revealed);
+        self.sync_child_visible();
         self.start_animation();
     }
 
@@ -156,11 +184,72 @@ impl DiagonalRevealer {
             w.queue_resize(); // crucial: re-measure
 
             if t >= 1.0 {
+                widget.imp().tick_id.take();
+                widget.sync_child_visible();
                 glib::ControlFlow::Break
             } else {
                 glib::ControlFlow::Continue
             }
         });
         self.imp().tick_id.set(Some(id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::rc::Rc;
+
+    /// Run the main loop for `ms`.
+    fn run_for(ms: u64) {
+        let done = Rc::new(std::cell::Cell::new(false));
+        let d = done.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(ms), move || d.set(true));
+        while !done.get() {
+            glib::MainContext::default().iteration(true);
+        }
+    }
+
+    /// Two menus in one window, as in the frame: `xvfb-run -a cargo test
+    /// -p mshell-common --lib diagonal_revealer -- --ignored`.
+    #[test]
+    #[ignore = "needs a display"]
+    fn only_an_open_child_is_mapped() {
+        gtk::init().unwrap();
+        let (a, b) = (gtk::Label::new(Some("a")), gtk::Label::new(Some("b")));
+        let (ra, rb) = (DiagonalRevealer::new(), DiagonalRevealer::new());
+        ra.set_child(Some(&a));
+        rb.set_child(Some(&b));
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        row.append(&ra);
+        row.append(&rb);
+        let window = gtk::Window::new();
+        window.set_child(Some(&row));
+        let settle = u64::from(crate::motion::MENU_REVEAL_MS) + 300;
+
+        window.set_visible(true);
+        run_for(200);
+        assert!(!a.is_mapped() && !b.is_mapped(), "nothing was opened");
+
+        ra.set_revealed(true);
+        assert!(a.is_mapped(), "at once: the menu builds on it");
+        run_for(settle);
+        assert!(a.width() > 0 && !b.is_mapped());
+
+        // The other one takes over in the same window.
+        ra.set_revealed(false);
+        rb.set_revealed(true);
+        assert!(a.is_mapped(), "it is still sliding out");
+        run_for(settle);
+        assert!(!a.is_mapped() && b.is_mapped());
+
+        // The window goes before the slide has ended, and comes back.
+        rb.set_revealed(false);
+        window.set_visible(false);
+        window.set_visible(true);
+        assert!(!a.is_mapped() && !b.is_mapped(), "closed ones stay closed");
+        rb.set_revealed(true);
+        run_for(settle);
+        assert!(!a.is_mapped() && b.is_mapped() && b.width() > 0);
     }
 }
