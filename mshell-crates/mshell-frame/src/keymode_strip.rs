@@ -8,7 +8,6 @@
 //! every layer surface that no `layerrule = over_fullscreen:1` names.
 
 use crate::keymode_hints::{Hint, hints, pill_on, watch_pills};
-use crate::menus::menu_widgets::clipboard::clipboard::kbd_chip;
 use futures::StreamExt;
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use mshell_common::scoped_effects::EffectScope;
@@ -264,6 +263,23 @@ fn fill(grid: &gtk::Grid, hints: &[Hint]) {
         let chip = kbd_chip(&caps, &hint.label);
         grid.attach(&chip, (i % columns) as i32, (i / columns) as i32, 1, 1);
     }
+}
+
+/// One key of the strip: a row of `.kbd-key` caps and a `.kbd-caption`. Caps
+/// look like buttons, so a menu writes its keys as an `.ok-hint` line (lint L26).
+fn kbd_chip(caps: &[&str], caption: &str) -> gtk::Box {
+    let chip = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    chip.add_css_class("kbd-chip");
+    chip.set_valign(gtk::Align::Center);
+    for cap in caps {
+        let key = gtk::Label::new(Some(cap));
+        key.add_css_class("kbd-key");
+        chip.append(&key);
+    }
+    let caption_label = gtk::Label::new(Some(caption));
+    caption_label.add_css_class("kbd-caption");
+    chip.append(&caption_label);
+    chip
 }
 
 fn columns(entries: usize) -> usize {

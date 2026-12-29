@@ -459,7 +459,7 @@ styles what no other menu has (a graph, a cover, a dial).
 | `kit::tile`, `kit::tile_with_value` | equal choices side by side |
 | `kit::key_cursor` | a stop of the menu's own keyboard walk: filled with the accent while the keys stand on it (§13.9) |
 | `kit::Note` | nothing here yet, or a line of advice (`.warn`, `.danger`) |
-| `.ok-hint` | keys and small print under the last block |
+| `.ok-hint` | keys and small print under the last block: "Enter apply · Space random". Never keycaps, they look like buttons |
 | `kit::reveal` | a part that opens; closed it takes no gap. An empty list hides its scroller too (`mark_menu_list` sees to it) |
 
 - **One rhythm**: `kit::GAP` (12) between blocks, `kit::TILE_GAP` (8) between
@@ -1049,7 +1049,9 @@ track**, not N separate buttons, and it is as wide as the menu.
 ### Search
 - **In a menu**: `.menu-search` (`03-primitives/_entries.scss`): a calm entry
   with `--entry-radius` and a quiet tonal fill, the focus ring its only border.
-  Clipboard, notifications and the CPU dashboard's tabs use it.
+  A `gtk::SearchEntry`, so every search has the same glass and the same clear
+  button (the clipboard's is a `gtk::Entry`: Esc empties it first). Never with
+  `.ok-entry` beside it, which makes it taller. All menus use it (lint L27).
 - **The launcher's** is the one pill (`--radius-pill`, 44 high): there the query
   is the surface's whole purpose, and it lights up while it holds the focus.
 - Icon and placeholder are `--text-muted`: low-emphasis, never unreadably faint.
@@ -1415,6 +1417,8 @@ NOT appear" with the grep that finds it.
 | L23 | hard | A menu's header comes from the kit (§5 "The menu skeleton") | `"panel-header"`, `"panel-title"`, `"panel-status"`, … in `mshell-frame/src` outside `menus/kit.rs`. |
 | L24 | hard | One fixed-width face, the user's (§5 "Figures") | `font-family: monospace` in a component: use `var(--font-family-monospace)`; for figures `tabular-nums` is enough. |
 | L25 | hard | The ring on an accent fill goes with the fill (§13.8) | `--focus-ring: var(--on-primary)` by hand: `@include ring-on-accent` in the rule that fills. |
+| L26 | hard | Keys of a menu are an `.ok-hint` line (§5 "The menu skeleton") | `"kbd-chip"`, `"kbd-key"`, `"kbd-caption"` in `mshell-frame/src` outside `keymode_strip.rs`: a cap looks like a button that does nothing. |
+| L27 | hard | A menu search is `.menu-search` (§5 "Search") | a `Search…` / `Filter…` / `Find…` placeholder in `mshell-frame/src/menus` without `"menu-search"` within six lines (the launcher excepted). |
 
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it

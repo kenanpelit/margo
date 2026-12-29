@@ -390,8 +390,8 @@ impl Component for VpnMenuWidgetModel {
                         set_spacing: 6,
 
                         gtk::SearchEntry {
+                            set_css_classes: &["menu-search", mshell_common::autofocus::CLASS],
                             set_placeholder_text: Some("Search favourites…"),
-                            add_css_class: mshell_common::autofocus::CLASS,
                             connect_search_changed[sender] => move |e| {
                                 sender.input(VpnMenuWidgetInput::FavFilter(e.text().to_string()));
                             },
@@ -751,6 +751,7 @@ impl Component for VpnMenuWidgetModel {
         // in its own scroller: 50 countries and their cities would
         // otherwise stretch the whole menu.
         let country_search = gtk::SearchEntry::new();
+        country_search.add_css_class("menu-search");
         country_search.set_placeholder_text(Some("Search countries and cities…"));
         {
             let s = sender.clone();

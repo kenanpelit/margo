@@ -65,38 +65,6 @@
     outline-offset: -5px;
 }
 
-.wallpaper-hint-bar {
-    background: transparent;
-    padding: 0;
-}
-
-// Caption of today's daily wallpaper (Bing / NASA): one calm card under
-// the header — SemiBold headline, regular description, dim credit.
-.wallpaper-daily-caption {
-    background-color: var(--surface-container);
-    border-radius: var(--radius-md);
-    padding: var(--space-2) var(--space-3);
-}
-
-.wallpaper-daily-caption-icon {
-    color: var(--on-surface-variant);
-}
-
-.wallpaper-daily-caption-title {
-    font-weight: 600;
-    color: var(--on-surface);
-}
-
-.wallpaper-daily-caption-detail {
-    font-size: var(--font-xs);
-    color: var(--on-surface-variant);
-}
-
-.wallpaper-daily-caption-credit {
-    font-size: var(--font-2xs);
-    color: var(--text-muted);
-}
-
 // Greyed out at 100% (nothing to reset) without collapsing the row.
 .wallpaper-brightness-reset:disabled {
   opacity: 0.38; // design-lint: allow-opacity disabled

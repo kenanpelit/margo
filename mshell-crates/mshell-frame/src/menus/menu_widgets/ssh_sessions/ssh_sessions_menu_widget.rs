@@ -15,7 +15,7 @@ use crate::menus::kit;
 use crate::menus::reveal_poll::RevealGate;
 use crate::ssh::{self, SshHost};
 use mshell_config::schema::menu_widgets::MenuWidget;
-use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, EntryExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, ButtonExt, EditableExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentController, ComponentParts, ComponentSender, Controller, gtk};
 use std::time::Duration;
 
@@ -104,8 +104,8 @@ impl Component for SshSessionsMenuWidgetModel {
             },
 
             #[name = "search_entry"]
-            gtk::Entry {
-                add_css_class: mshell_common::autofocus::CLASS,
+            gtk::SearchEntry {
+                set_css_classes: &["menu-search", mshell_common::autofocus::CLASS],
                 #[watch]
                 set_visible: !model.show_forwards,
                 set_placeholder_text: Some("Filter hosts…"),

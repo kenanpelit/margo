@@ -7,7 +7,7 @@
 use crate::keybinds::{self, Keybind, Section};
 use crate::menus::kit;
 use mshell_config::schema::menu_widgets::MenuWidget;
-use relm4::gtk::prelude::{BoxExt, EditableExt, EntryExt, OrientableExt, WidgetExt};
+use relm4::gtk::prelude::{BoxExt, EditableExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
 pub(crate) struct KeybindsMenuWidgetModel {
@@ -48,8 +48,8 @@ impl Component for KeybindsMenuWidgetModel {
             },
 
             #[name = "search_entry"]
-            gtk::Entry {
-                add_css_class: mshell_common::autofocus::CLASS,
+            gtk::SearchEntry {
+                set_css_classes: &["menu-search", mshell_common::autofocus::CLASS],
                 set_placeholder_text: Some("Filter shortcuts…"),
                 connect_changed[sender] => move |e| {
                     sender.input(KeybindsMenuWidgetInput::Search(e.text().to_string()));

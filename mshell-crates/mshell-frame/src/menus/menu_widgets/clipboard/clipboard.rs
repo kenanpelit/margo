@@ -595,7 +595,6 @@ impl Component for ClipboardModel {
             // Esc clears it, a second Esc closes the menu.
             #[name = "search_entry"]
             gtk::Entry {
-                add_css_class: "ok-entry",
                 add_css_class: "menu-search",
                 set_primary_icon_name: Some("system-search-symbolic"),
                 set_placeholder_text: Some("Search clipboard"),
@@ -1489,23 +1488,6 @@ fn texture_of(rgba: &[u8], width: u32, height: u32) -> gdk::MemoryTexture {
         &bytes,
         (width * 4) as usize,
     )
-}
-
-/// Build one keycap chip for the footer hint bar (shared `.kbd-chip`
-/// contract): a row of `.kbd-key` caps followed by a `.kbd-caption`.
-pub(crate) fn kbd_chip(caps: &[&str], caption: &str) -> gtk::Box {
-    let chip = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    chip.add_css_class("kbd-chip");
-    chip.set_valign(gtk::Align::Center);
-    for cap in caps {
-        let key = gtk::Label::new(Some(cap));
-        key.add_css_class("kbd-key");
-        chip.append(&key);
-    }
-    let caption_label = gtk::Label::new(Some(caption));
-    caption_label.add_css_class("kbd-caption");
-    chip.append(&caption_label);
-    chip
 }
 
 /// Settings → General: 24-hour clock.

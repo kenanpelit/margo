@@ -24,6 +24,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   view, then the pictures and the colour schemes. The wallpaper in use has a frame and a
   check, and the strip opens on it. "Fit and colors" is one row that says how it is set.
   The Light / Dark filter is gone: every scheme is dark.
+- One search field in every menu: Keybinds, SSH, Agents, VPN, mtune and Wallpaper wear the
+  look the others had. The keys of the Wallpaper menu are a line of text, not keycaps that
+  look like buttons.
 - `mtm session layout <1-5>` opens the layout in the session it is run from when no
   session is named, so it works from a tmux key.
 - `install.sh` builds in `~/.cache/margo/build` on Arch instead of a directory of its own

@@ -1,6 +1,5 @@
 use crate::agents::sessions::tilde;
 use crate::menus::kit;
-use crate::menus::menu_widgets::clipboard::clipboard::kbd_chip;
 use crate::menus::menu_widgets::wallpaper::parallelogram::ParallelogramPaintable;
 use mshell_cache::wallpaper::{
     CycleDirection, DailyCaption, WallpaperStateStoreFields, current_wallpaper_path,
@@ -75,6 +74,9 @@ fn is_image_file(path: &std::path::Path) -> bool {
             )
         })
 }
+
+/// The keys, for the line under the pictures.
+const KEYS: &str = "↓ to the pictures · ← → browse · Enter apply · Space random";
 
 /// What a key does in the wallpaper carousel. Arrows inside the grid and
 /// Enter on a thumbnail are the `GridView`'s own (move, activate → apply).
@@ -214,7 +216,6 @@ pub(crate) enum WallpaperMenuWidgetInput {
     FileClicked(PathBuf),
     SearchFilterChanged(String),
     SearchFilterActivate,
-    ClearSearch,
     /// Move keyboard focus into the thumbnail grid.
     FocusGrid,
     /// Apply a random wallpaper (Space in the grid).
@@ -514,14 +515,14 @@ impl Component for WallpaperMenuWidgetModel {
             // Today's daily wallpaper: what it shows, who took it, and
             // a link to the page about it (Bing / NASA).
             gtk::Box {
-                add_css_class: "wallpaper-daily-caption",
+                add_css_class: "ok-card",
                 set_orientation: gtk::Orientation::Horizontal,
                 set_spacing: 12,
                 #[watch]
                 set_visible: model.caption.is_some(),
 
                 gtk::Image {
-                    add_css_class: "wallpaper-daily-caption-icon",
+                    add_css_class: "ok-row-icon",
                     set_valign: gtk::Align::Center,
                     set_icon_name: Some("image-x-generic-symbolic"),
                 },
@@ -533,7 +534,7 @@ impl Component for WallpaperMenuWidgetModel {
                     set_spacing: 2,
 
                     gtk::Label {
-                        add_css_class: "wallpaper-daily-caption-title",
+                        add_css_class: "ok-row-title",
                         set_xalign: 0.0,
                         set_wrap: true,
                         set_natural_wrap_mode: gtk::NaturalWrapMode::None,
@@ -541,7 +542,7 @@ impl Component for WallpaperMenuWidgetModel {
                         set_label: model.caption.as_ref().map(|c| c.headline()).unwrap_or(""),
                     },
                     gtk::Label {
-                        add_css_class: "wallpaper-daily-caption-detail",
+                        add_css_class: "ok-row-detail",
                         set_xalign: 0.0,
                         set_wrap: true,
                         set_natural_wrap_mode: gtk::NaturalWrapMode::None,
@@ -551,7 +552,7 @@ impl Component for WallpaperMenuWidgetModel {
                         set_label: model.caption.as_ref().map(|c| c.detail()).unwrap_or(""),
                     },
                     gtk::Label {
-                        add_css_class: "wallpaper-daily-caption-credit",
+                        add_css_class: "ok-row-detail",
                         set_xalign: 0.0,
                         set_wrap: true,
                         set_natural_wrap_mode: gtk::NaturalWrapMode::None,
@@ -563,7 +564,7 @@ impl Component for WallpaperMenuWidgetModel {
                 },
 
                 gtk::Button {
-                    add_css_class: "ok-button-surface",
+                    set_css_classes: &["ok-button-surface", "ok-button-cell"],
                     set_valign: gtk::Align::Center,
                     set_label: "Learn more",
                     set_tooltip_text: Some("Open the page about this image"),
@@ -576,25 +577,17 @@ impl Component for WallpaperMenuWidgetModel {
             },
 
             #[name = "search_entry"]
-            gtk::Entry {
-                add_css_class: mshell_common::autofocus::CLASS,
+            gtk::SearchEntry {
+                set_css_classes: &["menu-search", mshell_common::autofocus::CLASS],
                 set_placeholder_text: Some("Search pictures"),
                 set_hexpand: true,
+                // Not `search-changed`, which waits: Enter right after typing
+                // applies the first match.
                 connect_changed[sender] => move |entry| {
                     sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
                 },
                 connect_activate[sender] => move |_| {
                     sender.input(WallpaperMenuWidgetInput::SearchFilterActivate);
-                },
-                set_icon_from_icon_name: (
-                    gtk::EntryIconPosition::Secondary,
-                    Some("close-symbolic")
-                ),
-                set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
-                connect_icon_press[sender] => move |_, pos| {
-                    if pos == gtk::EntryIconPosition::Secondary {
-                        sender.input(WallpaperMenuWidgetInput::ClearSearch);
-                    }
                 },
             },
 
@@ -634,18 +627,12 @@ impl Component for WallpaperMenuWidgetModel {
                 },
             },
 
-            // Keyboard hints (shared `.kbd-chip` caps, as in Clipboard).
-            #[name = "hint_bar"]
-            gtk::FlowBox {
-                add_css_class: "wallpaper-hint-bar",
-                set_orientation: gtk::Orientation::Horizontal,
-                set_selection_mode: gtk::SelectionMode::None,
-                set_halign: gtk::Align::Start,
-                set_max_children_per_line: 6,
-                set_column_spacing: 8,
-                set_row_spacing: 4,
-                set_homogeneous: false,
-                set_can_focus: false,
+            // The keys are wired in `init`.
+            gtk::Label {
+                add_css_class: "ok-hint",
+                set_label: KEYS,
+                set_wrap: true,
+                set_xalign: 0.0,
             },
         }
     }
@@ -1045,15 +1032,6 @@ impl Component for WallpaperMenuWidgetModel {
         });
         widgets.grid_view.add_controller(grid_keys);
 
-        for (caps, caption) in [
-            (&["\u{2193}"][..], "Thumbnails"),
-            (&["\u{2190}", "\u{2192}"][..], "Browse"),
-            (&["\u{21B5}"][..], "Apply"),
-            (&["Space"][..], "Random"),
-        ] {
-            widgets.hint_bar.insert(&kbd_chip(caps, caption), -1);
-        }
-
         ComponentParts { model, widgets }
     }
 
@@ -1197,9 +1175,6 @@ impl Component for WallpaperMenuWidgetModel {
                         });
                     }
                 });
-            }
-            WallpaperMenuWidgetInput::ClearSearch => {
-                widgets.search_entry.set_text("");
             }
             WallpaperMenuWidgetInput::ContentFitChanged(content_fit) => {
                 config_manager().update_config(|config| {

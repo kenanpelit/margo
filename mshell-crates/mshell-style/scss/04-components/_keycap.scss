@@ -1,8 +1,9 @@
 @use "../02-functions/index" as *;
-// Shared keyboard-key chip — the "real keycap" idiom used by the launcher
-// footer and the clipboard hint bar so both surfaces read as one product.
+// The keycap of the on-screen key list (keymode_strip.rs), which is read from
+// afar. Not for menus: there a cap looks like a button, the keys are one
+// `.ok-hint` line (DESIGN.md §5, lint L26).
 //
-// DOM contract (built imperatively in each surface):
+// DOM contract:
 //   .kbd-chip     horizontal gtk::Box grouping one shortcut
 //     .kbd-key    gtk::Label — a single cap ("↵", "Ctrl", "1-9", "/"). One or
 //                 more per chip (a combo = several caps side by side).

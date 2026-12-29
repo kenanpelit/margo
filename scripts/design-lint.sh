@@ -286,7 +286,28 @@ hits=$(grep -rnE -- '--focus-ring:[^;]*--on-primary' $scss_all 2>/dev/null \
     | strip_comments | grep -E -- '--focus-ring:' || true)
 report "L25" "a focus ring for an accent fill, set by hand (use ring-on-accent)" "$hits"
 
+# L26 — a keycap looks like a button. In a menu the keys are one `.ok-hint` line;
+# the caps belong to the on-screen key list (keymode_strip.rs).
+hits=$(grep -rnE '"kbd-(chip|key|caption)"' mshell-crates/mshell-frame/src --include='*.rs' 2>/dev/null \
+    | grep -v 'mshell-frame/src/keymode_strip\.rs:' \
+    | strip_comments | grep '"kbd-' || true)
+report "L26" "keycaps in a menu (write the keys as an .ok-hint line)" "$hits"
+
+# L27 — the search of a menu wears `.menu-search`: the class stands within a few
+# lines of the placeholder. The launcher has the one search of its own.
+hits=$(find mshell-crates/mshell-frame/src/menus -name '*.rs' ! -path '*/app_launcher/*' 2>/dev/null \
+    | xargs awk '
+        function flush() { if (at && !seen) print at }
+        FNR == 1 { flush(); at = ""; seen = 0; class = -99 }
+        /"menu-search"/ { class = FNR; if (at && FNR - from <= 6) seen = 1 }
+        at && FNR - from > 6 { flush(); at = "" }
+        /placeholder_text[:(]* *(Some)?\(?"(Search|Filter|Find)/ {
+            flush(); at = FILENAME ":" FNR ":" $0; from = FNR; seen = (FNR - class <= 6)
+        }
+        END { flush() }' || true)
+report "L27" "a search field without .menu-search" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L25 clean."
+echo "design-lint OK: L1–L7, L10–L27 clean."
