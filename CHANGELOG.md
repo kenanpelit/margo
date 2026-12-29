@@ -11,6 +11,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 - `cursor_open_warp`: with `warpcursor` on, a new window that takes the focus gets the
   pointer too (mango `ee8209eb`). Off by default; the switch is under Settings → Behaviour.
+- **Erguvan**, a colour scheme for long evenings: Judas-tree blossom as the accent, sea
+  mist and dusk blue beside it, on the ground of a dark terminal. All accents have nearly
+  the same lightness and little saturation, and text stands at 9.5:1.
 
 ### Changed
 

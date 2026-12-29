@@ -1,4 +1,5 @@
 pub mod catppuccin_mocha;
+pub mod erguvan;
 pub mod everforest_dark_medium;
 pub mod gruvbox_material;
 pub mod horizon;

@@ -22,6 +22,7 @@ use tracing::warn;
 /// `Default` is absent as its own entry — it shares Kenp's CLUT.
 pub const CLUT_THEMES: &[(&str, Themes)] = &[
     ("catppuccin_mocha", Themes::CatppuccinMocha),
+    ("erguvan", Themes::Erguvan),
     ("everforest_dark_medium", Themes::EverforestDarkMedium),
     ("gruvbox_material", Themes::GruvboxMaterial),
     ("horizon", Themes::Horizon),
@@ -773,6 +774,7 @@ mod tests {
         for theme in [
             Themes::Kenp,
             Themes::CatppuccinMocha,
+            Themes::Erguvan,
             Themes::EverforestDarkMedium,
             Themes::GruvboxMaterial,
             Themes::Horizon,

@@ -1,5 +1,6 @@
 use crate::json_struct::{MShell, MatugenTheme};
 use crate::static_themes::catppuccin_mocha::catppuccin_mocha;
+use crate::static_themes::erguvan::erguvan;
 use crate::static_themes::everforest_dark_medium::everforest_dark_medium;
 use crate::static_themes::gruvbox_material::gruvbox_material;
 use crate::static_themes::horizon::horizon;
@@ -25,6 +26,7 @@ pub fn static_theme(theme: &Themes, mshell: Option<MShell>) -> Option<MatugenThe
         Themes::Wallpaper => None,
         Themes::Kenp => Some(kenp(mshell)),
         Themes::CatppuccinMocha => Some(catppuccin_mocha(mshell)),
+        Themes::Erguvan => Some(erguvan(mshell)),
         Themes::EverforestDarkMedium => Some(everforest_dark_medium(mshell)),
         Themes::GruvboxMaterial => Some(gruvbox_material(mshell)),
         Themes::Horizon => Some(horizon(mshell)),
