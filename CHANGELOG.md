@@ -20,6 +20,10 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - Smithay moved to its latest master (`907cdaa7`, from `c1328901`, 11 commits): closing an
   XWayland window can no longer deadlock, and a client that cannot be accepted no longer
   stops the event loop.
+- The Wallpaper menu is built like the others: one header, the brightness slider always in
+  view, then the pictures and the colour schemes. The wallpaper in use has a frame and a
+  check, and the strip opens on it. "Fit and colors" is one row that says how it is set.
+  The Light / Dark filter is gone: every scheme is dark.
 - `mtm session layout <1-5>` opens the layout in the session it is run from when no
   session is named, so it works from a tmux key.
 - `install.sh` builds in `~/.cache/margo/build` on Arch instead of a directory of its own
@@ -43,6 +47,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   and `mtm config restore` writes through the link.
 - Windows `mtm` opens keep tmux's automatic name instead of being called "kenp".
 - `mtm speed` lists launchers that are links to a script kept elsewhere.
+- The Wallpaper menu takes the keys on its first open too: typing reaches the search and
+  ↓ goes to the pictures. The search finds names whatever their Turkish letters ("gunes"
+  finds "Güneş").
 - Agents → Sessions no longer calls the saved Claude Code sessions of a moved project
   "Orphan" when their project folder is linked under the new name. Claude Code resumes
   them, but the page refused to and offered to delete them. They now show as "moved" and

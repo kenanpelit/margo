@@ -648,7 +648,7 @@ impl Default for Menus {
             },
             wallpaper_menu: Menu {
                 position: Position::Top,
-                widgets: vec![MenuWidget::ThemePicker, MenuWidget::Wallpaper],
+                widgets: vec![MenuWidget::Wallpaper, MenuWidget::ThemePicker],
                 minimum_width: 1200,
                 maximum_height: 0,
             },

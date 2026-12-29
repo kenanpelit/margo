@@ -7,42 +7,17 @@ use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
 use mshell_config::schema::config::{ConfigStoreFields, ThemeBundle, ThemeStoreFields};
 use mshell_config::schema::themes::Themes;
-use mshell_matugen::static_theme_mapping::static_theme;
 use mshell_utils::scroll_extensions::{
     can_scroll, place_when_laid_out, wire_vertical_to_horizontal,
 };
 use reactive_graph::prelude::Get;
-use reactive_graph::traits::GetUntracked;
 use relm4::factory::FactoryVecDeque;
 use relm4::gtk::prelude::{AdjustmentExt, BoxExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ThemeFilter {
-    All,
-    Light,
-    Dark,
-}
-
-impl ThemeFilter {
-    pub fn all() -> &'static [ThemeFilter] {
-        &[ThemeFilter::All, ThemeFilter::Light, ThemeFilter::Dark]
-    }
-
-    pub fn label(&self) -> &'static str {
-        match self {
-            ThemeFilter::All => "All",
-            ThemeFilter::Light => "Light",
-            ThemeFilter::Dark => "Dark",
-        }
-    }
-}
-
 #[derive(Debug)]
 pub(crate) struct ThemePickerMenuWidgetModel {
     theme_cards: Option<FactoryVecDeque<ThemeCardModel>>,
-    theme_filters: gtk::StringList,
-    active_theme_filter: ThemeFilter,
     _effects: EffectScope,
 }
 
@@ -50,7 +25,6 @@ pub(crate) struct ThemePickerMenuWidgetModel {
 pub(crate) enum ThemePickerMenuWidgetInput {
     ThemeSelected(Themes),
     ThemeEffect(Themes),
-    ThemeFilterSelected(ThemeFilter),
     /// The saved bundles or the active one changed: rebuild the strip.
     BundlesChanged(Vec<ThemeBundle>, String),
     ApplyBundle(String),
@@ -76,51 +50,24 @@ impl Component for ThemePickerMenuWidgetModel {
         gtk::Box {
             add_css_class: "theme-picker-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: kit::GAP,
+            // It stands under another widget of the menu, which has no gaps
+            // of its own between them.
+            set_margin_top: kit::GAP,
 
             #[template]
-            kit::Header {
-                #[template_child]
-                icon { set_icon_name: Some("palette-symbolic") },
-                #[template_child]
-                title { set_label: "Color Scheme" },
-                #[template_child]
-                tools {
-                    #[name = "theme_filter_dropdown"]
-                    gtk::DropDown {
-                        set_width_request: 120,
-                        set_valign: gtk::Align::Center,
-                        set_halign: gtk::Align::End,
-                        set_model: Some(&model.theme_filters),
-                        #[watch]
-                        #[block_signal(filter_handler)]
-                        set_selected: ThemeFilter::all()
-                            .iter()
-                            .position(|f| f == &model.active_theme_filter)
-                            .unwrap_or(0) as u32,
-                        connect_selected_notify[sender] => move |dd| {
-                            let idx = dd.selected() as usize;
-                            if let Some(filter) = ThemeFilter::all().get(idx) {
-                                sender.input(ThemePickerMenuWidgetInput::ThemeFilterSelected(*filter));
-                            }
-                        } @filter_handler,
-                    },
-                },
-            },
+            kit::Section { set_label: "Color scheme" },
 
             // Saved theme bundles (Settings → Theme → Bundles); hidden
             // until one exists.
             #[name = "bundle_section"]
             gtk::Box {
-                add_css_class: "theme-bundle-section",
                 set_orientation: gtk::Orientation::Vertical,
-                set_spacing: 8,
+                set_spacing: kit::GAP,
                 set_visible: false,
 
-                gtk::Label {
-                    add_css_class: "label-small-bold",
-                    set_label: "Bundles",
-                    set_halign: gtk::Align::Start,
-                },
+                #[template]
+                kit::Section { set_label: "Bundles" },
 
                 #[name = "bundle_scroll"]
                 gtk::ScrolledWindow {
@@ -137,28 +84,18 @@ impl Component for ThemePickerMenuWidgetModel {
                 },
             },
 
-            gtk::Overlay {
-                add_overlay = &gtk::Box {
-                    add_css_class: "wallpaper-shadow",
-                    set_hexpand: true,
-                    set_vexpand: true,
-                    set_can_target: false,
-                },
+            #[name = "scroll_window"]
+            gtk::ScrolledWindow {
+                set_hexpand: true,
+                set_vexpand: false,
+                set_vscrollbar_policy: gtk::PolicyType::Never,
+                set_hscrollbar_policy: gtk::PolicyType::External,
+                set_propagate_natural_height: true,
 
-                #[name = "scroll_window"]
-                gtk::ScrolledWindow {
-                    set_hexpand: true,
-                    set_vexpand: false,
-                    set_vscrollbar_policy: gtk::PolicyType::Never,
-                    set_hscrollbar_policy: gtk::PolicyType::External,
-                    set_propagate_natural_height: true,
-
-                    #[name = "flow_box"]
-                    gtk::Box {
-                        add_css_class: "wallpaper-grid",
-                        set_orientation: gtk::Orientation::Horizontal,
-                        set_spacing: 8,
-                    }
+                #[name = "flow_box"]
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_spacing: kit::TILE_GAP,
                 }
             }
         }
@@ -186,17 +123,8 @@ impl Component for ThemePickerMenuWidgetModel {
             sender_clone.input(ThemePickerMenuWidgetInput::BundlesChanged(bundles, active));
         });
 
-        let theme_filters = gtk::StringList::new(
-            &ThemeFilter::all()
-                .iter()
-                .map(|f| f.label())
-                .collect::<Vec<_>>(),
-        );
-
         let mut model = ThemePickerMenuWidgetModel {
             theme_cards: None,
-            theme_filters,
-            active_theme_filter: ThemeFilter::All,
             _effects: effects,
         };
 
@@ -275,38 +203,6 @@ impl Component for ThemePickerMenuWidgetModel {
                 if let Err(e) = mshell_cache::theme_bundle::apply_theme_bundle(&name) {
                     tracing::warn!(error = %e, "theme picker: bundle not applied");
                 }
-            }
-            ThemePickerMenuWidgetInput::ThemeFilterSelected(filter) => {
-                self.active_theme_filter = filter;
-                let Some(theme_cards) = &mut self.theme_cards else {
-                    return;
-                };
-
-                let mut guard = theme_cards.guard();
-                guard.clear();
-
-                for theme in Themes::all() {
-                    let is_dark = static_theme(theme, None).map(|t| t.is_dark_mode);
-
-                    let matches = matches!(
-                        (self.active_theme_filter, is_dark),
-                        (ThemeFilter::All, _)
-                            | (ThemeFilter::Light, Some(false))
-                            | (ThemeFilter::Dark, Some(true))
-                    );
-
-                    if matches {
-                        guard.push_back(*theme);
-                    }
-                }
-
-                // Re-sync selection state on freshly populated cards
-                let current = config_manager().config().theme().theme().get_untracked();
-                for i in 0..guard.len() {
-                    guard.send(i, ThemeCardInput::SelectionChanged(current));
-                }
-                drop(guard);
-                show_selected(&widgets.scroll_window, &widgets.flow_box);
             }
         }
 

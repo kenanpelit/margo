@@ -37,6 +37,7 @@ impl FactoryComponent for ThemeCardModel {
         gtk::Overlay {
             set_width_request: 100,
             add_css_class: "theme-card",
+            set_tooltip_text: Some(self.theme.label()),
             #[watch]
             set_class_active: ("selected", self.is_selected),
 
@@ -62,7 +63,11 @@ impl FactoryComponent for ThemeCardModel {
                     set_margin_top: 4,
                     set_margin_start: 4,
                     set_margin_end: 4,
+                    // Two lines at most, so that the swatches of all cards
+                    // stand in one line.
                     set_wrap: true,
+                    set_lines: 2,
+                    set_ellipsize: gtk::pango::EllipsizeMode::End,
                     set_justify: gtk::Justification::Center,
                     set_xalign: 0.5,
                     #[watch]

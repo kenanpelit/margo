@@ -470,10 +470,15 @@ styles what no other menu has (a graph, a cover, a dial).
   one place; the agenda under it says "Today".
 - **Another menu's subject is one row** that opens that menu: the weather in the
   clock menu (`weather/summary.rs`), not a small copy of the Weather menu.
-- **Set once, then in the way**: brightness and colour filter of the wallpaper
-  stand behind "Adjust", the pictures have the room.
+- **Set once, then in the way**: how a wallpaper is fitted and coloured stands
+  behind one row that says how it is set ("Cover · no filter"). What is moved by
+  the day stays in view: the brightness of the wallpaper has its slider at the
+  top. When in doubt, look into the profile: a value that is not the default is
+  in use.
 - **A strip opens on the one in use** (`place_when_laid_out`): a choice that is
-  scrolled out of sight reads as no choice.
+  scrolled out of sight reads as no choice. The one in use has a frame **and** a
+  check, a picture as well as a colour scheme. The strip ends at the edge of the
+  cards; what is cut off there says that it goes on, so it needs no shadow.
 - **A menu stays short**: the first view holds what is worth a glance, the rest
   has a tab (the CPU dashboard keeps cores, GPU and fan on "Hardware").
 - **Figures** are `.numeric` (tabular) in the interface font. The fixed-width

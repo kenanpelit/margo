@@ -31,18 +31,20 @@ pub fn percent_of(value: f64) -> u32 {
     value.round().clamp(MIN, MAX) as u32
 }
 
-/// `Brightness  [----o-----] 80%  [reset]`. `compact` (the Wallpaper menu)
-/// swaps the title + description for a leading icon so the row reads like
-/// the Control Center's volume / brightness rows.
+/// `Brightness  [----o-----] 80%  [reset]`. `compact` is a row of the menu kit
+/// (the Wallpaper menu), else a settings row with its description.
 pub fn brightness_row(compact: bool) -> gtk::Box {
     let row = if compact {
-        let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        row.add_css_class("compact");
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
+        row.add_css_class("ok-row");
         let icon = gtk::Image::from_icon_name("display-brightness-symbolic");
-        icon.add_css_class("wallpaper-brightness-icon");
+        icon.add_css_class("ok-row-icon");
         icon.set_valign(gtk::Align::Center);
-        icon.set_tooltip_text(Some("Wallpaper brightness"));
         row.append(&icon);
+        let title = gtk::Label::new(Some("Brightness"));
+        title.add_css_class("ok-row-title");
+        title.set_valign(gtk::Align::Center);
+        row.append(&title);
         row
     } else {
         crate::row::tagged(
@@ -51,7 +53,6 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
             "Dim (or brighten) the wallpaper; kept across wallpaper changes. The image files are not changed.",
         )
     };
-    row.add_css_class("wallpaper-brightness-row");
     row.set_widget_name("setting:/wallpaper/brightness_percent");
 
     let current = config_manager()
@@ -68,17 +69,21 @@ pub fn brightness_row(compact: bool) -> gtk::Box {
     scale.set_valign(gtk::Align::Center);
     mshell_common::a11y::name(&scale, "Wallpaper brightness");
     let value = gtk::Label::new(Some(&format_percent(current)));
-    value.add_css_class(if compact {
-        "wallpaper-brightness-value"
+    if compact {
+        value.set_css_classes(&["ok-row-value", "numeric"]);
     } else {
-        "action-row-value"
-    });
+        value.add_css_class("action-row-value");
+    }
     value.set_width_chars(4);
     value.set_xalign(1.0);
     value.set_valign(gtk::Align::Center);
     let reset = gtk::Button::from_icon_name("edit-undo-symbolic");
     mshell_common::a11y::name(&reset, "Reset the wallpaper brightness");
-    reset.add_css_class("ok-button-flat");
+    reset.add_css_class(if compact {
+        "ok-icon-button"
+    } else {
+        "ok-button-flat"
+    });
     reset.add_css_class("wallpaper-brightness-reset");
     reset.set_valign(gtk::Align::Center);
     reset.set_tooltip_text(Some("Back to 100%"));

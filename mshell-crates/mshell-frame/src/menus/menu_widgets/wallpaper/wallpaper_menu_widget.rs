@@ -1,7 +1,7 @@
+use crate::agents::sessions::tilde;
 use crate::menus::kit;
 use crate::menus::menu_widgets::clipboard::clipboard::kbd_chip;
 use crate::menus::menu_widgets::wallpaper::parallelogram::ParallelogramPaintable;
-use gtk4_layer_shell::{KeyboardMode, LayerShell};
 use mshell_cache::wallpaper::{
     CycleDirection, DailyCaption, WallpaperStateStoreFields, current_wallpaper_path,
     cycle_wallpaper, daily_caption, default_wallpaper_path, set_wallpaper, wallpaper_store,
@@ -17,13 +17,17 @@ use mshell_config::schema::themes::{
     MatugenContrast, MatugenMode, MatugenPreference, MatugenType, Themes,
 };
 use mshell_config::schema::wallpaper::ThemeFilterStrength;
-use mshell_utils::scroll_extensions::wire_vertical_to_horizontal;
+use mshell_utils::scroll_extensions::{
+    can_scroll, place_when_laid_out, wire_vertical_to_horizontal,
+};
 use reactive_graph::prelude::{Get, GetUntracked};
 use relm4::gtk::prelude::*;
 use relm4::gtk::{gdk, gdk_pixbuf, gio, glib};
 use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use tracing::info;
 
@@ -90,12 +94,76 @@ fn carousel_key(key: gdk::Key, in_search: bool) -> Option<CarouselKey> {
     }
 }
 
+/// The pictures as shown: the search is applied.
+fn shown_paths(pictures: &gtk::FilterListModel) -> Vec<String> {
+    (0..pictures.n_items())
+        .filter_map(|i| pictures.item(i).and_downcast::<gtk::StringObject>())
+        .map(|s| s.string().to_string())
+        .collect()
+}
+
 /// Which thumbnail takes the keyboard cursor when the grid gets focus: the
 /// current wallpaper when it is shown, else the first one.
 fn grid_focus_index(paths: &[String], current: Option<&str>) -> u32 {
     current
         .and_then(|cur| paths.iter().position(|p| p == cur))
         .unwrap_or(0) as u32
+}
+
+/// Where the strip has to stand so that picture `pos` of `n` is in the middle.
+/// The pictures fill columns of `rows`, all of one width.
+fn strip_position(pos: u32, n: u32, rows: u32, length: f64, page: f64) -> f64 {
+    let columns = f64::from(n.div_ceil(rows).max(1));
+    let middle = (f64::from(pos / rows) + 0.5) * length / columns;
+    (middle - page / 2.0).clamp(0.0, (length - page).max(0.0))
+}
+
+/// The tiles that are on screen, and which picture is the wallpaper: its tile
+/// has a frame and a check, like the color scheme in use.
+#[derive(Debug, Clone, Default)]
+struct Tiles {
+    bound: Rc<RefCell<Vec<gtk::ListItem>>>,
+    current: Rc<RefCell<Option<String>>>,
+}
+
+impl Tiles {
+    /// The picture and the check of a tile.
+    fn parts(item: &gtk::ListItem) -> Option<(gtk::Picture, gtk::Widget)> {
+        let tile = item.child().and_downcast::<gtk::Overlay>()?;
+        let picture = tile.child().and_downcast::<gtk::Picture>()?;
+        Some((picture, tile.last_child()?))
+    }
+
+    fn mark(&self, item: &gtk::ListItem) {
+        let path = item.item().and_downcast::<gtk::StringObject>();
+        let in_use = path.is_some_and(|p| Some(p.string().as_str()) == self.current().as_deref());
+        if let Some((picture, check)) = Self::parts(item) {
+            picture.set_class_active("selected", in_use);
+            check.set_visible(in_use);
+        }
+    }
+
+    fn current(&self) -> Option<String> {
+        self.current.borrow().clone()
+    }
+
+    fn set_current(&self, path: Option<String>) {
+        self.current.replace(path);
+        for item in self.bound.borrow().iter() {
+            self.mark(item);
+        }
+    }
+}
+
+/// How the picture is shown, for the row that opens the settings of it.
+/// `scheme`: the palette taken from the picture; without one, `filter` is the
+/// strength of the color filter.
+fn adjust_summary(fit: &str, scheme: Option<&str>, filter: Option<f64>) -> String {
+    match (scheme, filter) {
+        (Some(scheme), _) => format!("{fit} · {scheme}"),
+        (None, Some(strength)) => format!("{fit} · filter {:.0}%", strength * 100.0),
+        (None, None) => format!("{fit} · no filter"),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -114,7 +182,11 @@ pub(crate) struct WallpaperMenuWidgetModel {
     wallpaper_directory: String,
     content_fit: ContentFit,
 
-    settings_visible_child: String,
+    /// The color scheme is made from the picture (`Themes::Wallpaper`).
+    scheme_from_picture: bool,
+    /// The settings under "Fit and colors" are open.
+    adjust_open: bool,
+    tiles: Tiles,
 
     /// Caption + link of the current wallpaper when it is a daily one.
     caption: Option<DailyCaption>,
@@ -149,8 +221,10 @@ pub(crate) enum WallpaperMenuWidgetInput {
     RandomWallpaper,
     /// "Learn more" on the daily-wallpaper caption.
     OpenCaptionLink,
-    /// The wallpaper changed: re-read its caption.
-    CaptionEffect(Option<DailyCaption>),
+    /// The wallpaper changed: its path, and its caption if it is a daily one.
+    WallpaperEffect(Option<String>, Option<DailyCaption>),
+    /// Open or close the settings under "Fit and colors".
+    ToggleAdjust,
 
     ChangeWallpaperDirectoryClicked,
     ContentFitChanged(ContentFit),
@@ -199,67 +273,231 @@ impl Component for WallpaperMenuWidgetModel {
         gtk::Box {
             add_css_class: "wallpaper-menu-widget",
             set_orientation: gtk::Orientation::Vertical,
+            set_spacing: kit::GAP,
 
-            gtk::Box {
-                set_orientation: gtk::Orientation::Vertical,
-                // Snap to the 4/8/12/16/24/32 spacing scale (DESIGN.md §1).
-                set_margin_all: 24,
-                set_spacing: 16,
-
-                #[template]
-                kit::Header {
-                    #[template_child]
-                    icon { set_icon_name: Some("wallpaper-symbolic") },
-                    #[template_child]
-                    title { set_label: MenuWidget::Wallpaper.display_name() },
-                    #[template_child]
-                    status {
-                        #[watch]
-                        set_label: model.wallpaper_directory.as_str(),
+            #[template]
+            kit::Header {
+                #[template_child]
+                icon { set_icon_name: Some("wallpaper-symbolic") },
+                #[template_child]
+                title { set_label: MenuWidget::Wallpaper.display_name() },
+                #[template_child]
+                status {
+                    #[watch]
+                    set_label: &tilde(&model.wallpaper_directory),
+                },
+                #[template_child]
+                tools {
+                    gtk::Button {
+                        add_css_class: "panel-action-btn",
+                        set_icon_name: "folder-symbolic",
+                        set_tooltip_text: Some("Change wallpaper folder"),
+                        update_property: &[gtk::accessible::Property::Label("Change wallpaper folder")],
+                        connect_clicked => WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked,
                     },
-                    #[template_child]
-                    tools {
-                        gtk::Button {
-                            add_css_class: "panel-action-btn",
-                            set_icon_name: "folder-symbolic",
-                            set_tooltip_text: Some("Change wallpaper folder"),
-                            update_property: &[gtk::accessible::Property::Label("Change wallpaper folder")],
-                            connect_clicked => WallpaperMenuWidgetInput::ChangeWallpaperDirectoryClicked,
+                },
+            },
+
+            // Brightness is moved by the day and stays in view (the slider is
+            // put in front of this row in `init`); how the picture is fitted
+            // and coloured is set once: one row that says how.
+            #[name = "picture_card"]
+            gtk::Box {
+                set_css_classes: &kit::LIST,
+                set_orientation: gtk::Orientation::Vertical,
+                set_overflow: gtk::Overflow::Hidden,
+
+                gtk::Button {
+                    connect_clicked => WallpaperMenuWidgetInput::ToggleAdjust,
+
+                    #[template]
+                    kit::Row {
+                        #[template_child]
+                        icon { set_icon_name: Some("palette-symbolic") },
+                        #[template_child]
+                        title { set_label: "Fit and colors" },
+                        #[template_child]
+                        value {
+                            #[watch]
+                            set_label: &model.adjust_summary(),
+                        },
+                        gtk::Image {
+                            add_css_class: "ok-row-icon",
+                            #[watch]
+                            set_icon_name: Some(if model.adjust_open {
+                                "go-up-symbolic"
+                            } else {
+                                "go-down-symbolic"
+                            }),
                         },
                     },
                 },
+            },
 
-                gtk::Box {
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_hexpand: true,
-                    set_spacing: 16,
+            // A card of its own, so that its last row is always the last one.
+            gtk::Box {
+                set_css_classes: &kit::LIST,
+                set_orientation: gtk::Orientation::Vertical,
+                #[watch]
+                set_visible: model.adjust_open,
 
-                    #[name = "search_entry"]
-                    gtk::Entry {
-                        add_css_class: mshell_common::autofocus::CLASS,
-                        set_placeholder_text: Some("Search"),
-                        set_hexpand: true,
-                        connect_changed[sender] => move |entry| {
-                            sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
-                        },
-                        connect_activate[sender] => move |_| {
-                            sender.input(WallpaperMenuWidgetInput::SearchFilterActivate);
-                        },
-                        set_icon_from_icon_name: (
-                            gtk::EntryIconPosition::Secondary,
-                            Some("close-symbolic")
-                        ),
-                        set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
-                        connect_icon_press[sender] => move |_, pos| {
-                            if pos == gtk::EntryIconPosition::Secondary {
-                                sender.input(WallpaperMenuWidgetInput::ClearSearch);
-                            }
-                        },
+                // A fixed scheme can lay its colors over the picture.
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: !model.scheme_from_picture,
+                    #[template_child]
+                    title { set_label: "Color filter" },
+                    #[template_child]
+                    detail { set_label: "Draw the picture in the colors of the scheme" },
+
+                    gtk::Switch {
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Color filter")],
+                        #[watch]
+                        #[block_signal(apply_theme_filter_handler)]
+                        set_active: model.apply_theme_filter,
+                        connect_state_set[sender] => move |_, enabled| {
+                            sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
+                            glib::Propagation::Proceed
+                        } @apply_theme_filter_handler,
                     },
+                },
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: !model.scheme_from_picture && model.apply_theme_filter,
+                    #[template_child]
+                    title { set_label: "Filter strength" },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Filter strength")],
+                        set_range: (0.0, 1.0),
+                        set_increments: (0.1, 0.1),
+                        set_digits: 2,
+                        #[watch]
+                        #[block_signal(filter_strength_handler)]
+                        set_value: model.filter_strength,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
+                        } @filter_strength_handler,
+                    },
+                },
+
+                // The Wallpaper scheme takes its colors from the picture.
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: model.scheme_from_picture,
+                    #[template_child]
+                    title { set_label: "Palette" },
+
+                    #[name = "matugen_type_dropdown"]
+                    gtk::DropDown {
+                        set_width_request: 200,
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Palette")],
+                        set_model: Some(&model.matugen_types),
+                        #[watch]
+                        #[block_signal(type_handler)]
+                        set_selected: MatugenType::all()
+                            .iter()
+                            .position(|k| k == &model.active_matugen_type)
+                            .unwrap_or(0) as u32,
+                        connect_selected_notify[sender] => move |dd| {
+                            let idx = dd.selected() as usize;
+                            if let Some(kind) = MatugenType::all().get(idx) {
+                                sender.input(WallpaperMenuWidgetInput::MatugenTypeSelected(*kind));
+                            }
+                        } @type_handler,
+                    },
+                },
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: model.scheme_from_picture,
+                    #[template_child]
+                    title { set_label: "Color taken from the picture" },
+
+                    #[name = "matugen_preference_dropdown"]
+                    gtk::DropDown {
+                        set_width_request: 200,
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Color taken from the picture")],
+                        set_model: Some(&model.matugen_preferences),
+                        #[watch]
+                        #[block_signal(preference_handler)]
+                        set_selected: MatugenPreference::all()
+                            .iter()
+                            .position(|k| k == &model.active_matugen_preference)
+                            .unwrap_or(0) as u32,
+                        connect_selected_notify[sender] => move |dd| {
+                            let idx = dd.selected() as usize;
+                            if let Some(kind) = MatugenPreference::all().get(idx) {
+                                sender.input(WallpaperMenuWidgetInput::MatugenPreferenceSelected(*kind));
+                            }
+                        } @preference_handler,
+                    },
+                },
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: model.scheme_from_picture,
+                    #[template_child]
+                    title { set_label: "Light or dark" },
+
+                    #[name = "matugen_mode_dropdown"]
+                    gtk::DropDown {
+                        set_width_request: 200,
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Light or dark")],
+                        set_model: Some(&model.matugen_modes),
+                        #[watch]
+                        #[block_signal(mode_handler)]
+                        set_selected: MatugenMode::all()
+                            .iter()
+                            .position(|k| k == &model.active_matugen_mode)
+                            .unwrap_or(0) as u32,
+                        connect_selected_notify[sender] => move |dd| {
+                            let idx = dd.selected() as usize;
+                            if let Some(kind) = MatugenMode::all().get(idx) {
+                                sender.input(WallpaperMenuWidgetInput::MatugenModeSelected(*kind));
+                            }
+                        } @mode_handler,
+                    },
+                },
+                #[template]
+                kit::Row {
+                    #[watch]
+                    set_visible: model.scheme_from_picture,
+                    #[template_child]
+                    title { set_label: "Contrast" },
+
+                    gtk::SpinButton {
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Contrast")],
+                        set_range: (-1.0, 1.0),
+                        set_increments: (0.1, 0.1),
+                        set_digits: 2,
+                        #[watch]
+                        #[block_signal(matugen_contrast_handler)]
+                        set_value: model.matugen_contrast,
+                        connect_value_changed[sender] => move |s| {
+                            sender.input(WallpaperMenuWidgetInput::MatugenContrastSelected(s.value()));
+                        } @matugen_contrast_handler,
+                    },
+                },
+
+                #[template]
+                kit::Row {
+                    #[template_child]
+                    title { set_label: "Fit" },
 
                     gtk::DropDown {
-                        set_width_request: 150,
-                        set_halign: gtk::Align::Start,
+                        set_width_request: 200,
+                        set_valign: gtk::Align::Center,
+                        update_property: &[gtk::accessible::Property::Label("Fit")],
                         set_model: Some(&gtk::StringList::new(&ContentFit::display_names())),
                         #[watch]
                         #[block_signal(handler)]
@@ -270,297 +508,129 @@ impl Component for WallpaperMenuWidgetModel {
                             ));
                         } @handler,
                     },
+                },
+            },
 
-                    // Brightness and colours: set once, then in the way of
-                    // the pictures.
-                    #[name = "adjust_button"]
-                    gtk::ToggleButton {
-                        add_css_class: "ok-button-surface",
-                        set_label: "Adjust",
-                        set_tooltip_text: Some("Brightness and colors"),
-                    },
+            // Today's daily wallpaper: what it shows, who took it, and
+            // a link to the page about it (Bing / NASA).
+            gtk::Box {
+                add_css_class: "wallpaper-daily-caption",
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: 12,
+                #[watch]
+                set_visible: model.caption.is_some(),
+
+                gtk::Image {
+                    add_css_class: "wallpaper-daily-caption-icon",
+                    set_valign: gtk::Align::Center,
+                    set_icon_name: Some("image-x-generic-symbolic"),
                 },
 
-                #[name = "adjust"]
-                gtk::Revealer {
-                    set_transition_type: gtk::RevealerTransitionType::SlideDown,
-                    set_transition_duration: mshell_common::motion::MEDIUM_MS,
-
-                    #[wrap(Some)]
-                    set_child = &gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_spacing: kit::GAP,
-
-                        #[name = "brightness_slot"]
-                        gtk::Box {
-                            set_orientation: gtk::Orientation::Vertical,
-                        },
-
-                        gtk::Stack {
-                            #[watch]
-                            set_visible_child_name: model.settings_visible_child.as_str(),
-                            set_transition_type: gtk::StackTransitionType::Crossfade,
-                            set_vhomogeneous: false,
-
-                            add_named[Some("static")] = &gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_hexpand: false,
-                                set_width_request: 200,
-                                set_halign: gtk::Align::Start,
-                                set_spacing: 16,
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 16,
-
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_halign: gtk::Align::Start,
-                                        set_label: "Theme filter",
-                                        set_hexpand: true,
-                                    },
-
-                                    gtk::Switch {
-                                        set_valign: gtk::Align::Center,
-                                        #[watch]
-                                        #[block_signal(apply_theme_filter_handler)]
-                                        set_active: model.apply_theme_filter,
-                                        connect_state_set[sender] => move |_, enabled| {
-                                            sender.input(WallpaperMenuWidgetInput::ThemeFilterChanged(enabled));
-                                            glib::Propagation::Proceed
-                                        } @apply_theme_filter_handler,
-                                    }
-                                },
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 16,
-
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_halign: gtk::Align::Start,
-                                        set_label: "Strength",
-                                        set_hexpand: true,
-                                    },
-
-                                    gtk::SpinButton {
-                                        set_valign: gtk::Align::Center,
-                                        set_range: (0.0, 1.0),
-                                        set_increments: (0.1, 0.1),
-                                        set_digits: 2,
-                                        #[watch]
-                                        #[block_signal(filter_strength_handler)]
-                                        set_value: model.filter_strength,
-                                        connect_value_changed[sender] => move |s| {
-                                            sender.input(WallpaperMenuWidgetInput::FilterStrengthChanged(s.value()));
-                                        } @filter_strength_handler,
-                                    },
-                                },
-                            },
-
-                            add_named[Some("wallpaper")] = &gtk::Box {
-                                set_orientation: gtk::Orientation::Horizontal,
-                                set_hexpand: false,
-                                set_width_request: 200,
-                                set_halign: gtk::Align::Start,
-                                set_spacing: 16,
-
-                                #[name = "matugen_type_dropdown"]
-                                gtk::DropDown {
-                                    set_width_request: 200,
-                                    set_valign: gtk::Align::Center,
-                                    set_model: Some(&model.matugen_types),
-                                    #[watch]
-                                    #[block_signal(type_handler)]
-                                    set_selected: MatugenType::all()
-                                        .iter()
-                                        .position(|k| k == &model.active_matugen_type)
-                                        .unwrap_or(0) as u32,
-                                    connect_selected_notify[sender] => move |dd| {
-                                        let idx = dd.selected() as usize;
-                                        if let Some(kind) = MatugenType::all().get(idx) {
-                                            sender.input(WallpaperMenuWidgetInput::MatugenTypeSelected(*kind));
-                                        }
-                                    } @type_handler,
-                                },
-
-                                #[name = "matugen_preference_dropdown"]
-                                gtk::DropDown {
-                                    set_width_request: 200,
-                                    set_valign: gtk::Align::Center,
-                                    set_model: Some(&model.matugen_preferences),
-                                    #[watch]
-                                    #[block_signal(preference_handler)]
-                                    set_selected: MatugenPreference::all()
-                                        .iter()
-                                        .position(|k| k == &model.active_matugen_preference)
-                                        .unwrap_or(0) as u32,
-                                    connect_selected_notify[sender] => move |dd| {
-                                        let idx = dd.selected() as usize;
-                                        if let Some(kind) = MatugenPreference::all().get(idx) {
-                                            sender.input(WallpaperMenuWidgetInput::MatugenPreferenceSelected(*kind));
-                                        }
-                                    } @preference_handler,
-                                },
-
-                                #[name = "matugen_mode_dropdown"]
-                                gtk::DropDown {
-                                    set_width_request: 200,
-                                    set_valign: gtk::Align::Center,
-                                    set_model: Some(&model.matugen_modes),
-                                    #[watch]
-                                    #[block_signal(mode_handler)]
-                                    set_selected: MatugenMode::all()
-                                        .iter()
-                                        .position(|k| k == &model.active_matugen_mode)
-                                        .unwrap_or(0) as u32,
-                                    connect_selected_notify[sender] => move |dd| {
-                                        let idx = dd.selected() as usize;
-                                        if let Some(kind) = MatugenMode::all().get(idx) {
-                                            sender.input(WallpaperMenuWidgetInput::MatugenModeSelected(*kind));
-                                        }
-                                    } @mode_handler,
-                                },
-
-                                gtk::Box {
-                                    set_orientation: gtk::Orientation::Horizontal,
-                                    set_spacing: 16,
-
-                                    gtk::Label {
-                                        add_css_class: "label-medium-bold",
-                                        set_halign: gtk::Align::Start,
-                                        set_label: "Contrast",
-                                        set_hexpand: true,
-                                    },
-
-                                    gtk::SpinButton {
-                                        set_valign: gtk::Align::Center,
-                                        set_range: (-1.0, 1.0),
-                                        set_increments: (0.1, 0.1),
-                                        set_digits: 2,
-                                        #[watch]
-                                        #[block_signal(matugen_contrast_handler)]
-                                        set_value: model.matugen_contrast,
-                                        connect_value_changed[sender] => move |s| {
-                                            sender.input(WallpaperMenuWidgetInput::MatugenContrastSelected(s.value()));
-                                        } @matugen_contrast_handler,
-                                    },
-                                },
-                            },
-
-                            add_named[Some("none")] = &gtk::Box {}
-                        },
-                    },
-                },
-
-                // Today's daily wallpaper: what it shows, who took it, and
-                // a link to the page about it (Bing / NASA).
                 gtk::Box {
-                    add_css_class: "wallpaper-daily-caption",
-                    set_orientation: gtk::Orientation::Horizontal,
-                    set_spacing: 12,
-                    #[watch]
-                    set_visible: model.caption.is_some(),
+                    set_orientation: gtk::Orientation::Vertical,
+                    set_hexpand: true,
+                    set_valign: gtk::Align::Center,
+                    set_spacing: 2,
 
-                    gtk::Image {
-                        add_css_class: "wallpaper-daily-caption-icon",
-                        set_valign: gtk::Align::Center,
-                        set_icon_name: Some("image-x-generic-symbolic"),
-                    },
-
-                    gtk::Box {
-                        set_orientation: gtk::Orientation::Vertical,
-                        set_hexpand: true,
-                        set_valign: gtk::Align::Center,
-                        set_spacing: 2,
-
-                        gtk::Label {
-                            add_css_class: "wallpaper-daily-caption-title",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            #[watch]
-                            set_label: model.caption.as_ref().map(|c| c.headline()).unwrap_or(""),
-                        },
-                        gtk::Label {
-                            add_css_class: "wallpaper-daily-caption-detail",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            #[watch]
-                            set_visible: model.caption.as_ref().is_some_and(|c| !c.detail().is_empty()),
-                            #[watch]
-                            set_label: model.caption.as_ref().map(|c| c.detail()).unwrap_or(""),
-                        },
-                        gtk::Label {
-                            add_css_class: "wallpaper-daily-caption-credit",
-                            set_xalign: 0.0,
-                            set_wrap: true,
-                            set_natural_wrap_mode: gtk::NaturalWrapMode::None,
-                            #[watch]
-                            set_visible: model.caption.as_ref().is_some_and(|c| !c.credit.is_empty()),
-                            #[watch]
-                            set_label: model.caption.as_ref().map(|c| c.credit.as_str()).unwrap_or(""),
-                        },
-                    },
-
-                    gtk::Button {
-                        add_css_class: "ok-button-surface",
-                        set_valign: gtk::Align::Center,
-                        set_label: "Learn more",
-                        set_tooltip_text: Some("Open the page about this image"),
+                    gtk::Label {
+                        add_css_class: "wallpaper-daily-caption-title",
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
                         #[watch]
-                        set_visible: model.caption.as_ref().is_some_and(|c| !c.link.is_empty()),
-                        connect_clicked[sender] => move |_| {
-                            sender.input(WallpaperMenuWidgetInput::OpenCaptionLink);
-                        },
+                        set_label: model.caption.as_ref().map(|c| c.headline()).unwrap_or(""),
                     },
+                    gtk::Label {
+                        add_css_class: "wallpaper-daily-caption-detail",
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        #[watch]
+                        set_visible: model.caption.as_ref().is_some_and(|c| !c.detail().is_empty()),
+                        #[watch]
+                        set_label: model.caption.as_ref().map(|c| c.detail()).unwrap_or(""),
+                    },
+                    gtk::Label {
+                        add_css_class: "wallpaper-daily-caption-credit",
+                        set_xalign: 0.0,
+                        set_wrap: true,
+                        set_natural_wrap_mode: gtk::NaturalWrapMode::None,
+                        #[watch]
+                        set_visible: model.caption.as_ref().is_some_and(|c| !c.credit.is_empty()),
+                        #[watch]
+                        set_label: model.caption.as_ref().map(|c| c.credit.as_str()).unwrap_or(""),
+                    },
+                },
+
+                gtk::Button {
+                    add_css_class: "ok-button-surface",
+                    set_valign: gtk::Align::Center,
+                    set_label: "Learn more",
+                    set_tooltip_text: Some("Open the page about this image"),
+                    #[watch]
+                    set_visible: model.caption.as_ref().is_some_and(|c| !c.link.is_empty()),
+                    connect_clicked[sender] => move |_| {
+                        sender.input(WallpaperMenuWidgetInput::OpenCaptionLink);
+                    },
+                },
+            },
+
+            #[name = "search_entry"]
+            gtk::Entry {
+                add_css_class: mshell_common::autofocus::CLASS,
+                set_placeholder_text: Some("Search pictures"),
+                set_hexpand: true,
+                connect_changed[sender] => move |entry| {
+                    sender.input(WallpaperMenuWidgetInput::SearchFilterChanged(entry.text().to_string()));
+                },
+                connect_activate[sender] => move |_| {
+                    sender.input(WallpaperMenuWidgetInput::SearchFilterActivate);
+                },
+                set_icon_from_icon_name: (
+                    gtk::EntryIconPosition::Secondary,
+                    Some("close-symbolic")
+                ),
+                set_icon_activatable: (gtk::EntryIconPosition::Secondary, true),
+                connect_icon_press[sender] => move |_, pos| {
+                    if pos == gtk::EntryIconPosition::Secondary {
+                        sender.input(WallpaperMenuWidgetInput::ClearSearch);
+                    }
                 },
             },
 
             gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
+                set_spacing: kit::GAP,
                 set_height_request: (model.thumbnail_height * 3) + 24,
 
-                gtk::Overlay {
-
-                    add_overlay = &gtk::Box {
-                        add_css_class: "wallpaper-shadow",
-                        set_hexpand: true,
-                        set_vexpand: true,
-                        set_can_target: false,
-                    },
-
-                    #[name = "scroll_window"]
-                    gtk::ScrolledWindow {
-                        set_hexpand: true,
-                        set_vexpand: false,
-                        set_vscrollbar_policy: gtk::PolicyType::Never,
-                        set_hscrollbar_policy: gtk::PolicyType::External,
-                        // Needed for the scroller to take the grid's
-                        // three-row height — without it the window
-                        // collapses and no thumbnails are visible.
-                        // Memory is bounded by the decode pool, not
-                        // by starving the view of items.
-                        set_propagate_natural_height: true,
-
-                        #[name = "grid_view"]
-                        gtk::GridView {
-                            set_orientation: gtk::Orientation::Horizontal,
-                            #[watch]
-                            set_visible: !model.files.is_empty(),
-                            set_max_columns: model.row_count,
-                            set_min_columns: model.row_count,
-                            add_css_class: "wallpaper-grid",
-                        }
-                    },
+                #[template]
+                kit::Note {
+                    #[watch]
+                    set_visible: model.empty_note().is_some(),
+                    #[watch]
+                    set_label: model.empty_note().unwrap_or_default(),
                 },
 
-                gtk::Label {
-                    #[watch]
-                    set_visible: model.files.is_empty(),
-                    set_css_classes: &["wallpaper-empty-message", "label-medium-bold"],
-                    set_label: "No wallpapers available",
+                #[name = "scroll_window"]
+                gtk::ScrolledWindow {
+                    set_hexpand: true,
+                    set_vexpand: false,
+                    set_vscrollbar_policy: gtk::PolicyType::Never,
+                    set_hscrollbar_policy: gtk::PolicyType::External,
+                    // Needed for the scroller to take the grid's
+                    // three-row height — without it the window
+                    // collapses and no thumbnails are visible.
+                    // Memory is bounded by the decode pool, not
+                    // by starving the view of items.
+                    set_propagate_natural_height: true,
+
+                    #[name = "grid_view"]
+                    gtk::GridView {
+                        set_orientation: gtk::Orientation::Horizontal,
+                        set_max_columns: model.row_count,
+                        set_min_columns: model.row_count,
+                        add_css_class: "wallpaper-grid",
+                    }
                 },
             },
 
@@ -602,10 +672,21 @@ impl Component for WallpaperMenuWidgetModel {
             picture.set_content_fit(gtk::ContentFit::Cover);
             picture.set_width_request(params.thumbnail_width);
             picture.add_css_class("wallpaper-thumbnail");
-            list_item.set_child(Some(&picture));
+            let check = gtk::Image::from_icon_name("check-circle-symbolic");
+            check.add_css_class("wallpaper-check");
+            check.set_halign(gtk::Align::Start);
+            check.set_valign(gtk::Align::End);
+            check.set_can_target(false);
+            check.set_visible(false);
+            let tile = gtk::Overlay::new();
+            tile.set_child(Some(&picture));
+            tile.add_overlay(&check);
+            list_item.set_child(Some(&tile));
         });
 
         let cache = texture_cache.clone();
+        let tiles = Tiles::default();
+        let bound = tiles.clone();
         factory.connect_bind(move |_, list_item| {
             let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
             let string_obj = list_item
@@ -613,7 +694,11 @@ impl Component for WallpaperMenuWidgetModel {
                 .and_downcast::<gtk::StringObject>()
                 .unwrap();
             let path_str = string_obj.string().to_string();
-            let picture = list_item.child().and_downcast::<gtk::Picture>().unwrap();
+            let Some((picture, _)) = Tiles::parts(list_item) else {
+                return;
+            };
+            bound.bound.borrow_mut().push(list_item.clone());
+            bound.mark(list_item);
 
             // Clear any previous texture while we load
             picture.set_paintable(gdk::Paintable::NONE);
@@ -706,9 +791,13 @@ impl Component for WallpaperMenuWidgetModel {
             });
         });
 
-        factory.connect_unbind(|_, list_item| {
+        let bound = tiles.clone();
+        factory.connect_unbind(move |_, list_item| {
             let list_item = list_item.downcast_ref::<gtk::ListItem>().unwrap();
-            let picture = list_item.child().and_downcast::<gtk::Picture>().unwrap();
+            bound.bound.borrow_mut().retain(|item| item != list_item);
+            let Some((picture, _)) = Tiles::parts(list_item) else {
+                return;
+            };
             if let Some(paintable) = picture.paintable().and_downcast::<ParallelogramPaintable>() {
                 paintable.set_texture(None);
             }
@@ -744,8 +833,12 @@ impl Component for WallpaperMenuWidgetModel {
         let sender_clone = sender.clone();
         effects.push(move |_| {
             let _revision = wallpaper_store().revision().get();
-            let caption = current_wallpaper_path().and_then(|p| daily_caption(&p));
-            sender_clone.input(WallpaperMenuWidgetInput::CaptionEffect(caption));
+            let path = current_wallpaper_path();
+            let caption = path.as_deref().and_then(daily_caption);
+            sender_clone.input(WallpaperMenuWidgetInput::WallpaperEffect(
+                path.map(|p| p.to_string_lossy().into_owned()),
+                caption,
+            ));
         });
 
         let sender_clone = sender.clone();
@@ -833,7 +926,9 @@ impl Component for WallpaperMenuWidgetModel {
                 .content_fit()
                 .get_untracked(),
 
-            settings_visible_child: "none".to_string(),
+            scheme_from_picture: false,
+            adjust_open: false,
+            tiles: tiles.clone(),
             caption: None,
             apply_theme_filter: config_manager()
                 .config()
@@ -880,16 +975,9 @@ impl Component for WallpaperMenuWidgetModel {
         };
 
         let widgets = view_output!();
-        kit::closed_revealer(&widgets.adjust);
-        let adjust = widgets.adjust.clone();
-        widgets.adjust_button.connect_toggled(move |button| {
-            button.set_class_active("selected", button.is_active());
-            kit::reveal(&adjust, button.is_active());
-        });
-
         widgets
-            .brightness_slot
-            .append(&mshell_settings::wallpaper_brightness::brightness_row(true));
+            .picture_card
+            .prepend(&mshell_settings::wallpaper_brightness::brightness_row(true));
 
         widgets.grid_view.set_model(Some(&selection));
         widgets.grid_view.set_factory(Some(&factory));
@@ -906,11 +994,35 @@ impl Component for WallpaperMenuWidgetModel {
         });
 
         wire_vertical_to_horizontal(&widgets.scroll_window, 64.0);
+        // The strip opens on the wallpaper in use.
+        let (pictures, in_use, rows) = (filter_model.clone(), tiles, params.row_count);
+        widgets.scroll_window.connect_map(move |scroller| {
+            let (pictures, in_use) = (pictures.clone(), in_use.clone());
+            place_when_laid_out(scroller, move |scroller, _| {
+                let strip = scroller.hadjustment();
+                if !can_scroll(&strip) {
+                    return false;
+                }
+                let paths = shown_paths(&pictures);
+                let pos = grid_focus_index(&paths, in_use.current().as_deref());
+                let n = paths.len() as u32;
+                strip.set_value(strip_position(
+                    pos,
+                    n,
+                    rows,
+                    strip.upper(),
+                    strip.page_size(),
+                ));
+                true
+            });
+        });
 
         // Carousel keys: Down leaves the search for the thumbnails, Space
         // on a thumbnail picks a random wallpaper. Capture phase on the
         // grid so Space beats the GridView's own select binding.
+        // Captured there too: the text node inside the entry keeps Down.
         let search_keys = gtk::EventControllerKey::new();
+        search_keys.set_propagation_phase(gtk::PropagationPhase::Capture);
         let key_sender = sender.clone();
         search_keys.connect_key_pressed(move |_, key, _, _| {
             if carousel_key(key, true) == Some(CarouselKey::EnterGrid) {
@@ -954,17 +1066,12 @@ impl Component for WallpaperMenuWidgetModel {
     ) {
         match message {
             WallpaperMenuWidgetInput::ParentRevealChanged(revealed) => {
-                // If state is changing from hidden to revealed
+                // The frame gives the surface the keyboard and focuses the search
+                // (`Frame::sync_keyboard_mode`). A mode set here as well took the
+                // keyboard away again on the first open.
                 if revealed && !self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::OnDemand);
-                    }
-                    // The search is focused by the frame (`mshell_common::autofocus`).
-                    // if state is change from revealed to hidden
+                    self.adjust_open = false;
                 } else if !revealed && self.is_revealed {
-                    if let Some(window) = widgets.root.toplevel_window() {
-                        window.set_keyboard_mode(KeyboardMode::None);
-                    }
                     let entry_widget = widgets.search_entry.clone();
                     glib::timeout_add_local_once(
                         std::time::Duration::from_millis(200),
@@ -1150,24 +1257,17 @@ impl Component for WallpaperMenuWidgetModel {
                 }
             }
             WallpaperMenuWidgetInput::FocusGrid => {
-                let n = self.filter_model.n_items();
-                if n > 0 {
-                    let paths: Vec<String> = (0..n)
-                        .filter_map(|i| {
-                            self.filter_model
-                                .item(i)
-                                .and_downcast::<gtk::StringObject>()
-                        })
-                        .map(|s| s.string().to_string())
-                        .collect();
-                    let current =
-                        current_wallpaper_path().map(|p| p.to_string_lossy().into_owned());
-                    let pos = grid_focus_index(&paths, current.as_deref());
+                let paths = shown_paths(&self.filter_model);
+                if !paths.is_empty() {
+                    let pos = grid_focus_index(&paths, self.tiles.current().as_deref());
                     widgets.grid_view.scroll_to(
                         pos,
                         gtk::ListScrollFlags::FOCUS | gtk::ListScrollFlags::SELECT,
                         None,
                     );
+                    // The flag only says which item has the focus once the
+                    // grid has it.
+                    widgets.grid_view.grab_focus();
                 }
             }
             WallpaperMenuWidgetInput::RandomWallpaper => {
@@ -1182,30 +1282,26 @@ impl Component for WallpaperMenuWidgetModel {
                     tracing::warn!("wallpaper caption: open {link}: {e}");
                 }
             }
-            WallpaperMenuWidgetInput::CaptionEffect(caption) => self.caption = caption,
+            WallpaperMenuWidgetInput::WallpaperEffect(path, caption) => {
+                self.caption = caption;
+                self.tiles.set_current(path);
+            }
+            WallpaperMenuWidgetInput::ToggleAdjust => self.adjust_open = !self.adjust_open,
             WallpaperMenuWidgetInput::SearchFilterChanged(text) => {
-                let text_lower = text.to_lowercase();
+                let needle = mshell_text::fold(&text);
                 self.filter.set_filter_func(move |obj| {
-                    if text_lower.is_empty() {
-                        return true;
-                    }
-                    let string_obj = obj.downcast_ref::<gtk::StringObject>().unwrap();
-                    let path = string_obj.string().to_lowercase();
-                    // Match on the filename only, not the full path
-                    std::path::Path::new(path.as_str())
+                    let Some(path) = obj.downcast_ref::<gtk::StringObject>() else {
+                        return false;
+                    };
+                    // The file name only, not the folders above it.
+                    std::path::Path::new(path.string().as_str())
                         .file_name()
                         .and_then(|n| n.to_str())
-                        .is_some_and(|name| name.contains(text_lower.as_str()))
+                        .is_some_and(|name| mshell_text::contains(name, &needle))
                 });
             }
             WallpaperMenuWidgetInput::ThemeEffect(theme) => {
-                if theme == Themes::Wallpaper {
-                    self.settings_visible_child = "wallpaper".to_string();
-                } else if theme == Themes::Default {
-                    self.settings_visible_child = "none".to_string();
-                } else {
-                    self.settings_visible_child = "static".to_string();
-                }
+                self.scheme_from_picture = theme == Themes::Wallpaper;
             }
             WallpaperMenuWidgetInput::MatugenTypeEffect(matugen_type) => {
                 self.active_matugen_type = matugen_type;
@@ -1225,9 +1321,57 @@ impl Component for WallpaperMenuWidgetModel {
     }
 }
 
+impl WallpaperMenuWidgetModel {
+    fn adjust_summary(&self) -> String {
+        let fits = ContentFit::display_names();
+        let fit = fits.get(self.content_fit.to_index() as usize);
+        adjust_summary(
+            fit.copied().unwrap_or_default(),
+            self.scheme_from_picture
+                .then(|| self.active_matugen_type.label()),
+            self.apply_theme_filter.then_some(self.filter_strength),
+        )
+    }
+
+    /// What to say when the strip has nothing (of his) to show.
+    fn empty_note(&self) -> Option<&'static str> {
+        if self.list_store.n_items() > 0 && self.filter_model.n_items() == 0 {
+            Some("No picture has that in its name.")
+        } else if self.files.is_empty() {
+            Some("No pictures in this folder. The folder button at the top chooses another one.")
+        } else {
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_strip_stands_on_the_wallpaper_in_use() {
+        // 30 pictures in columns of three, 200 px each, 500 px in view.
+        let at = |pos| strip_position(pos, 30, 3, 2000.0, 500.0);
+        assert_eq!(at(0), 0.0, "never before the first");
+        assert_eq!(at(15), 850.0, "column 5 of 10 is in the middle");
+        assert_eq!(at(17), at(15), "the same column");
+        assert_eq!(at(29), 1500.0, "never past the last");
+        assert_eq!(strip_position(0, 0, 3, 300.0, 500.0), 0.0);
+    }
+
+    #[test]
+    fn the_adjust_row_says_how_the_picture_is_shown() {
+        assert_eq!(adjust_summary("Cover", None, None), "Cover · no filter");
+        assert_eq!(
+            adjust_summary("Cover", None, Some(0.8)),
+            "Cover · filter 80%"
+        );
+        assert_eq!(
+            adjust_summary("Fill", Some("Tonal Spot"), Some(0.8)),
+            "Fill · Tonal Spot"
+        );
+    }
 
     #[test]
     fn down_leaves_the_search_and_space_picks_random_in_the_grid() {
