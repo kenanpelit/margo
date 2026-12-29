@@ -5,14 +5,16 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.8.1] – 2026-12-29
+
+**A menu that opens gets the keyboard: a closed one no longer takes it.**
 
 ### Fixed
 
-- A menu opened after others kept the keyboard for itself again: the Session menu started
-  without a marked button and the launcher missed what was typed, because the clipboard or
-  the Session menu, closed long before, took the focus. A closed menu in a corner or in the
-  middle of an edge counted as shown whenever any menu opened. For the same reason the
+- The Session menu started without a marked button, the launcher missed what was typed, and
+  Enter in the Control Center went to a list nobody saw, once the clipboard or the Session
+  menu had been open before. A closed menu in a corner or in the middle of an edge counted
+  as shown whenever any other menu opened, and took the focus. For the same reason the
   notification centre marked everything as read unseen, and closed menus refreshed
   themselves.
 
