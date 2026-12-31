@@ -5,7 +5,10 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.9.1] – 2026-12-31
+
+**The last change on the screen no longer goes missing while the night light changes its
+colour.**
 
 ### Fixed
 
