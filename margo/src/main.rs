@@ -1547,6 +1547,7 @@ fn main() -> Result<()> {
                 .ok();
         })
         .map_err(|e| anyhow::anyhow!("socket source: {e}"))?;
+    state::listen_restricted(&loop_handle, &state::restricted_socket_name(&socket_name));
 
     // Expose our socket to child processes.
     // SAFETY: no other thread exists yet — backend bring-up, D-Bus and the

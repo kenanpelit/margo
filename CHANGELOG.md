@@ -5,6 +5,30 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A Wayland socket for sandboxes, `restricted-wayland-1` beside `wayland-1`: a program in a
+  container can open windows there, but not record the screen, read the clipboard in the
+  background or type for you (niri `0a7be692`).
+- `switch_proportion_preset,prev` walks the column widths backwards, on Super+Shift+Alt+R in the
+  default keys (mango `d5c4b0cc`).
+- `--no-notify` for `mshellctl screenshot` and `mscreenshot`, and `no_notify` as an argument
+  of the `screenshot-*` actions: no notification when the capture worked (niri `73f503ec`).
+
+### Changed
+
+- Smithay moved to its latest master (`0bb29c0e`, from `907cdaa7`, 5 commits): the X11
+  connection is flushed after every ungrab.
+
+### Fixed
+
+- Games and Wine programs can move the pointer within their own window. margo said it
+  supported this (`wp_pointer_warp_v1`) and then ignored every request (niri `d9656a7b`).
+- The graphics memory of buffers that programs have closed is given back while the monitors
+  are off. Before, it was kept until the next picture was drawn (niri `a5920c9c`).
+
 ## [6.8.1] – 2026-12-29
 
 **A menu that opens gets the keyboard: a closed one no longer takes it.**

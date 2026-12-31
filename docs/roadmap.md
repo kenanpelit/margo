@@ -817,7 +817,7 @@ work:
 | `zwp_xwayland_keyboard_grab_v1` | X11-side keyboard grab — complement to P1 for XWayland clients (same VNC / VM / remote-desktop story). |
 | `xdg_toplevel_icon_v1` | Apps ship their own icon inline. mshell taskbar / active-window pill can consume this once a UI consumer is wired up. |
 | `xdg_system_bell_v1` | Clients ring the system bell. Currently logged only; future routing to a sound daemon / mshell notification toast. |
-| `wp_pointer_warp_v1` | Programmatic cursor warp requests. Default no-op (opt-in policy). |
+| `wp_pointer_warp_v1` | An app moves the pointer within its own window (SDL, Wine). |
 | `xdg_toplevel_tag_v1` | Semantic tags + descriptions on toplevels. Default no-op; could feed window-rule matching. |
 
 #### Unblocking the remaining three

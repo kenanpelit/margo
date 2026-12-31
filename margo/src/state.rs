@@ -69,11 +69,10 @@ pub use self::twilight_methods::Twilight;
 pub(crate) use self::xwayland::{X11ConfigureReply, X11ManagedGeometry, x11_configure_reply};
 use crate::ipc::server::IpcServer;
 
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{path::PathBuf, rc::Rc};
 
 use anyhow::{Context, Result};
 use smithay::{
-    backend::allocator::dmabuf::Dmabuf,
     desktop::{
         PopupManager, Space, Window, WindowSurface, layer_map_for_output,
         utils::send_frames_surface_tree,
@@ -161,7 +160,7 @@ fn focus_target_label(t: &FocusTarget) -> String {
 
 // ── Top-level compositor state ────────────────────────────────────────────────
 
-pub type DmabufImportHook = Rc<RefCell<dyn FnMut(&Dmabuf) -> bool>>;
+pub use handlers::{DmabufRenderer, listen_restricted, restricted_socket_name};
 
 /// Per-surface frame-callback throttling state, kept in the surface's
 /// `data_map`. Mirrors niri's `SurfaceFrameThrottlingState` exactly — the
@@ -259,7 +258,7 @@ pub struct FrameSample {
 pub struct MargoState {
     /// Every advertised Wayland protocol global; see `state/protocols.rs`.
     pub protocols: Protocols,
-    pub dmabuf_import_hook: Option<DmabufImportHook>,
+    pub dmabuf_renderer: Option<Rc<DmabufRenderer>>,
     pub seat_state: SeatState<MargoState>,
     /// Output changes queued for the backend to drain (`state/output_pending.rs`).
     pub output_pending: OutputPending,
@@ -805,7 +804,7 @@ impl MargoState {
         let input_keyboard = KeyboardState::new(&config);
         Self {
             protocols,
-            dmabuf_import_hook: None,
+            dmabuf_renderer: None,
             seat_state,
             output_pending: OutputPending::default(),
             drm_lease_active: Vec::new(),

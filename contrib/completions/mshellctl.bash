@@ -12954,7 +12954,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__full)
-            opts="-d -h --copy --save --edit --pin --delay --help [EDITOR]"
+            opts="-d -h --copy --save --edit --pin --no-notify --delay --help [EDITOR]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -13184,7 +13184,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__output)
-            opts="-d -h --copy --save --edit --pin --delay --help [EDITOR]"
+            opts="-d -h --copy --save --edit --pin --no-notify --delay --help [EDITOR]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -13242,7 +13242,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__region)
-            opts="-d -h --copy --save --edit --pin --delay --help [EDITOR]"
+            opts="-d -h --copy --save --edit --pin --no-notify --delay --help [EDITOR]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -13264,7 +13264,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__repeat)
-            opts="-d -h --copy --save --edit --pin --delay --help [EDITOR]"
+            opts="-d -h --copy --save --edit --pin --no-notify --delay --help [EDITOR]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -13300,7 +13300,7 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__window)
-            opts="-d -h --copy --save --edit --pin --delay --help [EDITOR]"
+            opts="-d -h --copy --save --edit --pin --no-notify --delay --help [EDITOR]"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

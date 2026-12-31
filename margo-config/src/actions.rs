@@ -398,10 +398,10 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "switch_proportion_preset",
         aliases: &[],
-        args: "",
+        args: "[next|prev]",
         group: Group::Scroller,
         summary: "Cycle through `scroller_proportion_preset` values.",
-        detail: "",
+        detail: "`prev` walks the list backwards.",
     },
     // ── Window ──────────────────────────────────────────────────────
     Action {
@@ -1004,19 +1004,20 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot",
         aliases: &["screenshot-screen", "screenshot_screen"],
-        args: "[window]",
+        args: "[window] [no_notify]",
         group: Group::System,
         summary: "Capture the focused output → editor → file.",
         detail: "Spawns `mscreenshot screen` (or `window` when arg is \
                  `window`). Saves under $SCREENSHOT_SAVE_DIR or \
                  $XDG_PICTURES_DIR/Screenshots as screenshot_TIMESTAMP.png. \
                  If swappy/satty is installed, the saved file opens for \
-                 quick edits before being committed.",
+                 quick edits before being committed. `no_notify` leaves out \
+                 the notification at the end, here and in the actions below.",
     },
     Action {
         name: "screenshot-window",
         aliases: &["screenshot_window"],
-        args: "",
+        args: "[no_notify]",
         group: Group::System,
         summary: "Capture the focused window → editor → file.",
         detail: "Spawns `mscreenshot window`.",
@@ -1024,7 +1025,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot-region",
         aliases: &["screenshot_region"],
-        args: "",
+        args: "[no_notify]",
         group: Group::System,
         summary: "Drag a region → editor → file.",
         detail: "Spawns `mscreenshot area`. Uses `slurp` for selection.",
@@ -1032,7 +1033,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot-output",
         aliases: &["screenshot_output"],
-        args: "",
+        args: "[no_notify]",
         group: Group::System,
         summary: "Alias of `screenshot` — capture the focused output.",
         detail: "Spawns `mscreenshot screen`. The `[NAME]` arg from \
@@ -1042,7 +1043,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot-ocr",
         aliases: &["screenshot_ocr"],
-        args: "[LANGS]",
+        args: "[LANGS] [no_notify]",
         group: Group::System,
         summary: "Drag a region → OCR (tesseract) → copy the text.",
         detail: "Spawns `mscreenshot ocr`. Optional arg = tesseract \
@@ -1053,7 +1054,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot-qr",
         aliases: &["screenshot_qr"],
-        args: "",
+        args: "[no_notify]",
         group: Group::System,
         summary: "Drag a region → decode QR codes / barcodes → copy.",
         detail: "Spawns `mscreenshot qr` (needs `zbarimg`, package zbar). \
@@ -1063,7 +1064,7 @@ pub const ACTIONS: &[Action] = &[
     Action {
         name: "screenshot-palette",
         aliases: &["screenshot_palette"],
-        args: "",
+        args: "[no_notify]",
         group: Group::System,
         summary: "Drag a region → extract its dominant colours → copy.",
         detail: "Spawns `mscreenshot palette`: 8 colours by median cut, \

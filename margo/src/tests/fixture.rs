@@ -212,7 +212,12 @@ impl Fixture {
             .display_handle
             .insert_client(server_side, Arc::new(data))
             .expect("insert_client");
+        self.add_connected_client(client_side)
+    }
 
+    /// The client at the other end of a socket the server already knows,
+    /// or one it finds waiting on a listening socket.
+    pub fn add_connected_client(&mut self, client_side: UnixStream) -> ClientId {
         // Client::new emits `get_registry` and flushes; the round-
         // trip below interleaves server + client dispatch until the
         // global advertisement bursts have been consumed.

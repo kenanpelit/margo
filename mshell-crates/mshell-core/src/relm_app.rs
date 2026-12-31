@@ -786,7 +786,8 @@ impl Component for Shell {
                     _ if editor.is_some() => OutputTarget::EditAndSave(editor),
                     _ => OutputTarget::FileAndClipboard, // "default"
                 };
-                mshell_frame::capture_screenshot(area, target, delay);
+                let notify = parts.next() != Some("no-notify");
+                mshell_frame::capture_screenshot(area, target, delay, notify);
             }
             ShellInput::ScreenRecord(spec) => {
                 use mshell_screenshot::CaptureArea;

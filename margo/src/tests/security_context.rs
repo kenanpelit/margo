@@ -87,3 +87,28 @@ fn a_restricted_client_keeps_the_ordinary_globals() {
         "hidden from a sandboxed client: {missing:?}"
     );
 }
+
+/// The socket for sandboxes that don't speak the protocol.
+#[test]
+fn a_client_on_the_restricted_socket_is_restricted() {
+    if std::env::var_os("XDG_RUNTIME_DIR").is_none() {
+        eprintln!("skipped: libwayland opens no socket without XDG_RUNTIME_DIR");
+        return;
+    }
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("restricted");
+    let mut fx = Fixture::new();
+    let loop_handle = fx.server.state.loop_handle.clone();
+    // An absolute name is taken as it is.
+    crate::state::listen_restricted(&loop_handle, path.as_os_str());
+
+    let stream = std::os::unix::net::UnixStream::connect(&path).expect("connect");
+    let id = fx.add_connected_client(stream);
+    let names = fx.client(id).global_names();
+    let seen = |wanted: &[&str]| {
+        let there = |g: &&&str| names.iter().any(|n| n == **g);
+        wanted.iter().filter(there).count()
+    };
+    assert_eq!(seen(PRIVILEGED), 0, "{names:?}");
+    assert_eq!(seen(ORDINARY), ORDINARY.len(), "{names:?}");
+}

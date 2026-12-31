@@ -51,3 +51,6 @@ mod xdg_system_bell;
 mod xdg_toplevel_icon;
 mod xdg_toplevel_tag;
 mod xwayland_keyboard_grab;
+
+pub use dmabuf::DmabufRenderer;
+pub use security_context::{listen_restricted, restricted_socket_name};

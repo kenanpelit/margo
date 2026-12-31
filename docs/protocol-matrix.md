@@ -101,7 +101,7 @@ runtime-checked even where the per-protocol behaviour isn't.
 | `zwp_pointer_constraints_v1` | ✅ | ✅ | 🟢 `pointer_constraints.rs` (2) | ❌ | lock/confine region |
 | `zwp_relative_pointer_manager_v1` | ✅ | ✅ | ❌ | ❌ | relative-motion event untested (paired with constraints in games) |
 | `zwp_pointer_gestures_v1` | ✅ | ✅ | ❌ | ❌ | swipe/pinch/hold forwarding untested |
-| `wp_pointer_warp_v1` | ✅ | ✅ | ❌ | ❌ | programmatic warp; no probe |
+| `wp_pointer_warp_v1` | ✅ | ✅ | 🟢 `pointer_warp.rs` (5): own window only, valid serial, held button, lock, overview | ❌ | subsurfaces and two monitors have no probe |
 | `zwp_text_input_manager_v3` | ✅ | ✅ | ❌ | ❌ | IME path needs an input-method peer to test |
 | `zwp_input_method_manager_v2` | ✅ | ✅ | ❌ | ❌ | as above |
 | `zwp_virtual_keyboard_manager_v1` | ✅ | ✅ | ❌ | ❌ | synthetic key injection untested |
@@ -130,7 +130,7 @@ runtime-checked even where the per-protocol behaviour isn't.
 |---|---|---|---|---|---|
 | `ext_idle_notifier_v1` | ✅ | ✅ | 🟢 `idle.rs` (3) | ❌ | — |
 | `zwp_idle_inhibit_manager_v1` | ✅ | ✅ | 🟢 `idle.rs` (3) | ❌ | inhibitor create/destroy |
-| `wp_security_context_v1` | ✅ | ✅ | 🟢 `security_context.rs` (3): restricted clients don't see the privileged globals | ❌ | context creation itself has no probe |
+| `wp_security_context_v1` | ✅ | ✅ | 🟢 `security_context.rs` (4): restricted clients don't see the privileged globals, nor do those on the `restricted-` socket | ❌ | context creation itself has no probe |
 
 ## Selection / clipboard
 

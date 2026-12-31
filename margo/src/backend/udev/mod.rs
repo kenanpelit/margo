@@ -76,7 +76,9 @@ use frame::{
     apply_pending_gamma, flush_presentation_feedback, render_all_outputs, render_due_outputs,
 };
 pub(super) use gamma::GammaProps;
-use helpers::{connector_is_non_desktop, find_crtc, monotonic_now, smithay_transform};
+use helpers::{
+    connector_is_non_desktop, dmabuf_renderer, find_crtc, monotonic_now, smithay_transform,
+};
 use hotplug::rescan_outputs;
 use mode::{apply_pending_mode_changes, select_drm_mode};
 #[cfg(feature = "xdp-gnome-screencast")]
@@ -691,16 +693,7 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
     // `apply_pending_mode_changes` drains wlr-output-management mode
     // changes on this backend.
     state.output_pending.mode_changes_supported = true;
-    state.dmabuf_import_hook = Some(Rc::new(RefCell::new({
-        let backend_data = backend_data.clone();
-        move |dmabuf: &smithay::backend::allocator::dmabuf::Dmabuf| {
-            backend_data
-                .borrow_mut()
-                .renderer
-                .import_dmabuf(dmabuf, None)
-                .is_ok()
-        }
-    })));
+    state.dmabuf_renderer = Some(dmabuf_renderer(&backend_data));
 
     // ── 7. DRM VBlank event source ────────────────────────────────────────────
     event_loop

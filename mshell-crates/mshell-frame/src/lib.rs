@@ -43,13 +43,17 @@ pub use crate::menus::menu_widgets::qr::{QrRequest, parse_qr_request, request as
 /// (the same one the screenshot menu uses: in-shell selectors + save /
 /// clipboard / editor / notify) without opening the menu. Called from the
 /// IPC handler so `mshellctl screenshot <area>` and a keybind capture run
-/// the exact same path as the GUI.
+/// the exact same path as the GUI. Without `notify` the result is not
+/// announced.
 pub fn capture_screenshot(
     area: mshell_screenshot::CaptureArea,
     target: mshell_screenshot::OutputTarget,
     delay: std::time::Duration,
+    notify: bool,
 ) {
-    crate::menus::menu_widgets::screenshot::screenshot_menu_widget::capture(area, target, delay);
+    crate::menus::menu_widgets::screenshot::screenshot_menu_widget::capture(
+        area, target, delay, notify,
+    );
 }
 
 /// Headless screen recording — `start` / `stop` / `toggle`, sharing the

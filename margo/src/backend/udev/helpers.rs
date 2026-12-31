@@ -1,13 +1,39 @@
 //! Small standalone helpers extracted from `udev/mod.rs` during the
-//! W4.1 split. No state, no MargoState reach — pure utilities that
-//! every udev sub-module can depend on.
+//! W4.1 split. No state of their own, no MargoState reach: utilities
+//! that every udev sub-module can depend on.
+
+use std::{cell::RefCell, rc::Rc};
 
 use smithay::{
-    backend::drm::DrmDeviceFd,
+    backend::{
+        drm::DrmDeviceFd,
+        renderer::{ImportDma as _, Renderer as _},
+    },
     output::Output,
     reexports::drm::control::{connector, crtc},
     utils::Transform,
 };
+
+/// The renderer as the Wayland handlers see it.
+pub(super) fn dmabuf_renderer(
+    backend: &Rc<RefCell<super::BackendData>>,
+) -> Rc<crate::state::DmabufRenderer> {
+    let (import, cleanup) = (backend.clone(), backend.clone());
+    crate::state::DmabufRenderer::new(
+        move |dmabuf| {
+            import
+                .borrow_mut()
+                .renderer
+                .import_dmabuf(dmabuf, None)
+                .is_ok()
+        },
+        move || {
+            if let Err(err) = cleanup.borrow_mut().renderer.cleanup_texture_cache() {
+                tracing::warn!("could not drop the textures of destroyed buffers: {err}");
+            }
+        },
+    )
+}
 
 /// Map margo's integer transform-id (parsed from the config file —
 /// matches the dwl convention) to smithay's `Transform` enum.

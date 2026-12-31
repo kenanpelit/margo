@@ -36,6 +36,7 @@ mod translate;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
@@ -84,6 +85,10 @@ struct Cli {
     /// window modes.
     #[arg(long, short = 'o', global = true)]
     output: Option<String>,
+    /// Say nothing when it worked. Errors, and a region tool that found
+    /// nothing, still show a notification.
+    #[arg(long, global = true)]
+    no_notify: bool,
 }
 
 #[derive(Subcommand, Debug)]
@@ -220,6 +225,7 @@ enum DeliveryMode {
 
 fn main() {
     let cli = Cli::parse();
+    NO_NOTIFY.store(cli.no_notify, Ordering::Relaxed);
     if let Err(err) = run(&cli) {
         eprintln!("mscreenshot: {err:#}");
         notify_with_urgency(
@@ -470,7 +476,7 @@ fn run_ocr(
     }
     let text = ocr::clean_text(&String::from_utf8_lossy(&out.stdout));
     if text.is_empty() {
-        notify_tool("Text recognition", "No text recognised in the selection");
+        notify_nothing_found("Text recognition", "No text recognised in the selection");
         return Ok(());
     }
     if let Some(to) = translate {
@@ -502,7 +508,7 @@ fn run_measure() -> Result<()> {
     let m = measure::Measurement::new(rect, &outputs);
     copy_text_to_clipboard(&m.clipboard())?;
     println!("{}", m.clipboard());
-    notify_with_urgency(&m.title(), &m.body(), "normal", "zoom-fit-best-symbolic");
+    notify_result(&m.title(), &m.body(), "zoom-fit-best-symbolic");
     Ok(())
 }
 
@@ -522,7 +528,7 @@ fn run_qr(cli: &Cli) -> Result<()> {
         .context("spawn zbarimg")?;
     drop(shot);
     if out.status.code() == Some(scan::ZBAR_NOTHING_FOUND) {
-        notify_tool("Code scan", "No QR code or barcode found in the selection");
+        notify_nothing_found("Code scan", "No QR code or barcode found in the selection");
         return Ok(());
     }
     if !out.status.success() {
@@ -538,7 +544,7 @@ fn run_qr(cli: &Cli) -> Result<()> {
     }
     let symbols = scan::parse_zbarimg(&String::from_utf8_lossy(&out.stdout));
     if symbols.is_empty() {
-        notify_tool("Code scan", "No QR code or barcode found in the selection");
+        notify_nothing_found("Code scan", "No QR code or barcode found in the selection");
         return Ok(());
     }
     let text = scan::clipboard_text(&symbols);
@@ -561,7 +567,7 @@ fn run_palette(cli: &Cli, count: Option<&str>) -> Result<()> {
     drop(shot);
     let swatches = palette::extract(palette::sample(img.as_raw()), palette::resolve_count(count));
     if swatches.is_empty() {
-        notify_tool("Palette", "No opaque pixels in the selection");
+        notify_nothing_found("Palette", "No opaque pixels in the selection");
         return Ok(());
     }
     copy_text_to_clipboard(&palette::clipboard_text(&swatches))?;
@@ -571,7 +577,7 @@ fn run_palette(cli: &Cli, count: Option<&str>) -> Result<()> {
     // (the daemon loads it asynchronously), so it is a fixed, overwritten
     // file next to the temp captures rather than a deleted temp.
     match write_palette_strip(&swatches) {
-        Ok(strip) => notify_with_urgency(&title, &body, "normal", &strip.to_string_lossy()),
+        Ok(strip) => notify_result(&title, &body, &strip.to_string_lossy()),
         Err(_) => notify_tool(&title, &body),
     }
     Ok(())
@@ -588,6 +594,9 @@ fn write_palette_strip(swatches: &[palette::Swatch]) -> Result<PathBuf> {
 /// Detached `mscreenshot notify-url` so the scan returns at once while the
 /// notification waits for its "Open" click.
 fn spawn_notify_url(title: &str, body: &str, url: &str) {
+    if NO_NOTIFY.load(Ordering::Relaxed) {
+        return;
+    }
     let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("mscreenshot"));
     let _ = Command::new(&exe)
         .args(["notify-url", title, body, url])
@@ -1111,6 +1120,9 @@ fn file_basename(p: &Path) -> String {
 
 // ── Notifications ───────────────────────────────────────────
 
+/// `--no-notify`, set once at start.
+static NO_NOTIFY: AtomicBool = AtomicBool::new(false);
+
 fn notify_save(label: &str, path: &Path) {
     spawn_notify_action(
         "Screenshot",
@@ -1133,6 +1145,9 @@ fn notify_save_clip(label: &str, path: &Path) {
 /// clicks Open / Folder / Delete — keeping that wait off the
 /// main process so the screenshot dispatch returns immediately.
 fn spawn_notify_action(title: &str, body: &str, path: &Path) {
+    if NO_NOTIFY.load(Ordering::Relaxed) {
+        return;
+    }
     // current_exe() resolves to /usr/bin/mscreenshot in installed
     // form. Falls back to the bare name (PATH lookup) if unavailable
     // — that path is unusual but cheap to handle.
@@ -1205,11 +1220,24 @@ fn notify_clip(label: &str) {
 
 /// Result notification for the region tools (OCR, …).
 fn notify_tool(title: &str, body: &str) {
+    notify_result(title, body, "edit-paste-symbolic");
+}
+
+/// A region tool that ran and came back empty: shown with `--no-notify`
+/// too, since nothing reached the clipboard.
+fn notify_nothing_found(title: &str, body: &str) {
     notify_with_urgency(title, body, "normal", "edit-paste-symbolic");
 }
 
 fn notify(title: &str, body: &str) {
-    notify_with_urgency(title, body, "normal", "image-x-generic");
+    notify_result(title, body, "image-x-generic");
+}
+
+/// What went well, silenced by `--no-notify`.
+fn notify_result(title: &str, body: &str, icon: &str) {
+    if !NO_NOTIFY.load(Ordering::Relaxed) {
+        notify_with_urgency(title, body, "normal", icon);
+    }
 }
 
 fn notify_with_urgency(title: &str, body: &str, urgency: &str, icon: &str) {

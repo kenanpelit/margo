@@ -240,6 +240,7 @@ The scroller is the most option-heavy layout, so it has its own block:
 ```ini
 bind = super, r, set_proportion, 0.618        # set the focused column's width ratio
 bind = super, p, switch_proportion_preset     # cycle scroller_proportion_preset
+bind = super+alt, p, switch_proportion_preset, prev   # the same list backwards
 ```
 
 ## Window rules
@@ -613,7 +614,7 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 | Action | Arg | Description |
 | --- | --- | --- |
 | `set_proportion` | `<RATIO>` | Set the focused window's scroller width ratio (0.1 – 1.0). |
-| `switch_proportion_preset` |  | Cycle through `scroller_proportion_preset` values. |
+| `switch_proportion_preset` | <code>[next&#124;prev]</code> | Cycle through `scroller_proportion_preset` values. `prev` walks the list backwards. |
 
 ### Window
 
@@ -696,13 +697,13 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 | `twilight_set` | `<field=value>` | Live-tweak a twilight config field (e.g. `day_temp=5500`). Not persisted — lasts until the next `mctl reload`. |
 | `global_shortcuts_bind` | `<SPEC>` | Register an xdg-desktop-portal GlobalShortcuts binding. Sent by margo-portal over the control socket — not meant for a `bind =` line. |
 | `global_shortcuts_unbind` | `<SPEC>` | Drop an xdg-desktop-portal GlobalShortcuts binding. Portal-internal, like `global_shortcuts_bind`. |
-| `screenshot`, `screenshot-screen`, `screenshot_screen` | `[window]` | Capture the focused output → editor → file. Spawns `mscreenshot screen` (or `window` when arg is `window`). Saves under $SCREENSHOT_SAVE_DIR or $XDG_PICTURES_DIR/Screenshots as screenshot_TIMESTAMP.png. If swappy/satty is installed, the saved file opens for quick edits before being committed. |
-| `screenshot-window`, `screenshot_window` |  | Capture the focused window → editor → file. Spawns `mscreenshot window`. |
-| `screenshot-region`, `screenshot_region` |  | Drag a region → editor → file. Spawns `mscreenshot area`. Uses `slurp` for selection. |
-| `screenshot-output`, `screenshot_output` |  | Alias of `screenshot` — capture the focused output. Spawns `mscreenshot screen`. The `[NAME]` arg from earlier revisions is no longer honoured; the helper captures whatever is focused. |
-| `screenshot-ocr`, `screenshot_ocr` | `[LANGS]` | Drag a region → OCR (tesseract) → copy the text. Spawns `mscreenshot ocr`. Optional arg = tesseract languages joined with `+` (e.g. `eng+tur`); default is $MSCREENSHOT_OCR_LANG, else eng+tur narrowed to the installed tesseract-data-* packs. |
-| `screenshot-qr`, `screenshot_qr` |  | Drag a region → decode QR codes / barcodes → copy. Spawns `mscreenshot qr` (needs `zbarimg`, package zbar). A single http(s) link gets an "Open link" notification button; other payloads are only copied. |
-| `screenshot-palette`, `screenshot_palette` |  | Drag a region → extract its dominant colours → copy. Spawns `mscreenshot palette`: 8 colours by median cut, copied as hex codes (one per line) with a swatch strip in the notification. |
+| `screenshot`, `screenshot-screen`, `screenshot_screen` | `[window] [no_notify]` | Capture the focused output → editor → file. Spawns `mscreenshot screen` (or `window` when arg is `window`). Saves under $SCREENSHOT_SAVE_DIR or $XDG_PICTURES_DIR/Screenshots as screenshot_TIMESTAMP.png. If swappy/satty is installed, the saved file opens for quick edits before being committed. `no_notify` leaves out the notification at the end, here and in the actions below. |
+| `screenshot-window`, `screenshot_window` | `[no_notify]` | Capture the focused window → editor → file. Spawns `mscreenshot window`. |
+| `screenshot-region`, `screenshot_region` | `[no_notify]` | Drag a region → editor → file. Spawns `mscreenshot area`. Uses `slurp` for selection. |
+| `screenshot-output`, `screenshot_output` | `[no_notify]` | Alias of `screenshot` — capture the focused output. Spawns `mscreenshot screen`. The `[NAME]` arg from earlier revisions is no longer honoured; the helper captures whatever is focused. |
+| `screenshot-ocr`, `screenshot_ocr` | `[LANGS] [no_notify]` | Drag a region → OCR (tesseract) → copy the text. Spawns `mscreenshot ocr`. Optional arg = tesseract languages joined with `+` (e.g. `eng+tur`); default is $MSCREENSHOT_OCR_LANG, else eng+tur narrowed to the installed tesseract-data-* packs. |
+| `screenshot-qr`, `screenshot_qr` | `[no_notify]` | Drag a region → decode QR codes / barcodes → copy. Spawns `mscreenshot qr` (needs `zbarimg`, package zbar). A single http(s) link gets an "Open link" notification button; other payloads are only copied. |
+| `screenshot-palette`, `screenshot_palette` | `[no_notify]` | Drag a region → extract its dominant colours → copy. Spawns `mscreenshot palette`: 8 colours by median cut, copied as hex codes (one per line) with a swatch strip in the notification. |
 | `reload`, `reload_config` | `[force]` | Reload `~/.config/margo/config.conf`. Re-reads keybinds, animation params, window rules, layer rules. Also invalidates the runtime theme baseline so `theme default` resets to the freshly-parsed values. A config with errors (`mctl check-config`) is refused and the running one kept; `force` applies it anyway (not saved as the last-good generation, banner stays up). A file that can't be read is always refused. |
 | `theme`, `set_theme` | `<preset>` | Live-swap the visual theme preset (no config reload). Built-in presets: `default` (restore the values from config.conf), `minimal` (no shadows/blur, thin square borders), `gaudy` (chunky rounded borders, deep drop shadows). Borders, shadows, blur all re-render on the next frame. |
 | `session_save`, `save_session` |  | Save per-monitor tag/layout state and per-tag app lists to disk. Writes a JSON snapshot to `$XDG_STATE_HOME/margo/session.json` (defaults to `~/.local/state/margo/session.json`). Captures every monitor's seltags, tagset, and per-tag layout/mfact/nmaster, plus every open window's app id, output, tags and launch command (`/proc/<pid>/cmdline`) — the app lists `session_restore_windows` restores. |
@@ -721,6 +722,27 @@ Every action below can be bound to a key (`bind`), a mouse button (`mousebind`),
 | `wallpaper_clear` | <code>[*&#124;OUTPUT[,…]] [owner=TAG]</code> | Drop runtime wallpapers; the configured `wallpaper` shows again. No argument or `*` clears every entry; owner= only those set with that owner. |
 
 <!-- END dispatch-actions -->
+
+## A Wayland socket for sandboxes
+
+Beside its normal socket margo opens a second one with `restricted-` in front of the
+name, `restricted-wayland-1` for `wayland-1`. What connects there can open windows and
+use the clipboard while it has the focus. It can't record the screen, read the clipboard
+in the background, type or click for you, list your windows, lock the session or change
+the monitors.
+
+Flatpak gets the same on its own. This one is for sandboxes you build yourself:
+
+```bash
+podman run --rm \
+  -v "$XDG_RUNTIME_DIR/restricted-$WAYLAND_DISPLAY:/run/user/0/wayland-0" \
+  -e XDG_RUNTIME_DIR=/run/user/0 -e WAYLAND_DISPLAY=wayland-0 IMAGE PROGRAM
+
+WAYLAND_DISPLAY=restricted-$WAYLAND_DISPLAY wayland-info   # what such a program sees
+```
+
+The socket is one door of several. A program that also reaches your home directory, the
+D-Bus session, PipeWire or the normal socket is not contained by it.
 
 ## Launcher file search (`fs`)
 

@@ -5053,6 +5053,7 @@ dependencies = [
  "margo-logging",
  "mshell-translate",
  "serde_json",
+ "tempfile",
  "zeroize",
 ]
 

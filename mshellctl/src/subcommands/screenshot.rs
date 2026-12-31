@@ -16,6 +16,7 @@
 //! Default delivery is file + clipboard. `--copy` = clipboard only,
 //! `--save` = file only, `--edit` = editor → save (no clipboard),
 //! `--pin` = float the capture on screen (always on top, nothing saved).
+//! `--no-notify` leaves out the notification at the end.
 //! A positional editor name (`mshellctl screenshot region satty`) forces
 //! that annotation tool and implies `--edit`.
 
@@ -83,6 +84,9 @@ pub struct Capture {
     /// to move, scroll to zoom, Esc to close). Nothing is saved.
     #[arg(long)]
     pin: bool,
+    /// Show no notification when the capture is done.
+    #[arg(long)]
+    no_notify: bool,
     /// Wait N seconds before capturing (catch menus / tooltips).
     #[arg(long, short = 'd')]
     delay: Option<u32>,
@@ -110,12 +114,22 @@ impl Capture {
     }
 }
 
-/// Fire the headless capture: `"<area> <target> <delay> <editor>"` over IPC.
-/// `<editor>` is `-` when unset.
-async fn capture(area: &str, c: &Capture) -> anyhow::Result<()> {
+/// The capture as the shell reads it:
+/// `"<area> <target> <delay> <editor> [no-notify]"`, `<editor>` being `-`
+/// when unset.
+fn spec(area: &str, c: &Capture) -> String {
     let editor = c.editor.as_deref().unwrap_or("-");
-    let spec = format!("{area} {} {} {editor}", c.target(), c.delay.unwrap_or(0));
-    shell().await?.screenshot_capture(&spec).await?;
+    let quiet = if c.no_notify { " no-notify" } else { "" };
+    format!(
+        "{area} {} {} {editor}{quiet}",
+        c.target(),
+        c.delay.unwrap_or(0)
+    )
+}
+
+/// Fire the headless capture over IPC.
+async fn capture(area: &str, c: &Capture) -> anyhow::Result<()> {
+    shell().await?.screenshot_capture(&spec(area, c)).await?;
     Ok(())
 }
 
@@ -171,4 +185,20 @@ fn run_mscreenshot(args: &[String]) -> anyhow::Result<()> {
         anyhow::bail!("mscreenshot {} exited {status}", args.join(" "));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_spec_names_no_notify_last_and_only_when_asked_for() {
+        let mut c = Capture::default();
+        assert_eq!(spec("region", &c), "region default 0 -");
+        c.no_notify = true;
+        assert_eq!(spec("region", &c), "region default 0 - no-notify");
+        c.editor = Some("satty".into());
+        c.delay = Some(3);
+        assert_eq!(spec("window", &c), "window edit 3 satty no-notify");
+    }
 }

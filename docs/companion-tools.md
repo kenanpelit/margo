@@ -114,6 +114,7 @@ mshellctl screenshot output          # pick a monitor
 mshellctl screenshot full            # whole layout (all outputs)
 mshellctl screenshot region satty    # force satty (positional editor ⇒ implies --edit)
 #   flags: --save (file only) · --copy (clipboard only) · --edit (editor) · -d N (delay)
+#          --no-notify (no notification at the end; the shutter sound stays)
 #   positional EDITOR: satty | swappy | gimp | krita — overrides the default
 #   chain ($SCREENSHOT_EDITOR env, then satty → swappy → gimp → krita)
 
@@ -232,6 +233,10 @@ mscreenshot measure   # region → size (WxH, device px) → clipboard
 mscreenshot open      # open ~/Pictures/Screenshots in the file manager
 mscreenshot dir       # open the screenshot dir
 ```
+
+`--no-notify` with any of them leaves out the notification when it worked; errors are
+still shown. The compositor actions take it as an argument:
+`bind = alt,Print,screenshot-window,no_notify`.
 
 Editor preference: `$SCREENSHOT_EDITOR`, else `satty`, `swappy`, `gimp`, `krita` (first installed), else skip the editor pass and just save+copy. Files land at `~/Pictures/Screenshots/screenshot-YYYYMMDD-HHMMSS.png`. For region capture it reuses the shell's selector via `mshellctl screenshot select-region` (falling back to `slurp`).
 

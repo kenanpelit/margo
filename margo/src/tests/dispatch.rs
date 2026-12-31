@@ -334,16 +334,48 @@ fn numeric_actions_survive_extreme_arguments() {
 
 #[test]
 fn screenshot_ocr_passes_only_tessdata_characters_to_the_shell() {
-    use crate::dispatch::ocr_spawn_command;
-    assert_eq!(ocr_spawn_command(None), "mscreenshot ocr");
-    assert_eq!(ocr_spawn_command(Some("")), "mscreenshot ocr");
+    let ocr = |v, v2| screenshot("ocr", v, v2);
+    assert_eq!(ocr(None, None), "mscreenshot ocr");
+    assert_eq!(ocr(Some(""), None), "mscreenshot ocr");
+    assert_eq!(ocr(Some("eng+tur"), None), "mscreenshot ocr --lang eng+tur");
     assert_eq!(
-        ocr_spawn_command(Some("eng+tur")),
-        "mscreenshot ocr --lang eng+tur"
-    );
-    assert_eq!(
-        ocr_spawn_command(Some("eng; rm -rf ~")),
+        ocr(Some("eng; rm -rf ~"), None),
         "mscreenshot ocr --lang engrm-rf"
     );
-    assert_eq!(ocr_spawn_command(Some("$(x)")), "mscreenshot ocr --lang x");
+    assert_eq!(ocr(Some("$(x)"), None), "mscreenshot ocr --lang x");
+    assert_eq!(
+        ocr(Some("tur"), Some("no_notify")),
+        "mscreenshot ocr --lang tur --no-notify"
+    );
+}
+
+fn screenshot(mode: &str, v: Option<&str>, v2: Option<&str>) -> String {
+    let arg = Arg {
+        v: v.map(str::to_string),
+        v2: v2.map(str::to_string),
+        ..Default::default()
+    };
+    crate::dispatch::screenshot_command(mode, &arg)
+}
+
+#[test]
+fn screenshot_actions_take_no_notify_beside_their_argument() {
+    let window = Some("window");
+    let quiet = Some("no_notify");
+    assert_eq!(screenshot("screen", None, None), "mscreenshot screen");
+    assert_eq!(screenshot("screen", window, None), "mscreenshot window");
+    assert_eq!(
+        screenshot("screen", window, quiet),
+        "mscreenshot window --no-notify"
+    );
+    assert_eq!(
+        screenshot("screen", quiet, None),
+        "mscreenshot screen --no-notify"
+    );
+    assert_eq!(
+        screenshot("area", quiet, None),
+        "mscreenshot area --no-notify"
+    );
+    // Nothing else reaches the shell.
+    assert_eq!(screenshot("area", Some("; id"), None), "mscreenshot area");
 }

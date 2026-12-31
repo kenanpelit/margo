@@ -512,47 +512,26 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
         //
         // Required runtime tools (PKGBUILD `depends`): grim, slurp,
         // wl-clipboard. Optional editor: swappy / satty (optdep).
+        // `no_notify` after any of them leaves out the notification.
         "screenshot" | "screenshot-screen" | "screenshot_screen" => {
-            let mode = match arg.v.as_deref() {
-                Some("window") => "window",
-                _ => "screen",
-            };
-            if let Err(e) = crate::utils::spawn_shell(&format!("mscreenshot {}", mode)) {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
+            run_mscreenshot(&screenshot_command("screen", arg))
         }
         "screenshot-window" | "screenshot_window" => {
-            if let Err(e) = crate::utils::spawn_shell("mscreenshot window") {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
+            run_mscreenshot(&screenshot_command("window", arg))
         }
+        // `area` mode: region → save to disk only.
         "screenshot-region" | "screenshot_region" => {
-            // `area` mode: region → save to disk only.
-            if let Err(e) = crate::utils::spawn_shell("mscreenshot area") {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
+            run_mscreenshot(&screenshot_command("area", arg))
         }
         "screenshot-output" | "screenshot_output" => {
-            if let Err(e) = crate::utils::spawn_shell("mscreenshot screen") {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
+            run_mscreenshot(&screenshot_command("output", arg))
         }
         // Region tools: OCR → clipboard (optional arg = tesseract
         // languages, e.g. `eng+tur`).
-        "screenshot-ocr" | "screenshot_ocr" => {
-            if let Err(e) = crate::utils::spawn_shell(&ocr_spawn_command(arg.v.as_deref())) {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
-        }
-        "screenshot-qr" | "screenshot_qr" => {
-            if let Err(e) = crate::utils::spawn_shell("mscreenshot qr") {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
-        }
+        "screenshot-ocr" | "screenshot_ocr" => run_mscreenshot(&screenshot_command("ocr", arg)),
+        "screenshot-qr" | "screenshot_qr" => run_mscreenshot(&screenshot_command("qr", arg)),
         "screenshot-palette" | "screenshot_palette" => {
-            if let Err(e) = crate::utils::spawn_shell("mscreenshot palette") {
-                tracing::error!(error = ?e, "spawn mscreenshot failed");
-            }
+            run_mscreenshot(&screenshot_command("palette", arg))
         }
         "killclient" => state.kill_focused(),
         "smartkillclient" => state.smart_kill_client(),
@@ -894,7 +873,9 @@ pub fn dispatch_action(state: &mut MargoState, action: &str, arg: &Arg) -> Dispa
         "togglegaps" => state.toggle_gaps(),
         "incgaps" => state.inc_gaps(arg.i),
         "set_proportion" => state.set_focused_proportion(float_arg(arg)),
-        "switch_proportion_preset" => state.switch_focused_proportion_preset(),
+        "switch_proportion_preset" => {
+            state.switch_focused_proportion_preset(direction_arg(arg) > 0)
+        }
         "movewin" => state.move_focused(arg.i, arg.i2),
         "resizewin" => state.resize_focused(arg.i, arg.i2),
         "zoom" => state.zoom(),
@@ -1114,18 +1095,37 @@ fn direction4(arg: &Arg) -> margo_config::Direction {
     }
 }
 
-/// `sh -c` command line for the `screenshot-ocr` action. The optional
-/// language arg is filtered to tessdata-name characters (`[A-Za-z0-9_+-]`)
-/// because the line goes through a shell.
-pub(crate) fn ocr_spawn_command(langs: Option<&str>) -> String {
-    let lang: String = langs
-        .unwrap_or("")
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '_' | '-'))
-        .collect();
-    if lang.is_empty() {
-        "mscreenshot ocr".to_string()
-    } else {
-        format!("mscreenshot ocr --lang {lang}")
+/// `sh -c` command line of a `screenshot-*` action. `no_notify` may stand
+/// in either argument; what else is given is the mode of `screenshot`
+/// (`window`) or the languages of `screenshot-ocr`, filtered to
+/// tessdata-name characters because the line goes through a shell.
+pub(crate) fn screenshot_command(mode: &str, arg: &Arg) -> String {
+    let given = || [arg.v.as_deref(), arg.v2.as_deref()].into_iter().flatten();
+    let quiet = |word: &str| matches!(word, "no_notify" | "no-notify");
+    let value = given().find(|word| !quiet(word)).unwrap_or_default();
+    let mode = match (mode, value) {
+        ("screen", "window") => "window",
+        _ => mode,
+    };
+    let mut line = format!("mscreenshot {mode}");
+    if mode == "ocr" {
+        let langs: String = value
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '_' | '-'))
+            .collect();
+        if !langs.is_empty() {
+            line.push_str(" --lang ");
+            line.push_str(&langs);
+        }
+    }
+    if given().any(quiet) {
+        line.push_str(" --no-notify");
+    }
+    line
+}
+
+fn run_mscreenshot(line: &str) {
+    if let Err(e) = crate::utils::spawn_shell(line) {
+        tracing::error!(error = ?e, "spawn mscreenshot failed");
     }
 }

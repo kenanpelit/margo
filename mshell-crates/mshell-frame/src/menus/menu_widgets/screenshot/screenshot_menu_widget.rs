@@ -509,12 +509,13 @@ impl Component for ScreenshotMenuWidgetModel {
 /// Headless capture — the exact engine + delivery the menu buttons use,
 /// but driven from a keybind / the CLI (via `mshellctl screenshot`) with no
 /// menu surface. Kept here so it shares `complete_screenshot`.
-pub(crate) fn capture(area: CaptureArea, target: OutputTarget, delay: Duration) {
+pub(crate) fn capture(area: CaptureArea, target: OutputTarget, delay: Duration, notify: bool) {
     take_screenshot(
         ScreenshotRequest { area, target },
         delay,
-        |result| match result {
-            Ok(r) => complete_screenshot(r),
+        move |result| match result {
+            Ok(r) if notify => complete_screenshot(r),
+            Ok(_) => play_shutter(),
             Err(e) => eprintln!("screenshot failed: {e}"),
         },
     );

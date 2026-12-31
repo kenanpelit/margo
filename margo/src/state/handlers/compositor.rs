@@ -35,7 +35,7 @@
 //!
 //! `BufferHandler` is bundled here because smithay's surface-
 //! buffer lifecycle is the natural sibling of `CompositorHandler`
-//! — the trait is a single empty fn but it has to live somewhere.
+//! — a destroyed dmabuf goes on to `handlers/dmabuf.rs`.
 
 use smithay::{
     backend::renderer::utils::on_commit_buffer_handler,
@@ -569,7 +569,9 @@ impl CompositorHandler for MargoState {
 }
 
 impl BufferHandler for MargoState {
-    fn buffer_destroyed(&mut self, _buffer: &WlBuffer) {}
+    fn buffer_destroyed(&mut self, buffer: &WlBuffer) {
+        self.dmabuf_destroyed(buffer);
+    }
 }
 
 /// `wp_fractional_scale_v1` — empty handler is enough; the

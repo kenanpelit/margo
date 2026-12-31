@@ -5,6 +5,22 @@ use super::{MAX_GAP, MAX_NMASTER, layout_toast};
 use crate::layout::LayoutId;
 use crate::state::MargoState;
 
+/// The preset after (or before) `current`, in the order the config lists
+/// them (mango `76b30fc1`, `d5c4b0cc`) and around the ends. A width that is
+/// no preset (resized by hand) starts at the first one, or at the last one
+/// backwards, rather than skipping it.
+fn neighbour_preset(presets: &[f32], current: f32, forward: bool) -> Option<f32> {
+    let last = presets.len().checked_sub(1)?;
+    let at = presets.iter().position(|p| (p - current).abs() < 0.01);
+    let next = match (at, forward) {
+        (Some(pos), true) if pos < last => pos + 1,
+        (Some(pos), false) if pos > 0 => pos - 1,
+        (_, true) => 0,
+        (_, false) => last,
+    };
+    presets.get(next).copied()
+}
+
 impl MargoState {
     pub fn set_layout(&mut self, name: &str) {
         if let Some(layout) = LayoutId::from_name(name) {
@@ -174,24 +190,16 @@ impl MargoState {
         }
     }
 
-    pub fn switch_focused_proportion_preset(&mut self) {
-        if self.config.scroller_proportion_presets.is_empty() {
-            return;
-        }
+    /// Give the focused column the next width of
+    /// `scroller_proportion_preset`, or the previous one.
+    pub fn switch_focused_proportion_preset(&mut self, forward: bool) {
         let Some(idx) = self.focused_client_idx() else {
             return;
         };
         let current = self.clients[idx].scroller_proportion;
         let presets = &self.config.scroller_proportion_presets;
-        // Walk the presets in the order the config lists them (mango
-        // 76b30fc1); a width that is no preset (resized by hand) starts at
-        // the first one rather than skipping it.
-        let next_proportion = match presets
-            .iter()
-            .position(|value| (*value - current).abs() < 0.01)
-        {
-            Some(pos) => presets[(pos + 1) % presets.len()],
-            None => presets[0],
+        let Some(next_proportion) = neighbour_preset(presets, current, forward) else {
+            return;
         };
         self.clients[idx].scroller_proportion = next_proportion;
         let mon_idx = self.clients[idx].monitor;
@@ -272,5 +280,24 @@ impl MargoState {
             mon.gappov = step(mon.gappov);
             self.arrange_monitor(mon_idx);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::neighbour_preset;
+
+    #[test]
+    fn presets_are_walked_both_ways_and_around_the_ends() {
+        let presets = [1.0, 0.8, 0.5];
+        let walk = |from, forward| neighbour_preset(&presets, from, forward);
+        assert_eq!(walk(1.0, true), Some(0.8));
+        assert_eq!(walk(0.5, true), Some(1.0));
+        assert_eq!(walk(0.5, false), Some(0.8));
+        assert_eq!(walk(1.0, false), Some(0.5));
+        // Resized by hand: no preset is skipped.
+        assert_eq!(walk(0.66, true), Some(1.0));
+        assert_eq!(walk(0.66, false), Some(0.5));
+        assert_eq!(neighbour_preset(&[], 0.5, false), None);
     }
 }

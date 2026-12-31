@@ -81,6 +81,7 @@ mod overview;
 mod pacing;
 mod pointer_constraints;
 mod pointer_gestures;
+mod pointer_warp;
 mod preferred_scale;
 mod present_timer;
 mod reload;

@@ -141,6 +141,8 @@ pub struct ClientState {
     pub session_lock_finished: bool,
     /// How many `xdg_popup.popup_done` this client got.
     pub popups_done: u32,
+    /// Serial of the last `wl_pointer.enter`.
+    pub pointer_enter: Option<u32>,
     /// `wl_touch` events in arrival order, e.g. `"down 3 0 10 20"` (slot,
     /// surface protocol id, surface-local x y), `"motion 0 15 20"`,
     /// `"up 0"`, `"frame"`, `"cancel"`.
@@ -1093,13 +1095,16 @@ impl Dispatch<WlSeat, ()> for ClientState {
 
 impl Dispatch<WlPointer, ()> for ClientState {
     fn event(
-        _: &mut Self,
+        state: &mut Self,
         _: &WlPointer,
-        _: wl_pointer::Event,
+        event: wl_pointer::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
+        if let wl_pointer::Event::Enter { serial, .. } = event {
+            state.pointer_enter = Some(serial);
+        }
     }
 }
 
