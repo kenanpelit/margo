@@ -437,6 +437,24 @@ impl MargoState {
         self.send_frame_callbacks(output, now);
     }
 
+    /// A gamma ramp was committed to `output`. Until the vblank that latches
+    /// it the kernel refuses every other commit there, so the output waits
+    /// for that vblank as it does after a frame. Its frame must not be drawn
+    /// before: the retry of a refused one comes a refresh or more late.
+    /// [`Self::note_backend_vblank`] ends the wait for both.
+    pub fn note_gamma_queued(&mut self, output: &Output) {
+        let per_output = self.per_output_frame_clock_enabled();
+        if per_output {
+            // A ramp can come before the first repaint of a new output.
+            self.ensure_output_clocks();
+        }
+        match self.per_output_clocks.get_mut(&output.name()) {
+            Some(clock) if per_output => clock.pending_vblank = true,
+            // The global clock, or a mirror target, which has none.
+            _ => self.note_frame_queued(),
+        }
+    }
+
     /// Complete a DRM vblank using the accounting mode that actually queued
     /// the frame, rather than the config value at completion time. The config
     /// can be reloaded while a flip is in flight; choosing by the new value

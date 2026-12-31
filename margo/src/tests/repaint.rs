@@ -219,6 +219,77 @@ fn per_output_scene_repaint_respects_render_retry_backoff() {
     assert!(fx.server.state.output_render_retry_pending(&output));
 }
 
+/// The kernel refuses a frame while a gamma ramp is on its way to the CRTC.
+#[test]
+fn a_gamma_ramp_holds_its_output_until_the_vblank() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    fx.add_output("DP-2", (1920, 1080));
+    reset_clocks(&mut fx);
+    let state = &mut fx.server.state;
+    let ramped = state.monitors[0].output.clone();
+    let other = state.monitors[1].output.clone();
+    for clock in state.per_output_clocks.values_mut() {
+        clock.last_present = None;
+    }
+
+    state.note_gamma_queued(&ramped);
+    state.request_repaint_output(&ramped);
+    state.request_repaint_output(&other);
+    assert_eq!(state.take_due_outputs(), vec![other]);
+    // The damage is kept, with no timer spinning on it meanwhile.
+    let clock = &state.per_output_clocks["DP-1"];
+    assert!(clock.dirty && clock.timer_token.is_none());
+
+    state.note_backend_vblank(&ramped, None);
+    assert_eq!(state.take_due_outputs(), vec![ramped]);
+}
+
+/// Without damage the ramp's vblank asks for no frame.
+#[test]
+fn a_gamma_ramp_alone_draws_nothing() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    reset_clocks(&mut fx);
+    let state = &mut fx.server.state;
+    let output = state.monitors[0].output.clone();
+    state.note_gamma_queued(&output);
+    state.note_backend_vblank(&output, None);
+    assert!(state.take_due_outputs().is_empty());
+}
+
+#[test]
+fn a_gamma_ramp_holds_the_global_clock_until_the_vblank() {
+    let mut fx = Fixture::new();
+    fx.add_output("DP-1", (1920, 1080));
+    reset_clocks(&mut fx);
+    fx.server.state.config.per_output_frame_clock = false;
+    let output = fx.server.state.monitors[0].output.clone();
+    let wakes = Arc::new(AtomicUsize::new(0));
+    let seen = wakes.clone();
+    let (ping, source) = calloop::ping::make_ping().expect("test gamma ping");
+    fx.server
+        .state
+        .loop_handle
+        .insert_source(source, move |(), _, _| {
+            seen.fetch_add(1, Ordering::Relaxed);
+        })
+        .expect("insert gamma ping source");
+    fx.server.state.set_repaint_ping(ping);
+
+    fx.server.state.note_gamma_queued(&output);
+    fx.server.state.request_repaint_output(&output);
+    fx.server.dispatch();
+    assert_eq!(wakes.load(Ordering::Relaxed), 0);
+    fx.server.state.note_backend_vblank(&output, None);
+    fx.server.dispatch();
+    assert_eq!(wakes.load(Ordering::Relaxed), 1);
+    // Nothing is left in flight: the next request wakes at once.
+    fx.server.state.request_repaint_output(&output);
+    fx.server.dispatch();
+    assert_eq!(wakes.load(Ordering::Relaxed), 2);
+}
+
 #[test]
 fn legacy_scene_repaint_waits_for_estimated_vblank_deadline() {
     let mut fx = Fixture::new();

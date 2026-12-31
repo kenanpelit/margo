@@ -188,7 +188,7 @@ impl MargoState {
     /// source applies each one through `g.set_gamma`, which validates the
     /// length against the kernel's declared size and rejects mismatches.
     ///
-    /// A GAMMA_LUT write is a blocking KMS commit, and the schedule ticks
+    /// A GAMMA_LUT write costs the output one refresh, and the schedule ticks
     /// every 5 s while the sampled temperature changes far less often, so
     /// an unchanged ramp is skipped. GAMMA_LUT is a CRTC property: it needs
     /// no new frame, so this only wakes the backend instead of dirtying

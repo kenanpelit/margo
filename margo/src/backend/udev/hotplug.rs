@@ -415,7 +415,7 @@ pub(super) fn setup_connector(
 
     let mut gamma_props = GammaProps::discover(drm, crtc_h);
     if let Some(gamma) = gamma_props.as_mut() {
-        if let Err(err) = gamma.set_gamma(drm, None) {
+        if let Err(err) = gamma.set_gamma(drm, None, false) {
             tracing::debug!("couldn't reset gamma on {output_name}: {err:?}");
         }
     }

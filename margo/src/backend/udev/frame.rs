@@ -31,6 +31,7 @@ use tracing::{error, warn};
 
 use super::{
     MargoRenderElement, OutputDevice,
+    gamma::GammaCommit,
     helpers::output_refresh_duration,
     mirror_element::SharedScene,
     render_elements::{build_mirror_frame, build_output_scene, mirror_source_of},
@@ -263,11 +264,11 @@ pub(super) fn flush_presentation_feedback(
     );
 }
 
-/// Minimum spacing between two GAMMA_LUT commits on one output. Atomic
-/// updates no longer block the event loop, but can still contend with the
-/// next page flip. Twilight transitions (4 steps/s), a `mctl twilight test`
-/// sweep (20/s) and fading wlr-gamma-control clients are held to two colour
-/// steps a second; the newest ramp always lands.
+/// Minimum spacing between two GAMMA_LUT commits on one output: each one
+/// takes a refresh in which no frame can go out. Twilight transitions
+/// (4 steps/s), a `mctl twilight test` sweep (20/s) and fading
+/// wlr-gamma-control clients are held to two colour steps a second; the
+/// newest ramp always lands.
 pub(super) const GAMMA_MIN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// What to do with one queued gamma ramp on this device's render pass.
@@ -361,8 +362,9 @@ fn gamma_wake_needed(wake_at: Option<std::time::Instant>, now: std::time::Instan
 /// A ramp for an output whose page flip is still in flight is re-parked
 /// too, so its NONBLOCK atomic LUT update does not race the page flip.
 /// The VBlank handler wakes the repaint source when the flip lands.
-/// A following queue_frame racing the LUT update uses the normal bounded
-/// render-retry path; a busy LUT update itself is re-parked as well.
+/// The other way round, the output counts as in flight until the vblank
+/// that latches the ramp (`flip_in_flight`), and its frames wait for that
+/// in the frame clock. A busy LUT update itself is re-parked as well.
 pub(super) fn apply_pending_gamma(
     outputs: &mut HashMap<crtc::Handle, OutputDevice>,
     drm: &DrmDevice,
@@ -397,14 +399,20 @@ pub(super) fn apply_pending_gamma(
                     continue;
                 };
                 g.wake_at = None;
-                match g.set_gamma(drm, ramp.as_deref()) {
-                    Ok(true) => tracing::debug!(
-                        "gamma applied output={} ramp={}",
-                        od.output.name(),
-                        if ramp.is_some() { "client" } else { "default" }
-                    ),
-                    Ok(false) => {
+                match g.set_gamma(drm, ramp.as_deref(), !od.dpms_off) {
+                    Ok(GammaCommit::Unchanged) => {
                         tracing::trace!("gamma unchanged output={}", od.output.name());
+                    }
+                    Ok(commit) => {
+                        if commit == GammaCommit::InFlight {
+                            od.flip_in_flight = true;
+                            state.note_gamma_queued(&od.output);
+                        }
+                        tracing::debug!(
+                            "gamma applied output={} ramp={}",
+                            od.output.name(),
+                            if ramp.is_some() { "client" } else { "default" }
+                        );
                     }
                     Err(e) if gamma_retryable(&e) => {
                         g.wake_at = Some(now + GAMMA_MIN_INTERVAL);
@@ -504,15 +512,16 @@ fn apply_pending_dpms(outputs: &mut HashMap<crtc::Handle, OutputDevice>, state: 
 pub(super) fn render_all_outputs(
     renderer: &mut GlesRenderer,
     outputs: &mut HashMap<crtc::Handle, OutputDevice>,
-    drm: &DrmDevice,
     state: &mut MargoState,
     mirror_pending: &mut bool,
     reason: &'static str,
 ) {
-    apply_pending_gamma(outputs, drm, state);
     apply_pending_dpms(outputs, state);
-    // Every output renders here, the mirror target included.
-    *mirror_pending = false;
+    // Every output renders here, the mirror target included, unless a commit
+    // is still on its way to it.
+    *mirror_pending = outputs
+        .values()
+        .any(|od| state.mirror.is_target(&od.output_name) && od.flip_in_flight);
 
     let per_output = state.per_output_frame_clock_enabled();
     // The mirror target renders last, from the scene its source rendered
@@ -599,8 +608,7 @@ fn mirror_target_step(source_due: bool, pending: bool, target_in_flight: bool) -
 /// `due` (computed by `MargoState::take_due_outputs`). Each due output
 /// was already flipped in-flight on its `OutputClock`; this function
 /// passes `per_output = true` so `render_output` uses the per-output
-/// vblank gate instead of the global `pending_vblanks` counter. Gamma
-/// ramps are applied the same way as the global path.
+/// vblank gate instead of the global `pending_vblanks` counter.
 ///
 /// A mirror target has no frame clock (it is out of the layout): it
 /// follows its source, rendering in every batch where the source is due.
@@ -610,13 +618,11 @@ fn mirror_target_step(source_due: bool, pending: bool, target_in_flight: bool) -
 pub(super) fn render_due_outputs(
     renderer: &mut GlesRenderer,
     outputs: &mut HashMap<crtc::Handle, OutputDevice>,
-    drm: &DrmDevice,
     state: &mut MargoState,
     due: &[Output],
     mirror_pending: &mut bool,
     reason: &'static str,
 ) {
-    apply_pending_gamma(outputs, drm, state);
     apply_pending_dpms(outputs, state);
     let step = match state.mirror.active() {
         Some(m) => {
@@ -692,6 +698,16 @@ fn render_output(
         if per_output {
             state.clear_pending_vblank_per_output(&od.output);
         }
+        return None;
+    }
+    // The kernel takes one commit at a time. After a gamma ramp, which
+    // smithay doesn't know of, it would refuse this frame; after a frame
+    // smithay would keep this one back and drop it for the next, and the
+    // vblank accounting would wait for a flip that never happens. The
+    // per-output clock keeps such an output out of here, the all-outputs
+    // path does not. The vblank brings it back.
+    if od.flip_in_flight {
+        state.request_repaint_output(&od.output);
         return None;
     }
     // Soft-disabled output: skip entirely.
@@ -1005,6 +1021,11 @@ fn present_output(
                 Err(e) => {
                     od.queue_error_count += 1;
                     od.render_failure_streak = od.render_failure_streak.saturating_add(1);
+                    // The refused frame's buffer counts as shown (age 1), and
+                    // the retry gets that same buffer: with nothing new on
+                    // screen it would find no damage and drop the frame for
+                    // good. Forget the ages, so the retry draws everything.
+                    od.compositor.reset_buffer_ages();
                     if per_output {
                         // No flip was scheduled, so no vblank will clear
                         // this output's in-flight gate. Release it without an
@@ -1194,6 +1215,51 @@ mod tests {
             gamma_step(false, false, false, false, None),
             GammaStep::Drop
         );
+    }
+
+    /// Why a refused frame resets the buffer ages: the swapchain hands the
+    /// retry the refused frame's own buffer, at age 1 ("nothing older than
+    /// what is on screen"), and undamaged content is then not drawn again.
+    #[test]
+    fn the_retry_of_a_refused_frame_starts_from_an_unknown_buffer() {
+        use smithay::backend::allocator::{Allocator, Buffer, Format, Fourcc, Modifier, Swapchain};
+        use smithay::utils::{Buffer as BufferCoords, Size};
+
+        struct Plain;
+        impl Buffer for Plain {
+            fn size(&self) -> Size<i32, BufferCoords> {
+                (1, 1).into()
+            }
+            fn format(&self) -> Format {
+                Format {
+                    code: Fourcc::Xrgb8888,
+                    modifier: Modifier::Linear,
+                }
+            }
+        }
+        struct Plains;
+        impl Allocator for Plains {
+            type Buffer = Plain;
+            type Error = std::convert::Infallible;
+            fn create_buffer(
+                &mut self,
+                _: u32,
+                _: u32,
+                _: Fourcc,
+                _: &[Modifier],
+            ) -> Result<Plain, Self::Error> {
+                Ok(Plain)
+            }
+        }
+        let mut chain = Swapchain::new(Plains, 1, 1, Fourcc::Xrgb8888, vec![Modifier::Linear]);
+        let on_screen = chain.acquire().unwrap().unwrap();
+        chain.submitted(&on_screen);
+        let refused = chain.acquire().unwrap().unwrap();
+        chain.submitted(&refused);
+        drop(refused);
+        assert_eq!(chain.acquire().unwrap().unwrap().age(), 1);
+        chain.reset_buffer_ages();
+        assert_eq!(chain.acquire().unwrap().unwrap().age(), 0);
     }
 
     #[test]

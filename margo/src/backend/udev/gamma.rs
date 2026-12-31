@@ -6,22 +6,44 @@ use std::{num::NonZeroU64, os::unix::io::AsFd};
 use anyhow::{Context, Result};
 use smithay::{
     backend::drm::DrmDevice,
-    reexports::drm::control::{Device as DrmDeviceTrait, crtc, property},
+    reexports::drm::control::{
+        AtomicCommitFlags, Device as DrmDeviceTrait, atomic::AtomicModeReq, crtc, property,
+    },
 };
 
 /// Atomic gamma updates must never wait for a vblank on the event-loop
-/// thread. Legacy drivers have no atomic ioctl and retain SETPROPERTY.
-fn gamma_commit_flags(atomic: bool) -> Option<smithay::reexports::drm::control::AtomicCommitFlags> {
-    atomic.then_some(smithay::reexports::drm::control::AtomicCommitFlags::NONBLOCK)
+/// thread. With `event` the kernel reports the vblank that latched the
+/// ramp. Legacy drivers have no atomic ioctl and retain SETPROPERTY.
+fn gamma_commit_flags(atomic: bool, event: bool) -> Option<AtomicCommitFlags> {
+    let mut flags = AtomicCommitFlags::NONBLOCK;
+    flags.set(AtomicCommitFlags::PAGE_FLIP_EVENT, event);
+    atomic.then_some(flags)
+}
+
+/// What became of a ramp handed to [`GammaProps::set_gamma`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::backend) enum GammaCommit {
+    /// It is what the CRTC has already: nothing was committed.
+    Unchanged,
+    /// Accepted, and no event will tell when it is on the screen.
+    Applied,
+    /// Accepted. The CRTC takes no other commit until the vblank that
+    /// latches it, which arrives as `DrmEvent::VBlank`.
+    InFlight,
 }
 
 #[cfg(test)]
 mod gamma_commit_tests {
     #[test]
-    fn atomic_gamma_commits_are_nonblocking_and_have_no_flip_event() {
-        use smithay::reexports::drm::control::AtomicCommitFlags as F;
-        assert_eq!(super::gamma_commit_flags(true), Some(F::NONBLOCK));
-        assert_eq!(super::gamma_commit_flags(false), None);
+    fn atomic_gamma_commits_are_nonblocking_and_ask_for_the_vblank() {
+        use super::{AtomicCommitFlags as F, gamma_commit_flags};
+        assert_eq!(
+            gamma_commit_flags(true, true),
+            Some(F::NONBLOCK | F::PAGE_FLIP_EVENT)
+        );
+        // A CRTC that is off has no vblank to report.
+        assert_eq!(gamma_commit_flags(true, false), Some(F::NONBLOCK));
+        assert_eq!(gamma_commit_flags(false, true), None);
     }
 }
 
@@ -103,17 +125,20 @@ impl GammaProps {
     /// Apply a gamma ramp (R, G, B planes concatenated, each `gamma_size`
     /// u16 entries). Pass `None` to clear/restore the default identity LUT.
     ///
-    /// Atomic drivers use a NONBLOCK commit with no flip event: the event
-    /// loop never waits for the LUT to latch. Legacy drivers keep the
-    /// property write. An unchanged ramp is skipped (`Ok(false)`);
-    /// `Ok(true)` means the commit was accepted.
+    /// Atomic drivers use a NONBLOCK commit: the event loop never waits for
+    /// the LUT to latch. `lit` says that the CRTC is scanning out; the
+    /// kernel is then asked for the vblank that latches the ramp
+    /// ([`GammaCommit::InFlight`]), and whoever drives the output must hold
+    /// its frames back until that event. Legacy drivers keep the property
+    /// write. An unchanged ramp is skipped.
     pub(in crate::backend) fn set_gamma(
         &mut self,
         device: &DrmDevice,
         gamma: Option<&[u16]>,
-    ) -> Result<bool> {
+        lit: bool,
+    ) -> Result<GammaCommit> {
         if gamma_unchanged(self.applied.as_ref(), gamma) {
-            return Ok(false);
+            return Ok(GammaCommit::Unchanged);
         }
         // Unknown until the commit below succeeds.
         self.applied = None;
@@ -161,32 +186,47 @@ impl GammaProps {
 
         let blob_value = blob_id.map(NonZeroU64::get).unwrap_or(0);
         let raw: property::RawValue = property::Value::Blob(blob_value).into();
-        let commit = if let Some(flags) = gamma_commit_flags(device.is_atomic()) {
-            let mut request = smithay::reexports::drm::control::atomic::AtomicModeReq::new();
+        let submit = |event: bool| {
+            let Some(flags) = gamma_commit_flags(device.is_atomic(), event) else {
+                device.set_property(self.crtc, self.gamma_lut, raw)?;
+                return Ok(GammaCommit::Applied);
+            };
+            let mut request = AtomicModeReq::new();
             request.add_property(self.crtc, self.gamma_lut, property::Value::Blob(blob_value));
-            // No PAGE_FLIP_EVENT: this update is not a compositor frame,
-            // so it must not consume frame_submitted / presentation feedback.
-            // If queue_frame races this update, its ordinary EBUSY retry
-            // path will re-render once the LUT has latched.
-            device.atomic_commit(flags, request)
-        } else {
-            device.set_property(self.crtc, self.gamma_lut, raw)
+            device.atomic_commit(flags, request)?;
+            Ok(if event {
+                GammaCommit::InFlight
+            } else {
+                GammaCommit::Applied
+            })
         };
-        if let Err(e) = commit {
-            // The blob created above was never attached: free it, or
-            // every failed (retried) commit would leak one.
-            if let Some(blob) = blob_id {
-                let _ = device.destroy_property_blob(blob.get());
+        let commit = submit(lit).or_else(|e: std::io::Error| {
+            // The kernel refuses the event when the CRTC is off after all.
+            // The ramp itself is fine.
+            if lit && e.kind() == std::io::ErrorKind::InvalidInput {
+                submit(false)
+            } else {
+                Err(e)
             }
-            return Err(anyhow::Error::new(e).context("set GAMMA_LUT property"));
-        }
+        });
+        let commit = match commit {
+            Ok(commit) => commit,
+            Err(e) => {
+                // The blob created above was never attached: free it, or
+                // every failed (retried) commit would leak one.
+                if let Some(blob) = blob_id {
+                    let _ = device.destroy_property_blob(blob.get());
+                }
+                return Err(anyhow::Error::new(e).context("set GAMMA_LUT property"));
+            }
+        };
         self.last_commit = Some(std::time::Instant::now());
 
         if let Some(old) = std::mem::replace(&mut self.previous_blob, blob_id) {
             let _ = device.destroy_property_blob(old.get());
         }
         self.applied = Some(gamma.map(<[u16]>::to_vec));
-        Ok(true)
+        Ok(commit)
     }
 }
 

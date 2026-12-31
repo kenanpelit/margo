@@ -34,7 +34,9 @@ pub(super) fn repaint_tick(backend_data: &Rc<RefCell<BackendData>>, state: &mut 
     }
     // Gamma ramps (twilight, wlr-gamma-control) are CRTC
     // properties, not frames: their producers only wake this
-    // source, so apply them whether or not anything renders.
+    // source, so apply them whether or not anything renders. Before the
+    // due outputs are taken below: an output that gets a ramp has no room
+    // for a frame until the next vblank.
     if kms_usable && !state.output_pending.gamma.is_empty() {
         let mut bd = backend_data.borrow_mut();
         let BackendData { outputs, drm, .. } = &mut *bd;
@@ -68,14 +70,12 @@ pub(super) fn repaint_tick(backend_data: &Rc<RefCell<BackendData>>, state: &mut 
             let BackendData {
                 renderer,
                 outputs,
-                drm,
                 mirror_frame_pending,
                 ..
             } = &mut *bd;
             render_due_outputs(
                 renderer,
                 outputs,
-                drm,
                 state,
                 &due,
                 mirror_frame_pending,
@@ -87,18 +87,10 @@ pub(super) fn repaint_tick(backend_data: &Rc<RefCell<BackendData>>, state: &mut 
         let BackendData {
             renderer,
             outputs,
-            drm,
             mirror_frame_pending,
             ..
         } = &mut *bd;
-        render_all_outputs(
-            renderer,
-            outputs,
-            drm,
-            state,
-            mirror_frame_pending,
-            "repaint",
-        );
+        render_all_outputs(renderer, outputs, state, mirror_frame_pending, "repaint");
     }
     // ext-image-copy-capture: drain pending frames
     // queued by `ImageCopyCaptureHandler::frame()` and

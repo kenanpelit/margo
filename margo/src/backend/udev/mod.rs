@@ -163,8 +163,8 @@ pub struct OutputDevice {
     /// `DrmCompositor::clear()`). The render loop skips it until woken; a
     /// `output_pending.dpms (output, true)` re-renders + re-enables it.
     pub(super) dpms_off: bool,
-    /// A page flip was queued and its vblank hasn't arrived yet. Gamma
-    /// changes wait for it (see `apply_pending_gamma`).
+    /// A frame or a gamma ramp was committed and its vblank hasn't arrived
+    /// yet. Until then the kernel refuses the next one of either kind.
     pub(super) flip_in_flight: bool,
     /// `wp_presentation_feedback` builders that have been collected at
     /// submit time but not yet signalled. We hold them here until the
@@ -598,7 +598,7 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
         if let Some(gamma) = gamma_props.as_mut() {
             // Match niri: reset any stale LUT left by a previous compositor or
             // crashed night-light client before accepting new gamma-control ramps.
-            if let Err(err) = gamma.set_gamma(&drm, None) {
+            if let Err(err) = gamma.set_gamma(&drm, None, false) {
                 tracing::debug!("couldn't reset gamma on {}: {err:?}", output.name());
             }
         }
@@ -747,7 +747,8 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
                                 crate::frame_clock::next_vblank_seq(od.vblank_seq, kernel_seq);
                             // Without this, queue_frame for the next
                             // frame will fail and the render loop
-                            // stalls.
+                            // stalls. (After a gamma ramp there is no
+                            // frame to acknowledge, and this does nothing.)
                             if let Err(e) = od.compositor.frame_submitted() {
                                 warn!("frame_submitted: {e:?}");
                             }
@@ -1051,18 +1052,10 @@ pub fn run(state: &mut MargoState, event_loop: &mut EventLoop<'static, MargoStat
         let BackendData {
             renderer,
             outputs,
-            drm,
             mirror_frame_pending,
             ..
         } = &mut *bd;
-        render_all_outputs(
-            renderer,
-            outputs,
-            drm,
-            state,
-            mirror_frame_pending,
-            "initial",
-        );
+        render_all_outputs(renderer, outputs, state, mirror_frame_pending, "initial");
     }
 
     // Now that all outputs have been discovered and registered via

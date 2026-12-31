@@ -5,6 +5,19 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- With the night light on, the last change on the screen could stay invisible until something
+  else moved: a typed letter, a closed menu. Every step of the colour temperature keeps the
+  monitor busy for one refresh, and margo sent the next frame into it. The kernel refused
+  that frame ("Page flip commit failed" in the log), and the retry then found nothing new to
+  draw. Frames now wait for the colour step, and a refused frame is drawn again in full. The
+  same goes for gammastep, sunsetr and the like.
+- `per_output_frame_clock = false`: with two monitors the picture could freeze after colour
+  steps or after the monitors were switched off and on.
+
 ## [6.9.0] – 2026-12-31
 
 **Games can move the pointer in their own window, a second Wayland socket lets a program
