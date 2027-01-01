@@ -115,6 +115,7 @@ pub(super) fn build_top_page(route: &str) -> Option<BuiltPage> {
         "date_time" => page!(DateTimeSettingsModel => DateTimeSettingsInit {}),
         "region" => page!(RegionSettingsModel => RegionSettingsInit {}),
         "sound" => page!(SoundSettingsModel => SoundSettingsInit {}),
+        "dictation" => page!(DictationSettingsModel => DictationSettingsInit {}),
         "users" => page!(UsersSettingsModel => UsersSettingsInit {}),
         "input" => page!(InputSettingsModel => InputSettingsInit {}),
         "keybinds" => page!(KeybindsSettingsModel => KeybindsSettingsInit {}),

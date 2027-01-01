@@ -82,6 +82,8 @@ enum Command {
     Key { engine: String },
     /// Read the settings again
     Reload,
+    /// Give back the memory the models on this computer take.
+    Unload,
     /// End the service
     Quit,
 }
@@ -136,6 +138,7 @@ fn run(command: Command) -> Result<(), String> {
         Command::Formality { formality } => format!("formality {}", word(formality)),
         Command::Retry { which } => format!("retry {}", which.trim()),
         Command::Reload => "reload".into(),
+        Command::Unload => "unload".into(),
         Command::Quit => "quit".into(),
         Command::Status { json } => return status(&paths, json),
         Command::Watch => return watch(&paths),

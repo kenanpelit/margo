@@ -491,6 +491,10 @@ impl Config {
         let part = |key: &str| old.get(key).cloned().unwrap_or(Value::Null);
         new.profiles.default = serde_json::from_value(part("profile_default")).unwrap_or_default();
         new.profiles.named = serde_json::from_value(part("profiles")).unwrap_or_default();
+        if !new.editing.enabled && new.editing.engine == Engine::OpenRouter {
+            // What Dikte begins with, and not a choice of the user's.
+            new.editing.engine = Editing::default().engine;
+        }
         new.within_limits()
     }
 }
@@ -574,6 +578,16 @@ mod tests {
         assert_eq!(config.text.deliver, Deliver::Copy);
         assert_eq!(config.profiles.default.translate_to, "en");
         assert_eq!(config.profiles.named[0].style.formality, "formal");
+    }
+
+    #[test]
+    fn an_editor_that_dikte_began_with_is_no_choice() {
+        let engine = |enabled: bool| {
+            let old = json!({"cleanup_enabled": enabled, "cleanup_provider": "openrouter"});
+            Config::from_dikte(&old).editing.engine
+        };
+        assert_eq!(engine(true), Engine::OpenRouter);
+        assert_eq!(engine(false), Editing::default().engine);
     }
 
     #[test]

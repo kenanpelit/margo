@@ -41,7 +41,11 @@ fn history(text: &str) -> Vec<Row> {
                 at: u64::try_from(at.timestamp_millis()).ok()?,
                 seconds: old["duration"].as_f64().unwrap_or(0.0),
                 elapsed: old["elapsed"].as_f64().unwrap_or(0.0),
-                heard_by: text("model"),
+                heard_by: match text("model") {
+                    // A file is a model on this machine, and so whisper.cpp's.
+                    model if model.ends_with(".bin") => format!("whisper/{model}"),
+                    model => model,
+                },
                 edited_by: text("cleanup_model"),
                 language: text("speech_language"),
                 raw: text("raw"),

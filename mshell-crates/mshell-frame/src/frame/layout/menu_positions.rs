@@ -67,6 +67,7 @@ macro_rules! positioned_menus {
             STORAGE_MENU => storage_menu,
             FLATPAK_BG_MENU => flatpak_bg_menu,
             DOWNLOADS_MENU => downloads_menu,
+            DICTATION_MENU => dictation_menu,
             SCREEN_TIME_MENU => screen_time_menu,
             NPLUGIN_PANEL_MENU => plugin_panel_menu,
         }

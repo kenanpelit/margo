@@ -184,6 +184,13 @@ fn downloads_parts() -> Vec<PagePart> {
     ]
 }
 
+/// Dictation: where its menu opens. What it does has a page of its own.
+fn dictation_parts() -> Vec<PagePart> {
+    vec![
+        page_part!(WidgetMenuSettingsModel => WidgetMenuSettingsInit { kind: MenuKind::Dictation }),
+    ]
+}
+
 impl WidgetEntry {
     pub(super) fn label(&self) -> &'static str {
         match self {
@@ -457,6 +464,12 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
             label: "Downloads",
             icon: "folder-download-symbolic",
             parts: downloads_parts,
+        },
+        WidgetEntry::Composite {
+            stack_name: "dictation",
+            label: "Dictation",
+            icon: "microphone-sensitivity-high-symbolic",
+            parts: dictation_parts,
         },
         WidgetEntry::Composite {
             stack_name: "screen_time",

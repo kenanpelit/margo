@@ -15,6 +15,7 @@ use crate::calendar_settings::{CalendarSettingsInit, CalendarSettingsModel};
 use crate::catwalk_settings::{CatwalkSettingsInit, CatwalkSettingsModel};
 use crate::date_time_settings::{DateTimeSettingsInit, DateTimeSettingsModel};
 use crate::default_apps_settings::{DefaultAppsSettingsInit, DefaultAppsSettingsModel};
+use crate::dictation_settings::{DictationSettingsInit, DictationSettingsModel};
 use crate::display_settings::{DisplaySettingsInit, DisplaySettingsModel};
 use crate::effects_settings::{EffectsInit, EffectsModel};
 use crate::fonts_settings::{FontsSettingsInit, FontsSettingsModel};

@@ -50,6 +50,10 @@ pub(super) const PAGE_KEYWORDS: &[(&str, &str)] = &[
         "sound",
         "audio volume output input microphone speaker mute device sink source",
     ),
+    (
+        "dictation",
+        "speech voice talk microphone whisper transcribe mdikte dikte gemini claude codex hold key push-to-talk dictionary",
+    ),
     ("fonts", "font typeface family size weight"),
     (
         "keybinds",
@@ -307,6 +311,9 @@ pub(super) const SEARCH_ALIASES: &[(&str, &str)] = &[
     ("date_time", "date_time"),
     ("region", "region"),
     ("sound", "sound"),
+    ("dictation", "dictation"),
+    ("speech to text", "dictation"),
+    ("whisper", "dictation"),
     ("users", "users"),
     ("input", "input"),
     ("keybinds", "keybinds"),

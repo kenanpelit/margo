@@ -102,6 +102,7 @@ pub trait Shell {
     fn shelf(&self) -> zbus::Result<()>;
     fn storage(&self) -> zbus::Result<()>;
     fn flatpak_bg(&self) -> zbus::Result<()>;
+    fn dictation(&self) -> zbus::Result<()>;
     fn downloads(&self) -> zbus::Result<()>;
     fn screen_time(&self) -> zbus::Result<()>;
     fn discord_voice(&self) -> zbus::Result<()>;

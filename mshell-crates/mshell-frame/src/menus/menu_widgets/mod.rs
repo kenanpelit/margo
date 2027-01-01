@@ -20,6 +20,7 @@ pub(crate) mod container;
 pub(crate) mod control_center;
 pub(crate) mod cpu_dashboard;
 pub(crate) mod crashes;
+pub(crate) mod dictation;
 pub(crate) mod discord_voice;
 pub(crate) mod divider;
 pub(crate) mod dns;

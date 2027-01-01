@@ -171,6 +171,7 @@ pub(crate) enum MenuType {
     Storage,
     FlatpakBackground,
     Downloads,
+    Dictation,
     ScreenTime,
     DiscordVoice,
     /// Crash history + this boot's journal errors (`crashes` menu).
@@ -712,6 +713,12 @@ impl Component for MenuModel {
                 effect_widgets!(effects, base_config, sender, downloads_menu);
                 effect_min_width!(effects, base_config, sender, downloads_menu);
                 effect_max_height!(effects, base_config, sender, downloads_menu);
+            }
+            MenuType::Dictation => {
+                css_class = "quick-settings-menu dictation-menu".to_string();
+                effect_widgets!(effects, base_config, sender, dictation_menu);
+                effect_min_width!(effects, base_config, sender, dictation_menu);
+                effect_max_height!(effects, base_config, sender, dictation_menu);
             }
             MenuType::ScreenTime => {
                 css_class = "quick-settings-menu screen-time-menu".to_string();

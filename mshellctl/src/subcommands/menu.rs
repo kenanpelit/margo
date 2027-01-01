@@ -109,6 +109,8 @@ pub enum MenuCommands {
     FlatpakBackground,
     /// Toggle the Downloads menu (yt-dlp queue: progress, cancel, open folder)
     Downloads,
+    /// Toggle the Dictation menu (engines, translation, the last texts)
+    Dictation,
     /// Toggle the Screen Time menu (today's focused time per app, last 7 days)
     ScreenTime,
     /// Toggle the Discord voice menu (call controls + participants)
@@ -288,6 +290,9 @@ pub async fn execute(command: MenuCommands) -> anyhow::Result<()> {
         }
         MenuCommands::Downloads => {
             shell().await?.downloads().await?;
+        }
+        MenuCommands::Dictation => {
+            shell().await?.dictation().await?;
         }
         MenuCommands::ScreenTime => {
             shell().await?.screen_time().await?;

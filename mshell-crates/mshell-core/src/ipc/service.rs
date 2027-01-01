@@ -548,6 +548,12 @@ impl IPCService {
             false,
         ))
     }
+    async fn dictation(&self) -> fdo::Result<()> {
+        self.send(IPCCommand::Menu(
+            mshell_frame::frame::MenuId::Dictation,
+            false,
+        ))
+    }
     async fn downloads(&self) -> fdo::Result<()> {
         self.send(IPCCommand::Menu(
             mshell_frame::frame::MenuId::Downloads,

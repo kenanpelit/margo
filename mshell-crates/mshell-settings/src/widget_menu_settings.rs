@@ -86,6 +86,8 @@ pub(crate) enum MenuKind {
     FlatpakBackground,
     /// Downloads menu (yt-dlp queue: progress, cancel, open folder)
     Downloads,
+    /// Dictation menu (engines, translation, the last texts)
+    Dictation,
     /// Toggle the Screen Time menu (today's focused time per app, last 7 days)
     ScreenTime,
     DiscordVoice,
@@ -150,6 +152,7 @@ macro_rules! menu_read {
             MenuKind::Storage => m.storage_menu().$field().$g(),
             MenuKind::FlatpakBackground => m.flatpak_bg_menu().$field().$g(),
             MenuKind::Downloads => m.downloads_menu().$field().$g(),
+            MenuKind::Dictation => m.dictation_menu().$field().$g(),
             MenuKind::ScreenTime => m.screen_time_menu().$field().$g(),
             MenuKind::DiscordVoice => m.discord_voice_menu().$field().$g(),
             MenuKind::Crashes => m.crashes_menu().$field().$g(),
@@ -204,6 +207,7 @@ macro_rules! menu_write {
             MenuKind::Storage => c.menus.storage_menu.$field = $val,
             MenuKind::FlatpakBackground => c.menus.flatpak_bg_menu.$field = $val,
             MenuKind::Downloads => c.menus.downloads_menu.$field = $val,
+            MenuKind::Dictation => c.menus.dictation_menu.$field = $val,
             MenuKind::ScreenTime => c.menus.screen_time_menu.$field = $val,
             MenuKind::DiscordVoice => c.menus.discord_voice_menu.$field = $val,
             MenuKind::Crashes => c.menus.crashes_menu.$field = $val,
@@ -257,6 +261,7 @@ impl MenuKind {
             Self::Storage => "Storage",
             Self::FlatpakBackground => "Flatpak Background",
             Self::Downloads => "Downloads",
+            Self::Dictation => "Dictation",
             Self::ScreenTime => "Screen Time",
             Self::DiscordVoice => "Discord Voice",
             Self::Crashes => "Crashes",
@@ -300,6 +305,7 @@ impl MenuKind {
             MenuKind::Storage,
             MenuKind::FlatpakBackground,
             MenuKind::Downloads,
+            MenuKind::Dictation,
             MenuKind::ScreenTime,
             MenuKind::DiscordVoice,
             MenuKind::Crashes,

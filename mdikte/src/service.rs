@@ -677,6 +677,14 @@ impl Service {
             ["pause"] => self.pause(),
             ["retry", which] => self.again(which),
             ["reload"] => self.refresh(),
+            ["unload"] => {
+                let freed = [self.whisper.unload(), self.llama.unload()];
+                if freed.contains(&true) {
+                    Ok(())
+                } else {
+                    Err("no model is in memory, or it is being used".into())
+                }
+            }
             [what @ ("length" | "formality"), value] => self.pick(what, value),
             _ => Err(format!("unknown request: {}", line.trim())),
         };

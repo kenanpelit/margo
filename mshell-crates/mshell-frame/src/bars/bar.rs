@@ -12,6 +12,7 @@ use crate::bars::bar_widgets::control_center::{ControlCenterInit, ControlCenterM
 use crate::bars::bar_widgets::cpu_dashboard::{CpuDashboardInit, CpuDashboardModel};
 use crate::bars::bar_widgets::custom::{CustomWidgetInit, CustomWidgetModel, CustomWidgetOutput};
 use crate::bars::bar_widgets::dark_mode::{DarkModeInit, DarkModeModel};
+use crate::bars::bar_widgets::dictation::{DictationInit, DictationModel, DictationOutput};
 use crate::bars::bar_widgets::discord_voice::{DiscordVoiceInit, DiscordVoiceModel};
 use crate::bars::bar_widgets::downloads::{DownloadsInit, DownloadsModel, DownloadsOutput};
 use crate::bars::bar_widgets::flatpak_bg::{
@@ -255,6 +256,7 @@ pub(crate) enum BarOutput {
     StorageClicked,
     FlatpakBackgroundClicked,
     DownloadsClicked,
+    DictationClicked,
     ScreenTimeClicked,
     DiscordVoiceClicked,
     AudioDashboardClicked,
@@ -1321,6 +1323,13 @@ impl BarModel {
                     .launch(DownloadsInit { orientation })
                     .forward(sender.output_sender(), |msg| match msg {
                         DownloadsOutput::Clicked => BarOutput::DownloadsClicked,
+                    }),
+            ),
+            BarWidget::Dictation => Box::new(
+                DictationModel::builder()
+                    .launch(DictationInit { orientation })
+                    .forward(sender.output_sender(), |msg| match msg {
+                        DictationOutput::Clicked => BarOutput::DictationClicked,
                     }),
             ),
             BarWidget::ScreenTime => Box::new(

@@ -38,6 +38,7 @@ mod cpu_dashboard_pill_settings;
 mod cursor_settings;
 mod date_time_settings;
 mod default_apps_settings;
+mod dictation_settings;
 mod discord_settings;
 mod display_profiles;
 mod display_profiles_watch;

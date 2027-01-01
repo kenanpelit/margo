@@ -32,6 +32,7 @@ pub(super) const SHELF_MENU: &str = "shelf";
 pub(super) const STORAGE_MENU: &str = "storage";
 pub(super) const FLATPAK_BG_MENU: &str = "flatpak_bg";
 pub(super) const DOWNLOADS_MENU: &str = "downloads";
+pub(super) const DICTATION_MENU: &str = "dictation";
 pub(super) const SCREEN_TIME_MENU: &str = "screen_time";
 pub(super) const DISCORD_MENU: &str = "discord_voice";
 pub(super) const CRASHES_MENU: &str = "crashes";
@@ -97,6 +98,7 @@ pub enum MenuId {
     Storage,
     FlatpakBackground,
     Downloads,
+    Dictation,
     ScreenTime,
     DiscordVoice,
     Crashes,
@@ -204,6 +206,7 @@ impl MenuId {
             MenuId::Storage => STORAGE_MENU,
             MenuId::FlatpakBackground => FLATPAK_BG_MENU,
             MenuId::Downloads => DOWNLOADS_MENU,
+            MenuId::Dictation => DICTATION_MENU,
             MenuId::ScreenTime => SCREEN_TIME_MENU,
             MenuId::DiscordVoice => DISCORD_MENU,
             MenuId::Crashes => CRASHES_MENU,
@@ -263,6 +266,7 @@ impl MenuId {
             MenuId::Storage => MenuType::Storage,
             MenuId::FlatpakBackground => MenuType::FlatpakBackground,
             MenuId::Downloads => MenuType::Downloads,
+            MenuId::Dictation => MenuType::Dictation,
             MenuId::ScreenTime => MenuType::ScreenTime,
             MenuId::DiscordVoice => MenuType::DiscordVoice,
             MenuId::Crashes => MenuType::Crashes,

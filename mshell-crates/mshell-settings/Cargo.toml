@@ -16,12 +16,14 @@ margo-fs.workspace = true
 margo-logging = { path = "../../margo-logging" }
 mcal.workspace = true
 mctl = { path = "../../mctl" }
+mdikte.workspace = true
 mpower = { path = "../../mpower" }
 mshell-ai.workspace = true
 mshell-cache.workspace = true
 mshell-clipboard.workspace = true
 mshell-common.workspace = true
 mshell-config.workspace = true
+mshell-dictation.workspace = true
 mshell-image.workspace = true
 mshell-launcher.workspace = true
 mshell-logging.workspace = true

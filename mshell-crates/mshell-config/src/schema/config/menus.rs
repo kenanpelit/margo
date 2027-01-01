@@ -89,6 +89,8 @@ pub struct Menus {
     pub flatpak_bg_menu: Menu,
     #[serde(default = "default_downloads_menu")]
     pub downloads_menu: Menu,
+    #[serde(default = "default_dictation_menu")]
+    pub dictation_menu: Menu,
     #[serde(default = "default_screen_time_menu")]
     pub screen_time_menu: Menu,
     #[serde(default = "default_discord_voice_menu")]
@@ -529,6 +531,16 @@ pub(super) fn default_downloads_menu() -> Menu {
     }
 }
 
+/// Dictation menu (engines, translation, the last texts)
+pub(super) fn default_dictation_menu() -> Menu {
+    Menu {
+        position: Position::TopRight,
+        widgets: vec![MenuWidget::Dictation],
+        minimum_width: width::NARROW,
+        maximum_height: 0,
+    }
+}
+
 /// Screen time: today's focused time per app and the last days.
 pub(super) fn default_screen_time_menu() -> Menu {
     Menu {
@@ -731,6 +743,7 @@ impl Default for Menus {
             storage_menu: default_storage_menu(),
             flatpak_bg_menu: default_flatpak_bg_menu(),
             downloads_menu: default_downloads_menu(),
+            dictation_menu: default_dictation_menu(),
             screen_time_menu: default_screen_time_menu(),
             discord_voice_menu: default_discord_voice_menu(),
             crashes_menu: default_crashes_menu(),

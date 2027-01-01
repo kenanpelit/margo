@@ -46,6 +46,9 @@ use crate::menus::menu_widgets::cpu_dashboard::cpu_dashboard_menu_widget::{
 use crate::menus::menu_widgets::crashes::crashes_menu_widget::{
     CrashesMenuWidgetInit, CrashesMenuWidgetModel,
 };
+use crate::menus::menu_widgets::dictation::dictation_menu_widget::{
+    DictationMenuWidgetInit, DictationMenuWidgetModel,
+};
 use crate::menus::menu_widgets::discord_voice::discord_voice_menu_widget::{
     DiscordVoiceMenuWidgetInit, DiscordVoiceMenuWidgetModel,
 };
@@ -322,6 +325,11 @@ pub fn build_widget(
         MenuWidget::Downloads => Box::new(
             DownloadsMenuWidgetModel::builder()
                 .launch(DownloadsMenuWidgetInit {})
+                .detach(),
+        ),
+        MenuWidget::Dictation => Box::new(
+            DictationMenuWidgetModel::builder()
+                .launch(DictationMenuWidgetInit {})
                 .detach(),
         ),
         MenuWidget::ScreenTime => Box::new(

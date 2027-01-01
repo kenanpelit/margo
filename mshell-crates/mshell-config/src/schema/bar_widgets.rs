@@ -116,6 +116,8 @@ pub enum BarWidget {
     FlatpakBackground,
     /// Downloads menu (yt-dlp queue: progress, cancel, open folder)
     Downloads,
+    /// Dictation menu (engines, translation, the last texts)
+    Dictation,
     /// Toggle the Screen Time menu (today's focused time per app, last 7 days)
     ScreenTime,
     DiscordVoice,
@@ -242,6 +244,7 @@ impl BarWidget {
             BarWidget::Storage => "Storage",
             BarWidget::FlatpakBackground => "Flatpak Background",
             BarWidget::Downloads => "Downloads",
+            BarWidget::Dictation => "Dictation",
             BarWidget::ScreenTime => "Screen Time",
             BarWidget::DiscordVoice => "Discord Voice",
             BarWidget::LockKeys => "Lock Keys (Caps/Num/Scroll)",
@@ -323,6 +326,7 @@ impl BarWidget {
             BarWidget::Storage,
             BarWidget::FlatpakBackground,
             BarWidget::Downloads,
+            BarWidget::Dictation,
             BarWidget::ScreenTime,
             BarWidget::DiscordVoice,
             BarWidget::LockKeys,

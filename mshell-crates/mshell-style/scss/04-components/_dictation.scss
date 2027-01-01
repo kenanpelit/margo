@@ -1,0 +1,21 @@
+// Dictation — bar pill + menu of engines and texts (mdikte).
+// DESIGN.md: §3 active tint on the pill, §5 boxed-list rows, §12 header.
+
+.dictation-bar-label {
+  font-size: var(--font-bar);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+.dictation-bar-widget.active image {
+  color: var(--primary);
+}
+// A live microphone, in the colour the indicator has for it.
+.dictation-bar-widget.recording image,
+.dictation-bar-widget.recording .dictation-bar-label {
+  color: var(--error-text);
+}
+
+.dictation-menu scrolledwindow {
+  background-color: transparent;
+}

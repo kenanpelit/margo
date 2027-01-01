@@ -116,6 +116,13 @@ pub fn status() -> Option<Box<Status>> {
     LINK.status().clone()
 }
 
+/// Have the service read its settings again, if it is running.
+pub fn reload() {
+    thread::spawn(|| {
+        let _ = service::ask(&Paths::default().socket, "reload");
+    });
+}
+
 /// Ask the service for something ("toggle", "length short"). What it cannot do
 /// is told like an outcome, so that a click is never without an answer.
 pub fn request(line: impl Into<String>) {

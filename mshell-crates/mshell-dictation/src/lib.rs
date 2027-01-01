@@ -3,3 +3,4 @@
 
 pub mod indicator;
 pub mod link;
+pub mod settings;

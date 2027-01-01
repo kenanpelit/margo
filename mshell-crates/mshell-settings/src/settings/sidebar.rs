@@ -223,6 +223,11 @@ pub(super) const SIDEBAR: &[SidebarEntry] = &[
         label: "AI",
     },
     Page {
+        route: "dictation",
+        icon: "microphone-sensitivity-high-symbolic",
+        label: "Dictation",
+    },
+    Page {
         route: "translate",
         icon: "globe-symbolic",
         label: "Translate",

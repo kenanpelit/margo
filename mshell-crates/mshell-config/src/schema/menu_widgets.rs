@@ -158,6 +158,8 @@ pub enum MenuWidget {
     FlatpakBackground,
     /// Downloads menu (yt-dlp queue: progress, cancel, open folder)
     Downloads,
+    /// Dictation menu (engines, translation, the last texts)
+    Dictation,
     /// Toggle the Screen Time menu (today's focused time per app, last 7 days)
     ScreenTime,
     DiscordVoice,
@@ -257,6 +259,7 @@ impl MenuWidget {
             MenuWidget::Storage => "Storage",
             MenuWidget::FlatpakBackground => "Flatpak Background",
             MenuWidget::Downloads => "Downloads",
+            MenuWidget::Dictation => "Dictation",
             MenuWidget::ScreenTime => "Screen Time",
             MenuWidget::DiscordVoice => "Discord Voice",
             MenuWidget::Crashes => "Crashes",
@@ -341,6 +344,7 @@ impl MenuWidget {
             MenuWidget::Storage,
             MenuWidget::FlatpakBackground,
             MenuWidget::Downloads,
+            MenuWidget::Dictation,
             MenuWidget::ScreenTime,
             MenuWidget::DiscordVoice,
             MenuWidget::Crashes,

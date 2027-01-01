@@ -71,6 +71,7 @@ pub(crate) fn lists_follow_menu_height(kinds: &[MenuWidget]) -> bool {
                     | MenuWidget::Storage
                     | MenuWidget::FlatpakBackground
                     | MenuWidget::Downloads
+                    | MenuWidget::Dictation
                     | MenuWidget::ScreenTime
                     | MenuWidget::DiscordVoice
                     | MenuWidget::Podman
@@ -243,6 +244,7 @@ mod tests {
             &m.storage_menu.widgets,
             &m.flatpak_bg_menu.widgets,
             &m.downloads_menu.widgets,
+            &m.dictation_menu.widgets,
             &m.screen_time_menu.widgets,
             &m.discord_voice_menu.widgets,
             &m.podman_menu.widgets,

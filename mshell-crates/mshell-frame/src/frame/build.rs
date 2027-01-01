@@ -95,6 +95,7 @@ impl Frame {
                     FrameInput::ToggleMenu(MenuId::FlatpakBackground)
                 }
                 BarOutput::DownloadsClicked => FrameInput::ToggleMenu(MenuId::Downloads),
+                BarOutput::DictationClicked => FrameInput::ToggleMenu(MenuId::Dictation),
                 BarOutput::ScreenTimeClicked => FrameInput::ToggleMenu(MenuId::ScreenTime),
                 BarOutput::DiscordVoiceClicked => FrameInput::ToggleMenu(MenuId::DiscordVoice),
                 BarOutput::VpnClicked => FrameInput::ToggleMenu(MenuId::Vpn),
