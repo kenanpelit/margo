@@ -5,7 +5,11 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.0.0] – 2027-01-01
+
+**A countdown for delayed screenshots, notifications that lead to the Claude session they
+are about, and an update check that makes up for a missing network.** The number is only the
+one after 6.9: nothing in a configuration has to change.
 
 ### Added
 
@@ -31,8 +35,9 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 - The dock no longer crashes the shell at logout when windows close while the bar goes away.
 - Window shadows, the dimming of unfocused windows (`dim_unfocused_color`) and the panel of
   the window switcher were weaker than configured: the alpha of the colour was applied
-  twice. With a light shadow colour a light edge appeared instead. A translucent
-  `overview_backdrop_color` was too bright (the same kind of fault as mango `214b99ea`).
+  twice. If you made one of these colours stronger to make up for it, take that back. A
+  translucent `overview_backdrop_color` was too bright (the same kind of fault as mango
+  `214b99ea`).
 
 ## [6.9.2] – 2027-01-01
 
