@@ -1397,7 +1397,7 @@ fn configure_arranged_window(window: &Window, geom: Rect, configure_geom: Rect) 
                 (geom.x, geom.y).into(),
                 (geom.width, geom.height).into(),
             );
-            if x11.geometry() != rect {
+            if x11.last_configure() != rect {
                 tracing::debug!(
                     "arrange: configuring x11 window to {}x{}+{}+{}",
                     geom.width,

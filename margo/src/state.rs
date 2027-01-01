@@ -651,14 +651,6 @@ pub struct MargoState {
     /// that finishes after a newer request is dropped.
     pub overview_backdrop_request: u64,
     pub xwm: Option<X11Wm>,
-    /// Latest position an override-redirect X11 surface (menu / popup /
-    /// tooltip) was configured to, keyed by `window_id`. Toolkits move the
-    /// popup to its anchor via a ConfigureNotify that can arrive BEFORE the
-    /// map event, at which point the surface isn't in the space yet and
-    /// `X11Surface::geometry()` still reads its stale (0,0) creation rect —
-    /// so we stash the configured location here and consume it when the
-    /// surface is finally mapped. Cleared on unmap/destroy.
-    pub or_positions: std::collections::HashMap<u32, (i32, i32)>,
     pub libinput: Option<smithay::reexports::input::Libinput>,
     /// Outputs (by connector name) whose panel DPMS switched off. Drives
     /// the "any input wakes the screen" safety net (`any_dpms_off`), the
@@ -915,7 +907,6 @@ impl MargoState {
                 .and_then(crate::wallpaper::WallpaperState::load_exact),
             overview_backdrop_request: 0,
             xwm: None,
-            or_positions: std::collections::HashMap::new(),
             libinput: None,
             dpms_off: std::collections::HashSet::new(),
             dpms_off_at: None,

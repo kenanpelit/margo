@@ -128,9 +128,8 @@ impl MargoState {
         // in `self.clients` — they live only in the space, mapped by
         // `mapped_override_redirect_window`. Without unmapping them here a
         // dismissed menu lingers in the space forever; the next menu from the
-        // same client then opens on top of a stale element and the
-        // `or_positions` handoff drifts (the classic "second open lands in the
-        // wrong place" XWayland-menu symptom). Unmap it explicitly.
+        // same client then opens on top of a stale element. Unmap it
+        // explicitly.
         let id = x11surface.window_id();
         let elem = self
             .space

@@ -59,51 +59,23 @@ impl XwmHandler for MargoState {
     }
 
     fn mapped_override_redirect_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        let id = window.window_id();
-        let win = Window::new_x11_window(window);
-        let stale = win.x11_surface().map(|s| s.geometry());
-        // The toolkit usually moves the popup to its anchor via a
-        // ConfigureNotify that arrives BEFORE this map event, when the surface
-        // isn't in the space yet — so we stashed that location in
-        // `or_positions`. Prefer it; `X11Surface::geometry()` still reads the
-        // stale (0,0) creation rect here, which would dump the menu in the
-        // top-left corner.
-        //
-        // Read with `get`, NOT `remove`: Qt REUSES one X11 window for a menu
-        // and, on a repeated open at the same spot, re-maps it WITHOUT sending
-        // a fresh ConfigureNotify (nothing moved from its POV). If we consumed
-        // the stash on the first map, that second open would find no entry,
-        // fall back to the stale (0,0) geometry, and drift to the top-left
-        // corner — the exact "second open lands wrong" symptom. Keeping the
-        // entry lets a re-used, un-reconfigured window remember its last anchor;
-        // a real move still overwrites it via `configure_notify`, and
-        // `destroyed_window` clears it for good.
-        let pos = self
-            .or_positions
-            .get(&id)
-            .copied()
-            .or_else(|| stale.map(|g| (g.loc.x, g.loc.y)))
-            .unwrap_or((0, 0));
-        tracing::debug!(
-            "xwm OR mapped: id={} stale_geom={:?} -> space pos {:?}",
-            id,
-            stale,
-            pos
-        );
-        self.space.map_element(win, pos, false);
+        // `last_configure()` is where the X server has the window: the rect it
+        // was created with, then every ConfigureNotify, before the map too. Not
+        // `geometry()`, which since Smithay 14ba3555 is relative to the surface
+        // and always at (0, 0), so a menu created at its anchor and never moved
+        // opened in the top-left corner. Qt maps one X11 window again for a
+        // later opening without moving it; the surface remembers that as well.
+        let pos = window.last_configure().loc;
+        tracing::debug!("xwm OR mapped: id={} at {:?}", window.window_id(), pos);
+        self.space
+            .map_element(Window::new_x11_window(window), pos, false);
     }
 
     fn unmapped_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        // Deliberately do NOT drop the `or_positions` entry here: an unmap is
-        // often just a menu being hidden, and Qt re-maps the SAME window for
-        // the next open without re-anchoring it. Keeping the stashed position
-        // is what lets that re-open land at its last spot instead of (0,0).
-        // The entry is cleared for real in `destroyed_window`.
         self.remove_x11_window(&window);
     }
 
     fn destroyed_window(&mut self, _xwm: XwmId, window: X11Surface) {
-        self.or_positions.remove(&window.window_id());
         self.remove_x11_window(&window);
     }
 
@@ -143,7 +115,7 @@ impl XwmHandler for MargoState {
                 geom: c.geom,
             }
         });
-        let geom = window.geometry();
+        let geom = window.last_configure();
         let current = crate::layout::Rect::new(geom.loc.x, geom.loc.y, geom.size.w, geom.size.h);
         let reply = crate::state::x11_configure_reply(managed, current, x, y, w, h);
         let rect = match reply {
@@ -186,11 +158,6 @@ impl XwmHandler for MargoState {
             return;
         }
         tracing::debug!("xwm OR configure_notify: geometry={:?}", geometry);
-        // Remember the anchor even if the surface isn't mapped into the space
-        // yet (Qt/GTK configure the popup to its anchor BEFORE the map event);
-        // `mapped_override_redirect_window` consumes this.
-        self.or_positions
-            .insert(window.window_id(), (geometry.loc.x, geometry.loc.y));
         // Override-redirect surface (menu / popup / tooltip). It is never
         // registered in `self.clients` — it lives only in the space and
         // positions itself. `mapped_override_redirect_window` placed it once

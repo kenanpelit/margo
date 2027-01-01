@@ -5,6 +5,13 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Menus and lists of X11 programs open at their own place again. One that was created where
+  it belongs and never moved, as Qt does it, opened in the top-left corner of the screen.
+
 ## [7.0.0] – 2027-01-01
 
 **A countdown for delayed screenshots, notifications that lead to the Claude session they
