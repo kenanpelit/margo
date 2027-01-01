@@ -8,6 +8,7 @@ members = [
     "margo-portal",
     "mcal",
     "mctl",
+    "mdikte",
     "mdots",
     "mkeys",
     "mlayout",

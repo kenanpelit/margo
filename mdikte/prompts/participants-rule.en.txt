@@ -1,0 +1,5 @@
+
+
+WHO IS IN THE MEETING
+{participants}
+These are the people expected to be there. Use these spellings, and still only attribute a line to one of them when the transcript makes it clear.

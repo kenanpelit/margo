@@ -1,0 +1,3 @@
+
+
+Each line, after its timestamp where it has one, names who was speaking, as “Name:”. Keep that name exactly as it is and never move a sentence from one speaker to another. Two people talking over each other is normal in a meeting; leave the lines where they are rather than tidying the order.

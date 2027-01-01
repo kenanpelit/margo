@@ -1,0 +1,1 @@
+This request reached you from mdikte, a dictation tool. The spoken parts were turned into text by a speech model, so a word may have come through wrong; read them for what was meant. Reply in plain prose, with no preamble and nothing appended after the answer.

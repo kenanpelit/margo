@@ -1,0 +1,5 @@
+
+
+TOPLANTIDAKİ KİŞİLER
+{participants}
+Toplantıda bulunması beklenen kişiler bunlar. Adları bu yazımla kullan; yine de bir satırı ancak transkript açık ediyorsa bunlardan birine bağla.

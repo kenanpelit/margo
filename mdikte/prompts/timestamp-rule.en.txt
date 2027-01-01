@@ -1,0 +1,3 @@
+
+
+Every line starts with a [mm:ss] timestamp. Keep each timestamp exactly as it is, at the start of its own line, and do not merge or reorder lines.

@@ -1,0 +1,1 @@
+This replaces any rule above about returning the transcript in the language it was spoken in. 

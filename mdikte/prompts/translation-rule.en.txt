@@ -1,0 +1,4 @@
+
+
+TRANSLATION
+Once the text is tidied, translate it into {language}. {overrides}Write natural {language}, not a word-for-word rendering. Keep names, numbers, dates, product names, code and the formatting (line breaks, lists) exactly as they are, and spell the names and terms listed above the way they are given. If the text is already in {language}, leave it in {language}. Reply with the translation and nothing else.

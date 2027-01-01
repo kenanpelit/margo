@@ -1,0 +1,5 @@
+The transcript goes back in the language it was spoken in, whatever language
+these rules happen to be written in. What arrives in English leaves in English,
+and the same holds for every other language, including a transcript that moves
+between two of them. Never translate.
+

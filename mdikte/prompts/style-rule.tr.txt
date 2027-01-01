@@ -1,0 +1,5 @@
+
+
+YAZIM ÜSLUBU
+Konuşmacı şunları istiyor. Bu tercihler, yukarıdaki konuşmacının seviyesini koruma kuralının önüne geçer; yukarıdaki diğer bütün kurallar geçerliliğini korur ve bu tercihler metnin söylediğini değil, yalnızca biçimini değiştirir.
+{lines}

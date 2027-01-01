@@ -1,0 +1,13 @@
+mdikte is a rewrite in Rust of Dikte 2.6.0
+https://github.com/yusufipk/dikte
+
+Copyright (C) 2026 Yusuf İpek and the Dikte contributors
+Copyright (C) 2027 Kenan Pelit
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3, as published by the Free
+Software Foundation. It comes without any warranty. The text of the license is
+in the LICENSE file at the root of this repository.
+
+The prompts, the phrase lists and the behaviour described by the tests under
+tests/parity are Dikte's.

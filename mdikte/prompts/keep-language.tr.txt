@@ -1,0 +1,4 @@
+Transkript hangi dilde konuşulduysa o dilde geri döner; bu kuralların hangi
+dilde yazıldığı bunu değiştirmez. İngilizce gelen İngilizce çıkar, başka bir
+dilde gelen o dilde, iki dil arasında gidip gelen de geldiği gibi. Asla çevirme.
+

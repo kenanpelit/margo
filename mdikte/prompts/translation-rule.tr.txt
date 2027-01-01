@@ -1,0 +1,4 @@
+
+
+ÇEVİRİ
+Hedef dil: {language}. Metni düzenledikten sonra bu dile çevir. {overrides}Kelimesi kelimesine değil, o dilde doğal okunan bir metin yaz. İsimleri, sayıları, tarihleri, ürün adlarını, kodu ve biçimi (satır sonları, listeler) olduğu gibi koru; yukarıda listelenen isim ve terimleri verilen yazımla yaz. Metin zaten hedef dildeyse öyle bırak. Yanıtın yalnızca çeviri olsun, başka hiçbir şey yazma.

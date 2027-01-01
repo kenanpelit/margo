@@ -1,0 +1,18 @@
+//! mdikte: press a key, talk, and the text is typed into the window in front.
+//!
+//! A rewrite of [Dikte](https://github.com/yusufipk/dikte) for margo (see
+//! `NOTICE`). No GTK and no async runtime in here: the shell draws, this
+//! crate listens, writes down and types. The design is in
+//! `docs/superpowers/plans/2027-01-01-mdikte.md`.
+
+pub mod dictionary;
+pub mod difflib;
+pub mod holdkey;
+pub mod postscript;
+pub mod presets;
+pub mod profiles;
+pub mod prompts;
+pub mod spoken;
+pub mod srtwrap;
+pub mod text;
+pub mod vad;
