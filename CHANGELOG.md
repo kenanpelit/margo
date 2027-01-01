@@ -5,15 +5,17 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [6.9.2] – 2027-01-01
+
+**The AI Agents menu stops asking for a Claude login that is still good.**
 
 ### Fixed
 
 - The AI Agents menu no longer asks for a Claude login after a night or a restart. The access
-  token that Claude Code saves lives for eight hours and only Claude Code renews it, so without
-  it the card said that the sign-in had expired, although the login was good for weeks. mshell now has
-  Claude Code renew the token in the background, without a model turn. When the login itself
-  has ended the card names the command, `claude auth login`.
+  token that Claude Code saves lives for eight hours and only Claude Code renews it, so
+  without it the card said that the sign-in had expired, although the login was good for
+  weeks. mshell now has Claude Code renew the token in the background, without a model turn.
+  When the login itself has ended the card names the command, `claude auth login`.
 
 ## [6.9.1] – 2026-12-31
 
