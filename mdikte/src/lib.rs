@@ -6,8 +6,10 @@
 //! `docs/superpowers/plans/2027-01-01-mdikte.md`.
 
 pub mod agents;
+pub mod config;
 pub mod dictionary;
 pub mod difflib;
+pub mod engines;
 pub mod hear;
 pub mod holdkey;
 pub mod http;
