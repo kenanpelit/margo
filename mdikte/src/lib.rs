@@ -9,6 +9,7 @@ pub mod agents;
 pub mod dictionary;
 pub mod difflib;
 pub mod holdkey;
+pub mod local;
 pub mod postscript;
 pub mod presets;
 pub mod profiles;
