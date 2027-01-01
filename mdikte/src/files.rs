@@ -4,6 +4,7 @@
 //! takes no more in one request, and it shows how far it has come. Pieces with
 //! times overlap, and what was heard twice is dropped again.
 
+use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::os::unix::fs::OpenOptionsExt;
@@ -24,11 +25,16 @@ use crate::srtwrap;
 use crate::store::Store;
 use crate::text::harmless;
 
-/// As much as is heard at a time where the answer has times.
-const PIECE_SECONDS: usize = 600;
-/// How far back a piece starts: one of whisper's windows, so that a sentence
-/// the cut fell into is heard whole by one of the two.
-const OVERLAP_SECONDS: usize = 30;
+/// How many seconds are heard at a time, and how far back the next piece
+/// starts.
+#[derive(Debug, Clone, Copy)]
+struct Size(usize, usize);
+/// One of whisper's windows back, so that a sentence the cut fell into is heard
+/// whole by one of the two.
+const TIMES: Size = Size(600, 30);
+/// Telling speakers apart takes several times as long, and needs more of what
+/// both pieces have to know them again.
+const SPEAKERS: Size = Size(300, 60);
 /// As much text as is put right in one question.
 const BLOCK_CHARS: usize = 12_000;
 /// How long a subtitle stays when nothing says when it ends.
@@ -37,11 +43,13 @@ const SHORTEST: f64 = 1.5;
 const READ_TIMEOUT: Duration = Duration::from_secs(1800);
 
 /// Something said, with its times in seconds.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Line {
     pub start: f64,
     pub end: f64,
     pub text: String,
+    /// The speaker, counted from 0, when they are told apart.
+    pub who: Option<usize>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -50,6 +58,8 @@ pub struct Wanted {
     pub times: bool,
     /// Have the text put right.
     pub edit: bool,
+    /// Who says it, in front of every line.
+    pub speakers: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -69,6 +79,15 @@ pub trait Ears {
     fn words(&self, sound: &Sound, hint: &str, stop: &Stop) -> Result<String, Error>;
     /// Whether what is chosen gives times.
     fn gives_times(&self) -> bool;
+    /// With times, and a label for who speaks that holds for this answer.
+    fn voices(&self, _: &Sound, _: &str, _: &Stop) -> Result<Vec<(Line, String)>, Error> {
+        Err(Error::new(
+            "The engine that listens cannot tell speakers apart.",
+        ))
+    }
+    fn tells_speakers(&self) -> bool {
+        false
+    }
     fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error>;
 }
 
@@ -119,7 +138,35 @@ pub fn transcribe(
             "The engine that listens gives no times. Choose Whisper for subtitles.",
         ));
     }
-    let heard = if wanted.times {
+    if wanted.speakers && !ears.tells_speakers() {
+        return Err(Error::new(
+            "The engine that listens cannot tell speakers apart. OpenAI can, and some models \
+             on OpenRouter, like elevenlabs/scribe-v2.",
+        ));
+    }
+    let heard = if wanted.speakers {
+        let (mut lines, failed) = pieces_of(sound, SPEAKERS, stop, say, &mut |piece, before| {
+            let heard = ears.voices(piece, &hint, stop)?;
+            Ok(link(before, heard))
+        });
+        let name = if config.language == "tr" {
+            "Konuşmacı"
+        } else {
+            "Speaker"
+        };
+        written.text = if wanted.times {
+            for line in &mut lines {
+                line.text = format!("{name} {}: {}", line.who.unwrap_or(0) + 1, line.text);
+            }
+            stamped(&lines)
+        } else {
+            turns(&lines, name)
+        };
+        if wanted.times {
+            written.lines = lines;
+        }
+        failed
+    } else if wanted.times {
         let (lines, failed) = lines_of(sound, &hint, ears, stop, say);
         written.text = stamped(&lines);
         written.lines = lines;
@@ -159,10 +206,18 @@ pub fn transcribe(
             turkish: config.language == "tr",
             subtitles: true,
             timestamps: wanted.times,
+            speakers: wanted.speakers,
             ..Cleanup::default()
         }
         .prompt();
-        match edit(&written.text, wanted.times, &rules, ears, stop, say) {
+        match edit(
+            &written.text,
+            wanted.times || wanted.speakers,
+            &rules,
+            ears,
+            stop,
+            say,
+        ) {
             Ok(text) => written.text = text,
             Err(why) if why.stopped => return Err(why),
             Err(why) => {
@@ -183,8 +238,22 @@ pub fn lines_of(
     stop: &Stop,
     say: &dyn Fn(&str),
 ) -> (Vec<Line>, Option<Error>) {
-    let pieces = overlapping(sound.pcm.len());
-    let mut lines = Vec::new();
+    pieces_of(sound, TIMES, stop, say, &mut |piece, _| {
+        ears.lines(piece, hint, stop)
+    })
+}
+
+/// `hear` is given each piece, and what was said so far on the piece's own
+/// clock.
+fn pieces_of(
+    sound: &Sound,
+    size: Size,
+    stop: &Stop,
+    say: &dyn Fn(&str),
+    hear: &mut dyn FnMut(&Sound, &[Line]) -> Result<Vec<Line>, Error>,
+) -> (Vec<Line>, Option<Error>) {
+    let pieces = overlapping(sound.pcm.len(), size);
+    let mut lines: Vec<Line> = Vec::new();
     for (n, (from, to)) in pieces.iter().enumerate() {
         if stop.stopped() {
             return (lines, Some(Error::stopped()));
@@ -195,18 +264,89 @@ pub fn lines_of(
             levels: Vec::new(),
         };
         let offset = (*from / 2) as f64 / RATE as f64;
-        match ears.lines(&piece, hint, stop) {
-            Ok(mut heard) => {
-                for line in &mut heard {
-                    line.start += offset;
-                    line.end += offset;
-                }
-                lines = stitch(lines, heard);
+        let moved = |lines: &[Line], by: f64| -> Vec<Line> {
+            let mut lines = lines.to_vec();
+            for line in &mut lines {
+                line.start += by;
+                line.end += by;
             }
+            lines
+        };
+        match hear(&piece, &moved(&lines, -offset)) {
+            Ok(heard) => lines = stitch(lines, moved(&heard, offset)),
             Err(why) => return (lines, Some(why)),
         }
     }
     (lines, None)
+}
+
+/// Give the voices of a piece the numbers they have had so far. A model counts
+/// them anew in every answer, but where two pieces overlap both heard the same
+/// people at the same moments: who shares the most time there is the same. One
+/// who was silent there is the only known voice left over, or somebody new.
+fn link(before: &[Line], heard: Vec<(Line, String)>) -> Vec<Line> {
+    let known = before.iter().filter_map(|line| line.who).max();
+    let mut count = known.map_or(0, |last| last + 1);
+    let mut shared: BTreeMap<(&str, usize), f64> = BTreeMap::new();
+    for (line, label) in &heard {
+        for old in before {
+            let both = line.end.min(old.end) - line.start.max(old.start);
+            if let Some(who) = old.who.filter(|_| both > 0.0) {
+                *shared.entry((label, who)).or_default() += both;
+            }
+        }
+    }
+    let mut pairs: Vec<((&str, usize), f64)> = shared.into_iter().collect();
+    pairs.sort_by(|(_, a), (_, b)| b.total_cmp(a));
+    let mut numbers: BTreeMap<&str, usize> = BTreeMap::new();
+    for ((label, who), _) in pairs {
+        if !numbers.contains_key(label) && !numbers.values().any(|taken| *taken == who) {
+            numbers.insert(label, who);
+        }
+    }
+    for (_, label) in &heard {
+        if numbers.contains_key(label.as_str()) {
+            continue;
+        }
+        let left: Vec<usize> = (0..count)
+            .filter(|who| !numbers.values().any(|taken| taken == who))
+            .collect();
+        let who = match left.as_slice() {
+            [only] => *only,
+            _ => {
+                count += 1;
+                count - 1
+            }
+        };
+        numbers.insert(label, who);
+    }
+    heard
+        .iter()
+        .map(|(line, label)| Line {
+            who: numbers.get(label.as_str()).copied(),
+            ..line.clone()
+        })
+        .collect()
+}
+
+/// A line for each time the voice changes.
+fn turns(lines: &[Line], name: &str) -> String {
+    let mut turns: Vec<(Option<usize>, String)> = Vec::new();
+    for line in lines {
+        match turns.last_mut() {
+            // Text is put right a line at a time, so none may grow for ever.
+            Some((who, text)) if *who == line.who && text.len() < BLOCK_CHARS / 4 => {
+                text.push(' ');
+                text.push_str(&line.text);
+            }
+            _ => turns.push((line.who, line.text.clone())),
+        }
+    }
+    let turns: Vec<String> = turns
+        .iter()
+        .map(|(who, text)| format!("{name} {}: {text}", who.unwrap_or(0) + 1))
+        .collect();
+    turns.join("\n")
 }
 
 /// A long text put right block by block, none of them cut inside a line.
@@ -235,16 +375,13 @@ fn progress(what: &str, n: usize, of: usize) -> String {
 }
 
 /// Where the pieces begin and end, in bytes.
-fn overlapping(length: usize) -> Vec<(usize, usize)> {
+fn overlapping(length: usize, Size(seconds, overlap): Size) -> Vec<(usize, usize)> {
     const SECOND: usize = RATE * 2;
-    let step = (PIECE_SECONDS - OVERLAP_SECONDS) * SECOND;
-    let mut pieces = vec![(0, length.min(PIECE_SECONDS * SECOND))];
+    let step = (seconds - overlap) * SECOND;
+    let mut pieces = vec![(0, length.min(seconds * SECOND))];
     while let Some((from, to)) = pieces.last().copied().filter(|(_, to)| *to < length) {
         debug_assert!(to > from);
-        pieces.push((
-            from + step,
-            length.min(from + step + PIECE_SECONDS * SECOND),
-        ));
+        pieces.push((from + step, length.min(from + step + seconds * SECOND)));
     }
     pieces
 }
@@ -340,8 +477,8 @@ pub fn srt(text: &str, lines: &[Line], wrap: usize) -> String {
         if !body.is_empty() {
             cues.push(Line {
                 start: f64::from(seconds),
-                end: 0.0,
                 text: body.to_string(),
+                ..Line::default()
             });
         }
     }
@@ -436,6 +573,7 @@ mod tests {
             start,
             end,
             text: text.into(),
+            ..Line::default()
         }
     }
 
@@ -487,8 +625,8 @@ mod tests {
     #[test]
     fn a_long_file_is_heard_in_pieces_that_overlap() {
         let second = RATE * 2;
-        assert_eq!(overlapping(5 * second), [(0, 5 * second)]);
-        let pieces = overlapping(1000 * second);
+        assert_eq!(overlapping(5 * second, TIMES), [(0, 5 * second)]);
+        let pieces = overlapping(1000 * second, TIMES);
         assert_eq!(pieces, [(0, 600 * second), (570 * second, 1000 * second)]);
     }
 
@@ -502,6 +640,7 @@ mod tests {
         let times = Wanted {
             times: true,
             edit: false,
+            ..Wanted::default()
         };
         let part = written(&ears(1), 1000, times).unwrap();
         assert_eq!(part.text, "[00:00] 0");
@@ -521,6 +660,7 @@ mod tests {
         let times = Wanted {
             times: true,
             edit: false,
+            ..Wanted::default()
         };
         assert!(written(&ears, 1, times).is_err());
         assert_eq!(written(&ears, 1, Wanted::default()).unwrap().text, "0");
@@ -577,6 +717,31 @@ mod tests {
         assert_eq!(names, ["ders.1 (2).txt", "ders.1 (2).srt"]);
         let old = std::fs::read_to_string(dir.path().join("ders.1.srt"));
         assert_eq!(old.unwrap(), "mine");
+    }
+
+    #[test]
+    fn a_voice_keeps_its_number_from_one_piece_to_the_next() {
+        let said = |start: f64, end: f64, who: &str| (line(start, end, "x"), who.to_string());
+        let first = link(&[], vec![said(0.0, 5.0, "b"), said(5.0, 9.0, "a")]);
+        let numbers = |lines: &[Line]| lines.iter().map(|l| l.who.unwrap()).collect::<Vec<_>>();
+        assert_eq!(numbers(&first), [0, 1]);
+        // Counted anew, in the other order, and with somebody more.
+        let next = vec![
+            said(5.0, 9.0, "0"),
+            said(9.0, 12.0, "1"),
+            said(12.0, 13.0, "2"),
+        ];
+        assert_eq!(numbers(&link(&first, next)), [1, 0, 2]);
+    }
+
+    #[test]
+    fn a_turn_is_a_line() {
+        let who = |who: usize, text: &str| Line {
+            who: Some(who),
+            ..line(0.0, 1.0, text)
+        };
+        let lines = [who(0, "a"), who(0, "b"), who(1, "c")];
+        assert_eq!(turns(&lines, "Speaker"), "Speaker 1: a b\nSpeaker 2: c");
     }
 
     #[test]

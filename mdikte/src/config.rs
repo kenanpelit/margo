@@ -43,6 +43,8 @@ pub struct Files {
     /// Subtitles beside the text.
     pub times: bool,
     pub edit: bool,
+    /// Who speaks, in front of every line.
+    pub speakers: bool,
     /// The longest line of a subtitle, 0 for no limit.
     pub wrap: u32,
     pub prompt: String,
@@ -252,6 +254,7 @@ impl Default for Files {
         Files {
             times: false,
             edit: false,
+            speakers: false,
             wrap: 42,
             prompt: String::new(),
         }

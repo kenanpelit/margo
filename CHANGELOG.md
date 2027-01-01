@@ -9,6 +9,16 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Added
 
+- `mdikte`, dictation as a part of margo: hold a key, talk, and the text is typed into the
+  window in front. whisper.cpp listens on this computer, or a service does; Claude, Codex,
+  Antigravity, a local model or a service puts the text right and translates it. It is a
+  rewrite in Rust of Dikte 2.6.0 and takes over its settings, history, dictionary and models.
+  Beyond dictation it writes down audio and video files with subtitles, records meetings and
+  writes their minutes, does what you tell an assistant, and answers questions about the
+  selected text.
+- mshell shows it: an indicator with the sound, the time and the language it translates into,
+  which counts down the last 30 seconds; a Dictation pill and menu for the bar; and Settings →
+  Dictation.
 - `watch hold-key <keysym>…` on margo's socket tells a program when a key it names goes down
   and up, for push-to-talk, so that it needs no access to `/dev/input`.
 

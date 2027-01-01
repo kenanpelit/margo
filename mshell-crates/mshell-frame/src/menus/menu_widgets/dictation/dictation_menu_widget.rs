@@ -343,7 +343,8 @@ fn choose_file() {
             let files = load().files;
             let times = if files.times { "times" } else { "plain" };
             let edit = if files.edit { "edit" } else { "raw" };
-            link::request(format!("file {times} {edit} {}", path.display()));
+            let who = if files.speakers { "speakers" } else { "text" };
+            link::request(format!("file {times} {edit} {who} {}", path.display()));
         },
     );
 }

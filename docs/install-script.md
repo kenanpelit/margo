@@ -121,7 +121,7 @@ layout is the robust choice.
 Layout:
 
 - Binaries → `/usr/bin/`: the PKGBUILD `package()` bin loop
-- systemd user units `mshell.service` + `mpower.service`, linked into
+- systemd user units `mshell.service`, `mpower.service` + `mdikte.service`, linked into
   `graphical-session.target.wants` (the links are in the manifest too)
 - `margo-portal` → `/usr/lib/margo/margo-portal`
 - `margo.desktop` → `/usr/share/wayland-sessions/`

@@ -92,9 +92,9 @@ docs-actions:
 # start-margo and margo-portal at the next session.
 # Build + install every other binary the package ships.
 helpers:
-    cargo build --release -p start-margo -p mlock -p mlayout -p mvisual -p mlogind -p mpower -p mtm
+    cargo build --release -p start-margo -p mlock -p mlayout -p mvisual -p mlogind -p mdikte -p mpower -p mtm
     cargo build --release -p mshellshare -p mwizard -p mkeys -p mvpn -p mgreet -p margo-portal
-    for b in start-margo mlock mlayout mvisual mlogind mpower mtm mshellshare mwizard mkeys mvpn mgreet; do sudo install -m755 target/release/$b {{bindir}}/$b; done
+    for b in start-margo mlock mlayout mvisual mlogind mdikte mpower mtm mshellshare mwizard mkeys mvpn mgreet; do sudo install -m755 target/release/$b {{bindir}}/$b; done
     sudo install -Dm755 target/release/margo-portal /usr/lib/margo/margo-portal
 
 # scripts/install-parity.sh fails if a packaged binary is missing here.

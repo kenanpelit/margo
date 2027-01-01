@@ -665,7 +665,10 @@ impl Real<'_> {
     /// whisper on this machine, if it is here.
     fn with_times(&self) -> Option<Engine> {
         let engine = self.config.hearing.engine;
-        if engine.gives_times(self.config.hearing.model(engine)) {
+        if engine
+            .timing_model(self.config.hearing.model(engine))
+            .is_some()
+        {
             return Some(engine);
         }
         ready::missing(Engine::Whisper, true, self.config, self.store.dir())
@@ -683,6 +686,7 @@ impl Ears for Real<'_> {
             .with_times()
             .ok_or_else(|| Error::new("No engine here says when something was said."))?;
         let model = self.config.hearing.model(engine);
+        let model = engine.timing_model(model).unwrap_or(model);
         if engine == Engine::Whisper {
             let lease = self.lease(Kind::Whisper, model)?;
             let ear = Ear::Local {
@@ -693,11 +697,10 @@ impl Ears for Real<'_> {
         }
         let (address, key) = self.service(engine)?;
         let ear = Ear::Service {
-            name: engine.facts().name,
+            engine,
             base_url: &address,
             key: &key,
             model,
-            attribution: engine.attribution(),
         };
         self.patiently(stop, || hear::lines(ear, sound, language, hint, stop))
     }
@@ -715,6 +718,29 @@ impl Ears for Real<'_> {
 
     fn gives_times(&self) -> bool {
         self.with_times().is_some()
+    }
+
+    fn voices(&self, sound: &Sound, hint: &str, stop: &Stop) -> Result<Vec<(Line, String)>, Error> {
+        let engine = self.config.hearing.engine;
+        let model = engine
+            .speaker_model(self.config.hearing.model(engine))
+            .ok_or_else(|| Error::new("This engine cannot tell speakers apart."))?;
+        let (address, key) = self.service(engine)?;
+        let ear = Ear::Service {
+            engine,
+            base_url: &address,
+            key: &key,
+            model,
+        };
+        let language = self.config.language.as_str();
+        self.patiently(stop, || hear::voices(ear, sound, language, hint, stop))
+    }
+
+    fn tells_speakers(&self) -> bool {
+        let engine = self.config.hearing.engine;
+        engine
+            .speaker_model(self.config.hearing.model(engine))
+            .is_some()
     }
 
     fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error> {
@@ -796,11 +822,10 @@ impl Tools for Real<'_> {
             _ if engine.facts().hears => {
                 let (address, key) = self.service(engine)?;
                 let ear = Ear::Service {
-                    name: engine.facts().name,
+                    engine,
                     base_url: &address,
                     key: &key,
                     model,
-                    attribution: engine.attribution(),
                 };
                 hear::transcribe(ear, sound, language, hint, stop)
             }

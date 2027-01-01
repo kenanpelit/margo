@@ -61,6 +61,7 @@ dir, so they stay at the root, not in `conf.d/`.
 | `mlock.conf` | `mlock` | user | yes |
 | `mlogind-variables.toml` | `mlogind` | user | yes |
 | `mpower.toml` | `mpower` | **mshell** (Settings → Power → Automatic Power Profile) + user | yes — re-read every tick |
+| `mdikte.toml` | `mdikte` | **mshell** (Settings → Dictation, Dictation menu) + user | no — rewritten when a setting changes there |
 | `twilight/` | `twilight` | `twilight` + user presets | presets yes |
 | `mshell/profiles/*.yaml` | mshell | **mshell** | tolerated |
 | `mshell/plugins.toml` | mshell | **mshell** (plugin manager) | no |

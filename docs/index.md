@@ -135,7 +135,8 @@ margo session needs **no `xdg-desktop-portal-gnome`** at all:
 - Plus the standalone tools: `mscreenshot` (region / window / output → file +
   clipboard + satty/swappy), `mpicker` (a zoom-lens colour picker), `mpower`
   (an automatic power-profile manager — CPU + AC/battery aware, configurable
-  from Settings → Power), and a screenshot widget with RGB readout, magnifier,
+  from Settings → Power), `mdikte` (dictation into the window in front),
+  and a screenshot widget with RGB readout, magnifier,
   and inline annotation.
 
 ## Install

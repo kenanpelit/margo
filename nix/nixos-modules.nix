@@ -26,6 +26,15 @@ in {
       '';
     };
 
+    mdikte.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Start mdikte (dictation) with every margo session. It waits for its
+        key and does nothing until an engine is set up in Settings → Dictation.
+      '';
+    };
+
     mpower.enable = lib.mkOption {
       type = lib.types.bool;
       default = config.services.power-profiles-daemon.enable;
@@ -49,11 +58,12 @@ in {
     services.displayManager.sessionPackages = [cfg.package];
     programs.uwsm.enable = lib.mkDefault true;
 
-    # mshell.service, mpower.service and margo-portal.service ship in the
+    # The user units (mshell, mpower, mdikte, margo-portal) ship in the
     # package; NixOS ignores their [Install] sections, so the wants are
     # declared here.
     systemd.packages = [cfg.package];
     systemd.user.services.mshell.wantedBy = lib.mkIf cfg.shell.enable ["graphical-session.target"];
+    systemd.user.services.mdikte.wantedBy = lib.mkIf cfg.mdikte.enable ["graphical-session.target"];
     systemd.user.services.mpower.wantedBy = lib.mkIf cfg.mpower.enable ["graphical-session.target"];
 
     # margo-portal serves ScreenCast / Screenshot / GlobalShortcuts; the gtk

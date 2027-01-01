@@ -18,14 +18,19 @@ wl-paste                    wl-clipboard               clipboard paste
 gsettings                   glib2                      GTK theme / colour-scheme sync
 dbus-update-activation-environment dbus               session environment import
 pactl                       libpulse                   audio sinks / sources
+parec                       libpulse                   mdikte recording
+pacat                       libpulse                   mdikte tones
 pipewire                    pipewire                   audio/screencast doctor probe
 pw-cli                      pipewire                   mdots audio facts
+pw-record                   pipewire                   mdikte recording without parec
 pw-dump                     pipewire                   privacy pill (mic/camera users)
 gtk4-launch                 gtk4                       launching desktop apps (launcher, dock)
 # ── Optional (PKGBUILD optdepends) ─────────────────────────────────────────
 tesseract                   tesseract                  screenshot-region OCR
 -                           tesseract-data-eng         English data for tesseract OCR
 zbarimg                     zbar                       screenshot-region QR decoding
+whisper-server              whisper-cpp                mdikte speech recognition on this computer
+llama-server                llama-cpp                  mdikte editing on this computer
 qrencode                    qrencode                   QR codes to share text / Wi-Fi with a phone (QR menu, Network menu)
 ssh                         openssh                    SSH Sessions menu port forwards (ssh -L)
 gpu-screen-recorder         gpu-screen-recorder        hardware-encoded screen recording

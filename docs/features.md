@@ -112,6 +112,7 @@ Standalone tools that ship with margo. Full guide:
 | `mpicker` | Screen colour picker. |
 | `mscreenshot` | Screenshot CLI (region / window / output). |
 | `mpower` | Automatic power-profile manager (CPU + AC/battery aware). |
+| `mdikte` | Dictation into the window in front; audio files, meetings, a spoken assistant. |
 | `mlock` | Lock screen (PAM + ext-session-lock-v1). |
 | `mlogind` | Login / display manager (PAM); GTK4 multi-monitor greeter by default. |
 | `mgreet` | GTK4 graphical login greeter for `mlogind` — per-output, matugen-themed. |

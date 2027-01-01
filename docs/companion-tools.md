@@ -12,6 +12,7 @@ Margo ships several binaries that share its workspace:
 | **`mcal`** | calendar — local + remote ICS (read-only), CLI + Settings → Calendar |
 | **`mtune`** | folder-first music player — GTK4 + GStreamer, MPRIS, tray, own bar pill + menu |
 | **`mpower`** | automatic power-profile daemon + manual `cycle` / `set` |
+| **`mdikte`** | dictation — speech to text into the window in front; files, meetings, a spoken assistant |
 | **`mkeys`** | on-screen keyboard (layer-shell, virtual-keyboard protocol) |
 | **`mlogind`** | login / display manager (matugen-themed) — TUI or GTK4 greeter |
 | **`mgreet`** | GTK4 multi-monitor login greeter for `mlogind` (the default host) |
@@ -427,6 +428,24 @@ Each tick (default 5 s) it reads the active profile, AC/battery from `/sys`, and
 - **Config.** `~/.config/margo/mpower.toml`, re-read every tick — edits (from the settings page or by hand) go live with no restart. A missing or partial file is filled from the defaults, so you only write the keys you want to change. The full key table is in [`mpower/README.md`](https://github.com/kenanpelit/margo/blob/main/mpower/README.md).
 - **margo-only.** The shipped `mpower.service` carries `ConditionEnvironment=XDG_CURRENT_DESKTOP=margo`, so it only runs under a margo session and never fights another compositor's auto-profile tool over `powerprofilesctl`. Other compositors can keep their own daemon with the inverse condition.
 - **Lean.** No D-Bus/UPower client — sysfs polling + a `powerprofilesctl` shell-out, with in-memory state (no state file).
+
+## `mdikte`
+
+**Dictation**: hold a key, talk, and the text is typed into the window in front. A `systemd --user` service with a pill and a menu in the bar, an indicator in the corner of the screen, and **Settings → Dictation**.
+
+```bash
+mdikte toggle                    # start talking, or stop and write (for a keybind)
+mdikte command                   # say what the assistant should do
+mdikte question                  # ask about the selected text
+mdikte meeting toggle            # record a meeting, and have minutes written
+mdikte transcribe --srt film.mp4 # subtitles for a file
+mdikte engines                   # who can listen and edit here, and what the others need
+mdikte download                  # get the whisper model to begin with
+```
+
+- **Engines.** Listening: whisper.cpp on this computer (`whisper-cpp`), Antigravity with its login, or OpenAI, Groq, OpenRouter, Requesty, Gemini and a server of your own with a key. Editing and translating: Claude, Codex and Antigravity with their logins, llama.cpp, or a service. `mdikte compare` runs one recording through all that listen.
+- **Hold key.** margo reports the named key on its control socket ([`watch hold-key`](ipc.md)); nothing reads `/dev/input`.
+- **Config.** `~/.config/margo/mdikte.toml`, written by Settings; API keys are in the keyring. Commands, files and privacy are in [`mdikte/README.md`](https://github.com/kenanpelit/margo/blob/main/mdikte/README.md).
 
 ## `mvpn`
 

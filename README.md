@@ -27,7 +27,7 @@
 
 ---
 
-**margo** is a Wayland compositor in the dwl/mango tradition — a Rust + [Smithay] port of [mango] with tags instead of workspaces, a deep tiling layout catalogue, and a complete first-party stack for everyday use: a GTK4 desktop shell (`mshell`) with bar / menus / notifications / OSD / settings UI, a control CLI (`mctl`), a screen locker (`mlock`), a login manager (`mlogind`) with a GTK4 greeter (`mgreet`), monitor profiles (`mlayout`), a screenshot helper (`mscreenshot`), an automatic power-profile manager (`mpower`), an on-screen keyboard (`mkeys`), Mullvad VPN control (`mvpn`), a calendar (`mcal`), a folder-first music, radio and podcast player (`mtune`) and a tmux session manager (`mtm`). The whole stack ships from one workspace and one release. The compositor exposes a scriptable Unix control socket (`get` / `watch` / `dispatch`) plus the standard `ext-workspace` + `foreign-toplevel-list` protocols, so third-party bars (sfwbar, ironbar) work too — but you don't need one.
+**margo** is a Wayland compositor in the dwl/mango tradition — a Rust + [Smithay] port of [mango] with tags instead of workspaces, a deep tiling layout catalogue, and a complete first-party stack for everyday use: a GTK4 desktop shell (`mshell`) with bar / menus / notifications / OSD / settings UI, a control CLI (`mctl`), a screen locker (`mlock`), a login manager (`mlogind`) with a GTK4 greeter (`mgreet`), monitor profiles (`mlayout`), a screenshot helper (`mscreenshot`), an automatic power-profile manager (`mpower`), dictation (`mdikte`), an on-screen keyboard (`mkeys`), Mullvad VPN control (`mvpn`), a calendar (`mcal`), a folder-first music, radio and podcast player (`mtune`) and a tmux session manager (`mtm`). The whole stack ships from one workspace and one release. The compositor exposes a scriptable Unix control socket (`get` / `watch` / `dispatch`) plus the standard `ext-workspace` + `foreign-toplevel-list` protocols, so third-party bars (sfwbar, ironbar) work too — but you don't need one.
 
 [Smithay]: https://github.com/Smithay/smithay
 [mango]: https://github.com/mangowm/mango
@@ -93,6 +93,7 @@ Each binary lives in its own top-level directory — the name links to it.
 | [`mlogind`](mlogind/) | Login / display manager — PAM, matugen-themed, TUI or GTK4 greeter |
 | [`mgreet`](mgreet/) | Optional GTK4 graphical greeter for `mlogind` — per-output layer-shell |
 | [`mpower`](mpower/) | Automatic power-profile manager — CPU + AC/battery aware |
+| [`mdikte`](mdikte/) | Dictation — speech to text into the window in front, on this computer or by a service; files, meetings, a spoken assistant |
 | [`mlayout`](mlayout/) | Named monitor profiles |
 | [`mscreenshot`](mscreenshot/) | Screen / region / window capture |
 | [`mkeys`](mkeys/) | On-screen keyboard — live xkb-derived legends, floating mode, function row + numpad, `zwp_virtual_keyboard` |
@@ -277,7 +278,7 @@ path is recorded in `/usr/local/share/margo/install-manifest.txt`, so
 ./scripts/build-groups.sh run mtune cargo build --release --locked
 
 for bin in margo start-margo mctl mshell mshellctl mshellshare mlock mlogind mgreet \
-           mpower mlayout mscreenshot mkeys mvpn mcal mtune mtm mpicker mdots mvisual mwizard; do
+           mpower mdikte mlayout mscreenshot mkeys mvpn mcal mtune mtm mpicker mdots mvisual mwizard; do
   sudo install -Dm755 target/release/$bin /usr/bin/$bin
 done
 sudo install -Dm644 margo.desktop /usr/share/wayland-sessions/margo.desktop
@@ -298,7 +299,7 @@ System dependencies: `wayland`, `libinput`, `libxkbcommon`, `seatd`, `mesa`, `li
 nix run github:kenanpelit/margo
 ```
 
-The flake exposes `packages.default` (the whole stack, built in the PKGBUILD's three feature-isolated cargo groups), a `devShells.default` with `rust-analyzer` + `clippy`, `nixosModules.margo` (`programs.margo.enable`: the UWSM session entry, portal, mshell/mpower user services and the lock screen's PAM service) and `homeManagerModules.margo` (`wayland.windowManager.margo`: `~/.config/margo/config.conf` from Nix, checked with `mctl check-config`). See [docs/install.md](docs/install.md#nix-flake).
+The flake exposes `packages.default` (the whole stack, built in the PKGBUILD's three feature-isolated cargo groups), a `devShells.default` with `rust-analyzer` + `clippy`, `nixosModules.margo` (`programs.margo.enable`: the UWSM session entry, portal, mshell/mpower/mdikte user services and the lock screen's PAM service) and `homeManagerModules.margo` (`wayland.windowManager.margo`: `~/.config/margo/config.conf` from Nix, checked with `mctl check-config`). See [docs/install.md](docs/install.md#nix-flake).
 
 ## Configure
 

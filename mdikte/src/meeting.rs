@@ -523,7 +523,7 @@ fn listen(
             sides[n].extend(lines.into_iter().map(|line| Line {
                 start: line.start + offset,
                 end: line.end + offset,
-                text: line.text,
+                ..line
             }));
         }
     }
@@ -727,6 +727,7 @@ mod tests {
             start,
             end,
             text: text.into(),
+            ..Line::default()
         }
     }
 

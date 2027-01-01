@@ -292,6 +292,12 @@ _arguments "${_arguments_options[@]}" : \
 '--help[Print help]' \
 && ret=0
 ;;
+(dictation)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
 (screen-time)
 _arguments "${_arguments_options[@]}" : \
 '-h[Print help]' \
@@ -667,6 +673,10 @@ _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
 (downloads)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(dictation)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
@@ -4223,6 +4233,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
+(dictation)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
 (screen-time)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -6860,6 +6874,7 @@ _mshellctl__subcmd__help__subcmd__menu_commands() {
 'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
+'dictation:Toggle the Dictation menu (engines, translation, the last texts)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
 'discord-voice:Toggle the Discord voice menu (call controls + participants)' \
 'crashes:Toggle the Crashes menu (your core dumps + this boot'\''s journal errors)' \
@@ -6947,6 +6962,11 @@ _mshellctl__subcmd__help__subcmd__menu__subcmd__cpu-dashboard_commands() {
 _mshellctl__subcmd__help__subcmd__menu__subcmd__crashes_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl help menu crashes commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__dictation_commands] )) ||
+_mshellctl__subcmd__help__subcmd__menu__subcmd__dictation_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl help menu dictation commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__help__subcmd__menu__subcmd__discord-voice_commands] )) ||
 _mshellctl__subcmd__help__subcmd__menu__subcmd__discord-voice_commands() {
@@ -8384,6 +8404,7 @@ _mshellctl__subcmd__menu_commands() {
 'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
+'dictation:Toggle the Dictation menu (engines, translation, the last texts)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
 'discord-voice:Toggle the Discord voice menu (call controls + participants)' \
 'crashes:Toggle the Crashes menu (your core dumps + this boot'\''s journal errors)' \
@@ -8473,6 +8494,11 @@ _mshellctl__subcmd__menu__subcmd__crashes_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu crashes commands' commands "$@"
 }
+(( $+functions[_mshellctl__subcmd__menu__subcmd__dictation_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__dictation_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu dictation commands' commands "$@"
+}
 (( $+functions[_mshellctl__subcmd__menu__subcmd__discord-voice_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__discord-voice_commands() {
     local commands; commands=()
@@ -8527,6 +8553,7 @@ _mshellctl__subcmd__menu__subcmd__help_commands() {
 'storage:Toggle the Storage menu (disk usage and cleanup)' \
 'flatpak-background:Toggle the Flatpak Background menu (Flatpak apps running without a window)' \
 'downloads:Toggle the Downloads menu (yt-dlp queue\: progress, cancel, open folder)' \
+'dictation:Toggle the Dictation menu (engines, translation, the last texts)' \
 'screen-time:Toggle the Screen Time menu (today'\''s focused time per app, last 7 days)' \
 'discord-voice:Toggle the Discord voice menu (call controls + participants)' \
 'crashes:Toggle the Crashes menu (your core dumps + this boot'\''s journal errors)' \
@@ -8615,6 +8642,11 @@ _mshellctl__subcmd__menu__subcmd__help__subcmd__cpu-dashboard_commands() {
 _mshellctl__subcmd__menu__subcmd__help__subcmd__crashes_commands() {
     local commands; commands=()
     _describe -t commands 'mshellctl menu help crashes commands' commands "$@"
+}
+(( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__dictation_commands] )) ||
+_mshellctl__subcmd__menu__subcmd__help__subcmd__dictation_commands() {
+    local commands; commands=()
+    _describe -t commands 'mshellctl menu help dictation commands' commands "$@"
 }
 (( $+functions[_mshellctl__subcmd__menu__subcmd__help__subcmd__discord-voice_commands] )) ||
 _mshellctl__subcmd__menu__subcmd__help__subcmd__discord-voice_commands() {

@@ -505,11 +505,13 @@ impl Service {
     // --- files and meetings --------------------------------------------------
 
     fn file(&mut self, rest: &str) -> Result<(), String> {
-        let mut words = rest.splitn(3, ' ');
-        let (times, edit, path) = (words.next(), words.next(), words.next());
+        let mut words = rest.splitn(4, ' ');
+        let (times, edit, who) = (words.next(), words.next(), words.next());
+        let path = words.next();
         let wanted = Wanted {
             times: times == Some("times"),
             edit: edit == Some("edit"),
+            speakers: who == Some("speakers"),
         };
         let path = PathBuf::from(path.unwrap_or("").trim_end_matches(['\r', '\n']));
         if !path.is_absolute() || !path.is_file() {

@@ -142,7 +142,7 @@ in
       cargo build --frozen --release -j "$NIX_BUILD_CORES" \
         -p margo -p start-margo \
         -p mctl -p mlock -p mlayout -p mscreenshot -p mvisual -p mlogind -p mpower \
-        -p mdots -p mcal -p mtm
+        -p mdots -p mdikte -p mcal -p mtm
       # mshell runs its root helper by absolute path, and the polkit policy
       # names the same one: point both at the store, not /usr/lib/mshell.
       export MSHELL_PRIVILEGED_HELPER="$out/lib/mshell/mshell-privileged"
@@ -166,7 +166,7 @@ in
       rel=target/release
       for bin in \
           margo start-margo \
-          mctl mlock mlayout mscreenshot mvisual mlogind mgreet mpower \
+          mctl mlock mlayout mscreenshot mvisual mlogind mgreet mpower mdikte \
           mshell mshellctl mshellshare mpicker mwizard mkeys mvpn mdots mcal mtm \
           mtune; do
         install -Dm755 "$rel/$bin" "$out/bin/$bin"
@@ -201,6 +201,7 @@ in
       # User units (NixOS: systemd.packages; the module adds the wants).
       install -Dm644 assets/mshell.service "$out/lib/systemd/user/mshell.service"
       install -Dm644 mpower/mpower.service "$out/lib/systemd/user/mpower.service"
+      install -Dm644 mdikte/mdikte.service "$out/lib/systemd/user/mdikte.service"
       install -Dm644 assets/margo-portal.service "$out/lib/systemd/user/margo-portal.service"
       for unit in "$out"/lib/systemd/user/*.service; do usr "$unit"; done
 
@@ -236,7 +237,7 @@ in
 
       # Man pages, completions, examples, licenses.
       install -Dm644 -t "$out/share/man/man1" man/*.1
-      for tool in mctl mshellctl mdots; do
+      for tool in mctl mshellctl mdots mdikte; do
         install -Dm644 "contrib/completions/$tool.bash" "$out/share/bash-completion/completions/$tool"
         install -Dm644 "contrib/completions/_$tool" "$out/share/zsh/site-functions/_$tool"
         install -Dm644 "contrib/completions/$tool.fish" "$out/share/fish/vendor_completions.d/$tool.fish"
@@ -247,6 +248,7 @@ in
       for lic in mlogind/LICENSE-MIT mlogind/LICENSE-APACHE; do
         install -Dm644 "$lic" "$out/share/licenses/margo/mlogind-$(basename "$lic")"
       done
+      install -Dm644 mdikte/NOTICE "$out/share/licenses/margo/NOTICE.mdikte"
       for lic in mtune/licenses/*; do
         install -Dm644 "$lic" "$out/share/licenses/margo/mtune-$(basename "$lic")"
       done

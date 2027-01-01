@@ -310,7 +310,7 @@ fn a_file_is_written_down_next_to_it_while_a_dictation_goes_on() {
     let mut scene = Scene::new("", Duration::ZERO);
     let source = scene.path("iki kelime.wav");
     std::fs::write(&source, mdikte::record::wav(&[1, 20].repeat(16_000), 1)).unwrap();
-    let asked = scene.ask(&format!("file plain raw {}", source.display()));
+    let asked = scene.ask(&format!("file plain raw text {}", source.display()));
     assert_eq!(asked["ok"], true, "{asked}");
     let text = scene.path("iki kelime.txt");
     let deadline = Instant::now() + Duration::from_secs(20);
@@ -319,7 +319,7 @@ fn a_file_is_written_down_next_to_it_while_a_dictation_goes_on() {
     }
     scene.until_state("idle");
     assert_eq!(std::fs::read_to_string(text).unwrap(), "Merhaba dünya.\n");
-    assert_eq!(scene.ask("file plain raw /no/such/file")["ok"], false);
+    assert_eq!(scene.ask("file plain raw text /no/such/file")["ok"], false);
     assert_eq!(scene.ask("meeting stop")["ok"], false);
 }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Regenerate the checked-in shell completions for mctl, mshellctl and mdots,
+# Regenerate the checked-in shell completions for mctl, mshellctl, mdots and mdikte,
 # and man/mdots.1 (`mdots man`, clap_mangen output).
 #
 # The completion scripts in this directory are produced by clap
@@ -20,9 +20,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 cd "$root"
 
-bins=(mctl mshellctl mdots)
+bins=(mctl mshellctl mdots mdikte)
 
-# write_all <bindir> <outdir> — the nine completion files, named as checked
+# write_all <bindir> <outdir> — the completion files, named as checked
 # in, plus mdots.1. (man/mctl.1 and man/mshellctl.1 are hand-written; their
 # drift tests live in mctl/src/man_page_tests.rs and mshellctl/tests/.)
 write_all() {
@@ -68,7 +68,7 @@ if [[ "${1:-}" == "--check" ]]; then
 fi
 
 echo "building ${bins[*]} (release)…"
-cargo build --release -p mctl -p mshellctl -p mdots
+cargo build --release -p mctl -p mshellctl -p mdots -p mdikte
 write_all "${CARGO_TARGET_DIR:-$root/target}/release" "$here"
 mv "$here/mdots.1" "$root/man/mdots.1"
 echo "  ✓ ${bins[*]} — bash/zsh/fish, man/mdots.1"

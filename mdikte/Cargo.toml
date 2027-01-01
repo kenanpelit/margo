@@ -20,6 +20,7 @@ path = "src/main.rs"
 base64 = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
+clap_complete = "4"
 keyring = { workspace = true }
 margo-fs.workspace = true
 mctl = { path = "../mctl" }

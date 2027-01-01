@@ -173,6 +173,56 @@ pub const ENGINES: &[Facts] = &[
     },
 ];
 
+/// The models on OpenRouter that tell speakers apart, and what each of their
+/// providers has to be asked for.
+pub const SPEAKERS: &[(&str, &str)] = &[
+    (
+        "microsoft/mai-transcribe-2",
+        r#"{"options":{"azure":{"diarization":{"enabled":true}}}}"#,
+    ),
+    (
+        "elevenlabs/scribe-v2",
+        r#"{"options":{"elevenlabs":{"diarize":true}}}"#,
+    ),
+    (
+        "x-ai/grok-stt-1.0",
+        r#"{"options":{"xai":{"diarize":true}}}"#,
+    ),
+    (
+        "deepgram/nova-3",
+        r#"{"options":{"deepgram":{"diarize":true}}}"#,
+    ),
+];
+
+/// The models on OpenRouter that take the dictionary as a list of terms, and
+/// how many. The others refuse the field.
+const TERMS: &[(&str, usize)] = &[
+    ("assemblyai/universal-3-5-pro", 100),
+    ("assemblyai/universal-3-6-pro", 100),
+    ("deepgram/nova-3", 1000),
+    ("elevenlabs/scribe-v2", 1000),
+    ("elevenlabs/scribe-v2-medical", 1000),
+    ("google/gemini-3.5-transcribe", 1000),
+    ("meta/muse-voice-transcribe-1.0", 1000),
+    ("microsoft/azure-llm-speech", 1000),
+    ("microsoft/mai-transcribe-1.5", 1000),
+    ("microsoft/mai-transcribe-2", 1000),
+    ("microsoft/mai-transcribe-2.5", 1000),
+    ("mistralai/voxtral-mini-transcribe", 1000),
+    ("mistralai/voxtral-mini-transcribe-3-0", 1000),
+    ("mistralai/voxtral-small-transcribe-3-0", 1000),
+    ("nvidia/nemotron-3.5-transcribe", 1000),
+    ("x-ai/grok-stt-2.0", 1000),
+];
+
+/// How many words of the dictionary a model on OpenRouter takes as a list.
+pub fn terms_taken(model: &str) -> usize {
+    TERMS
+        .iter()
+        .find(|(name, _)| *name == model)
+        .map_or(0, |(_, most)| *most)
+}
+
 impl Engine {
     pub fn facts(self) -> &'static Facts {
         ENGINES
@@ -181,12 +231,26 @@ impl Engine {
             .unwrap_or(&SERVICE)
     }
 
-    /// Says when something was said, which subtitles and meetings need.
-    pub fn gives_times(self, model: &str) -> bool {
+    /// The model that says when something was said, which subtitles and
+    /// meetings need: `model` itself, or another one of the same service.
+    pub fn timing_model(self, model: &str) -> Option<&str> {
         match self {
-            Engine::Whisper | Engine::Groq | Engine::Custom => true,
-            Engine::OpenAi => model == "whisper-1",
-            _ => false,
+            Engine::Whisper | Engine::Groq | Engine::Custom => Some(model),
+            Engine::OpenAi => Some("whisper-1"),
+            Engine::OpenRouter | Engine::Requesty => Some("openai/whisper-1"),
+            _ => None,
+        }
+    }
+
+    /// The model that tells who speaks.
+    pub fn speaker_model(self, model: &str) -> Option<&str> {
+        match self {
+            Engine::OpenAi => Some("gpt-4o-transcribe-diarize"),
+            Engine::OpenRouter => {
+                let (known, _) = SPEAKERS.iter().find(|(name, _)| *name == model)?;
+                Some(known)
+            }
+            _ => None,
         }
     }
 

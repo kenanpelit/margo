@@ -234,6 +234,12 @@ pub(super) fn files(config: &Config) -> Vec<gtk::Box> {
             |config, wrap| config.files.wrap = wrap as u32,
         ),
         switch(
+            "Say who speaks",
+            "OpenAI can tell, and some models on OpenRouter, like elevenlabs/scribe-v2.",
+            files.speakers,
+            |config, on| config.files.speakers = on,
+        ),
+        switch(
             "Put the text right",
             "By the engine that edits dictations.",
             files.edit,

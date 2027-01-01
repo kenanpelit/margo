@@ -272,7 +272,7 @@ debian_build() {
   log "building compositor group (dist)"
   cargo build --locked --profile dist -p margo -p start-margo \
     -p mctl -p mlock -p mlayout -p mscreenshot -p mvisual -p mdots \
-    -p mlogind -p mpower -p mcal -p mtm
+    -p mlogind -p mpower -p mdikte -p mcal -p mtm
   # The shell group gets the PKGBUILD's `--features mshell/wasm-plugins`
   # (the sandboxed WASM plugin panels, e.g. the assistant chat). wasmtime's
   # fiber asm does not link under fat LTO (Cargo.toml [profile.dist]), so
@@ -331,7 +331,7 @@ debian_install_files() {
   # ── binaries ──
   local bin
   for bin in margo start-margo mctl mlock mlayout mscreenshot mvisual mdots \
-             mlogind mgreet mpower mshell mshellctl mshellshare mpicker mwizard mkeys mvpn mcal mtm mtune; do
+             mlogind mgreet mpower mdikte mshell mshellctl mshellshare mpicker mwizard mkeys mvpn mcal mtm mtune; do
     install_file 755 "${tgt}/${bin}" "/usr/bin/${bin}"
   done
   # margo-portal lives under /usr/lib (D-Bus-activated, not a CLI)
@@ -439,9 +439,9 @@ debian_install_files() {
   install_file 644 "${REPO_ROOT}/assets/margo-portal.service" \
     "/usr/lib/systemd/user/margo-portal.service"
 
-  # ── mshell + mpower user services, enabled into the session target ──
+  # ── mshell + mpower + mdikte user services, enabled into the session target ──
   # graphical-session.target is what starts the shell: without these the
-  # session comes up with no bar. Both units carry
+  # session comes up with no bar. All of them carry
   # ConditionEnvironment=XDG_CURRENT_DESKTOP=margo, so the global wants
   # links never fire under another desktop (same as the PKGBUILD).
   install_file 644 "${REPO_ROOT}/assets/mshell.service" \
@@ -452,6 +452,10 @@ debian_install_files() {
     "/usr/lib/systemd/user/mpower.service"
   install_link "../mpower.service" \
     "/usr/lib/systemd/user/graphical-session.target.wants/mpower.service"
+  install_file 644 "${REPO_ROOT}/mdikte/mdikte.service" \
+    "/usr/lib/systemd/user/mdikte.service"
+  install_link "../mdikte.service" \
+    "/usr/lib/systemd/user/graphical-session.target.wants/mdikte.service"
 
   # ── mlogind display manager (opt-in; inert until `systemctl enable`) ──
   # The same file set the Arch PKGBUILD ships; before this block the
@@ -537,6 +541,14 @@ MLOGIND_ETC
   install_file 644 "${REPO_ROOT}/contrib/completions/mdots.fish" \
     "/usr/share/fish/vendor_completions.d/mdots.fish"
 
+  # ── shell completions for mdikte ──
+  install_file 644 "${REPO_ROOT}/contrib/completions/mdikte.bash" \
+    "/usr/share/bash-completion/completions/mdikte"
+  install_file 644 "${REPO_ROOT}/contrib/completions/_mdikte" \
+    "/usr/share/zsh/site-functions/_mdikte"
+  install_file 644 "${REPO_ROOT}/contrib/completions/mdikte.fish" \
+    "/usr/share/fish/vendor_completions.d/mdikte.fish"
+
   # ── license ──
   install_file 644 "${REPO_ROOT}/LICENSE" "/usr/share/licenses/${DEB_DOCNAME}/LICENSE"
   # Upstream attributions (mango/dwl/dwm/OkShell/niri/noctalia).
@@ -550,6 +562,7 @@ MLOGIND_ETC
     [ -f "$lic" ] || continue
     install_file 644 "$lic" "/usr/share/licenses/${DEB_DOCNAME}/mlogind-$(basename "$lic")"
   done
+  install_file 644 "${REPO_ROOT}/mdikte/NOTICE" "/usr/share/licenses/${DEB_DOCNAME}/NOTICE.mdikte"
   for lic in "${REPO_ROOT}"/mtune/licenses/*; do
     [ -f "$lic" ] || continue
     install_file 644 "$lic" "/usr/share/licenses/${DEB_DOCNAME}/mtune-$(basename "$lic")"
@@ -579,7 +592,7 @@ debian_uninstall() {
   if [[ ! -f "$MANIFEST" ]]; then
     warn "no manifest at ${MANIFEST} — removing known fixed paths only"
     local p
-    for p in /usr/bin/{margo,start-margo,mctl,mlock,mlayout,mscreenshot,mvisual,mdots,mlogind,mgreet,mpower,mshell,mshellctl,mshellshare,mpicker,mwizard,mkeys,mvpn,mcal,mtm,mtune} \
+    for p in /usr/bin/{margo,start-margo,mctl,mlock,mlayout,mscreenshot,mvisual,mdots,mlogind,mgreet,mpower,mdikte,mshell,mshellctl,mshellshare,mpicker,mwizard,mkeys,mvpn,mcal,mtm,mtune} \
              /usr/bin/margo-uwsm-session /usr/bin/margo-session \
              /usr/lib/margo/margo-portal \
              /usr/lib/mshell/mshell-privileged \
@@ -590,8 +603,8 @@ debian_uninstall() {
              /usr/share/xdg-desktop-portal/portals/margo.portal \
              /usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.margo.service \
              /usr/lib/systemd/user/margo-portal.service \
-             /usr/lib/systemd/user/{mshell,mpower}.service \
-             /usr/lib/systemd/user/graphical-session.target.wants/{mshell,mpower}.service; do
+             /usr/lib/systemd/user/{mshell,mpower,mdikte}.service \
+             /usr/lib/systemd/user/graphical-session.target.wants/{mshell,mpower,mdikte}.service; do
       [[ -e "$p" || -L "$p" ]] && $SUDO rm -f "$p"
     done
   else

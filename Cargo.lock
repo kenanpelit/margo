@@ -4737,6 +4737,7 @@ dependencies = [
  "base64",
  "chrono",
  "clap",
+ "clap_complete",
  "keyring",
  "margo-fs",
  "mctl",

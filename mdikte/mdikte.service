@@ -1,0 +1,20 @@
+[Unit]
+Description=Dictation for margo (mdikte)
+Documentation=https://github.com/kenanpelit/margo
+PartOf=graphical-session.target
+After=graphical-session.target
+# The text is typed through margo, and the hold key comes from it: not for
+# another compositor's session.
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=XDG_CURRENT_DESKTOP=margo
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/mdikte run
+Restart=on-failure
+RestartSec=2
+# whisper-server gives back the memory of a model when it is told to end.
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical-session.target

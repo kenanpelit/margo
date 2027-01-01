@@ -1,0 +1,1059 @@
+#compdef mdikte
+
+autoload -U is-at-least
+
+_mdikte() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'-V[Print version]' \
+'--version[Print version]' \
+":: :_mdikte_commands" \
+"*::: :->mdikte" \
+&& ret=0
+    case $state in
+    (mdikte)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:mdikte-command-$line[1]:"
+        case $line[1] in
+            (run)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(toggle)
+_arguments "${_arguments_options[@]}" : \
+'--second[Listen for the second language]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+'--second[Listen for the second language]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(cancel)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(pause)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(length)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':length:(short normal long)' \
+&& ret=0
+;;
+(formality)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
+':formality:((casual\:""
+neutral\:""
+formal\:""
+none\:"The way it was spoken"))' \
+&& ret=0
+;;
+(command)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(question)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(new-conversation)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(meeting)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_mdikte__subcmd__meeting_commands" \
+"*::: :->meeting" \
+&& ret=0
+
+    case $state in
+    (meeting)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:mdikte-meeting-command-$line[1]:"
+        case $line[1] in
+            (toggle)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(cancel)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::which:_default' \
+&& ret=0
+;;
+(write)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::which:_default' \
+&& ret=0
+;;
+(delete)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':which:_default' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_mdikte__subcmd__meeting__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:mdikte-meeting-help-command-$line[1]:"
+        case $line[1] in
+            (toggle)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(cancel)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(write)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(delete)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
+(transcribe)
+_arguments "${_arguments_options[@]}" : \
+'--srt[Write subtitles too]' \
+'--edit[Put the text right with the engine that edits]' \
+'--speakers[Say who speaks, with an engine that can tell]' \
+'--save[Write next to the file, and not to the terminal]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':file:_files' \
+&& ret=0
+;;
+(compare)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::what:_default' \
+&& ret=0
+;;
+(models)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(download)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::model:_default' \
+&& ret=0
+;;
+(put)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::which:_default' \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':shell:(bash elvish fish powershell zsh)' \
+&& ret=0
+;;
+(status)
+_arguments "${_arguments_options[@]}" : \
+'--json[]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(watch)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(history)
+_arguments "${_arguments_options[@]}" : \
+'--limit=[How many; 0 for all]:LIMIT:_default' \
+'--json[]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::which:_default' \
+&& ret=0
+;;
+(delete)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::which:_default' \
+&& ret=0
+;;
+(retry)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+'::which:_default' \
+&& ret=0
+;;
+(engines)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(key)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+':engine:_default' \
+&& ret=0
+;;
+(reload)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(unload)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(quit)
+_arguments "${_arguments_options[@]}" : \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_mdikte__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:mdikte-help-command-$line[1]:"
+        case $line[1] in
+            (run)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(toggle)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(cancel)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(pause)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(length)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(formality)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(command)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(question)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(new-conversation)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(meeting)
+_arguments "${_arguments_options[@]}" : \
+":: :_mdikte__subcmd__help__subcmd__meeting_commands" \
+"*::: :->meeting" \
+&& ret=0
+
+    case $state in
+    (meeting)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:mdikte-help-meeting-command-$line[1]:"
+        case $line[1] in
+            (toggle)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(start)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(stop)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(cancel)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(list)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(write)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(delete)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+(transcribe)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(compare)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(models)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(download)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(put)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(completions)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(status)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(watch)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(history)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(delete)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(retry)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(engines)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(key)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(reload)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(unload)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(quit)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+}
+
+(( $+functions[_mdikte_commands] )) ||
+_mdikte_commands() {
+    local commands; commands=(
+'run:Run the service in the foreground (what the systemd unit does)' \
+'toggle:Start recording, or stop and write the text' \
+'start:Start recording' \
+'stop:Stop recording and write the text' \
+'cancel:Throw the recording away, or call off the text being made' \
+'pause:Hold the recording, or go on with it' \
+'length:Pick the text'\''s length for the dictation being recorded' \
+'formality:Pick its formality' \
+'command:Speak a command to the assistant; again to end it. The answer is typed' \
+'question:Speak a question about the selected text; again to end it' \
+'new-conversation:Let the next command begin a new conversation' \
+'meeting:Record a meeting, and list what was recorded' \
+'transcribe:Write down an audio or video file' \
+'compare:Have every engine that listens write down the same recording\: a file, or a kept dictation by its number in the history' \
+'models:List the whisper models there are' \
+'download:Get a whisper model' \
+'put:Put a text of the history into the window in front' \
+'completions:Print the completions for a shell' \
+'status:Say what it is doing' \
+'watch:Print everything that happens, a line of JSON each' \
+'history:List the last dictations' \
+'show:Print the text of a dictation\: "last", or its number in the history' \
+'delete:Delete dictations by their number in the history' \
+'retry:Try a kept recording again; the text is copied' \
+'engines:List the engines that can listen or edit' \
+'key:Store the API key of an engine, read from stdin; empty deletes it' \
+'reload:Read the settings again' \
+'unload:Give back the memory the models on this computer take' \
+'quit:End the service' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'mdikte commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__cancel_commands] )) ||
+_mdikte__subcmd__cancel_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte cancel commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__command_commands] )) ||
+_mdikte__subcmd__command_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte command commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__compare_commands] )) ||
+_mdikte__subcmd__compare_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte compare commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__completions_commands] )) ||
+_mdikte__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte completions commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__delete_commands] )) ||
+_mdikte__subcmd__delete_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte delete commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__download_commands] )) ||
+_mdikte__subcmd__download_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte download commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__engines_commands] )) ||
+_mdikte__subcmd__engines_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte engines commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__formality_commands] )) ||
+_mdikte__subcmd__formality_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte formality commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help_commands] )) ||
+_mdikte__subcmd__help_commands() {
+    local commands; commands=(
+'run:Run the service in the foreground (what the systemd unit does)' \
+'toggle:Start recording, or stop and write the text' \
+'start:Start recording' \
+'stop:Stop recording and write the text' \
+'cancel:Throw the recording away, or call off the text being made' \
+'pause:Hold the recording, or go on with it' \
+'length:Pick the text'\''s length for the dictation being recorded' \
+'formality:Pick its formality' \
+'command:Speak a command to the assistant; again to end it. The answer is typed' \
+'question:Speak a question about the selected text; again to end it' \
+'new-conversation:Let the next command begin a new conversation' \
+'meeting:Record a meeting, and list what was recorded' \
+'transcribe:Write down an audio or video file' \
+'compare:Have every engine that listens write down the same recording\: a file, or a kept dictation by its number in the history' \
+'models:List the whisper models there are' \
+'download:Get a whisper model' \
+'put:Put a text of the history into the window in front' \
+'completions:Print the completions for a shell' \
+'status:Say what it is doing' \
+'watch:Print everything that happens, a line of JSON each' \
+'history:List the last dictations' \
+'show:Print the text of a dictation\: "last", or its number in the history' \
+'delete:Delete dictations by their number in the history' \
+'retry:Try a kept recording again; the text is copied' \
+'engines:List the engines that can listen or edit' \
+'key:Store the API key of an engine, read from stdin; empty deletes it' \
+'reload:Read the settings again' \
+'unload:Give back the memory the models on this computer take' \
+'quit:End the service' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'mdikte help commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__cancel_commands] )) ||
+_mdikte__subcmd__help__subcmd__cancel_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help cancel commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__command_commands] )) ||
+_mdikte__subcmd__help__subcmd__command_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help command commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__compare_commands] )) ||
+_mdikte__subcmd__help__subcmd__compare_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help compare commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__completions_commands] )) ||
+_mdikte__subcmd__help__subcmd__completions_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help completions commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__delete_commands] )) ||
+_mdikte__subcmd__help__subcmd__delete_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help delete commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__download_commands] )) ||
+_mdikte__subcmd__help__subcmd__download_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help download commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__engines_commands] )) ||
+_mdikte__subcmd__help__subcmd__engines_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help engines commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__formality_commands] )) ||
+_mdikte__subcmd__help__subcmd__formality_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help formality commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__help_commands] )) ||
+_mdikte__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help help commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__history_commands] )) ||
+_mdikte__subcmd__help__subcmd__history_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help history commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__key_commands] )) ||
+_mdikte__subcmd__help__subcmd__key_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help key commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__length_commands] )) ||
+_mdikte__subcmd__help__subcmd__length_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help length commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting_commands() {
+    local commands; commands=(
+'toggle:Start, or stop and write the minutes' \
+'start:' \
+'stop:Stop, and write the minutes' \
+'cancel:Stop, and keep nothing' \
+'list:List them' \
+'show:Print the minutes and the transcript' \
+'write:Write the minutes of a recorded meeting again' \
+'delete:' \
+    )
+    _describe -t commands 'mdikte help meeting commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__cancel_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__cancel_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting cancel commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__delete_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__delete_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting delete commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__list_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting list commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__show_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting show commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__start_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting start commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__stop_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting stop commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__toggle_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__toggle_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting toggle commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__meeting__subcmd__write_commands] )) ||
+_mdikte__subcmd__help__subcmd__meeting__subcmd__write_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help meeting write commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__models_commands] )) ||
+_mdikte__subcmd__help__subcmd__models_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help models commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__new-conversation_commands] )) ||
+_mdikte__subcmd__help__subcmd__new-conversation_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help new-conversation commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__pause_commands] )) ||
+_mdikte__subcmd__help__subcmd__pause_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help pause commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__put_commands] )) ||
+_mdikte__subcmd__help__subcmd__put_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help put commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__question_commands] )) ||
+_mdikte__subcmd__help__subcmd__question_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help question commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__quit_commands] )) ||
+_mdikte__subcmd__help__subcmd__quit_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help quit commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__reload_commands] )) ||
+_mdikte__subcmd__help__subcmd__reload_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help reload commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__retry_commands] )) ||
+_mdikte__subcmd__help__subcmd__retry_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help retry commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__run_commands] )) ||
+_mdikte__subcmd__help__subcmd__run_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help run commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__show_commands] )) ||
+_mdikte__subcmd__help__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help show commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__start_commands] )) ||
+_mdikte__subcmd__help__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help start commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__status_commands] )) ||
+_mdikte__subcmd__help__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help status commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__stop_commands] )) ||
+_mdikte__subcmd__help__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help stop commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__toggle_commands] )) ||
+_mdikte__subcmd__help__subcmd__toggle_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help toggle commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__transcribe_commands] )) ||
+_mdikte__subcmd__help__subcmd__transcribe_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help transcribe commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__unload_commands] )) ||
+_mdikte__subcmd__help__subcmd__unload_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help unload commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__help__subcmd__watch_commands] )) ||
+_mdikte__subcmd__help__subcmd__watch_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte help watch commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__history_commands] )) ||
+_mdikte__subcmd__history_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte history commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__key_commands] )) ||
+_mdikte__subcmd__key_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte key commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__length_commands] )) ||
+_mdikte__subcmd__length_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte length commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting_commands] )) ||
+_mdikte__subcmd__meeting_commands() {
+    local commands; commands=(
+'toggle:Start, or stop and write the minutes' \
+'start:' \
+'stop:Stop, and write the minutes' \
+'cancel:Stop, and keep nothing' \
+'list:List them' \
+'show:Print the minutes and the transcript' \
+'write:Write the minutes of a recorded meeting again' \
+'delete:' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'mdikte meeting commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__cancel_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__cancel_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting cancel commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__delete_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__delete_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting delete commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help_commands() {
+    local commands; commands=(
+'toggle:Start, or stop and write the minutes' \
+'start:' \
+'stop:Stop, and write the minutes' \
+'cancel:Stop, and keep nothing' \
+'list:List them' \
+'show:Print the minutes and the transcript' \
+'write:Write the minutes of a recorded meeting again' \
+'delete:' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'mdikte meeting help commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__cancel_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__cancel_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help cancel commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__delete_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__delete_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help delete commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__help_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help help commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__list_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help list commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__show_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help show commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__start_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help start commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__stop_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help stop commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__toggle_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__toggle_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help toggle commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__help__subcmd__write_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__help__subcmd__write_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting help write commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__list_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__list_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting list commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__show_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting show commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__start_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting start commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__stop_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting stop commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__toggle_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__toggle_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting toggle commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__meeting__subcmd__write_commands] )) ||
+_mdikte__subcmd__meeting__subcmd__write_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte meeting write commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__models_commands] )) ||
+_mdikte__subcmd__models_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte models commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__new-conversation_commands] )) ||
+_mdikte__subcmd__new-conversation_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte new-conversation commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__pause_commands] )) ||
+_mdikte__subcmd__pause_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte pause commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__put_commands] )) ||
+_mdikte__subcmd__put_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte put commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__question_commands] )) ||
+_mdikte__subcmd__question_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte question commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__quit_commands] )) ||
+_mdikte__subcmd__quit_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte quit commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__reload_commands] )) ||
+_mdikte__subcmd__reload_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte reload commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__retry_commands] )) ||
+_mdikte__subcmd__retry_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte retry commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__run_commands] )) ||
+_mdikte__subcmd__run_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte run commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__show_commands] )) ||
+_mdikte__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte show commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__start_commands] )) ||
+_mdikte__subcmd__start_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte start commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__status_commands] )) ||
+_mdikte__subcmd__status_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte status commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__stop_commands] )) ||
+_mdikte__subcmd__stop_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte stop commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__toggle_commands] )) ||
+_mdikte__subcmd__toggle_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte toggle commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__transcribe_commands] )) ||
+_mdikte__subcmd__transcribe_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte transcribe commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__unload_commands] )) ||
+_mdikte__subcmd__unload_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte unload commands' commands "$@"
+}
+(( $+functions[_mdikte__subcmd__watch_commands] )) ||
+_mdikte__subcmd__watch_commands() {
+    local commands; commands=()
+    _describe -t commands 'mdikte watch commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_mdikte" ]; then
+    _mdikte "$@"
+else
+    compdef _mdikte mdikte
+fi

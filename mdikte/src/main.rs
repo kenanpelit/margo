@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 use chrono::{DateTime, Local};
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{CommandFactory, Parser, Subcommand, ValueEnum};
 use mdikte::config::Config;
 use mdikte::dictation::{Real, Tools};
 use mdikte::engines::{ENGINES, Engine, Needs};
@@ -74,6 +74,9 @@ enum Command {
         /// Put the text right with the engine that edits
         #[arg(long)]
         edit: bool,
+        /// Say who speaks, with an engine that can tell
+        #[arg(long)]
+        speakers: bool,
         /// Write next to the file, and not to the terminal
         #[arg(long)]
         save: bool,
@@ -96,6 +99,9 @@ enum Command {
         #[arg(default_value = "last")]
         which: String,
     },
+    /// Print the completions for a shell
+    #[command(hide = true)]
+    Completions { shell: clap_complete::Shell },
     /// Say what it is doing
     Status {
         #[arg(long)]
@@ -230,13 +236,23 @@ fn run(command: Command) -> Result<(), String> {
             file,
             srt,
             edit,
+            speakers,
             save,
         } => {
-            let wanted = Wanted { times: srt, edit };
+            let wanted = Wanted {
+                times: srt,
+                edit,
+                speakers,
+            };
             return transcribe(&paths, &file, wanted, save);
         }
         Command::Compare { what } => return compare(&paths, &what),
         Command::Models => return models(&paths),
+        Command::Completions { shell } => {
+            let mut out = std::io::stdout();
+            clap_complete::generate(shell, &mut Arguments::command(), "mdikte", &mut out);
+            return Ok(());
+        }
         Command::Download { model } => return fetch(&paths, &model),
         Command::Status { json } => return status(&paths, json),
         Command::Watch => return watch(&paths),
