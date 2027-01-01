@@ -12,6 +12,7 @@ pub mod postscript;
 pub mod presets;
 pub mod profiles;
 pub mod prompts;
+pub mod record;
 pub mod spoken;
 pub mod srtwrap;
 pub mod text;

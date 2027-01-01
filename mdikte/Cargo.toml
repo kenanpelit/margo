@@ -13,6 +13,7 @@ name = "mdikte"
 path = "src/lib.rs"
 
 [dependencies]
+margo-fs.workspace = true
 nix = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
@@ -21,7 +22,6 @@ unicode-normalization = "0.1"
 
 [dev-dependencies]
 serde_json = { workspace = true }
-margo-fs.workspace = true
 tempfile = "3"
 
 [lints]
