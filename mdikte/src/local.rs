@@ -502,6 +502,11 @@ mod tests {
         let file = dir.path().join("whisper-server.pid");
         let server = Server::new("whisper", None, dir.path());
         let mut left = Command::new("sleep").arg("60").spawn().unwrap();
+        // Its command line is empty for a moment after the start.
+        let command_line = format!("/proc/{}/cmdline", left.id());
+        while fs::read(&command_line).unwrap().is_empty() {
+            thread::sleep(Duration::from_millis(1));
+        }
         fs::write(&file, format!("{}\n/models/x.bin\n", left.id())).unwrap();
         assert!(!server.sweep());
         assert!(matches!(left.try_wait(), Ok(None)));

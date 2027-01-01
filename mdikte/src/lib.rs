@@ -7,12 +7,14 @@
 
 pub mod agents;
 pub mod config;
+pub mod deliver;
 pub mod dictionary;
 pub mod difflib;
 pub mod engines;
 pub mod hear;
 pub mod holdkey;
 pub mod http;
+pub mod keyboard;
 pub mod local;
 pub mod postscript;
 pub mod presets;

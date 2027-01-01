@@ -43,6 +43,17 @@ pub fn run(
     timeout: Duration,
     stop: &Stop,
 ) -> Result<String, Failure> {
+    run_bytes(command, input, timeout, stop)
+        .map(|printed| String::from_utf8_lossy(&printed).into_owned())
+}
+
+/// [`run`] for a program that prints something other than text.
+pub fn run_bytes(
+    command: &mut Command,
+    input: &[u8],
+    timeout: Duration,
+    stop: &Stop,
+) -> Result<Vec<u8>, Failure> {
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -60,10 +71,12 @@ pub fn run(
     let err = Printed::read(child.stderr.take());
 
     let status = wait(&mut child, timeout, stop)?;
-    let (out, err) = (out.text(), err.text());
+    let out = out.bytes();
     if status.success() {
         return Ok(out);
     }
+    let err = err.bytes();
+    let err = String::from_utf8_lossy(&err);
     let complaint = err.lines().map(str::trim).rfind(|line| !line.is_empty());
     Err(Failure::Failed(
         complaint.map_or_else(|| status.to_string(), str::to_string),
@@ -97,10 +110,9 @@ impl Printed {
 
     /// Everything, once the program has ended. Something it left running may
     /// still hold the pipe; that is not waited for.
-    fn text(self) -> String {
+    fn bytes(self) -> Vec<u8> {
         let _ = self.ended.recv_timeout(Duration::from_millis(500));
-        let bytes = self.bytes.lock().unwrap_or_else(PoisonError::into_inner);
-        String::from_utf8_lossy(&bytes).into_owned()
+        std::mem::take(&mut *self.bytes.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
 

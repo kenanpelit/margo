@@ -4735,8 +4735,10 @@ name = "mdikte"
 version = "7.0.0"
 dependencies = [
  "margo-fs",
+ "mctl",
  "nix 0.31.2",
  "regex",
+ "rustix 1.1.4",
  "serde",
  "serde_json",
  "sha2",
@@ -4744,6 +4746,9 @@ dependencies = [
  "toml",
  "unicode-normalization",
  "ureq",
+ "wayland-client",
+ "wayland-protocols-misc",
+ "xkbcommon",
 ]
 
 [[package]]
