@@ -4734,6 +4734,7 @@ dependencies = [
 name = "mdikte"
 version = "7.0.0"
 dependencies = [
+ "keyring",
  "margo-fs",
  "mctl",
  "nix 0.31.2",

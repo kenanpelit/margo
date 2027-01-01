@@ -13,6 +13,7 @@ name = "mdikte"
 path = "src/lib.rs"
 
 [dependencies]
+keyring = { workspace = true }
 margo-fs.workspace = true
 mctl = { path = "../mctl" }
 nix = { workspace = true }
