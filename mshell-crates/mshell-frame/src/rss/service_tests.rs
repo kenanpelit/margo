@@ -233,5 +233,4 @@ fn charset_header_and_watched_feeds() {
     c.interval_minutes = 100_000;
     assert_eq!(interval_secs(&c), 86_400);
     assert_eq!(host("https://x.test/feed?token=secret"), "https://x.test");
-    assert_eq!(escape_markup("A <b> & C"), "A &lt;b&gt; &amp; C");
 }

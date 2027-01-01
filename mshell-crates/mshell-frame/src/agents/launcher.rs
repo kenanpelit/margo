@@ -184,7 +184,7 @@ impl Provider for ClaudeSessionsProvider {
                 in_background(move || {
                     sessions::focus_session(pid)
                         .then_some(())
-                        .ok_or_else(|| "Couldn't find that session's terminal window".into())
+                        .ok_or_else(|| sessions::NO_WINDOW.into())
                 })
             });
             out.push(it);

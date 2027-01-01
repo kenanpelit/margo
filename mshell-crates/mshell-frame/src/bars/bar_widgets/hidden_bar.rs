@@ -5,6 +5,8 @@
 //! [`gtk::Revealer`] behind a trigger button. Hover (when `auto_expand`) or
 //! left-click reveals the drawer; right-click pins it open; the pointer
 //! leaving collapses it again after `collapse_delay_ms` (unless pinned).
+//! While a child carries the class [`COUNTING`] the drawer is open too, and
+//! closes afterwards when it was closed before.
 //!
 //! The child widget controllers are built by `bar.rs` (via the shared
 //! `build_widget` builder) and handed in through [`HiddenBarInit`]; this model
@@ -18,6 +20,10 @@ use relm4::{Component, ComponentParts, ComponentSender, gtk};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
+
+/// On the root of a pill that counts something down for a few seconds: the
+/// user has to see it, in a drawer or not.
+pub(crate) const COUNTING: &str = "counting";
 
 pub(crate) struct HiddenBarInit {
     /// Drawer name. Empty for the bar's default drawer; set for a named
@@ -41,6 +47,7 @@ pub(crate) struct HiddenBarModel {
     orientation: gtk::Orientation,
     expanded: bool,
     pinned: bool,
+    drawer: CountingDrawer,
     auto_expand: bool,
     hover_delay_ms: u32,
     auto_collapse: bool,
@@ -69,6 +76,8 @@ pub(crate) enum HiddenBarInput {
     HoverLeave,
     RevealNow,
     CollapseNow,
+    /// A child began or stopped counting.
+    Counting(bool),
 }
 
 #[derive(Debug)]
@@ -157,6 +166,7 @@ impl Component for HiddenBarModel {
             orientation: init.orientation,
             expanded: init.start_expanded,
             pinned: false,
+            drawer: CountingDrawer::default(),
             auto_expand: init.auto_expand,
             hover_delay_ms: init.hover_delay_ms,
             auto_collapse: init.auto_collapse,
@@ -180,6 +190,14 @@ impl Component for HiddenBarModel {
         // Parent the hidden children inside the revealer.
         for child in &init.children {
             widgets.child_box.append(child);
+            let s = sender.input_sender().clone();
+            let was = Cell::new(false);
+            child.connect_css_classes_notify(move |w| {
+                let counting = w.has_css_class(COUNTING);
+                if was.replace(counting) != counting {
+                    let _ = s.send(HiddenBarInput::Counting(counting));
+                }
+            });
         }
 
         ComponentParts { model, widgets }
@@ -288,11 +306,46 @@ impl Component for HiddenBarModel {
                 self.expand();
             }
             HiddenBarInput::CollapseNow => {
-                if !self.pinned {
+                if !self.pinned && !self.drawer.holds() {
+                    self.collapse();
+                }
+            }
+            HiddenBarInput::Counting(true) => {
+                self.drawer.began(self.expanded);
+                self.expand();
+            }
+            HiddenBarInput::Counting(false) => {
+                if self.drawer.ended() && !self.pinned {
                     self.collapse();
                 }
             }
         }
+    }
+}
+
+/// Opens the drawer for children that count and remembers how it was.
+#[derive(Debug, Default)]
+struct CountingDrawer {
+    counting: u32,
+    was_closed: bool,
+}
+
+impl CountingDrawer {
+    fn began(&mut self, expanded: bool) {
+        if self.counting == 0 {
+            self.was_closed = !expanded;
+        }
+        self.counting += 1;
+    }
+
+    /// `true` when the drawer goes back to being closed.
+    fn ended(&mut self) -> bool {
+        self.counting = self.counting.saturating_sub(1);
+        self.counting == 0 && std::mem::take(&mut self.was_closed)
+    }
+
+    fn holds(&self) -> bool {
+        self.counting > 0
     }
 }
 
@@ -317,5 +370,29 @@ impl HiddenBarModel {
         if let Some(s) = self.collapse_source.take() {
             s.remove();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::CountingDrawer;
+
+    #[test]
+    fn a_closed_drawer_closes_after_the_last_child_has_counted() {
+        let mut d = CountingDrawer::default();
+        d.began(false);
+        assert!(d.holds());
+        d.began(true);
+        assert!(!d.ended(), "one still counts");
+        assert!(d.ended());
+        assert!(!d.holds());
+    }
+
+    #[test]
+    fn a_drawer_that_was_open_stays_open() {
+        let mut d = CountingDrawer::default();
+        d.began(true);
+        assert!(!d.ended());
+        assert!(!d.ended(), "an end without a begin changes nothing");
     }
 }

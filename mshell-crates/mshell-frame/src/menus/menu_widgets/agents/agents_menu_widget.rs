@@ -605,8 +605,9 @@ fn status_line(waiting: usize, busy: usize) -> String {
 /// reason it didn't work.
 fn run_session_action(action: SessionAction) -> Option<String> {
     match action {
-        SessionAction::Focus(pid) => (!sessions::focus_session(pid))
-            .then(|| "Couldn't find that session's terminal window".to_string()),
+        SessionAction::Focus(pid) => {
+            (!sessions::focus_session(pid)).then(|| sessions::NO_WINDOW.to_string())
+        }
         SessionAction::Resume {
             session_id,
             cwd,

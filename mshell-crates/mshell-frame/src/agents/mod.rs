@@ -469,7 +469,7 @@ pub(crate) fn sessions_snapshot(notify: bool) -> SessionsSnapshot {
         });
         let cfg = settings::current();
         for e in events {
-            send_event(&e, &cfg);
+            send_event(e, &cfg);
         }
     }
     let mut saved: Vec<SavedSession> = Vec::new();
@@ -519,29 +519,35 @@ fn saved_for(cache: &mut SavedCache, history: &Path, live_ids: Vec<String>) -> V
     cache.saved.clone()
 }
 
-/// Notify about `e` when the user turned that kind on.
-fn send_event(e: &watch::SessionEvent, cfg: &settings::AgentSettings) {
-    use mshell_process::desktop::{Notice, Urgency, notify};
-    let notice = match e {
-        watch::SessionEvent::NeedsYou(key, title, what) if cfg.notify_waiting => {
+/// Notify about `e` when the user turned that kind on. A click brings the
+/// session's terminal to the front.
+fn send_event(e: watch::SessionEvent, cfg: &settings::AgentSettings) {
+    use mshell_process::desktop::{Notice, Urgency};
+    let (session, notice) = match e {
+        watch::SessionEvent::NeedsYou(session, title, what) if cfg.notify_waiting => {
             let body = if what.is_empty() {
-                title.clone()
+                title
             } else {
                 format!("{title} · {what}")
             };
-            Notice::new("AI Agents", "Claude needs you", body)
-                .urgency(Urgency::Critical)
-                .replace(format!("agents-{key}"))
+            let notice = Notice::new("AI Agents", "Claude needs you", body);
+            (session, notice.urgency(Urgency::Critical))
         }
-        watch::SessionEvent::Finished(key, title, turn_ms) if cfg.notify_finished => Notice::new(
-            "AI Agents",
-            "Claude finished",
-            format!("{title} · {}", limits::span(*turn_ms)),
-        )
-        .replace(format!("agents-{key}")),
+        watch::SessionEvent::Finished(session, title, turn_ms) if cfg.notify_finished => {
+            let body = format!("{title} · {}", limits::span(turn_ms));
+            (session, Notice::new("AI Agents", "Claude finished", body))
+        }
         _ => return,
     };
-    notify(notice.icon("ai-agents-symbolic").category("im.received"));
+    let notice = notice
+        .icon("ai-agents-symbolic")
+        .category("im.received")
+        .replace(format!("agents-{}", session.key));
+    crate::clickable::show(notice, "Show session", move || {
+        if !sessions::focus_session(session.pid) {
+            mshell_launcher::notify::toast("AI Agents", sessions::NO_WINDOW);
+        }
+    });
 }
 
 // ── Usage history ──────────────────────────────────────────────────────

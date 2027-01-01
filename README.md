@@ -380,7 +380,8 @@ mlayout set vertical-ext-top         # apply a saved profile
 mshellctl screenshot region          # in-shell selector → file + clipboard
 mshellctl screenshot region --save   # region → file only
 mshellctl screenshot window          # focused window
-mshellctl screenshot full --delay 3  # whole layout, 3-second countdown
+mshellctl screenshot full --delay 3  # whole layout, 3-second countdown in the bar
+mshellctl screenshot cancel          # call a delayed shot off
 mshellctl screenrecord toggle full   # start/stop recording the whole layout
 mshellctl menu screenshot            # the GUI front of the same engine
 

@@ -500,6 +500,9 @@ fn run(cmd: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+/// What a click says when [`focus_session`] found nothing.
+pub(crate) const NO_WINDOW: &str = "Couldn't find that session's terminal window";
+
 /// Bring the terminal running session `pid` to the front. Blocking (runs
 /// `tmux` / `kitty @`); call off the GTK thread. Returns whether a window
 /// was focused.

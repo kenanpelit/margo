@@ -5,6 +5,35 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A delayed screenshot shows its seconds in the Screenshot pill; a click there or
+  `mshellctl screenshot cancel` calls it off. The pill is back to normal before the shot, so
+  the number is not in the picture. A hidden-bar drawer with that pill in it opens for the
+  countdown (screen-toolkit `033a62e7`).
+- A click on "Claude needs you" or "Claude finished" brings the terminal of that session to
+  the front (claude-sessions `de930cdf`).
+
+### Changed
+
+- Settings → Monitors: another resolution takes the refresh rate nearest to the current one
+  instead of the highest (niri-displays `ecb6b971`).
+
+### Fixed
+
+- System Updates: a check without a network is repeated as soon as the network is back, not
+  at the next interval hours later, and one that fails for another reason after 15 minutes,
+  then less often. The list of the last good check stays, with its time; an error no longer
+  takes its place, in the pill or in the cache (arch-updater `22c229fa`).
+- System Updates: "Roll back?" in the history takes itself back after 8 seconds.
+- The dock no longer crashes the shell at logout when windows close while the bar goes away.
+- Window shadows, the dimming of unfocused windows (`dim_unfocused_color`) and the panel of
+  the window switcher were weaker than configured: the alpha of the colour was applied
+  twice. With a light shadow colour a light edge appeared instead. A translucent
+  `overview_backdrop_color` was too bright (the same kind of fault as mango `214b99ea`).
+
 ## [6.9.2] – 2027-01-01
 
 **The AI Agents menu stops asking for a Claude login that is still good.**

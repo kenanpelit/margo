@@ -510,3 +510,9 @@ Full re-review against the 5.0.0 tree; the 2026-11-04 review's high/medium PORT 
 ## Tur 2 ports (2026-12-15)
 - Ported into existing surfaces: **display-profiles** + **display-manager** (Settings → Monitors: profiles per connected output set, hotplug restore, new-monitor defaults, countdown bar); **prompt-library** (AI menu → Prompts); **service-toggles** (CPU dashboard → Services); **llkanban** (Notes Hub → Kanban); **habits** (Notes Hub → Habits + mdash Habits card).
 - SKIP: **day-progress** (decorative).
+
+## Review 2027-01-01 (a8d4cf37..2e07b412)
+- No new plugins, 44 changed.
+- Ported: **arch-updater** 2.2.1 retry of a failed check when the network is back, last good list kept (System Updates); **claude-sessions** 1.8.0 click on the notification focuses the session; **niri-displays** 0.6.1 nearest refresh rate after a resolution change; **screen-toolkit** 2.3.0 countdown of a delayed screenshot (Screenshot pill, `mshellctl screenshot cancel`).
+- HAVE already: file-search 1.1.0 (`fd`), lyrics / spotify-lyrics redraws, world-radio 1.4.2 paging, todo 1.4.2 calendar events (mdash Upcoming), agy sign-in renewal.
+- SKIP: discord-voice 0.4.0 mute/deafen keys, hotspot 1.2.0 radio auto-enable, lid-guard 1.1.0, dns-switcher 0.6.0, topgrade-wrapper 0.4.2 toast buttons (little gain); kuma-status, kumacat (Uptime Kuma); system-updater APT adapter, dnf-updater, nixos-updates, nix-search (other distributions); lunar-*, pixel-buds, soundcore-buds, mx-control, umbriel-*, sway-*, hypr-layout-switcher, w-engine; fixes tied to Noctalia's host (panel CPU budget, settings parser).

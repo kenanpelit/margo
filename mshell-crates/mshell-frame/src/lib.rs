@@ -56,6 +56,11 @@ pub fn capture_screenshot(
     );
 }
 
+/// Call the next delayed screenshot off (`mshellctl screenshot cancel`).
+pub fn cancel_screenshot() {
+    mshell_screenshot::countdown::cancel();
+}
+
 /// Headless screen recording — `start` / `stop` / `toggle`, sharing the
 /// menu's recording engine + state (the recording-indicator pill tracks it).
 /// Called from the IPC handler so `mshellctl screenrecord …` and a keybind
@@ -75,6 +80,7 @@ pub fn screen_record(
     }
 }
 
+mod clickable;
 mod stopwatch;
 mod system_update;
 pub mod timers;

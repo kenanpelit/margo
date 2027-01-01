@@ -12,10 +12,8 @@
 //! * Seen item ids + validators persist in `$XDG_STATE_HOME/margo/
 //!   rss-seen.json` ([`seen::SeenStore`]); the first fetch of a feed only
 //!   marks its items seen.
-//! * Notifications go straight to `org.freedesktop.Notifications` over
-//!   zbus from one task that also listens for `ActionInvoked`, so an
-//!   unanswered notification never parks a thread. Only `http(s)` links
-//!   are opened.
+//! * Notifications go through [`crate::clickable`], so an unanswered one
+//!   never parks a thread. Only `http(s)` links are opened.
 //!
 //! Feed URLs can carry private tokens: logs name the host only.
 
@@ -28,7 +26,6 @@ use mshell_config::schema::config::{ConfigStoreFields, RssConfig};
 use parse::{Feed, decode_body, origin, parse_feed, valid_feed_url};
 use reactive_graph::prelude::{Get, GetUntracked};
 use seen::{Notice, SeenStore, display_name, plan_notices};
-use std::collections::{HashMap, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -252,121 +249,17 @@ async fn worker(
 
 // ── Notifications ──────────────────────────────────────────────────────────
 
-#[zbus::proxy(
-    interface = "org.freedesktop.Notifications",
-    default_service = "org.freedesktop.Notifications",
-    default_path = "/org/freedesktop/Notifications"
-)]
-trait Notifications {
-    #[allow(clippy::too_many_arguments)]
-    fn notify(
-        &self,
-        app_name: &str,
-        replaces_id: u32,
-        app_icon: &str,
-        summary: &str,
-        body: &str,
-        actions: &[&str],
-        hints: HashMap<&str, zbus::zvariant::Value<'_>>,
-        expire_timeout: i32,
-    ) -> zbus::Result<u32>;
-
-    #[zbus(signal)]
-    fn action_invoked(&self, id: u32, action_key: String) -> zbus::Result<()>;
-
-    #[zbus(signal)]
-    fn notification_closed(&self, id: u32, reason: u32) -> zbus::Result<()>;
-}
-
-/// Links of notifications still open, by notification id.
-const MAX_TRACKED: usize = 64;
-
-/// Body text is markup for many servers: escape it.
-fn escape_markup(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-}
-
 /// Show notices and open a link when its notification is clicked.
 async fn notifier(mut rx: mpsc::UnboundedReceiver<Notice>) {
-    use futures::StreamExt;
-    // Connect only once there is something to show.
-    let Some(first) = rx.recv().await else {
-        return;
-    };
-    let proxy = async {
-        let conn = zbus::Connection::session().await?;
-        NotificationsProxy::new(&conn).await
-    };
-    let proxy = match proxy.await {
-        Ok(p) => p,
-        Err(e) => {
-            warn!(error = %e, "rss: no notification service");
-            return;
-        }
-    };
-    let (Ok(mut invoked), Ok(mut closed)) = (
-        proxy.receive_action_invoked().await,
-        proxy.receive_notification_closed().await,
-    ) else {
-        warn!("rss: could not listen for notification actions");
-        return;
-    };
-    let mut links: VecDeque<(u32, String)> = VecDeque::new();
-    let mut pending = Some(first);
-    loop {
-        let notice = match pending.take() {
-            Some(n) => n,
-            None => tokio::select! {
-                n = rx.recv() => match n { Some(n) => n, None => return },
-                Some(sig) = invoked.next() => {
-                    if let Ok(a) = sig.args()
-                        && matches!(a.action_key.as_str(), "default" | "open")
-                        && let Some(pos) = links.iter().position(|(id, _)| *id == a.id)
-                        && let Some((_, link)) = links.remove(pos)
-                        && let Err(e) = mshell_process::desktop::open(&link)
-                    {
-                        warn!(error = %e, "rss: could not open the item");
-                    }
-                    continue;
+    while let Some(n) = rx.recv().await {
+        let notice = mshell_process::desktop::Notice::new("RSS", n.title, n.feed).icon(ICON);
+        match n.link {
+            Some(link) => crate::clickable::show(notice, "Open", move || {
+                if let Err(e) = mshell_process::desktop::open(&link) {
+                    warn!(error = %e, "rss: could not open the item");
                 }
-                Some(sig) = closed.next() => {
-                    if let Ok(a) = sig.args() {
-                        links.retain(|(id, _)| *id != a.id);
-                    }
-                    continue;
-                }
-            },
-        };
-        let actions: &[&str] = if notice.link.is_some() {
-            &["default", "Open", "open", "Open"]
-        } else {
-            &[]
-        };
-        let hints = HashMap::new();
-        match proxy
-            .notify(
-                "RSS",
-                0,
-                ICON,
-                &notice.title,
-                &escape_markup(&notice.feed),
-                actions,
-                hints,
-                -1,
-            )
-            .await
-        {
-            Ok(id) => {
-                if let Some(link) = notice.link {
-                    links.push_back((id, link));
-                    while links.len() > MAX_TRACKED {
-                        links.pop_front();
-                    }
-                }
-            }
-            Err(e) => warn!(error = %e, "rss: notification failed"),
+            }),
+            None => crate::clickable::show_plain(notice),
         }
     }
 }

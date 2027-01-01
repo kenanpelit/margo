@@ -759,6 +759,7 @@ impl Component for Shell {
                 use mshell_screenshot::{CaptureArea, OutputTarget};
                 let mut parts = spec.split_whitespace();
                 let area = match parts.next() {
+                    Some("cancel") => return mshell_frame::cancel_screenshot(),
                     Some("window") => CaptureArea::SelectWindow,
                     Some("output") => CaptureArea::SelectMonitor,
                     Some("full") => CaptureArea::All,

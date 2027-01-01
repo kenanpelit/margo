@@ -2,17 +2,35 @@
 //! starts waiting for you (a permission prompt or a question), and one
 //! that finishes a long turn (working → idle). Pure state machine over
 //! the polled session list; the poll sends what it returns through
-//! `mshell_process::desktop::notify` when the user turned it on.
+//! [`crate::clickable`] when the user turned it on.
 
 use super::sessions::{LiveSession, SessionStatus};
 use std::collections::HashMap;
 
+/// The session an event is about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SessionRef {
+    /// [`LiveSession::key`].
+    pub(crate) key: String,
+    /// Its process, to find the terminal window when the user clicks.
+    pub(crate) pid: u32,
+}
+
+impl SessionRef {
+    fn of(s: &LiveSession) -> Self {
+        Self {
+            key: s.key(),
+            pid: s.pid,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SessionEvent {
-    /// `(session key, title, what it waits for)`.
-    NeedsYou(String, String, String),
-    /// `(session key, title, turn length ms)`.
-    Finished(String, String, i64),
+    /// `(session, title, what it waits for)`.
+    NeedsYou(SessionRef, String, String),
+    /// `(session, title, turn length ms)`.
+    Finished(SessionRef, String, i64),
 }
 
 /// The last status seen per session.
@@ -43,7 +61,7 @@ impl StatusWatch {
                 match (before.map(|b| b.0), s.status) {
                     (b, SessionStatus::Waiting) if b != Some(SessionStatus::Waiting) => {
                         events.push(SessionEvent::NeedsYou(
-                            key.clone(),
+                            SessionRef::of(s),
                             title(s),
                             s.waiting_for.clone(),
                         ));
@@ -52,7 +70,7 @@ impl StatusWatch {
                         let started = before.map_or(s.since_ms, |b| b.1);
                         let turn = s.since_ms - started;
                         if turn >= FINISHED_MIN_MS {
-                            events.push(SessionEvent::Finished(key.clone(), title(s), turn));
+                            events.push(SessionEvent::Finished(SessionRef::of(s), title(s), turn));
                         }
                     }
                     _ => {}
@@ -105,7 +123,7 @@ mod tests {
         assert_eq!(
             run(&mut w, std::slice::from_ref(&waiting)),
             [SessionEvent::NeedsYou(
-                waiting.key(),
+                SessionRef::of(&waiting),
                 "n-a".into(),
                 "approve Bash".into()
             )]
@@ -131,7 +149,7 @@ mod tests {
         assert_eq!(
             ev,
             [SessionEvent::Finished(
-                s("a", SessionStatus::Idle, 0).key(),
+                SessionRef::of(&s("a", SessionStatus::Idle, 0)),
                 "n-a".into(),
                 FINISHED_MIN_MS
             )]

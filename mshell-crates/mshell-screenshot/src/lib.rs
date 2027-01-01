@@ -1,5 +1,6 @@
 mod capture;
 mod common;
+pub mod countdown;
 pub mod editor;
 pub mod pin;
 pub mod record;
@@ -483,7 +484,8 @@ fn region_placement(region: &RegionSelection) -> Option<pin::PinPlacement> {
     })
 }
 
-/// Capture on a worker thread, then deliver per `target` and report on the
+/// Wait out `delay` ([`countdown`]), capture on a worker thread, then
+/// deliver per `target` and report on the
 /// GTK thread. A [`OutputTarget::Pin`] target hands the image to
 /// [`pin::show_pin`] there instead (at `pin_at`, or inset on the first
 /// output when the capture has no region).
@@ -498,8 +500,9 @@ fn capture_and_finish_async<C, F>(
     F: FnOnce(Result<ScreenshotResult>) + Send + 'static,
 {
     std::thread::spawn(move || {
-        if !delay.is_zero() {
-            std::thread::sleep(delay);
+        if !countdown::wait(delay) {
+            glib::idle_add_once(move || on_done(Err(ScreenshotError::Cancelled)));
+            return;
         }
         if matches!(target, OutputTarget::Pin) {
             let captured = capture();

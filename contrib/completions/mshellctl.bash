@@ -1123,6 +1123,9 @@ _mshellctl() {
             mshellctl__subcmd__help__subcmd__screenrecord,toggle)
                 cmd="mshellctl__subcmd__help__subcmd__screenrecord__subcmd__toggle"
                 ;;
+            mshellctl__subcmd__help__subcmd__screenshot,cancel)
+                cmd="mshellctl__subcmd__help__subcmd__screenshot__subcmd__cancel"
+                ;;
             mshellctl__subcmd__help__subcmd__screenshot,full)
                 cmd="mshellctl__subcmd__help__subcmd__screenshot__subcmd__full"
                 ;;
@@ -2251,6 +2254,9 @@ _mshellctl() {
             mshellctl__subcmd__screenrecord__subcmd__help,toggle)
                 cmd="mshellctl__subcmd__screenrecord__subcmd__help__subcmd__toggle"
                 ;;
+            mshellctl__subcmd__screenshot,cancel)
+                cmd="mshellctl__subcmd__screenshot__subcmd__cancel"
+                ;;
             mshellctl__subcmd__screenshot,full)
                 cmd="mshellctl__subcmd__screenshot__subcmd__full"
                 ;;
@@ -2283,6 +2289,9 @@ _mshellctl() {
                 ;;
             mshellctl__subcmd__screenshot,window)
                 cmd="mshellctl__subcmd__screenshot__subcmd__window"
+                ;;
+            mshellctl__subcmd__screenshot__subcmd__help,cancel)
+                cmd="mshellctl__subcmd__screenshot__subcmd__help__subcmd__cancel"
                 ;;
             mshellctl__subcmd__screenshot__subcmd__help,full)
                 cmd="mshellctl__subcmd__screenshot__subcmd__help__subcmd__full"
@@ -7184,8 +7193,22 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__help__subcmd__screenshot)
-            opts="region window output full repeat ocr measure qr palette select-region"
+            opts="region window output full repeat cancel ocr measure qr palette select-region"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        mshellctl__subcmd__help__subcmd__screenshot__subcmd__cancel)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
@@ -12940,8 +12963,22 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot)
-            opts="-h --help region window output full repeat ocr measure qr palette select-region help"
+            opts="-h --help region window output full repeat cancel ocr measure qr palette select-region help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        mshellctl__subcmd__screenshot__subcmd__cancel)
+            opts="-h --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
@@ -12976,8 +13013,22 @@ _mshellctl() {
             return 0
             ;;
         mshellctl__subcmd__screenshot__subcmd__help)
-            opts="region window output full repeat ocr measure qr palette select-region help"
+            opts="region window output full repeat cancel ocr measure qr palette select-region help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        mshellctl__subcmd__screenshot__subcmd__help__subcmd__cancel)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi

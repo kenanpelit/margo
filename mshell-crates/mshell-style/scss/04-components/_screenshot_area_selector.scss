@@ -1,3 +1,14 @@
+// ── Bar pill: seconds until a delayed shot ────────────────
+.screenshot-bar-label {
+  font-size: var(--font-bar);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+.screenshot-bar-widget.counting image {
+  color: var(--primary);
+}
+
 .screenshot-area-selector {
   color: var(--outline); // design-lint: allow-role a drawn frame, not text
 }

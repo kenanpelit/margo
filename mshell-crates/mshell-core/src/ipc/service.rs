@@ -353,7 +353,8 @@ impl IPCService {
         self.send(IPCCommand::Screenshot)
     }
     /// Headless capture driven by `mshellctl screenshot <area>`. `spec` is
-    /// `"<area> <target> <delay> <editor> [no-notify]"`.
+    /// `"<area> <target> <delay> <editor> [no-notify]"`, or `"cancel"`
+    /// for a delayed one that still waits.
     async fn screenshot_capture(&self, spec: String) -> fdo::Result<()> {
         self.send(IPCCommand::ScreenshotCapture(spec))
     }

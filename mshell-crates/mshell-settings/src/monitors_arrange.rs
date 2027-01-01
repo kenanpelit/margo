@@ -125,17 +125,18 @@ impl Head {
         r
     }
 
-    /// Pick a resolution: keep the current refresh if that resolution has
-    /// it, else its fastest mode.
+    /// Pick a resolution at the refresh nearest to the current one: only
+    /// the resolution was asked for, and a monitor's fastest mode is often
+    /// its least stable. The faster one wins a tie.
     pub fn set_resolution(&mut self, width: i32, height: i32) {
         let rates = self.rates(width, height);
-        let keep = self.mode.and_then(|cur| {
-            rates
-                .iter()
-                .find(|m| (m.refresh - cur.refresh).abs() < 0.5)
-                .copied()
-        });
-        if let Some(m) = keep.or_else(|| rates.first().copied()) {
+        let distance = |m: &Mode| self.mode.map_or(0.0, |cur| (m.refresh - cur.refresh).abs());
+        // `rates` is fastest first and `min_by` keeps the first of equals.
+        let nearest = rates
+            .iter()
+            .copied()
+            .min_by(|a, b| distance(a).total_cmp(&distance(b)));
+        if let Some(m) = nearest {
             self.mode = Some(m);
         }
     }
@@ -555,6 +556,32 @@ mod tests {
         edp.set_resolution(1280, 800);
         assert_eq!(edp.mode.unwrap().width, 1280);
         assert_eq!(edp.mode.unwrap().refresh, 60.0);
+    }
+
+    #[test]
+    fn changing_resolution_takes_the_nearest_refresh_not_the_fastest() {
+        let mode = |width, height, refresh| Mode {
+            width,
+            height,
+            refresh,
+            ..get(&heads(), "eDP-1").modes[0]
+        };
+        let mut head = get(&heads(), "eDP-1").clone();
+        head.modes = vec![
+            mode(3840, 2160, 60.0),
+            mode(2560, 1440, 240.0),
+            mode(2560, 1440, 75.0),
+            mode(2560, 1440, 45.0),
+            mode(1920, 1080, 120.0),
+        ];
+        head.mode = Some(head.modes[0]);
+        head.set_resolution(2560, 1440);
+        assert_eq!(head.mode.unwrap().refresh, 75.0, "75 and 45 are as near");
+        head.set_resolution(1920, 1080);
+        assert_eq!(head.mode.unwrap().refresh, 120.0);
+        head.mode = None;
+        head.set_resolution(2560, 1440);
+        assert_eq!(head.mode.unwrap().refresh, 240.0, "nothing to stay near to");
     }
 
     #[test]

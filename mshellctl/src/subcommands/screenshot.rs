@@ -8,6 +8,7 @@
 //! ```text
 //! mshellctl screenshot region|window|output|full|repeat [EDITOR] [--copy|--save|--edit] [--delay N]
 //! mshellctl screenshot region|window|output|full|repeat --pin
+//! mshellctl screenshot cancel
 //! mshellctl screenshot ocr [--lang eng+tur] [--translate [--to LANG]]
 //! mshellctl screenshot qr
 //! mshellctl screenshot palette [-n 8]
@@ -36,6 +37,9 @@ pub enum ScreenshotCommands {
     /// Re-capture the last selected region (no reselect). Falls back
     /// to a normal region select the first time it's used.
     Repeat(Capture),
+    /// Call off a delayed capture that still waits (`--delay`, or the
+    /// menu's delay). The Screenshot pill shows the seconds left.
+    Cancel,
     /// Region select → OCR (tesseract) → copy the text. Runs the
     /// `mscreenshot ocr` pipeline, which uses the in-shell selector.
     Ocr {
@@ -140,6 +144,7 @@ pub async fn execute(command: ScreenshotCommands) -> anyhow::Result<()> {
         ScreenshotCommands::Output(c) => capture("output", &c).await?,
         ScreenshotCommands::Full(c) => capture("full", &c).await?,
         ScreenshotCommands::Repeat(c) => capture("repeat", &c).await?,
+        ScreenshotCommands::Cancel => shell().await?.screenshot_capture("cancel").await?,
         ScreenshotCommands::Ocr {
             lang,
             translate,
