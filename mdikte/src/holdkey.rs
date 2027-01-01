@@ -81,6 +81,11 @@ impl HoldKey {
         *self = HoldKey::default();
     }
 
+    /// Whether the recording lasts for as long as a key is down.
+    pub fn holding(&self) -> bool {
+        self.state == State::Holding
+    }
+
     /// When [`HoldKey::timeout`] wants to be called, if at all.
     pub fn due(&self) -> Option<u64> {
         (self.state == State::Waiting).then_some(self.since + HOLD_MS)

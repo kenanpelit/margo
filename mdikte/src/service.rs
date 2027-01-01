@@ -32,7 +32,9 @@ use crate::local::Server;
 use crate::profiles::{Choice, LENGTHS};
 use crate::program::Stop;
 use crate::record::{self, Recording};
+use crate::speakers::Speakers;
 use crate::store::{Row, Store};
+use crate::vad;
 
 const REQUEST_LIMIT: u64 = 4096;
 /// A second press this soon is the first one, delivered twice.
@@ -116,6 +118,7 @@ struct Current {
     language: String,
     choice: Choice,
     opening: bool,
+    levels: Vec<f64>,
 }
 
 /// A recording on its way to becoming a text.
@@ -135,6 +138,7 @@ struct Service {
     store: Arc<Store>,
     whisper: Arc<Server>,
     llama: Arc<Server>,
+    speakers: Speakers,
     work: Sender<Work>,
     runs: u64,
     current: Option<Current>,
@@ -180,6 +184,8 @@ pub fn serve(paths: Paths) -> Result<(), String> {
         service.publish();
     }
     let _ = fs::remove_file(socket);
+    service.leave();
+    service.speakers.finish();
     Ok(())
 }
 
@@ -234,6 +240,7 @@ fn send(stream: &mut UnixStream, value: &Value) -> bool {
 impl Service {
     fn new(paths: Paths, inbox: Sender<Message>) -> Service {
         let store = Arc::new(Store::new(&paths.data));
+        let speakers = Speakers::new(&paths.data);
         let whisper = Arc::new(Server::new("whisper", None, &paths.data));
         let llama = Arc::new(Server::new("llama", Some("/health"), &paths.data));
         whisper.sweep();
@@ -248,6 +255,7 @@ impl Service {
             store,
             whisper,
             llama,
+            speakers,
             work,
             runs: 0,
             current: None,
@@ -378,12 +386,22 @@ impl Service {
             language,
             choice,
             opening: true,
+            levels: Vec::new(),
         });
+        let settings = &self.config.recording;
+        self.speakers.start(settings.cues, settings.mute_output);
         Ok(())
     }
 
+    /// The recording is over, whatever becomes of it.
+    fn leave(&mut self) -> Option<Current> {
+        let current = self.current.take()?;
+        self.speakers.stop(self.config.recording.cues);
+        Some(current)
+    }
+
     fn stop(&mut self) -> Result<(), String> {
-        let current = self.current.take().ok_or("nothing is being recorded")?;
+        let current = self.leave().ok_or("nothing is being recorded")?;
         match current.recording.stop() {
             Ok(sound) => self.hand_over(
                 current.run,
@@ -402,7 +420,7 @@ impl Service {
     /// Throw away what is being recorded, or else call off the newest text
     /// that is being made.
     fn cancel(&mut self) -> Result<(), String> {
-        if self.current.take().is_some() {
+        if self.leave().is_some() {
             return Ok(());
         }
         let (_, stop) = self
@@ -510,7 +528,7 @@ impl Service {
                 let _ = self.stop();
             }
             // A character was typed with the key after all.
-            Some(Signal::Dropped(_)) => self.current = None,
+            Some(Signal::Dropped(_)) => drop(self.leave()),
             None => {}
         }
     }
@@ -555,8 +573,12 @@ impl Service {
         match event {
             record::Event::Level(level) => {
                 current.opening = false;
+                current.levels.push(level);
                 let seconds = (current.recording.seconds() * 10.0).round() / 10.0;
                 self.tell(&json!({ "level": level, "seconds": seconds }));
+                if self.fell_silent() {
+                    let _ = self.stop();
+                }
             }
             record::Event::Full => {
                 let _ = self.stop();
@@ -570,11 +592,34 @@ impl Service {
                     let _ = self.stop();
                     self.notice("warning", &why);
                 } else {
-                    self.current = None;
+                    self.leave();
                     self.notice("error", &why);
                 }
             }
         }
+    }
+
+    /// Whether a recording that nobody holds a key for has gone quiet for as
+    /// long as the settings say.
+    fn fell_silent(&self) -> bool {
+        let settings = &self.config.recording;
+        let seconds = settings.stop_after_silence;
+        let Some(current) = self.current.as_ref().filter(|_| seconds > 0.0) else {
+            return false;
+        };
+        // It looks at everything that was said, so not on every chunk.
+        if self.hold.holding()
+            || current.recording.paused()
+            || !current.levels.len().is_multiple_of(4)
+        {
+            return false;
+        }
+        let limits = vad::Limits {
+            silence_db: settings.silence_db,
+            margin_db: settings.speech_margin_db,
+            min_voiced_seconds: settings.min_voiced_seconds,
+        };
+        vad::fell_silent(&current.levels, record::CHUNK_SECONDS, seconds, &limits)
     }
 
     fn ended(&mut self, run: u64, outcome: Outcome) {

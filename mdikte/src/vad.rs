@@ -181,3 +181,36 @@ pub fn looks_invented(text: &str, seconds: f64) -> bool {
                 && words.chunks(parts.len()).all(|chunk| chunk == parts)
         })
 }
+
+/// Whether somebody spoke and has been quiet for the last `seconds`.
+pub fn fell_silent(levels: &[f64], chunk_seconds: f64, seconds: f64, limits: &Limits) -> bool {
+    let quiet = (seconds / chunk_seconds).ceil() as usize;
+    let Some(before) = levels.len().checked_sub(quiet).filter(|n| *n > 0) else {
+        return false;
+    };
+    let stats = analyse(levels, chunk_seconds, limits.margin_db);
+    let speech = (stats.noise_db + limits.margin_db).max(limits.silence_db);
+    !is_silent(
+        &analyse(&levels[..before], chunk_seconds, limits.margin_db),
+        limits,
+    ) && levels[before..].iter().all(|level| to_db(*level) < speech)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pause_is_not_the_end_and_a_quiet_start_is_none_either() {
+        let limits = Limits::default();
+        let over = |levels: &[f64]| fell_silent(levels, 0.064, 2.0, &limits);
+        let spoken: Vec<f64> = (0..50)
+            .map(|n| if n % 5 == 0 { 0.002 } else { 0.1 })
+            .collect();
+        let with = |quiet: usize| [spoken.clone(), vec![0.002; quiet]].concat();
+        assert!(!over(&with(20)));
+        assert!(over(&with(32)));
+        assert!(!over(&[0.002; 200]));
+        assert!(!over(&[]));
+    }
+}

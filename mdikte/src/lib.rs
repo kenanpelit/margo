@@ -29,6 +29,7 @@ pub mod prompts;
 pub mod ready;
 pub mod record;
 pub mod service;
+pub mod speakers;
 pub mod spoken;
 pub mod srtwrap;
 pub mod store;

@@ -94,12 +94,34 @@ impl Scene {
             "wl-copy",
             &format!("#!/bin/sh\ncat > {}\n", path("clipboard").display()),
         );
+        // The speakers: what is asked of them, and what they were told.
+        let told = path("speakers").display().to_string();
+        let pactl = [
+            "#!/bin/sh",
+            "case $1 in",
+            "get-default-sink) echo out ;;",
+            "get-sink-mute) echo 'Mute: no' ;;",
+            &format!("*) echo \"$@\" >> {told} ;;"),
+            "esac\n",
+        ];
+        program("pactl", &pactl.join("\n"));
         let address = engine("Merhaba dünya.", wait);
-        let settings = format!(
-            "language = \"tr\"\n[hearing]\nengine = \"custom\"\n[addresses]\ncustom = \
-             \"{address}\"\n[recording]\nskip_silent = false\n[text]\ndeliver = \"copy\"\n\
-             [keys]\nhold = \"RightAlt\"\n{settings}"
-        );
+        // What a test adds goes on in the last table, or begins one of its own.
+        let settings = [
+            "language = \"tr\"",
+            "[hearing]",
+            "engine = \"custom\"",
+            "[addresses]",
+            &format!("custom = \"{address}\""),
+            "[text]",
+            "deliver = \"copy\"",
+            "[keys]",
+            "hold = \"RightAlt\"",
+            "[recording]",
+            "skip_silent = false",
+            settings,
+        ]
+        .join("\n");
         std::fs::write(path("config/margo/mdikte.toml"), settings).unwrap();
         let margo = margo(&path("margo.sock"));
         let service = Command::new(env!("CARGO_BIN_EXE_mdikte"))
@@ -265,4 +287,17 @@ fn a_second_one_does_not_take_the_place_of_the_first() {
     assert_eq!(scene.ask("status")["state"], "idle");
     assert_eq!(scene.ask("dance")["ok"], false);
     assert_eq!(scene.ask("quit")["ok"], true);
+}
+
+#[test]
+fn the_speakers_are_silent_while_somebody_speaks_and_come_back() {
+    let mut scene = Scene::new("mute_output = true\n", Duration::ZERO);
+    scene.ask("start");
+    scene.speak();
+    scene.ask("stop");
+    scene.until_state("idle");
+    assert_eq!(scene.ask("quit")["ok"], true);
+    scene.service.wait().unwrap();
+    let asked = std::fs::read_to_string(scene.path("speakers")).unwrap();
+    assert_eq!(asked, "set-sink-mute out 1\nset-sink-mute out 0\n");
 }
