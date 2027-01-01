@@ -134,6 +134,7 @@ struct Service {
     read: Option<SystemTime>,
     store: Arc<Store>,
     whisper: Arc<Server>,
+    llama: Arc<Server>,
     work: Sender<Work>,
     runs: u64,
     current: Option<Current>,
@@ -234,8 +235,11 @@ impl Service {
     fn new(paths: Paths, inbox: Sender<Message>) -> Service {
         let store = Arc::new(Store::new(&paths.data));
         let whisper = Arc::new(Server::new("whisper", None, &paths.data));
+        let llama = Arc::new(Server::new("llama", Some("/health"), &paths.data));
         whisper.sweep();
-        let work = worker(store.clone(), whisper.clone(), inbox.clone());
+        llama.sweep();
+        let servers = (whisper.clone(), llama.clone());
+        let work = worker(store.clone(), servers, inbox.clone());
         let mut service = Service {
             paths,
             inbox,
@@ -243,6 +247,7 @@ impl Service {
             read: None,
             store,
             whisper,
+            llama,
             work,
             runs: 0,
             current: None,
@@ -292,6 +297,7 @@ impl Service {
         let minutes = u64::from(config.local.unload_minutes);
         let idle = (minutes > 0).then(|| Duration::from_secs(minutes * 60));
         self.whisper.unload_after(idle);
+        self.llama.unload_after(idle);
 
         let (main, second) = (
             keysyms(&config.keys.hold),
@@ -314,15 +320,13 @@ impl Service {
 
         self.config = Arc::new(config);
         if self.config.hearing.engine == Engine::Whisper && self.config.local.preload {
-            let (config, whisper, store) = (
-                self.config.clone(),
-                self.whisper.clone(),
-                self.store.clone(),
-            );
+            let (config, store) = (self.config.clone(), self.store.clone());
+            let (whisper, llama) = (self.whisper.clone(), self.llama.clone());
             thread::spawn(move || {
                 let real = Real {
                     config: &config,
                     whisper: &whisper,
+                    llama: &llama,
                     store: &store,
                 };
                 if let Err(why) = real.preload() {
@@ -726,7 +730,11 @@ impl Service {
 }
 
 /// The thread that makes texts, one at a time and in order.
-fn worker(store: Arc<Store>, whisper: Arc<Server>, inbox: Sender<Message>) -> Sender<Work> {
+fn worker(
+    store: Arc<Store>,
+    (whisper, llama): (Arc<Server>, Arc<Server>),
+    inbox: Sender<Message>,
+) -> Sender<Work> {
     let (send, jobs) = mpsc::channel::<Work>();
     thread::spawn(move || {
         for work in jobs {
@@ -743,6 +751,7 @@ fn worker(store: Arc<Store>, whisper: Arc<Server>, inbox: Sender<Message>) -> Se
                 let real = Real {
                     config: &config,
                     whisper: &whisper,
+                    llama: &llama,
                     store: &store,
                 };
                 let say = |stage: &str| {

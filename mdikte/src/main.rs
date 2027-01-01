@@ -5,10 +5,11 @@ use std::process::ExitCode;
 
 use chrono::{DateTime, Local};
 use clap::{Parser, Subcommand, ValueEnum};
+use mdikte::config::Config;
 use mdikte::engines::{ENGINES, Engine, Needs};
 use mdikte::service::{self, Paths};
 use mdikte::store::{Row, Store};
-use mdikte::{keys, takeover};
+use mdikte::{keys, ready, takeover};
 
 /// Dictation for margo: press a key, talk, and the text is typed into the
 /// window in front.
@@ -141,10 +142,7 @@ fn run(command: Command) -> Result<(), String> {
         Command::History { limit, json } => return history(&paths, limit, json),
         Command::Show { which } => return show(&paths, &which),
         Command::Delete { which } => return delete(&paths, &which),
-        Command::Engines => {
-            engines();
-            return Ok(());
-        }
+        Command::Engines => return engines(&paths),
         Command::Key { engine } => return key(&engine),
     };
     let answer = service::ask(&paths.socket, &request)?;
@@ -249,29 +247,26 @@ fn delete(paths: &Paths, which: &[u64]) -> Result<(), String> {
     Ok(())
 }
 
-fn engines() {
+fn engines(paths: &Paths) -> Result<(), String> {
+    let config = Config::load(&paths.config)?;
     println!(
-        "{:<13} {:<21} {:<8} {:<6} {:<9} the words go to",
-        "id", "name", "listens", "edits", "needs"
+        "{:<13} {:<21} {:<8} {:<6} {:<12} ready",
+        "id", "name", "listens", "edits", "words go to"
     );
     for facts in ENGINES {
         let yes = |able: bool| if able { "yes" } else { "-" };
-        let needs = match facts.needs {
-            Needs::Model => "a model",
-            Needs::Login => "a login",
-            Needs::Key => "a key",
-            Needs::Address => "an address",
-        };
+        let why = ready::missing(facts.engine, facts.hears, &config, &paths.data);
         println!(
-            "{:<13} {:<21} {:<8} {:<6} {:<9} {}",
+            "{:<13} {:<21} {:<8} {:<6} {:<12} {}",
             facts.engine.id(),
             facts.name,
             yes(facts.hears),
             yes(facts.edits),
-            needs,
-            facts.goes_to.unwrap_or("nobody, they stay here")
+            facts.goes_to.unwrap_or("nobody"),
+            why.map_or("yes".into(), |why| format!("no: {why}")),
         );
     }
+    Ok(())
 }
 
 fn key(engine: &str) -> Result<(), String> {

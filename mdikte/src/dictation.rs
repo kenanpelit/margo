@@ -6,19 +6,22 @@
 
 use std::time::{Duration, Instant};
 
-use crate::agents::{self, Agent, Ask};
+use crate::agents::{self, Ask};
 use crate::config::{Config, Deliver, Text};
 use crate::deliver::{self, Delivered};
-use crate::engines::Engine;
+use crate::engines::{Engine, Needs};
 use crate::hear::{self, Ear};
 use crate::http::Error;
-use crate::local::Server;
+use crate::local::{Lease, Server};
+use crate::models::{self, Kind};
 use crate::profiles::{Choice, language_name};
 use crate::program::Stop;
 use crate::prompts::{self, Cleanup};
+use crate::ready;
 use crate::record::{CHUNK_SECONDS, Sound};
 use crate::store::{Row, Store};
-use crate::{keys, postscript, presets, spoken, vad, whisper};
+use crate::text::harmless;
+use crate::{chat, keys, postscript, spoken, vad};
 
 /// Waits before asking again when it was the moment that was bad and not the
 /// request: a rate limit mostly lasts a minute or less.
@@ -178,15 +181,15 @@ impl Run<'_> {
         // One question instead of two where the same model can do both. Not
         // with spoken commands: they are looked for in what was said.
         let both = editing
-            && config.hearing.engine == Engine::Antigravity
-            && config.editing.engine == Engine::Antigravity
+            && config.hearing.engine.listens_by_rules()
+            && config.editing.engine == config.hearing.engine
             && !config.text.spoken_commands;
         let (raw, engine) = match self.listen(language, &hint, if both { &rules } else { "" }) {
             Ok(heard) => heard,
             Err(why) if why.stopped => return Outcome::Stopped,
             Err(why) => return self.failed(&why.message),
         };
-        let edited_already = both && engine == Engine::Antigravity;
+        let edited_already = both && engine == config.hearing.engine;
         if config.recording.drop_invented && vad::looks_invented(&raw, seconds) {
             let phrase = crate::text::head(&raw, 60);
             return self.nothing(format!("Discarded a stock phrase: “{phrase}”"));
@@ -206,7 +209,7 @@ impl Run<'_> {
         if editing && !edited_already {
             (self.say)(&editing_stage(&job.choice));
             match self.tools.edit(&said, &rules, self.stop) {
-                Ok(edited) => text = edited,
+                Ok(edited) => text = harmless(&edited),
                 Err(why) if why.stopped => return Outcome::Stopped,
                 Err(why) if translating => {
                     translated = false;
@@ -453,6 +456,7 @@ fn name(engine: Engine, model: &str) -> String {
 pub struct Real<'a> {
     pub config: &'a Config,
     pub whisper: &'a Server,
+    pub llama: &'a Server,
     pub store: &'a Store,
 }
 
@@ -466,12 +470,50 @@ impl Real<'_> {
         }
     }
 
+    fn lease(&self, kind: Kind, model: &str) -> Result<Lease, Error> {
+        let server = match kind {
+            Kind::Whisper => self.whisper,
+            Kind::Llama => self.llama,
+        };
+        models::command(kind, &self.config.local, model, self.store.dir())
+            .and_then(|command| server.lease(&command))
+            .map_err(Error::new)
+    }
+
     /// Start the server for the model on this machine, so that the first
     /// dictation does not wait for it.
     pub fn preload(&self) -> Result<(), String> {
         let model = self.config.hearing.model(Engine::Whisper);
-        let command = whisper::command(&self.config.local, model, self.store.dir())?;
-        self.whisper.lease(&command).map(drop)
+        self.lease(Kind::Whisper, model)
+            .map(drop)
+            .map_err(|why| why.message)
+    }
+
+    /// Address and key of a service.
+    fn service(&self, engine: Engine) -> Result<(String, String), Error> {
+        let address = ready::address(self.config, engine).map_err(Error::new)?;
+        let key = keys::get(engine);
+        if key.is_empty() && engine.facts().needs == Needs::Key {
+            let name = engine.facts().name;
+            return Err(Error::new(format!("There is no API key for {name}.")));
+        }
+        Ok((address, key))
+    }
+
+    fn chat<'a>(
+        &'a self,
+        engine: Engine,
+        (base_url, key): (&'a str, &'a str),
+        model: &'a str,
+    ) -> chat::Service<'a> {
+        chat::Service {
+            name: engine.facts().name,
+            base_url,
+            key,
+            model,
+            attribution: engine.attribution(),
+            thinking: engine.thinking(self.config),
+        }
     }
 }
 
@@ -493,12 +535,9 @@ impl Tools for Real<'_> {
         stop: &Stop,
     ) -> Result<String, Error> {
         let model = self.config.hearing.model(engine);
-        let facts = engine.facts();
         match engine {
             Engine::Whisper => {
-                let command = whisper::command(&self.config.local, model, self.store.dir())
-                    .map_err(Error::new)?;
-                let lease = self.whisper.lease(&command).map_err(Error::new)?;
+                let lease = self.lease(Kind::Whisper, model)?;
                 let ear = Ear::Local {
                     url: &lease.url,
                     short: self.config.local.short_audio,
@@ -506,50 +545,54 @@ impl Tools for Real<'_> {
                 hear::transcribe(ear, sound, language, hint, stop)
             }
             Engine::Antigravity => {
-                agents::listen(&sound.wav(), rules, &self.ask(model, "", stop)).map_err(from_agent)
+                let ask = self.ask(model, "", stop);
+                agents::listen(&sound.wav(), language, hint, rules, &ask).map_err(from_agent)
             }
-            Engine::OpenAi | Engine::Groq | Engine::Custom => {
-                let own = self.config.addresses.get(&engine).map(|a| a.trim());
-                let base_url = match (own, engine) {
-                    (Some(own), _) if !own.is_empty() => own,
-                    (_, Engine::OpenAi) => "https://api.openai.com/v1",
-                    (_, Engine::Groq) => presets::preset("groq").map_or("", |p| p.base_url),
-                    _ => return Err(Error::new("Your own server has no address yet.")),
-                };
-                let key = keys::get(engine);
-                if key.is_empty() && engine != Engine::Custom {
-                    return Err(Error::new(format!(
-                        "There is no API key for {}.",
-                        facts.name
-                    )));
-                }
+            Engine::Gemini => {
+                let (address, key) = self.service(engine)?;
+                self.chat(engine, (&address, &key), model)
+                    .listen(sound, language, hint, rules, stop)
+            }
+            _ if engine.facts().hears => {
+                let (address, key) = self.service(engine)?;
                 let ear = Ear::Service {
-                    name: facts.name,
-                    base_url,
+                    name: engine.facts().name,
+                    base_url: &address,
                     key: &key,
                     model,
-                    attribution: false,
+                    attribution: engine.attribution(),
                 };
                 hear::transcribe(ear, sound, language, hint, stop)
             }
-            _ => Err(Error::new(format!("{} cannot listen yet.", facts.name))),
+            _ => Err(Error::new(format!(
+                "{} cannot listen.",
+                engine.facts().name
+            ))),
         }
     }
 
     fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error> {
         let editing = &self.config.editing;
-        let agent = match editing.engine {
-            Engine::Claude => Agent::Claude,
-            Engine::Codex => Agent::Codex,
-            Engine::Antigravity => Agent::Antigravity,
-            other => {
-                let name = other.facts().name;
-                return Err(Error::new(format!("{name} cannot edit yet.")));
-            }
-        };
+        let (engine, effort) = (editing.engine, editing.effort.as_str());
+        let model = editing.model(engine);
         let hint = prompts::dictation_hint(editing.prompt.trim().is_empty());
-        let ask = self.ask(editing.model(editing.engine), &editing.effort, stop);
-        agent.edit(text, rules, &hint, &ask).map_err(from_agent)
+        if let Some(agent) = engine.agent() {
+            let ask = self.ask(model, effort, stop);
+            return agent.edit(text, rules, &hint, &ask).map_err(from_agent);
+        }
+        if engine == Engine::Llama {
+            let lease = self.lease(Kind::Llama, model)?;
+            let address = format!("{}/v1", lease.url);
+            return self
+                .chat(engine, (&address, ""), model)
+                .edit(text, rules, &hint, effort, stop);
+        }
+        if !engine.facts().edits {
+            return Err(Error::new(format!("{} cannot edit.", engine.facts().name)));
+        }
+        let (address, key) = self.service(engine)?;
+        self.chat(engine, (&address, &key), model)
+            .edit(text, rules, &hint, effort, stop)
     }
 
     fn deliver(&self, text: &str, settings: &Text) -> Result<Delivered, String> {

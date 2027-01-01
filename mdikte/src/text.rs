@@ -99,6 +99,15 @@ pub fn word_set(list: &'static str) -> HashSet<&'static str> {
     list.lines().collect()
 }
 
+/// Without the control characters that are commands to a terminal or turn the
+/// reading direction. Line breaks and tabs stay.
+pub fn harmless(text: &str) -> String {
+    let turns = |c: char| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    text.chars()
+        .filter(|&c| matches!(c, '\n' | '\t') || !(c.is_control() || turns(c)))
+        .collect()
+}
+
 /// Text safe to type into any window: one line, and none of the control
 /// characters that are commands to a terminal or turn the reading direction.
 pub fn one_line(text: &str) -> String {

@@ -6,6 +6,7 @@
 //! `docs/superpowers/plans/2027-01-01-mdikte.md`.
 
 pub mod agents;
+pub mod chat;
 pub mod config;
 pub mod deliver;
 pub mod dictation;
@@ -19,11 +20,13 @@ pub mod http;
 pub mod keyboard;
 pub mod keys;
 pub mod local;
+pub mod models;
 pub mod postscript;
 pub mod presets;
 pub mod profiles;
 pub mod program;
 pub mod prompts;
+pub mod ready;
 pub mod record;
 pub mod service;
 pub mod spoken;
@@ -32,4 +35,3 @@ pub mod store;
 pub mod takeover;
 pub mod text;
 pub mod vad;
-pub mod whisper;

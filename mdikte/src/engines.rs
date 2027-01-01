@@ -181,6 +181,11 @@ impl Engine {
             .unwrap_or(&SERVICE)
     }
 
+    /// A model that is talked to: it can put right what it hears in one go.
+    pub fn listens_by_rules(self) -> bool {
+        matches!(self, Engine::Antigravity | Engine::Gemini)
+    }
+
     /// The name it has in the settings file.
     pub fn id(self) -> &'static str {
         match self {
