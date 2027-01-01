@@ -19,10 +19,10 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::config::{Config, Deliver};
+use crate::config::{Config, Deliver, Indicator};
 use crate::deliver::{self, Delivered};
 use crate::dictation::{self, Job, Outcome, Real};
 use crate::engines::Engine;
@@ -67,22 +67,34 @@ enum Message {
 }
 
 /// What the indicator offers while a dictation is recorded.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Choices {
     pub length: String,
     pub formality: String,
+    /// The text goes through the built-in rules and not the user's own.
+    pub built_in: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum State {
+    #[default]
+    Idle,
+    Recording,
+    /// Making texts.
+    Busy,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Status {
-    /// "idle", "recording", or "busy" with making texts.
-    pub state: &'static str,
+    pub state: State,
     /// The microphone has not handed anything over yet.
     pub opening: bool,
     pub paused: bool,
     pub max_seconds: u32,
-    /// What is being done, for the indicator.
+    /// What is being done, for the indicator, and what will be after that.
     pub stage: String,
+    pub next_stage: String,
     pub language: String,
     pub choices: Option<Choices>,
     pub hearing: Engine,
@@ -92,6 +104,8 @@ pub struct Status {
     pub keys: bool,
     /// Whether the model on this machine is in memory.
     pub loaded: bool,
+    /// Where the indicator belongs.
+    pub indicator: Indicator,
 }
 
 /// A recording under way.
@@ -650,21 +664,28 @@ impl Service {
             .map(|choice| Choices {
                 length: choice.length_shown(tidying).to_string(),
                 formality: choice.formality_shown(tidying).to_string(),
+                built_in: tidying && config.editing.prompt.trim().is_empty(),
             });
+        let next_stage = current
+            .map(|current| &current.choice)
+            .filter(|choice| tidying || !choice.translate_to.is_empty())
+            .map(dictation::editing_stage)
+            .unwrap_or_default();
         let language = match current.map(|c| c.language.as_str()) {
             Some(own) if !own.is_empty() => own,
             _ => &config.language,
         };
         Status {
             state: match (current, self.working.is_empty()) {
-                (Some(_), _) => "recording",
-                (None, false) => "busy",
-                (None, true) => "idle",
+                (Some(_), _) => State::Recording,
+                (None, false) => State::Busy,
+                (None, true) => State::Idle,
             },
             opening: current.is_some_and(|c| c.opening),
             paused: current.is_some_and(|c| c.recording.paused()),
             max_seconds: config.recording.max_seconds,
             stage: self.stage.clone(),
+            next_stage,
             language: language.to_string(),
             choices,
             hearing: config.hearing.engine,
@@ -672,6 +693,7 @@ impl Service {
             editing: tidying.then_some(config.editing.engine),
             keys: self.listening,
             loaded: self.whisper.running(),
+            indicator: config.indicator.clone(),
         }
     }
 

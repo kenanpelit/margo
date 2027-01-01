@@ -1,0 +1,23 @@
+[package]
+name = "mshell-dictation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "MShell's side of mdikte: the indicator and the line to the service"
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+gtk4-layer-shell.workspace = true
+mdikte.workspace = true
+mshell-common.workspace = true
+mshell-services.workspace = true
+pangocairo = "0.22"
+relm4.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

@@ -30,7 +30,8 @@
 // `.kbd-chip`s, a size up and on the plain surface colour: the letter is what
 // has to be read at a glance, and `--surface-container-highest` can sit close
 // to the text colour.
-.keymode-strip-window {
+.keymode-strip-window,
+.dictation-indicator-window {
   background-color: transparent;
 }
 

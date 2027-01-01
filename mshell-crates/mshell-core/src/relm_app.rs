@@ -8,6 +8,7 @@ use mshell_config::schema::config::{
     IdleStoreFields, OsdStoreFields, ToastsStoreFields, WallpaperRotationMode,
     WallpaperStoreFields,
 };
+use mshell_dictation::indicator::IndicatorModel;
 use mshell_frame::audio_inhibit::{AudioInhibitInit, AudioInhibitModel};
 use mshell_frame::frame::{Frame, FrameInit, FrameInput, MenuId};
 use mshell_frame::keymode_strip::KeymodeStripModel;
@@ -129,6 +130,7 @@ pub(crate) struct Shell {
     _toast_producer: Controller<ToastProducerModel>,
     /// The active keymode's key list on screen, one window for the shell.
     _keymode_strip: Controller<KeymodeStripModel>,
+    _dictation: Controller<IndicatorModel>,
     _style_manager: Controller<StyleManagerModel>,
     /// Holds the idle inhibitor while media plays (DMS audio-inhibit port);
     /// gated on `idle.inhibit_while_media`. Singleton, kept alive for the
@@ -320,6 +322,7 @@ impl Component for Shell {
         let sound_alerts = SoundAlertsModel::builder().launch(()).detach();
         let toast_producer = ToastProducerModel::builder().launch(()).detach();
         let keymode_strip = KeymodeStripModel::builder().launch(()).detach();
+        let dictation = IndicatorModel::builder().launch(()).detach();
         let audio_inhibit = AudioInhibitModel::builder()
             .launch(AudioInhibitInit {})
             .detach();
@@ -504,6 +507,7 @@ impl Component for Shell {
             _sound_alerts: sound_alerts,
             _toast_producer: toast_producer,
             _keymode_strip: keymode_strip,
+            _dictation: dictation,
             _style_manager: style_manager,
             _audio_inhibit: audio_inhibit,
             monitor_filter,

@@ -335,7 +335,7 @@ Match the layer-shell `namespace` (regex) — bars, OSDs, launchers.
 layerrule = noanim:1, layer_name:^waybar$
 layerrule = animation_type_open:slide_left, animation_type_close:slide_left, layer_name:^rofi$
 # Keep an overlay visible above a fullscreen window without a bar
-layerrule = over_fullscreen:1, layer_name:^mshell-keymode$
+layerrule = over_fullscreen:1, layer_name:^mshell-(keymode|dictation)$
 ```
 
 ## See also

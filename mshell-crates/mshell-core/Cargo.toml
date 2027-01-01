@@ -22,6 +22,7 @@ mshell-logging.workspace = true
 mshell-lockscreen.workspace = true
 mshell-margo-client.workspace = true
 mshell-notification-popups.workspace = true
+mshell-dictation.workspace = true
 mshell-osd.workspace = true
 mshell-plugins.workspace = true
 mshell-process.workspace = true
