@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Added
+
+- `watch hold-key <keysym>…` on margo's socket tells a program when a key it names goes down
+  and up, for push-to-talk, so that it needs no access to `/dev/input`.
+
 ### Fixed
 
 - Menus and lists of X11 programs open at their own place again. One that was created where

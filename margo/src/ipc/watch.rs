@@ -78,10 +78,10 @@ impl MargoState {
         let mut sends: Vec<(u32, std::rc::Rc<str>)> = Vec::new();
         for i in 0..self.ipc.watches.watches.len() {
             let w = &self.ipc.watches.watches[i];
-            // `shortcuts` is an event stream — frames come from
-            // `push_global_shortcut_event` on activation, never from
-            // the state-dirty fan-out.
-            if w.topic == "shortcuts" {
+            // Event streams: their frames come from
+            // `push_global_shortcut_event` and `hold_key_event`, never
+            // from the state-dirty fan-out.
+            if matches!(w.topic.as_str(), "shortcuts" | super::hold_key::TOPIC) {
                 continue;
             }
             let line = if w.topic == "state" {

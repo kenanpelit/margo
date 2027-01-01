@@ -22,6 +22,9 @@ impl MargoState {
         if topic == "state" {
             return self.ipc_state_snapshot();
         }
+        if topic == super::hold_key::TOPIC {
+            return super::hold_key::summary(args);
+        }
         if let Some(payload) = self.ipc_non_snapshot_topic(topic) {
             return payload;
         }
@@ -213,6 +216,7 @@ pub const TOPICS: &[&str] = &[
     "monitor",
     "tags",
     "shortcuts",
+    super::hold_key::TOPIC,
     "perf",
     "layers",
     "wallpaper",

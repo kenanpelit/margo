@@ -338,3 +338,74 @@ fn a_flush_inside_the_cap_interval_defers_the_push() {
         "a second flush within the cap interval must wait for the timer"
     );
 }
+
+#[test]
+fn a_hold_key_is_reported_without_saying_what_else_is_typed() {
+    use smithay::input::keyboard::keysyms::{KEY_Alt_R, KEY_ISO_Level3_Shift, KEY_q, KEY_w};
+    let mut fx = Fixture::new();
+    let (mut client, _token) = connect(&mut fx);
+    client
+        .write_all(b"watch hold-key Alt_R ISO_Level3_Shift NoSuchKey\n")
+        .expect("write");
+    let first = frames(&read_available(&mut fx, &mut client).expect("open"));
+    assert_eq!(first[0]["hold_key"]["unknown"][0], "NoSuchKey");
+
+    let mut states = |fx: &mut Fixture, keys: &[(u32, bool, u32)]| -> Vec<String> {
+        for &(keycode, pressed, sym) in keys {
+            fx.server.state.hold_key_event(keycode, pressed, &[sym]);
+        }
+        // A state change pushes nothing into an event stream.
+        fx.server.state.ipc_push_watches();
+        let text = read_available(fx, &mut client).expect("open");
+        assert!(!text.contains("KEY_q") && !text.contains("\"q\""), "{text}");
+        frames(&text)
+            .iter()
+            .map(|f| f["hold_key"]["state"].as_str().expect("state").to_string())
+            .collect()
+    };
+
+    // Another key by itself is nobody's business.
+    assert!(states(&mut fx, &[(24, true, KEY_q), (24, false, KEY_q)]).is_empty());
+    assert_eq!(
+        states(
+            &mut fx,
+            &[
+                (108, true, KEY_ISO_Level3_Shift),
+                (24, true, KEY_q),
+                (24, false, KEY_q),
+                (25, true, KEY_w),
+                (108, false, KEY_ISO_Level3_Shift),
+            ]
+        ),
+        ["down", "typed", "up"]
+    );
+
+    // Over the lock screen only the end of what had begun before is told.
+    assert_eq!(states(&mut fx, &[(108, true, KEY_Alt_R)]), ["down"]);
+    fx.server.state.session_locked = true;
+    assert_eq!(
+        states(
+            &mut fx,
+            &[
+                (24, true, KEY_q),
+                (108, false, KEY_Alt_R),
+                (108, true, KEY_Alt_R),
+                (108, false, KEY_Alt_R),
+            ]
+        ),
+        ["up"]
+    );
+}
+
+#[test]
+fn hold_key_wants_a_name_and_survives_a_nul() {
+    let summary = |names: &[&str]| {
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        crate::ipc::hold_key::summary(&names)
+    };
+    assert!(summary(&[]).get("error").is_some());
+    assert_eq!(
+        summary(&["Alt\0_R"])["hold_key"]["keys"],
+        serde_json::json!([])
+    );
+}

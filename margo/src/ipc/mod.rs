@@ -6,6 +6,7 @@
 //! margo-ipc.sock` (also exported as `MARGO_SOCKET`) and speak the
 //! line protocol documented in `docs/ipc.md`.
 
+pub mod hold_key;
 pub mod protocol;
 pub mod server;
 pub mod topics;

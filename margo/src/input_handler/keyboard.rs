@@ -307,6 +307,14 @@ pub(super) fn handle_keyboard<B: InputBackend, E: KeyboardKeyEvent<B>>(
                     stop_bind_repeat(state);
                 }
 
+                // Push-to-talk. Ahead of everything that swallows a key, and
+                // only a look: what becomes of the key is decided below.
+                if !state.virtual_input {
+                    let syms: Vec<u32> = handle.raw_syms().iter().map(|s| s.raw()).collect();
+                    let pressed = key_state == KeyState::Pressed;
+                    state.hold_key_event(keycode.raw(), pressed, &syms);
+                }
+
                 // A key whose press a binding swallowed: swallow its release
                 // too (see `KeyboardState::swallowed_keys`). Checked before
                 // everything else so a lock / focus change in between

@@ -39,6 +39,7 @@ file — both removed.
 | `mirror` | — | `active` (`{source,target}` or null) and `error` (why the last mirror request was refused, or null — for display; it is last-writer-wins across clients, and the requester gets the refusal in its own `dispatch` reply) — output mirroring. Each `outputs[]` entry also carries `mirroring` (true on the target, which then reads disabled in wlr-output-management). |
 | `config-errors` | — | `{"config_errors":[…]}` |
 | `layers` | — | `{"layers":[{"monitor","layer","name"},…]}` — every layer-shell surface (`layer` = background/bottom/top/overlay, `name` = its namespace). `get` only. |
+| `hold-key` | `<keysym>…` | For push-to-talk, `watch` only. First `{"hold_key":{"keys","unknown"}}`, then `{"hold_key":{"key","state"}}` when a named key goes `down` and `up`, and `typed` once if another key was pressed meanwhile (never which one). Keys of virtual keyboards do not count, and nothing new is told while the session is locked. Right Alt is `ISO_Level3_Shift` on layouts with AltGr, else `Alt_R`: name both. |
 | `wallpaper` | — | `{"supported", "fits", "entries":[{"outputs","path","size","fit","bg","owner","serial","fading"},…], "pending", "error"}` — wallpapers set with `wallpaper_set` (see below). `supported` is false on a backend that draws no compositor wallpaper (nested winit), where `wallpaper_set` is refused. |
 
 Each `outputs[]` entry carries `scroller`: `null` unless the output is in
