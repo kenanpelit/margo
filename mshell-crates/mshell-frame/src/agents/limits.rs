@@ -104,7 +104,8 @@ pub(crate) struct PlanUsage {
 pub(crate) enum LimitsError {
     /// No credentials file / no OAuth sign-in (API-key setups have no plan).
     NotSignedIn,
-    /// The saved access token is past its expiry; the CLI renews it.
+    /// The saved access token is past its expiry; the CLI renews it, which
+    /// takes no new login.
     Expired,
     /// HTTP 429; the server's Retry-After in seconds when it sent one.
     RateLimited(Option<u64>),
@@ -123,8 +124,13 @@ impl LimitsError {
             Provider::Antigravity => "agy",
         };
         match self {
+            LimitsError::NotSignedIn if provider == Provider::Claude => {
+                "Not signed in — run `claude auth login`".into()
+            }
             LimitsError::NotSignedIn => format!("Not signed in — run `{cli}` and log in"),
-            LimitsError::Expired => format!("Sign-in expired — open `{cli}` once to renew it"),
+            LimitsError::Expired => {
+                format!("Access ran out — open `{cli}` once, no new login needed")
+            }
             LimitsError::RateLimited(_) => "Rate limited by the server — retrying later".into(),
             LimitsError::Http(code) => format!("Usage request failed (HTTP {code})"),
             LimitsError::Network(e) => format!("Network error: {e}"),
@@ -170,10 +176,11 @@ pub(crate) fn parse_claude_credentials(raw: &str, now_ms: i64) -> Result<ClaudeO
         .and_then(Value::as_str)
         .filter(|t| !t.is_empty())
         .ok_or(LimitsError::NotSignedIn)?;
-    if let Some(exp) = oauth.get("expiresAt").and_then(Value::as_i64)
-        && exp <= now_ms
-    {
-        return Err(LimitsError::Expired);
+    match oauth.get("expiresAt").and_then(Value::as_i64) {
+        // Claude Code's mark for a login that the server no longer accepts.
+        Some(0) => return Err(LimitsError::NotSignedIn),
+        Some(exp) if exp <= now_ms => return Err(LimitsError::Expired),
+        _ => {}
     }
     let text = |k: &str| {
         oauth
@@ -876,6 +883,10 @@ mod tests {
         assert_eq!(
             parse_claude_credentials(raw, 2000).unwrap_err(),
             LimitsError::Expired
+        );
+        assert_eq!(
+            parse_claude_credentials(&raw.replace("2000", "0"), 1000).unwrap_err(),
+            LimitsError::NotSignedIn
         );
         assert_eq!(
             parse_claude_credentials("{}", 0).unwrap_err(),

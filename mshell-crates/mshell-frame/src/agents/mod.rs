@@ -9,6 +9,7 @@
 
 pub(crate) mod accounts;
 pub(crate) mod antigravity;
+mod claude_renew;
 pub(crate) mod details;
 pub(crate) mod hermes;
 pub(crate) mod history;
@@ -171,14 +172,14 @@ fn probe_blocking(force: bool) -> UsageSnapshot {
     pricing::ensure_fresh(now);
 
     refresh_provider(&mut st.claude, Provider::Claude, now, force, || {
-        fetch_claude(&claude_dir, now)
+        fetch_claude(&claude_dir, now, force)
     });
     let all = accounts::accounts(now);
     let mut others = Vec::new();
     for a in all.iter().filter(|a| !a.primary) {
         let fs = st.others.entry(a.dir.clone()).or_default();
         refresh_provider(fs, Provider::Claude, now, force, || {
-            fetch_claude(&a.dir, now)
+            fetch_claude(&a.dir, now, force)
         });
         others.push(AccountLimits {
             label: a.label.clone(),
@@ -272,8 +273,13 @@ fn empty_limits(provider: Provider) -> ProviderLimits {
 }
 
 /// One account's Claude plan limits, with the OAuth session Claude Code
-/// saved in `dir` (read for this call only, never logged or written).
-fn fetch_claude(dir: &Path, now: i64) -> Result<PlanUsage, LimitsError> {
+/// saved in `dir` (read for this call only, never logged or written). When
+/// its access token has run out, Claude Code renews it first.
+fn fetch_claude(dir: &Path, now: i64, force: bool) -> Result<PlanUsage, LimitsError> {
+    claude_renew::with_renewal(dir, now, force, || request_claude(dir, now))
+}
+
+fn request_claude(dir: &Path, now: i64) -> Result<PlanUsage, LimitsError> {
     let oauth = limits::read_claude_credentials(dir, now)?;
     let plan = limits::claude_plan_name(oauth.subscription.as_deref(), oauth.tier.as_deref());
     let bearer = zeroize::Zeroizing::new(format!("Bearer {}", oauth.token.as_str()));
