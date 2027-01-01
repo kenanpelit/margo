@@ -208,6 +208,14 @@ impl Component for IndicatorModel {
                 scene.push(level);
                 scene.seconds = seconds;
             }
+            Heard::Levels { levels, seconds } => {
+                let scene = &mut self.view.borrow_mut().scene;
+                if scene.kind == Kind::Meeting {
+                    scene.push_both(levels);
+                    scene.seconds = seconds;
+                }
+            }
+            Heard::Answer(answer) => crate::answer::show(&answer),
             Heard::Notice { kind, text } => self.notice(kind, &text, root, &sender),
         }
     }
@@ -276,12 +284,17 @@ impl IndicatorModel {
         let shown = root.is_visible();
         match self.status.state {
             State::Recording => {
-                if before != State::Recording || !shown {
+                if before != State::Recording || !shown || kind == Kind::Meeting {
                     self.began = Instant::now();
                     self.until = None;
                     self.leaving = None;
                     let mut view = self.view.borrow_mut();
-                    view.scene = Scene::new(Kind::Recording);
+                    view.scene = Scene::new(if self.status.purpose.is_empty() {
+                        Kind::Recording
+                    } else {
+                        Kind::Asking
+                    });
+                    view.scene.note.clone_from(&self.status.selected);
                     view.leaving = None;
                     view.cleared = None;
                 }
@@ -295,6 +308,17 @@ impl IndicatorModel {
                     formality: choices.formality.clone(),
                     built_in: choices.built_in,
                 });
+            }
+            // It goes on for an hour, and everything else is shown over it.
+            _ if self.status.meeting && !(shown && self.until.is_some()) => {
+                if kind != Kind::Meeting || !shown {
+                    self.until = None;
+                    self.leaving = None;
+                    let mut view = self.view.borrow_mut();
+                    view.scene = Scene::new(Kind::Meeting);
+                    view.leaving = None;
+                    view.cleared = None;
+                }
             }
             State::Busy => {
                 // Something that went wrong with the one before is read first.
@@ -505,6 +529,10 @@ impl IndicatorModel {
                 // The next one has been waiting behind this outcome.
                 State::Busy => {
                     self.become_kind(Kind::Busy, self.status.stage.clone());
+                    self.appear(root, sender);
+                }
+                State::Idle if self.status.meeting => {
+                    self.view.borrow_mut().scene = Scene::new(Kind::Meeting);
                     self.appear(root, sender);
                 }
                 State::Idle => return self.conceal(root),

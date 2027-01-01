@@ -31,11 +31,26 @@ pub enum Heard {
         level: f64,
         seconds: f64,
     },
+    /// Yours and theirs, in a meeting.
+    Levels {
+        levels: [f64; 2],
+        seconds: f64,
+    },
+    /// To a question about selected text.
+    Answer(Answer),
     /// A dictation has ended, or could not begin.
     Notice {
         kind: Outcome,
         text: String,
     },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+pub struct Answer {
+    pub text: String,
+    /// Meant to take the place of the selection.
+    pub replaces: bool,
+    pub warning: String,
 }
 
 /// A line of the service's, as it is written.
@@ -44,6 +59,8 @@ pub enum Heard {
 enum Frame {
     Status { status: Box<Status> },
     Level { level: f64, seconds: f64 },
+    Levels { levels: [f64; 2], seconds: f64 },
+    Answer { answer: Answer },
     Notice { notice: Notice },
 }
 
@@ -99,6 +116,8 @@ fn read(line: &str) -> Option<Heard> {
     Some(match serde_json::from_str(line).ok()? {
         Frame::Status { status } => Heard::Status(Some(status)),
         Frame::Level { level, seconds } => Heard::Level { level, seconds },
+        Frame::Levels { levels, seconds } => Heard::Levels { levels, seconds },
+        Frame::Answer { answer } => Heard::Answer(answer),
         Frame::Notice { notice } => Heard::Notice {
             kind: notice.kind,
             text: notice.text,

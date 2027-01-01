@@ -19,3 +19,17 @@
 .dictation-menu scrolledwindow {
   background-color: transparent;
 }
+
+// The answer to a question about selected text.
+.dictation-answer {
+  background-color: var(--surface);
+  color: var(--on-surface);
+  border: var(--border-width) solid var(--outline-variant);
+  border-radius: var(--radius-window);
+
+  textview,
+  textview text {
+    background-color: transparent;
+    color: var(--on-surface);
+  }
+}

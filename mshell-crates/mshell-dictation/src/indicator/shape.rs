@@ -161,6 +161,12 @@ impl Scene {
         push(&mut self.levels, level);
     }
 
+    /// Yours and theirs.
+    pub fn push_both(&mut self, [mine, theirs]: [f64; 2]) {
+        push(&mut self.levels, mine);
+        push(&mut self.others, theirs);
+    }
+
     /// One frame on: the ribbon keeps moving through a pause in speech.
     pub fn tick(&mut self) {
         self.phase += 0.12;

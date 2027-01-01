@@ -24,6 +24,8 @@ pub struct Front {
     pub program: String,
     /// Only used to find the site in a browser's tab, and never kept.
     pub title: String,
+    /// One of XWayland's windows.
+    pub x11: bool,
 }
 
 const TERMINALS: &[&str] = &[
@@ -73,6 +75,7 @@ impl Front {
         Some(Front {
             program,
             title: text("title").to_string(),
+            x11: window.get("xwayland").and_then(Value::as_bool) == Some(true),
         })
     }
 }
@@ -102,14 +105,17 @@ pub enum Delivered {
 
 /// Whether `text` goes in as key strokes, which leaves the clipboard alone.
 /// Never with a line break or a tab in it: typed, those are the keys that send
-/// a message, run a command and move to the next field.
+/// a message, run a command and move to the next field. Nor with an emoji:
+/// Chromium cuts a key to 16 bits and writes another character.
 fn should_type(how: Deliver, text: &str) -> bool {
     let fits = match how {
         Deliver::Auto => text.chars().count() <= TYPE_LIMIT,
         Deliver::Type => true,
         Deliver::Paste | Deliver::Copy => false,
     };
-    fits && !text.contains(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+    fits && !text.contains(|c: char| {
+        c.is_control() || c > '\u{ffff}' || matches!(c, '\u{2028}' | '\u{2029}')
+    })
 }
 
 /// Put `text` into the window in front, the way the settings say. A failure
@@ -126,7 +132,9 @@ pub fn deliver(text: &str, settings: &Text) -> Result<Delivered, String> {
     } else {
         text.to_string()
     };
-    if should_type(settings.deliver, &text) {
+    let front = if wanted { front() } else { None };
+    let x11 = front.as_ref().is_some_and(|front| front.x11);
+    if !x11 && should_type(settings.deliver, &text) {
         match keyboard::type_text(&text) {
             Ok(()) => return Ok(Delivered::Typed),
             Err(why) => eprintln!("mdikte: {why}"),
@@ -140,11 +148,11 @@ pub fn deliver(text: &str, settings: &Text) -> Result<Delivered, String> {
         return Ok(Delivered::Copied);
     }
     let shortcut = match settings.paste_shortcut.trim() {
-        "" | "auto" if front().is_some_and(|front| front.is_terminal()) => "ctrl+shift+v",
+        "" | "auto" if front.as_ref().is_some_and(Front::is_terminal) => "ctrl+shift+v",
         "" | "auto" => "ctrl+v",
         own => own,
     };
-    if let Err(why) = Chord::parse(shortcut).and_then(keyboard::press) {
+    if let Err(why) = Chord::parse(shortcut).and_then(|chord| keyboard::press(chord, x11)) {
         // The old clipboard is not put back: the user pastes this by hand now.
         return Ok(Delivered::OnlyCopied(why));
     }
@@ -226,6 +234,9 @@ mod tests {
         assert!(front.is_terminal());
         let front = Front::from_reply(&reply, |_| Some("electron".into())).unwrap();
         assert_eq!(front.program, "notes");
+        assert!(!front.x11);
+        let reply = json!({"focused": {"app_id": "old", "xwayland": true}});
+        assert!(Front::from_reply(&reply, |_| None).unwrap().x11);
         assert!(!front.is_terminal());
         assert_eq!(Front::from_reply(&json!({"focused": null}), |_| None), None);
     }
@@ -236,6 +247,8 @@ mod tests {
         for text in ["a\nb", "a\tb", "a\u{2028}b", "a\u{1b}[31m"] {
             assert!(!should_type(Deliver::Type, text), "{text:?}");
         }
+        assert!(should_type(Deliver::Auto, "“ığüşöç” — 100 €"));
+        assert!(!should_type(Deliver::Auto, "Tamam 🙂"));
         let long = "a".repeat(TYPE_LIMIT + 1);
         assert!(!should_type(Deliver::Auto, &long));
         assert!(should_type(Deliver::Type, &long));

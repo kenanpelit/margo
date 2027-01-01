@@ -36,6 +36,8 @@ const ECHO_OVERLAP: f64 = 0.5;
 const ECHO_LIKENESS: f64 = 0.72;
 /// A pause this long inside what one person says begins a new line.
 const TURN_GAP: f64 = 8.0;
+/// A silence this long is not sent along.
+const PART_GAP: f64 = 4.0;
 /// What the document has in front of the transcript, where it is found again.
 const MARK: &str = "<!-- mdikte:transcript -->";
 const SIDES: [&str; 2] = ["mine", "theirs"];
@@ -512,7 +514,7 @@ fn listen(
                 pcm: pcm[from..to].to_vec(),
                 levels: Vec::new(),
             };
-            let offset = (from / SECOND) as f64;
+            let offset = from as f64 / SECOND as f64;
             let say = |stage: &str| say(&stage.replace("Transcribing", &format!("Hearing {who}")));
             let (lines, failed) = files::lines_of(&part, &hint, ears, stop, &say);
             if let Some(why) = failed {
@@ -533,34 +535,45 @@ fn listen(
     Ok(render(&turns(mine, theirs), &names))
 }
 
-/// The stretches of a recording in which somebody speaks, whole minutes, in
-/// bytes. Silence is not sent: it costs time, and whisper makes up words for
-/// it.
+/// The stretches of a recording in which somebody speaks, in bytes. Silence is
+/// not sent: it costs time, whisper makes up words for it, and it takes the
+/// first sentence after it for the beginning of the silence.
 fn spoken_parts(pcm: &[u8], config: &Config) -> Vec<(usize, usize)> {
     let settings = &config.recording;
-    let limits = vad::Limits {
-        silence_db: settings.silence_db,
-        margin_db: settings.speech_margin_db,
-        min_voiced_seconds: settings.min_voiced_seconds,
-    };
-    let minute = 60 * SECOND;
-    let mut parts: Vec<(usize, usize)> = Vec::new();
-    for (n, stretch) in pcm.chunks(minute).enumerate() {
-        let levels: Vec<f64> = stretch
-            .chunks(CHUNK)
-            .map(|chunk| record::levels(chunk).1)
-            .collect();
-        let stats = vad::analyse(&levels, CHUNK_SECONDS, limits.margin_db);
-        if vad::is_silent(&stats, &limits) {
-            continue;
-        }
-        let (from, to) = (n * minute, n * minute + stretch.len());
+    let levels: Vec<f64> = pcm
+        .chunks(CHUNK)
+        .map(|chunk| record::levels(chunk).1)
+        .collect();
+    let stats = vad::analyse(&levels, CHUNK_SECONDS, settings.speech_margin_db);
+    let speech = (stats.noise_db + settings.speech_margin_db).max(settings.silence_db);
+    let chunks = |seconds: f64| (seconds / CHUNK_SECONDS) as usize;
+    let gap = chunks(PART_GAP);
+    // (first, last, how many of them are speech)
+    let mut parts: Vec<(usize, usize, usize)> = Vec::new();
+    for (n, _) in levels
+        .iter()
+        .enumerate()
+        .filter(|(_, level)| vad::to_db(**level) >= speech)
+    {
         match parts.last_mut() {
-            Some(last) if last.1 == from => last.1 = to,
-            _ => parts.push((from, to)),
+            Some((_, last, spoken)) if n - *last <= gap => {
+                *last = n;
+                *spoken += 1;
+            }
+            _ => parts.push((n, n, 1)),
         }
     }
+    let margin = chunks(0.3);
     parts
+        .into_iter()
+        .filter(|(.., spoken)| *spoken as f64 * CHUNK_SECONDS >= settings.min_voiced_seconds)
+        .map(|(first, last, _)| {
+            (
+                first.saturating_sub(margin) * CHUNK,
+                pcm.len().min((last + 1 + margin) * CHUNK),
+            )
+        })
+        .collect()
 }
 
 fn put_right(
@@ -733,6 +746,37 @@ mod tests {
             render(&turns(mine, theirs), &names),
             "[00:00] Ali: Merhaba, nasılsınız?\n[00:04] Ben: İyiyim. Ya siz?\n[00:09] Ali: Peki."
         );
+    }
+
+    #[test]
+    fn only_what_is_spoken_is_sent_and_from_where_it_begins() {
+        let quiet = |seconds: usize| vec![0u8; seconds * SECOND];
+        // Words with pauses between them.
+        let words = |seconds: usize| -> Vec<u8> {
+            (0..seconds * SECOND / CHUNK)
+                .flat_map(|n| [if n % 5 == 0 { 0 } else { 0x20 }; CHUNK])
+                .collect()
+        };
+        let click = [vec![0x20; CHUNK], quiet(5)].concat();
+        let pcm = [
+            quiet(12),
+            words(6),
+            quiet(2),
+            words(3),
+            quiet(9),
+            click,
+            words(2),
+        ]
+        .concat();
+        let seconds: Vec<(f64, f64)> = spoken_parts(&pcm, &Config::default())
+            .iter()
+            .map(|(from, to)| (*from as f64 / SECOND as f64, *to as f64 / SECOND as f64))
+            .collect();
+        assert_eq!(seconds.len(), 2, "{seconds:?}");
+        assert!((11.5..12.1).contains(&seconds[0].0), "{seconds:?}");
+        assert!((22.9..23.5).contains(&seconds[0].1), "{seconds:?}");
+        assert!((36.5..37.3).contains(&seconds[1].0), "{seconds:?}");
+        assert!(spoken_parts(&quiet(30), &Config::default()).is_empty());
     }
 
     #[test]

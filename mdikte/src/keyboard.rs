@@ -25,6 +25,10 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 /// some of a burst.
 const PAUSE: Duration = Duration::from_millis(2);
 
+/// For a program on XWayland to read the keymap. It hears of it beside the key
+/// presses, and takes the first ones for keys of the user's own layout.
+const X11_READS: Duration = Duration::from_millis(150);
+
 const KEYMAP_IS_XKB_V1: u32 = 1;
 /// evdev's numbers start eight below xkb's.
 const XKB_OFFSET: u32 = 8;
@@ -174,10 +178,11 @@ struct Typist {
     queue: EventQueue<Quiet>,
     keyboard: Keyboard,
     began: Instant,
+    x11: bool,
 }
 
 impl Typist {
-    fn new() -> Result<Typist, String> {
+    fn new(x11: bool) -> Result<Typist, String> {
         let failed = |why: &dyn std::fmt::Display| format!("no virtual keyboard: {why}");
         let connection = Connection::connect_to_env().map_err(|why| failed(&why))?;
         let (globals, queue) =
@@ -194,6 +199,7 @@ impl Typist {
             queue,
             keyboard,
             began: Instant::now(),
+            x11,
         })
     }
 
@@ -210,6 +216,12 @@ impl Typist {
             .map_err(|why| format!("could not hand over a keymap: {why}"))?;
         self.keyboard
             .keymap(KEYMAP_IS_XKB_V1, file.as_fd(), text.len() as u32);
+        if self.x11 {
+            // The window gets a keymap with the first event that needs it.
+            self.keyboard.modifiers(0, 0, 0, 0);
+            self.settle()?;
+            thread::sleep(X11_READS);
+        }
         self.settle()
     }
 
@@ -240,9 +252,10 @@ impl Drop for Typist {
     }
 }
 
-/// Type `text` into the window that has the keyboard.
+/// Type `text` into the window that has the keyboard. Not for one of XWayland's:
+/// some programs there go by the place of a key, whatever the keymap says.
 pub fn type_text(text: &str) -> Result<(), String> {
-    let mut typist = Typist::new()?;
+    let mut typist = Typist::new(false)?;
     for (keys, pressed) in runs(text) {
         typist.use_keymap(&keys)?;
         for place in pressed {
@@ -252,8 +265,9 @@ pub fn type_text(text: &str) -> Result<(), String> {
     Ok(())
 }
 
-pub fn press(chord: Chord) -> Result<(), String> {
-    let mut typist = Typist::new()?;
+/// Press `chord`; `x11` when the window in front is one of XWayland's.
+pub fn press(chord: Chord, x11: bool) -> Result<(), String> {
+    let mut typist = Typist::new(x11)?;
     typist.use_keymap(&[(chord.place, chord.symbol.to_string())])?;
     typist.keyboard.modifiers(chord.mods.0, 0, 0, 0);
     let pressed = typist.press(chord.place);

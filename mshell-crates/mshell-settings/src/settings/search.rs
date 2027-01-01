@@ -52,7 +52,7 @@ pub(super) const PAGE_KEYWORDS: &[(&str, &str)] = &[
     ),
     (
         "dictation",
-        "speech voice talk microphone whisper transcribe mdikte dikte gemini claude codex hold key push-to-talk dictionary",
+        "speech voice talk microphone whisper transcribe mdikte dikte gemini claude codex hold key push-to-talk dictionary meeting minutes assistant subtitles srt",
     ),
     ("fonts", "font typeface family size weight"),
     (

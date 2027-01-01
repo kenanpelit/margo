@@ -687,7 +687,7 @@ impl Ears for Real<'_> {
             let lease = self.lease(Kind::Whisper, model)?;
             let ear = Ear::Local {
                 url: &lease.url,
-                short: false,
+                short: self.config.local.short_audio,
             };
             return hear::lines(ear, sound, language, hint, stop);
         }

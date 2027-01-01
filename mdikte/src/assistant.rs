@@ -504,7 +504,7 @@ fn doing(tool: &str) -> String {
         "TodoWrite" | "todo_list" | "manage_task" => "Planning…",
         "reasoning" => "Thinking…",
         "generate_image" => "Drawing…",
-        "" => "Using a tool…",
+        "" | "tool_call" => "Using a tool…",
         name if name.starts_with("browser_") || name.starts_with("capture_browser") => {
             "Working in the browser…"
         }

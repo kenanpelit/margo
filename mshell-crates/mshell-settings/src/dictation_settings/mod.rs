@@ -4,6 +4,7 @@
 
 mod engines;
 mod fields;
+mod more;
 mod profiles;
 
 use mdikte::config::{Config, Corner, Deliver};
@@ -215,10 +216,14 @@ fn sections(page: &gtk::Box) {
     card(page, "Recording", &recording(&config));
     card(page, "Indicator", &indicator(&config));
     card(page, "Whisper on this computer", &local(&config));
+    page.append(&more::whisper_models());
     card(page, "Profiles", &profile_switches(&config));
     page.append(&profiles::section());
     heading(page, "Names and terms");
     page.append(&terms(&config));
+    card(page, "Assistant", &more::assistant(&config));
+    card(page, "Meetings", &more::meetings(&config));
+    card(page, "Files", &more::files(&config));
     card(page, "History", &history(&config));
 }
 
@@ -268,7 +273,7 @@ fn language_and_keys(config: &Config) -> Vec<gtk::Box> {
         ),
         row::with(
             "Other shortcuts",
-            "A keybind of margo that runs mdikte toggle, mdikte cancel or mdikte pause.",
+            "A keybind of margo that runs mdikte toggle, cancel, pause, command, question or meeting toggle.",
             &keybinds,
         ),
     ]

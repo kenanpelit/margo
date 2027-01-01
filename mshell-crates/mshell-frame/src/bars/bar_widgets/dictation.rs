@@ -49,8 +49,15 @@ pub(crate) async fn next_event(
 }
 
 fn label(status: Option<&Status>, seconds: u64) -> String {
+    let clock = |seconds: u64| match seconds / 3600 {
+        0 => format!("{}:{:02}", seconds / 60, seconds % 60),
+        hours => format!("{hours}:{:02}:{:02}", seconds / 60 % 60, seconds % 60),
+    };
+    if status.is_some_and(|status| status.meeting) {
+        return clock(seconds);
+    }
     match status.map(|status| status.state) {
-        Some(State::Recording) => format!("{}:{:02}", seconds / 60, seconds % 60),
+        Some(State::Recording) => clock(seconds),
         Some(State::Busy) => "…".into(),
         _ => String::new(),
     }
@@ -61,6 +68,7 @@ fn tooltip(status: Option<&Status>) -> String {
         return "Dictation: the service is not running".into();
     };
     let state = match status.state {
+        _ if status.meeting => "recording a meeting",
         State::Recording if status.paused => "paused",
         State::Recording => "recording",
         State::Busy => status.stage.as_str(),
@@ -88,7 +96,7 @@ impl Component for DictationModel {
         gtk::Box {
             set_css_classes: &["dictation-bar-widget", "ok-button-surface", "ok-bar-widget"],
             #[watch]
-            set_class_active: ("recording", model.is(State::Recording)),
+            set_class_active: ("recording", model.records()),
             #[watch]
             set_class_active: ("active", model.is(State::Busy)),
             set_hexpand: model.orientation == Orientation::Vertical,
@@ -153,7 +161,9 @@ impl Component for DictationModel {
                         let news = match event {
                             Heard::Status(status) => DictationCommandOutput::Status(status),
                             // Sixteen of them a second, of which one is news.
-                            Heard::Level { seconds, .. } if seconds as u64 != shown => {
+                            Heard::Level { seconds, .. } | Heard::Levels { seconds, .. }
+                                if seconds as u64 != shown =>
+                            {
                                 shown = seconds as u64;
                                 DictationCommandOutput::Seconds(shown)
                             }
@@ -193,7 +203,7 @@ impl Component for DictationModel {
         match message {
             DictationCommandOutput::Status(status) => {
                 self.status = status;
-                if !self.is(State::Recording) {
+                if !self.records() {
                     self.seconds = 0;
                 }
             }
@@ -203,6 +213,11 @@ impl Component for DictationModel {
 }
 
 impl DictationModel {
+    /// A microphone is open.
+    fn records(&self) -> bool {
+        self.is(State::Recording) || self.status.as_ref().is_some_and(|s| s.meeting)
+    }
+
     fn is(&self, state: State) -> bool {
         self.status.as_ref().is_some_and(|s| s.state == state)
     }

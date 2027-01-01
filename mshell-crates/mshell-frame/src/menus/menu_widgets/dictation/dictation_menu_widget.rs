@@ -14,7 +14,7 @@ use mshell_config::schema::menu_widgets::MenuWidget;
 use mshell_dictation::link::{self, Heard};
 use mshell_dictation::settings::{change, load, store};
 use relm4::gtk::prelude::{BoxExt, ButtonExt, DisplayExt, OrientableExt, WidgetExt};
-use relm4::{Component, ComponentParts, ComponentSender, gtk};
+use relm4::{Component, ComponentParts, ComponentSender, RelmWidgetExt, gtk};
 
 use super::options;
 use crate::bars::bar_widgets::dictation::next_event;
@@ -74,6 +74,8 @@ pub(crate) enum DictationMenuWidgetInput {
     Opened,
     /// Something the service does.
     Ask(&'static str),
+    /// Choose a file to write down.
+    File,
     Listen(Engine),
     /// None for nobody.
     Edit(Option<Engine>),
@@ -134,6 +136,25 @@ impl Component for DictationMenuWidgetModel {
                     set_label: "Cancel",
                     set_tooltip_text: Some("Throw it away, nothing is written"),
                     connect_clicked => DictationMenuWidgetInput::Ask("cancel"),
+                },
+            },
+
+            gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_spacing: kit::TILE_GAP,
+                set_homogeneous: true,
+                append = &kit::tile("dialog-question-symbolic", "Command") {
+                    set_tooltip_text: Some("Say what the assistant should do. Click Stop when you have said it"),
+                    connect_clicked => DictationMenuWidgetInput::Ask("command"),
+                },
+                #[name = "meeting"]
+                append = &kit::tile("system-users-symbolic", "Meeting") -> gtk::Button {
+                    set_tooltip_text: Some("Record the microphone and the speakers, and have minutes written. Tell the others"),
+                    connect_clicked => DictationMenuWidgetInput::Ask("meeting toggle"),
+                },
+                append = &kit::tile("document-open-symbolic", "File…") {
+                    set_tooltip_text: Some("Write down an audio or video file, next to it"),
+                    connect_clicked => DictationMenuWidgetInput::File,
                 },
             },
 
@@ -214,7 +235,7 @@ impl Component for DictationMenuWidgetModel {
                                 DictationMenuWidgetCommandOutput::Status(status)
                             }
                             Heard::Notice { .. } => DictationMenuWidgetCommandOutput::Ended,
-                            Heard::Level { .. } => continue,
+                            _ => continue,
                         };
                         if out.send(news).is_err() {
                             break;
@@ -246,6 +267,7 @@ impl Component for DictationMenuWidgetModel {
         match message {
             DictationMenuWidgetInput::Opened => return read(&sender),
             DictationMenuWidgetInput::Ask(what) => return link::request(what),
+            DictationMenuWidgetInput::File => return choose_file(),
             DictationMenuWidgetInput::Listen(engine) => change(|config| {
                 config.hearing.engine = engine;
                 config.hearing.backup = config.hearing.backup.filter(|b| *b != engine);
@@ -300,6 +322,32 @@ impl Component for DictationMenuWidgetModel {
     }
 }
 
+/// Have a file written down, as the settings for files say.
+fn choose_file() {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some("Audio and video"));
+    filter.add_mime_type("audio/*");
+    filter.add_mime_type("video/*");
+    let dialog = gtk::FileDialog::builder()
+        .title("Write down a file")
+        .default_filter(&filter)
+        .build();
+    dialog.open(
+        None::<&gtk::Window>,
+        None::<&gtk::gio::Cancellable>,
+        |chosen| {
+            use relm4::gtk::prelude::FileExt;
+            let Some(path) = chosen.ok().and_then(|file| file.path()) else {
+                return;
+            };
+            let files = load().files;
+            let times = if files.times { "times" } else { "plain" };
+            let edit = if files.edit { "edit" } else { "raw" };
+            link::request(format!("file {times} {edit} {}", path.display()));
+        },
+    );
+}
+
 /// Beside the menu: the keyring can take its time.
 fn read(sender: &ComponentSender<DictationMenuWidgetModel>) {
     sender
@@ -337,6 +385,7 @@ impl DictationMenuWidgetModel {
         };
         match status.state {
             State::Recording => "Recording".into(),
+            _ if status.meeting => "Meeting: click again to end".into(),
             State::Busy => status.stage.clone(),
             State::Idle if status.keys => "Ready".into(),
             State::Idle => "Ready, without a key to hold".into(),
@@ -364,6 +413,8 @@ impl DictationMenuWidgetModel {
             .pause
             .set_label(if paused { "Go on" } else { "Pause" });
         widgets.cancel.set_visible(recording || busy);
+        let meeting = self.status.as_ref().is_some_and(|status| status.meeting);
+        widgets.meeting.set_class_active("selected", meeting);
     }
 
     fn render(&self, widgets: &DictationMenuWidgetModelWidgets, sender: &ComponentSender<Self>) {
