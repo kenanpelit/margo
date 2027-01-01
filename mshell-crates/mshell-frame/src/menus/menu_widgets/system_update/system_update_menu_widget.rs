@@ -51,6 +51,8 @@ pub(crate) struct SystemUpdateMenuWidgetModel {
     cache_files: Vec<String>,
     /// Row armed for rollback (first click arms, second confirms).
     armed_rollback: Option<String>,
+    /// Counts the arming, so that an old timer leaves a newer one alone.
+    rollback_round: u32,
     /// `.pacnew` / `.pacsave` / `.pacorig` files under /etc.
     configs: Vec<ConfigFile>,
     /// The file open in the review view.
@@ -146,6 +148,8 @@ pub(crate) enum SystemUpdateMenuWidgetCommandOutput {
     /// A background start failed.
     LaunchFailed(String),
     History(HistorySource, Vec<Transaction>, Vec<String>),
+    /// The "Roll back?" of this round was not confirmed in time.
+    RollbackExpired(u32),
     Configs(Vec<ConfigFile>),
     Reviewed(ConfigFile, Review),
     ConfigDone(Result<(), String>),
@@ -614,6 +618,7 @@ impl Component for SystemUpdateMenuWidgetModel {
             history: None,
             cache_files: Vec::new(),
             armed_rollback: None,
+            rollback_round: 0,
             configs: Vec::new(),
             review: None,
             config_busy: false,
@@ -755,6 +760,12 @@ impl Component for SystemUpdateMenuWidgetModel {
             SystemUpdateMenuWidgetInput::Rollback { name, file } => {
                 if self.armed_rollback.as_deref() != Some(name.as_str()) {
                     self.armed_rollback = Some(name);
+                    self.rollback_round = self.rollback_round.wrapping_add(1);
+                    let round = self.rollback_round;
+                    sender.oneshot_command(async move {
+                        tokio::time::sleep(CONFIRM_WITHIN).await;
+                        SystemUpdateMenuWidgetCommandOutput::RollbackExpired(round)
+                    });
                 } else {
                     self.armed_rollback = None;
                     self.run_error = None;
@@ -813,7 +824,7 @@ impl Component for SystemUpdateMenuWidgetModel {
                         &self.left_out,
                         &sender,
                     );
-                    system_update::publish_report(report.clone());
+                    system_update::publish_edited(report.clone());
                 }
             }
             SystemUpdateMenuWidgetInput::ScanConfigs => {
@@ -1063,6 +1074,21 @@ impl Component for SystemUpdateMenuWidgetModel {
                 self.history = Some((source, runs));
                 self.cache_files = files;
             }
+            SystemUpdateMenuWidgetCommandOutput::RollbackExpired(round) => {
+                if round == self.rollback_round
+                    && self.armed_rollback.take().is_some()
+                    && let Some((source, runs)) = &self.history
+                {
+                    rebuild_history(
+                        &widgets.history_list,
+                        *source,
+                        runs,
+                        &self.cache_files,
+                        None,
+                        &sender,
+                    );
+                }
+            }
             SystemUpdateMenuWidgetCommandOutput::News(items) => {
                 rebuild_news(&widgets.news_list, &items, &sender);
                 self.news = items;
@@ -1210,12 +1236,19 @@ fn rebuild_news(
     }
 }
 
+/// How long "Roll back?" waits for its second click. Later a stray click
+/// on the row would start the rollback.
+const CONFIRM_WITHIN: std::time::Duration = std::time::Duration::from_secs(8);
+
 fn header_label(report: Option<&UpdateReport>, refreshing: bool) -> String {
     if refreshing {
         return "Checking…".to_string();
     }
     match report {
-        Some(r) if r.error.is_some() => "The check failed".to_string(),
+        Some(r) if r.error.is_some() => match r.listed_when() {
+            Some(when) => format!("{} pending · list from {when}", r.total()),
+            None => "The check failed".to_string(),
+        },
         Some(r) if r.total() == 0 => "Up to date".to_string(),
         Some(r) => match r.download_bytes.filter(|b| *b > 0) {
             Some(bytes) => format!(
@@ -1244,10 +1277,7 @@ fn rebuild_list(
 
     if let Some(err) = &report.error {
         list.append(&info_label(err));
-        append_hidden_section(list, report, pacman_ignored, sender);
-        return;
-    }
-    if report.is_empty() {
+    } else if report.is_empty() {
         list.append(&info_label("Everything is up to date."));
     }
     append_hidden_section(list, report, pacman_ignored, sender);

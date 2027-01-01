@@ -12,8 +12,9 @@
 //! [`size`] (download estimate), [`run`] (background pkexec upgrade
 //! with log + notification), [`history`] (update history + rollback),
 //! [`pacnew`] (.pacnew/.pacsave review), [`ignore`] (IgnorePkg +
-//! hidden packages), [`audit`] (arch-audit advisories); the topgrade
-//! backend is [`backend_steps`].
+//! hidden packages), [`audit`] (arch-audit advisories), [`schedule`]
+//! (when the next check is due); the topgrade backend is
+//! [`backend_steps`].
 
 pub(crate) mod audit;
 pub(crate) mod history;
@@ -22,6 +23,7 @@ pub(crate) mod news;
 pub(crate) mod pacnew;
 pub(crate) mod round;
 pub(crate) mod run;
+mod schedule;
 pub(crate) mod size;
 
 use margo_fs::path::on_path;
@@ -31,11 +33,39 @@ use mshell_config::schema::config::{
 };
 use reactive_graph::traits::GetUntracked;
 use serde::{Deserialize, Serialize};
-use tracing::warn;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+use tracing::{debug, warn};
 
-/// Single-flight cadence shared by pills and published panel probes.
-pub(crate) static LAST_PROBE_SECS: std::sync::atomic::AtomicU64 =
-    std::sync::atomic::AtomicU64::new(0);
+/// When the next check is due, shared by every pill and panel.
+static SCHEDULE: Mutex<schedule::Schedule> = Mutex::new(schedule::Schedule::new());
+
+fn schedule() -> MutexGuard<'static, schedule::Schedule> {
+    SCHEDULE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// The checks go on from one made before this run of the shell.
+pub(crate) fn resume_checks(checked_at: u64) {
+    schedule().seed(checked_at);
+}
+
+/// How long a pill waits before it asks [`claim_check`] again.
+pub(crate) fn next_look(interval: Duration) -> Duration {
+    Duration::from_secs(schedule().next_look(now_secs(), interval.as_secs()))
+}
+
+/// Take the automatic check when one is due. Of several pills one gets it.
+pub(crate) fn claim_check(interval: Duration) -> bool {
+    schedule().claim(now_secs(), interval.as_secs(), schedule::online)
+}
+
+/// The user asked for a check: it counts for the schedule as well.
+pub(crate) fn start_check() {
+    schedule().start(now_secs());
+}
 
 /// Where a pending update comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -94,6 +124,10 @@ pub(crate) struct UpdateReport {
     /// arch-audit result (`Off` when disabled or not probed).
     #[serde(default)]
     pub(crate) audit: audit::AuditState,
+    /// Set when this check failed and the list is that of an earlier one:
+    /// Unix seconds of that check.
+    #[serde(default)]
+    pub(crate) listed_at: Option<u64>,
 }
 
 impl UpdateReport {
@@ -107,6 +141,44 @@ impl UpdateReport {
 
     pub(crate) fn is_empty(&self) -> bool {
         self.entries.is_empty()
+    }
+
+    /// Take what the failed sources would have said from `last`, the report
+    /// of the last good check: a laptop without a network still has its
+    /// updates pending. What was installed since is left out.
+    fn keep_last(&mut self, at: u64, last: UpdateReport, cfg: ProbeConfig, local_db: &Path) {
+        let installed = |e: &UpdateEntry| {
+            e.new_version
+                .as_ref()
+                .is_some_and(|v| local_db.join(format!("{}-{v}", e.name)).is_dir())
+        };
+        let answered: Vec<Source> = self
+            .entries
+            .iter()
+            .chain(&self.hidden)
+            .map(|e| e.source)
+            .collect();
+        let before = self.entries.len();
+        self.entries.extend(
+            last.entries
+                .into_iter()
+                .chain(last.hidden)
+                .filter(|e| cfg.checks(e.source) && !answered.contains(&e.source))
+                .filter(|e| !installed(e)),
+        );
+        if self.entries.len() > before {
+            self.listed_at = Some(at);
+        }
+        if matches!(self.audit, audit::AuditState::Failed(_)) {
+            self.audit = last.audit;
+        }
+    }
+
+    /// `9 Jan, 14:05`: when the list was made, for a check that failed.
+    pub(crate) fn listed_when(&self) -> Option<String> {
+        let at = i64::try_from(self.listed_at?).ok()?;
+        let at = chrono::DateTime::from_timestamp(at, 0)?.with_timezone(&chrono::Local);
+        Some(at.format("%-d %b, %H:%M").to_string())
     }
 }
 
@@ -165,28 +237,30 @@ pub(crate) async fn glance_report() -> Option<UpdateReport> {
         return load_cache().map(|(_, r)| r);
     }
     LAST_GLANCE_PROBE.store(now, Ordering::Relaxed);
-    Some(
-        probe(ProbeConfig {
-            repo: true,
-            aur: false,
-            flatpak: false,
-        })
-        .await,
-    )
+    let report = probe(ProbeConfig {
+        repo: true,
+        aur: false,
+        flatpak: false,
+    })
+    .await;
+    if report.error.is_some() {
+        // The list of the last good check says more than "0".
+        return load_cache().map(|(_, r)| r);
+    }
+    Some(report)
 }
 
-/// Persist the report stamped with the current time (best-effort).
-pub(crate) fn save_cache(report: &UpdateReport) {
-    let path = cache_path();
+/// Persist the report of the check made at `checked_at` (best-effort).
+fn save_cache(path: &Path, report: &UpdateReport, checked_at: u64) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let cache = UpdateCache {
-        checked_at: now_secs(),
+        checked_at,
         report: report.clone(),
     };
     if let Ok(json) = serde_json::to_string(&cache) {
-        let _ = std::fs::write(&path, json);
+        let _ = std::fs::write(path, json);
     }
 }
 
@@ -253,6 +327,14 @@ pub(crate) struct ProbeConfig {
 }
 
 impl ProbeConfig {
+    fn checks(self, source: Source) -> bool {
+        match source {
+            Source::Repo => self.repo,
+            Source::Aur => self.aur,
+            Source::Flatpak => self.flatpak,
+        }
+    }
+
     /// Read the live `bars.widgets.system_update` toggles. Each
     /// reactive Subfield accessor consumes `self`, so re-walk the
     /// chain per field.
@@ -281,6 +363,17 @@ impl ProbeConfig {
                 .get_untracked(),
         }
     }
+}
+
+/// The names the user took out of the count.
+fn hidden_names() -> Vec<String> {
+    config_manager()
+        .config()
+        .bars()
+        .widgets()
+        .system_update()
+        .hidden_packages()
+        .get_untracked()
 }
 
 /// Probe every enabled source and merge into one report. Sources run
@@ -313,14 +406,7 @@ pub(crate) async fn probe(cfg: ProbeConfig) -> UpdateReport {
         report.entries.append(&mut entries);
     }
 
-    let hidden = config_manager()
-        .config()
-        .bars()
-        .widgets()
-        .system_update()
-        .hidden_packages()
-        .get_untracked();
-    ignore::apply_hidden(&mut report, &hidden);
+    ignore::apply_hidden(&mut report, &hidden_names());
     report
 }
 
@@ -339,8 +425,20 @@ pub(crate) async fn probe_with_audit(cfg: ProbeConfig) -> UpdateReport {
     if enabled {
         report.audit = audit::probe().await;
     }
+    if report.error.is_some() {
+        if !schedule::online() {
+            report.error = Some(NO_NETWORK.to_string());
+        }
+        if let Some((at, last)) = load_cache() {
+            report.keep_last(at, last, cfg, Path::new(history::LOCAL_DB));
+            ignore::apply_hidden(&mut report, &hidden_names());
+        }
+    }
     report
 }
+
+/// Why a check failed without a default route.
+const NO_NETWORK: &str = "No network. The next check runs when it is back.";
 
 // ── Repo (Arch checkupdates, else dnf / apt) ────────────────────
 
@@ -557,9 +655,41 @@ fn deliver_report(tx: &tokio::sync::watch::Sender<Option<UpdateReport>>, report:
     tx.send_replace(Some(report));
 }
 
+/// A check is over: plan the next one, keep the result and show it.
 pub(crate) fn publish_report(report: UpdateReport) {
-    LAST_PROBE_SECS.store(now_secs(), std::sync::atomic::Ordering::Relaxed);
-    save_cache(&report);
+    let online = report.error.is_none() || schedule::online();
+    settle(&cache_path(), &mut schedule(), &report, now_secs(), online);
+    deliver_report(&fresh_channel().0, report);
+}
+
+/// Only a good check goes into the cache. A failed one would put its error
+/// in the place of the list and count as done after a restart.
+fn settle(
+    path: &Path,
+    schedule: &mut schedule::Schedule,
+    report: &UpdateReport,
+    now: u64,
+    online: bool,
+) {
+    let ok = report.error.is_none();
+    schedule.finish(now, ok, online);
+    debug!(ok, online, "update check finished");
+    if ok {
+        save_cache(path, report, now);
+    }
+}
+
+/// The user changed what the report shows (a hidden package). That is no
+/// check: the time of the last one stays.
+pub(crate) fn publish_edited(report: UpdateReport) {
+    if let Some((checked_at, _)) = load_cache() {
+        let good = UpdateReport {
+            error: None,
+            listed_at: None,
+            ..report.clone()
+        };
+        save_cache(&cache_path(), &good, checked_at);
+    }
     deliver_report(&fresh_channel().0, report);
 }
 
@@ -932,12 +1062,95 @@ mod tests {
                 download_bytes: Some(7),
                 hidden: vec![entry(Source::Repo, "h", None, None)],
                 audit: audit::AuditState::Missing,
+                listed_at: None,
             },
         };
         let back: UpdateCache =
             serde_json::from_str(&serde_json::to_string(&cache).unwrap()).unwrap();
         assert_eq!(back.checked_at, 42);
         assert_eq!(back.report, cache.report);
+    }
+
+    const ALL: ProbeConfig = ProbeConfig {
+        repo: true,
+        aur: true,
+        flatpak: true,
+    };
+
+    #[test]
+    fn a_failed_check_keeps_the_list_of_the_last_good_one() {
+        let db = tempfile::tempdir().unwrap();
+        std::fs::create_dir(db.path().join("done-2.0-1")).unwrap();
+        let last = || UpdateReport {
+            entries: vec![
+                entry(Source::Repo, "linux", Some("1-1"), Some("2-1")),
+                entry(Source::Repo, "done", Some("1.0-1"), Some("2.0-1")),
+                entry(Source::Aur, "old-aur", None, Some("3-1")),
+                entry(Source::Flatpak, "App", None, None),
+            ],
+            hidden: vec![entry(Source::Repo, "quiet", None, Some("5-1"))],
+            ..Default::default()
+        };
+        let failed = || UpdateReport {
+            entries: vec![entry(Source::Aur, "new-aur", None, Some("4-1"))],
+            error: Some("checkupdates exit 1".into()),
+            ..Default::default()
+        };
+        let names = |r: &UpdateReport| -> Vec<String> {
+            r.entries.iter().map(|e| e.name.clone()).collect()
+        };
+
+        let mut r = failed();
+        r.keep_last(42, last(), ALL, db.path());
+        assert_eq!(
+            names(&r),
+            ["new-aur", "linux", "App", "quiet"],
+            "the AUR answered itself, `done` is installed by now"
+        );
+        assert_eq!(r.listed_at, Some(42));
+        assert!(r.error.is_some(), "it still says that the check failed");
+
+        let mut r = failed();
+        let aur_only = ProbeConfig {
+            repo: false,
+            flatpak: false,
+            ..ALL
+        };
+        r.keep_last(42, last(), aur_only, db.path());
+        assert_eq!(names(&r), ["new-aur"], "sources switched off stay out");
+        assert_eq!(r.listed_at, None);
+    }
+
+    #[test]
+    fn a_failed_check_leaves_the_cache_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("mshell/system_update.json");
+        let read = || -> UpdateCache {
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap()
+        };
+        let mut plan = schedule::Schedule::new();
+        let good = UpdateReport {
+            entries: vec![entry(Source::Repo, "a", None, None)],
+            ..Default::default()
+        };
+        settle(&path, &mut plan, &good, 1_000, true);
+        let failed = UpdateReport {
+            error: Some("offline".into()),
+            ..Default::default()
+        };
+        settle(&path, &mut plan, &failed, 50_000, false);
+        assert_eq!(read().checked_at, 1_000);
+        assert_eq!(read().report, good);
+        // And it is not taken for a check that was made.
+        assert!(!plan.claim(50_010, 43_200, || true));
+        assert!(plan.claim(50_020, 43_200, || true));
+    }
+
+    #[test]
+    fn a_report_from_an_older_mshell_still_loads() {
+        let old = r#"{"checked_at":5,"report":{"entries":[],"error":null}}"#;
+        let back: UpdateCache = serde_json::from_str(old).unwrap();
+        assert_eq!(back.report, UpdateReport::default());
     }
 
     #[test]

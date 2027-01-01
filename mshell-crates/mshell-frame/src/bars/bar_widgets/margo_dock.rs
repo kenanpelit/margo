@@ -417,10 +417,11 @@ impl Component for MargoDockModel {
                     .map(|r| (r.class.clone(), r.separator_before))
                     .collect();
 
-                self.dynamic_box
+                // Fails while the bar is torn down and windows still close.
+                let _ = self
+                    .dynamic_box
                     .sender()
-                    .send(DynamicBoxInput::SetItems(rows))
-                    .unwrap();
+                    .send(DynamicBoxInput::SetItems(rows));
 
                 // Update each entry's client count and pinned state.
                 let pinned_classes: std::collections::HashSet<&str> =

@@ -9,7 +9,6 @@
 //! panel, and the launcher all share one implementation.
 
 use crate::bars::pill_classes::PillClasses;
-use crate::system_update::LAST_PROBE_SECS;
 use crate::system_update::{self, ProbeConfig, Source, UpdateReport};
 use mshell_common::scoped_effects::EffectScope;
 use mshell_config::config_manager::config_manager;
@@ -20,7 +19,6 @@ use reactive_graph::traits::{Get, GetUntracked};
 use relm4::gtk::Orientation;
 use relm4::gtk::prelude::{BoxExt, ButtonExt, GestureSingleExt, OrientableExt, WidgetExt};
 use relm4::{Component, ComponentParts, ComponentSender, gtk};
-use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::sync::Notify;
 
@@ -149,25 +147,13 @@ impl Component for SystemUpdateModel {
         // sudo) until the interval is actually due. A stale cache
         // (older than the interval) is still shown, but a fresh probe
         // is scheduled right after launch.
-        let interval_secs = configured_interval().as_secs();
         let cached = system_update::load_cache();
         if let Some((ts, _)) = &cached {
-            // Seed the shared guard so every monitor's task agrees on
-            // when the last probe happened, across this restart.
-            LAST_PROBE_SECS.fetch_max(*ts, Ordering::Relaxed);
+            // Every monitor's task agrees on when the last check was made,
+            // across this restart.
+            system_update::resume_checks(*ts);
         }
-        let (initial_report, first_delay) = match cached {
-            Some((ts, report)) => {
-                let age = system_update::now_secs().saturating_sub(ts);
-                if age < interval_secs {
-                    let remaining = (interval_secs - age).max(STARTUP_DELAY.as_secs());
-                    (Some(report), Duration::from_secs(remaining))
-                } else {
-                    (Some(report), STARTUP_DELAY)
-                }
-            }
-            None => (None, STARTUP_DELAY),
-        };
+        let initial_report = cached.map(|(_, report)| report);
 
         let notify_for_task = refresh_notify.clone();
         sender.command(move |out, shutdown| {
@@ -175,11 +161,13 @@ impl Component for SystemUpdateModel {
             async move {
                 let shutdown_fut = shutdown.wait();
                 tokio::pin!(shutdown_fut);
-                let mut next_delay = first_delay;
-                // Re-checks published by the background-upgrade watcher.
+                let mut least = STARTUP_DELAY;
+                // Every finished check, whoever ran it.
                 let mut fresh = system_update::subscribe_reports();
                 loop {
                     let manual;
+                    let next_delay = system_update::next_look(configured_interval()).max(least);
+                    least = Duration::ZERO;
                     tokio::select! {
                         () = &mut shutdown_fut => break,
                         _ = tokio::time::sleep(next_delay) => { manual = false; }
@@ -187,47 +175,25 @@ impl Component for SystemUpdateModel {
                         Ok(()) = fresh.changed() => {
                             let report = fresh.borrow_and_update().clone();
                             if let Some(report) = report {
-                                LAST_PROBE_SECS.store(system_update::now_secs(), Ordering::Relaxed);
                                 let _ = out.send(SystemUpdateCommandOutput::Refreshed(report));
                             }
-                            next_delay = configured_interval();
                             continue;
                         }
                     }
 
-                    let interval = configured_interval().as_secs();
-                    let now = system_update::now_secs();
-
-                    // Timed wake: probe only if the interval has truly
-                    // elapsed since the last probe (shared across every
-                    // monitor's task + restored from the cache). The CAS
-                    // makes the claim single-flight, so a multi-monitor
-                    // setup runs ONE probe per interval, not one each.
-                    // A manual (right-click) refresh always probes.
-                    if !manual {
-                        let last = LAST_PROBE_SECS.load(Ordering::Relaxed);
-                        if last != 0 && now.saturating_sub(last) < interval {
-                            let due = (last + interval).saturating_sub(now);
-                            next_delay = Duration::from_secs(due.max(MIN_INTERVAL.as_secs()));
-                            continue;
-                        }
-                        if LAST_PROBE_SECS
-                            .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
-                            .is_err()
-                        {
-                            // Another monitor's task claimed this round.
-                            next_delay = configured_interval();
-                            continue;
-                        }
-                    } else {
-                        LAST_PROBE_SECS.store(now, Ordering::Relaxed);
+                    // A timed wake only probes when a check is due and no
+                    // other monitor's task took it. A manual (right-click)
+                    // refresh always probes.
+                    if manual {
+                        system_update::start_check();
+                    } else if !system_update::claim_check(configured_interval()) {
+                        continue;
                     }
 
                     let report = system_update::probe_with_audit(ProbeConfig::from_config()).await;
                     // Every monitor (including this one) receives the winner's
                     // report through subscribe_reports, not only its own pill.
                     system_update::publish_report(report);
-                    next_delay = configured_interval();
                 }
             }
         });
@@ -327,16 +293,16 @@ const STATE_CLASSES: &[&str] = &["error", "has-updates"];
 
 fn state_classes(report: Option<&UpdateReport>) -> &'static [&'static str] {
     match report {
-        Some(r) if r.error.is_some() => &["error"],
         Some(r) if r.total() > 0 => &["has-updates"],
+        Some(r) if r.error.is_some() => &["error"],
         _ => &[],
     }
 }
 
 fn icon_for(report: Option<&UpdateReport>) -> &'static str {
     match report {
-        Some(r) if r.error.is_some() => "software-update-urgent-symbolic",
         Some(r) if r.total() > 0 => "software-update-available-symbolic",
+        Some(r) if r.error.is_some() => "software-update-urgent-symbolic",
         _ => "package-symbolic",
     }
 }
@@ -365,9 +331,13 @@ fn tooltip(report: Option<&UpdateReport>) -> String {
     let Some(r) = report else {
         return format!("Updates: checking…{footer}");
     };
-    if let Some(err) = &r.error {
-        return format!("Updates: {err}{footer}");
-    }
+    // A failed check that still has the last good list shows that list, and
+    // why it isn't a new one.
+    let failed = match (&r.error, r.listed_when()) {
+        (None, _) => String::new(),
+        (Some(err), Some(when)) => format!("\n\nList from {when}. {err}"),
+        (Some(err), None) => return format!("Updates: {err}{footer}"),
+    };
     let advisories = r.audit.advisories();
     let audit_line = system_update::audit::worst(advisories).map(|w| {
         format!(
@@ -397,5 +367,43 @@ fn tooltip(report: Option<&UpdateReport>) -> String {
             mshell_utils::units::bytes(bytes)
         ));
     }
-    format!("{}{audit_line}{footer}", lines.join("\n"))
+    format!("{}{audit_line}{failed}{footer}", lines.join("\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::system_update::UpdateEntry;
+
+    fn failed(entries: Vec<UpdateEntry>) -> UpdateReport {
+        UpdateReport {
+            listed_at: (!entries.is_empty()).then_some(1_800_014_400),
+            entries,
+            error: Some("No network.".into()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_failed_check_shows_the_list_it_still_has() {
+        let r = failed(vec![UpdateEntry {
+            source: Source::Repo,
+            name: "linux".into(),
+            old_version: None,
+            new_version: None,
+        }]);
+        assert_eq!(state_classes(Some(&r)), ["has-updates"]);
+        assert_eq!(label_for(Some(&r)), "1");
+        let tip = tooltip(Some(&r));
+        assert!(tip.starts_with("1 update(s) pending"), "{tip}");
+        assert!(tip.contains("List from 15 Jan"), "{tip}");
+        assert!(tip.contains("No network."), "{tip}");
+    }
+
+    #[test]
+    fn a_failed_check_without_a_list_says_why() {
+        let r = failed(Vec::new());
+        assert_eq!(state_classes(Some(&r)), ["error"]);
+        assert!(tooltip(Some(&r)).starts_with("Updates: No network."));
+    }
 }

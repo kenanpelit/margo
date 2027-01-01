@@ -16,7 +16,7 @@ use super::size::PKG_CACHE;
 use std::path::Path;
 
 const PACMAN_LOG: &str = "/var/log/pacman.log";
-const LOCAL_DB: &str = "/var/lib/pacman/local";
+pub(super) const LOCAL_DB: &str = "/var/lib/pacman/local";
 /// How many transactions the panel lists.
 pub(crate) const MAX_RUNS: usize = 15;
 /// Two installs this close together belong to the same run (DB mode).
