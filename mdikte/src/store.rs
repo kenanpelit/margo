@@ -116,6 +116,18 @@ impl Store {
         Ok(row)
     }
 
+    /// Dictations made somewhere else, with the times they have. How many.
+    pub fn take_over(&self, mut rows: Vec<Row>) -> io::Result<usize> {
+        let _files = self.files();
+        rows.extend(self.rows());
+        rows.sort_by_key(|row| row.at);
+        for n in 1..rows.len() {
+            rows[n].at = rows[n].at.max(rows[n - 1].at + 1);
+        }
+        self.write_rows(&rows)?;
+        Ok(rows.len())
+    }
+
     /// Put `row` where the one of the same time is. False when that has been
     /// deleted meanwhile.
     pub fn replace(&self, row: &Row) -> io::Result<bool> {

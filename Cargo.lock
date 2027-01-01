@@ -4734,6 +4734,8 @@ dependencies = [
 name = "mdikte"
 version = "7.0.0"
 dependencies = [
+ "chrono",
+ "clap",
  "keyring",
  "margo-fs",
  "mctl",

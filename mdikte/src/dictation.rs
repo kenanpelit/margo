@@ -33,6 +33,8 @@ pub struct Job {
     /// Other than the settings' one when the second key was held.
     pub language: String,
     pub choice: Choice,
+    /// Other than the settings say.
+    pub deliver: Option<Deliver>,
     /// The failed dictation this is another try of.
     pub again: Option<Row>,
 }
@@ -253,6 +255,7 @@ impl Run<'_> {
         row = self.write(row);
 
         let mut settings = config.text.clone();
+        settings.deliver = job.deliver.unwrap_or(settings.deliver);
         if translating && !translated {
             // Another language than the one asked for, put where it was meant
             // to go, would be a wrong result that looks like a right one.

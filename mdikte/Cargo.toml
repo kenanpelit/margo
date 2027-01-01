@@ -12,7 +12,13 @@ description = "Dictation for margo: speech to text on this machine or in the clo
 name = "mdikte"
 path = "src/lib.rs"
 
+[[bin]]
+name = "mdikte"
+path = "src/main.rs"
+
 [dependencies]
+chrono = { workspace = true }
+clap = { workspace = true }
 keyring = { workspace = true }
 margo-fs.workspace = true
 mctl = { path = "../mctl" }
