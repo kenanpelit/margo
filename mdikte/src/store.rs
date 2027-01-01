@@ -41,6 +41,9 @@ pub struct Row {
     pub length: String,
     pub formality: Option<String>,
     pub translate_to: String,
+    /// What was said for: empty for a dictation, "command" for the assistant,
+    /// "question" for one about a selection.
+    pub purpose: String,
 }
 
 pub struct Store {
@@ -242,7 +245,7 @@ impl Store {
 }
 
 /// Replace a file in one go, so that a crash leaves the old or the new one.
-fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
+pub(crate) fn write_private(path: &Path, contents: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
     }

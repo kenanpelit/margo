@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::files::Line;
 use crate::http::{Call, Error, form};
 use crate::local::HEARING_PATH;
 use crate::program::Stop;
@@ -20,6 +21,8 @@ const SHORT_CONTEXT: &str = "1024";
 const SHORT_SECONDS: f64 = 15.0;
 /// Time is the only thing spent on a model on this machine.
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(3600);
+
+pub const NOTHING: &str = "Nothing was heard in the recording.";
 
 /// Who writes it down.
 #[derive(Debug, Clone, Copy)]
@@ -46,9 +49,68 @@ pub fn transcribe(
     hint: &str,
     stop: &Stop,
 ) -> Result<String, Error> {
+    let answer = ask(ear, sound, "json", language, hint, stop)?;
+    let text = answer.get("text").and_then(Value::as_str).unwrap_or("");
+    let text = match ear {
+        // A line for each segment, which ends wherever a token did, inside a
+        // word as often as not. The spaces between words are in the segments.
+        Ear::Local { .. } => text.replace('\n', ""),
+        Ear::Service { .. } => text.to_string(),
+    };
+    match text.trim() {
+        "" => Err(Error::new(NOTHING)),
+        text => Ok(text.to_string()),
+    }
+}
+
+/// [`transcribe`] with the time of everything that is said. Nothing at all is
+/// no failure here: a film has its silent minutes.
+pub fn lines(
+    ear: Ear,
+    sound: &Sound,
+    language: &str,
+    hint: &str,
+    stop: &Stop,
+) -> Result<Vec<Line>, Error> {
+    let answer = ask(ear, sound, "verbose_json", language, hint, stop)?;
+    let Some(segments) = answer.get("segments").and_then(Value::as_array) else {
+        return Err(Error::new(
+            "The engine that listens gives no times with this model.",
+        ));
+    };
+    let mut lines: Vec<Line> = Vec::new();
+    for segment in segments {
+        let mut text = segment["text"].as_str().unwrap_or("").replace('\n', "");
+        // One that begins without a space goes on in the middle of a word.
+        if let (Ear::Local { .. }, Some(last)) = (ear, lines.last_mut())
+            && !text.starts_with(char::is_whitespace)
+        {
+            let end = text.find(char::is_whitespace).unwrap_or(text.len());
+            last.text.extend(text.drain(..end));
+        }
+        let time = |key: &str| segment[key].as_f64().unwrap_or(0.0);
+        if !text.trim().is_empty() {
+            lines.push(Line {
+                start: time("start"),
+                end: time("end").max(time("start")),
+                text: text.trim().to_string(),
+            });
+        }
+    }
+    Ok(lines)
+}
+
+fn ask(
+    ear: Ear,
+    sound: &Sound,
+    format: &str,
+    language: &str,
+    hint: &str,
+    stop: &Stop,
+) -> Result<Value, Error> {
     let language = if language == "auto" { "" } else { language };
     let mut fields = vec![
-        ("response_format", "json"),
+        ("response_format", format),
         ("language", language),
         ("prompt", hint),
     ];
@@ -81,7 +143,7 @@ pub fn transcribe(
     };
     let (service, key, attribution) = call;
     let (content_type, body) = form(&fields, &sound.wav());
-    let answer = Call {
+    Call {
         service,
         url: &url,
         key,
@@ -89,18 +151,7 @@ pub fn transcribe(
         timeout,
         stop,
     }
-    .post(&content_type, body)?;
-    let text = answer.get("text").and_then(Value::as_str).unwrap_or("");
-    let text = match ear {
-        // A line for each segment, which ends wherever a token did, inside a
-        // word as often as not. The spaces between words are in the segments.
-        Ear::Local { .. } => text.replace('\n', ""),
-        Ear::Service { .. } => text.to_string(),
-    };
-    match text.trim() {
-        "" => Err(Error::new("Nothing was heard in the recording.")),
-        text => Ok(text.to_string()),
-    }
+    .post(&content_type, body)
 }
 
 #[cfg(test)]
@@ -132,6 +183,27 @@ mod tests {
             assert!(asked.contains(&format!("name=\"{field}\"")), "{field}");
         }
         assert!(!asked.contains("Authorization"));
+    }
+
+    #[test]
+    fn a_word_whisper_cut_in_two_is_one_again() {
+        let answer = r#"{"segments":[
+            {"start":0.0,"end":2.0,"text":" Bu değ"},
+            {"start":2.0,"end":4.5,"text":"iller mi? Evet"},
+            {"start":4.5,"end":5.0,"text":"."},
+            {"start":6.0,"end":7.0,"text":" Tamam."}]}"#;
+        let (url, asked) = service(200, answer, Duration::ZERO);
+        let ear = Ear::Local {
+            url: &url,
+            short: false,
+        };
+        let heard = lines(ear, &sound(8), "tr", "", &Stop::default()).unwrap();
+        let heard: Vec<(f64, &str)> = heard.iter().map(|l| (l.start, l.text.as_str())).collect();
+        assert_eq!(
+            heard,
+            [(0.0, "Bu değiller"), (2.0, "mi? Evet."), (6.0, "Tamam.")]
+        );
+        assert!(asked.recv().unwrap().contains("verbose_json"));
     }
 
     #[test]

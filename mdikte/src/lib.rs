@@ -6,13 +6,16 @@
 //! `docs/superpowers/plans/2027-01-01-mdikte.md`.
 
 pub mod agents;
+pub mod assistant;
 pub mod chat;
 pub mod config;
 pub mod deliver;
 pub mod dictation;
 pub mod dictionary;
 pub mod difflib;
+pub mod download;
 pub mod engines;
+pub mod files;
 pub mod hear;
 pub mod holdkey;
 pub mod holdwatch;
@@ -20,6 +23,7 @@ pub mod http;
 pub mod keyboard;
 pub mod keys;
 pub mod local;
+pub mod meeting;
 pub mod models;
 pub mod postscript;
 pub mod presets;

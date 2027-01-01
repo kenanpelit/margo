@@ -181,6 +181,15 @@ impl Engine {
             .unwrap_or(&SERVICE)
     }
 
+    /// Says when something was said, which subtitles and meetings need.
+    pub fn gives_times(self, model: &str) -> bool {
+        match self {
+            Engine::Whisper | Engine::Groq | Engine::Custom => true,
+            Engine::OpenAi => model == "whisper-1",
+            _ => false,
+        }
+    }
+
     /// A model that is talked to: it can put right what it hears in one go.
     pub fn listens_by_rules(self) -> bool {
         matches!(self, Engine::Antigravity | Engine::Gemini)

@@ -301,3 +301,34 @@ fn the_speakers_are_silent_while_somebody_speaks_and_come_back() {
     let asked = std::fs::read_to_string(scene.path("speakers")).unwrap();
     assert_eq!(asked, "set-sink-mute out 1\nset-sink-mute out 0\n");
 }
+
+#[test]
+fn a_file_is_written_down_next_to_it_while_a_dictation_goes_on() {
+    if !margo_fs::path::on_path("ffmpeg") {
+        return;
+    }
+    let mut scene = Scene::new("", Duration::ZERO);
+    let source = scene.path("iki kelime.wav");
+    std::fs::write(&source, mdikte::record::wav(&[1, 20].repeat(16_000), 1)).unwrap();
+    let asked = scene.ask(&format!("file plain raw {}", source.display()));
+    assert_eq!(asked["ok"], true, "{asked}");
+    let text = scene.path("iki kelime.txt");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while !text.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    scene.until_state("idle");
+    assert_eq!(std::fs::read_to_string(text).unwrap(), "Merhaba dünya.\n");
+    assert_eq!(scene.ask("file plain raw /no/such/file")["ok"], false);
+    assert_eq!(scene.ask("meeting stop")["ok"], false);
+}
+
+#[test]
+fn a_recording_says_what_it_is_for() {
+    let scene = Scene::new("", Duration::ZERO);
+    scene.ask("command");
+    assert_eq!(scene.ask("status")["purpose"], "command");
+    scene.ask("cancel");
+    assert_eq!(scene.ask("status")["purpose"], "");
+    assert_eq!(scene.ask("new-conversation")["ok"], true);
+}

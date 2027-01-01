@@ -91,7 +91,7 @@ impl Agent {
 
     /// The settings' ladder in the program's own words. None of them has one
     /// for off, so the bottom lands on "low"; only Claude goes past "high".
-    fn effort(self, rung: &str) -> Option<&'static str> {
+    pub(crate) fn effort(self, rung: &str) -> Option<&'static str> {
         Some(match (self, rung) {
             (_, "none" | "minimal" | "low") => "low",
             (_, "medium") => "medium",

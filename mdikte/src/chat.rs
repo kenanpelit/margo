@@ -8,21 +8,16 @@ use std::time::Duration;
 use base64::Engine as _;
 use serde_json::{Value, json};
 
+use crate::hear::NOTHING;
 use crate::http::{Call, Error};
 use crate::presets::Reasoning;
 use crate::program::Stop;
 use crate::prompts;
-use crate::record::{RATE, Sound};
+use crate::record::Sound;
 use crate::text::one_line;
 
 /// Time is the only thing spent on a model on this machine.
 const LOCAL_TIMEOUT: Duration = Duration::from_secs(3600);
-/// What Google takes in one request is 20 MB, and sound grows by a third on
-/// the way. This many seconds stay well below it.
-const PIECE_SECONDS: usize = 420;
-/// Where a longer recording may be cut: at the quietest spot of this much.
-const CUT_SECONDS: usize = 15;
-
 #[derive(Debug, Clone, Copy)]
 pub struct Service<'a> {
     pub name: &'a str,
@@ -229,6 +224,32 @@ impl Service<'_> {
             .ok_or_else(|| Error::new(format!("{} gave no answer", self.name)))
     }
 
+    /// The next thing to say in a conversation of (role, text).
+    pub fn talk(
+        &self,
+        rules: &str,
+        messages: &[(String, String)],
+        effort: &str,
+        timeout: Duration,
+        stop: &Stop,
+    ) -> Result<String, Error> {
+        let mut all = vec![json!({ "role": "system", "content": rules })];
+        all.extend(
+            messages
+                .iter()
+                .map(|(role, text)| json!({ "role": role, "content": text })),
+        );
+        let mut body = json!({ "messages": all });
+        if !self.model.is_empty() {
+            body["model"] = self.model.into();
+        }
+        think(&mut body, self.thinking, effort);
+        match self.ask(&body, timeout, stop)? {
+            text if text.is_empty() => Err(Error::new(format!("{} gave no answer", self.name))),
+            text => Ok(text),
+        }
+    }
+
     /// What is said in `sound`, by a model that takes it in a chat.
     pub fn listen(
         &self,
@@ -241,7 +262,7 @@ impl Service<'_> {
         let opening = "You are given a recording of somebody dictating.";
         let prompt = prompts::listening(opening, language, hint, rules);
         let mut texts = Vec::new();
-        for piece in pieces(sound) {
+        for piece in sound.quiet_pieces() {
             let data = base64::engine::general_purpose::STANDARD.encode(piece.wav());
             let mut body = json!({
                 "model": self.model,
@@ -275,48 +296,17 @@ impl Service<'_> {
         }
         texts.retain(|text| !text.is_empty());
         if texts.is_empty() {
-            return Err(Error::new("Nothing was heard in the recording."));
+            return Err(Error::new(NOTHING));
         }
         Ok(texts.join(" "))
     }
-}
-
-/// `sound` in parts that fit one request, cut where nobody speaks.
-fn pieces(sound: &Sound) -> Vec<Sound> {
-    const SECOND: usize = RATE * 2;
-    const STEP: usize = SECOND / 10;
-    let mut rest = sound.pcm.as_slice();
-    let mut parts = Vec::new();
-    while rest.len() > PIECE_SECONDS * SECOND {
-        let end = PIECE_SECONDS * SECOND;
-        let loudness = |at: &usize| -> u64 {
-            rest[*at..*at + STEP]
-                .chunks_exact(2)
-                .map(|s| u64::from(i16::from_le_bytes([s[0], s[1]]).unsigned_abs()))
-                .sum()
-        };
-        let cut = (end - CUT_SECONDS * SECOND..end)
-            .step_by(STEP)
-            .min_by_key(loudness)
-            .unwrap_or(end);
-        let (part, after) = rest.split_at(cut + STEP / 4 * 2);
-        parts.push(part);
-        rest = after;
-    }
-    parts.push(rest);
-    parts
-        .into_iter()
-        .map(|pcm| Sound {
-            pcm: pcm.to_vec(),
-            levels: Vec::new(),
-        })
-        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::http::service;
+    use crate::record::RATE;
 
     const ROUTER: Thinking = Thinking::Service(Reasoning::Router);
 
@@ -423,23 +413,5 @@ mod tests {
             body["messages"][1]["content"][0]["input_audio"]["format"],
             "wav"
         );
-    }
-
-    #[test]
-    fn a_long_recording_is_cut_where_it_is_quiet() {
-        let second = RATE * 2;
-        let mut pcm = [0x00, 0x20].repeat(RATE * (PIECE_SECONDS + 60));
-        let quiet = (PIECE_SECONDS - 8) * second;
-        pcm[quiet..quiet + second / 5].fill(0);
-        let whole = Sound {
-            pcm,
-            levels: Vec::new(),
-        };
-        let parts = pieces(&whole);
-        assert_eq!(parts.len(), 2);
-        let cut = parts[0].pcm.len();
-        assert!((quiet..quiet + second / 5).contains(&cut));
-        assert!(cut.is_multiple_of(2));
-        assert_eq!(cut + parts[1].pcm.len(), whole.pcm.len());
     }
 }

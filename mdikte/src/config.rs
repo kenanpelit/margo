@@ -31,6 +31,62 @@ pub struct Config {
     /// Addresses other than a service's own, and the one of an own server.
     pub addresses: BTreeMap<Engine, String>,
     pub profiles: Profiles,
+    pub files: Files,
+    pub meetings: Meetings,
+    pub assistant: Assistant,
+}
+
+/// Audio and video files.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Files {
+    /// Subtitles beside the text.
+    pub times: bool,
+    pub edit: bool,
+    /// The longest line of a subtitle, 0 for no limit.
+    pub wrap: u32,
+    pub prompt: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Meetings {
+    /// A microphone other than the one for dictation.
+    pub source: String,
+    /// The output the others come out of, or empty for the one in use.
+    pub output: String,
+    pub edit: bool,
+    /// Who writes the minutes.
+    pub engine: Engine,
+    pub models: BTreeMap<Engine, String>,
+    pub effort: String,
+    pub prompt: String,
+    pub my_name: String,
+    pub their_name: String,
+    pub participants: Vec<String>,
+    pub keep_audio: bool,
+    pub max_minutes: u32,
+}
+
+/// Commands that are spoken, and questions about a selection.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Assistant {
+    pub engine: Engine,
+    pub models: BTreeMap<Engine, String>,
+    pub effort: String,
+    /// Where the programs work; empty for the home directory.
+    pub folder: String,
+    pub prompt: String,
+    /// What Claude may do without asking, in its own words.
+    pub permissions: String,
+    /// What Codex may write to, in its own words.
+    pub sandbox: String,
+    /// Put the answer into the window in front, and not on the clipboard.
+    pub type_answer: bool,
+    /// How long a conversation goes on, 0 for not at all.
+    pub remember_minutes: u32,
+    pub timeout_seconds: u32,
 }
 
 /// Who writes a recording down.
@@ -184,8 +240,80 @@ impl Default for Config {
             dictionary: Learning::default(),
             addresses: BTreeMap::new(),
             profiles: Profiles::default(),
+            files: Files::default(),
+            meetings: Meetings::default(),
+            assistant: Assistant::default(),
         }
     }
+}
+
+impl Default for Files {
+    fn default() -> Self {
+        Files {
+            times: false,
+            edit: false,
+            wrap: 42,
+            prompt: String::new(),
+        }
+    }
+}
+
+impl Default for Meetings {
+    fn default() -> Self {
+        Meetings {
+            source: String::new(),
+            output: String::new(),
+            edit: false,
+            engine: Engine::Claude,
+            models: BTreeMap::new(),
+            effort: String::new(),
+            prompt: String::new(),
+            my_name: String::new(),
+            their_name: String::new(),
+            participants: Vec::new(),
+            keep_audio: false,
+            max_minutes: 240,
+        }
+    }
+}
+
+impl Default for Assistant {
+    fn default() -> Self {
+        Assistant {
+            engine: Engine::Claude,
+            models: BTreeMap::new(),
+            effort: String::new(),
+            folder: String::new(),
+            prompt: String::new(),
+            permissions: "auto".into(),
+            sandbox: "workspace-write".into(),
+            type_answer: true,
+            remember_minutes: 30,
+            timeout_seconds: 240,
+        }
+    }
+}
+
+impl Meetings {
+    pub fn model(&self) -> &str {
+        better(&self.models, self.engine)
+    }
+}
+
+impl Assistant {
+    pub fn model(&self) -> &str {
+        better(&self.models, self.engine)
+    }
+}
+
+/// Minutes and commands are worth more thought than commas.
+fn better(models: &BTreeMap<Engine, String>, engine: Engine) -> &str {
+    let default = match engine {
+        Engine::Claude => "sonnet",
+        Engine::Antigravity => "",
+        engine => engine.facts().editing_model,
+    };
+    chosen(models, engine, default)
 }
 
 impl Default for Hearing {
@@ -344,6 +472,15 @@ impl Config {
         if !self.editing.engine.facts().edits {
             self.editing.engine = Editing::default().engine;
         }
+        // What others said is not given to one that cannot be kept from using
+        // its tools on it.
+        if !self.meetings.engine.facts().edits || self.meetings.engine == Engine::Antigravity {
+            self.meetings.engine = Meetings::default().engine;
+        }
+        if !self.assistant.engine.facts().edits {
+            self.assistant.engine = Assistant::default().engine;
+        }
+        self.meetings.max_minutes = self.meetings.max_minutes.clamp(1, 24 * 60);
         self
     }
 
@@ -374,6 +511,17 @@ impl Config {
             "second_hold_shortcut" => keys.second_hold,
             "overlay_screen" => indicator.monitor,
             "profile_override" => profiles.everywhere,
+            "file_cleanup_prompt" => files.prompt,
+            "meeting_mic_target" => meetings.source,
+            "meeting_reasoning" => meetings.effort,
+            "meeting_prompt" => meetings.prompt,
+            "meeting_self_name" => meetings.my_name,
+            "meeting_other_name" => meetings.their_name,
+            "assistant_reasoning" => assistant.effort,
+            "assistant_dir" => assistant.folder,
+            "assistant_prompt" => assistant.prompt,
+            "assistant_permission_mode" => assistant.permissions,
+            "assistant_codex_sandbox" => assistant.sandbox,
         );
         take!(flag:
             "cleanup_enabled" => editing.enabled,
@@ -394,6 +542,9 @@ impl Config {
             "profile_by_app" => profiles.by_app,
             "translation_enabled" => profiles.translation,
             "style_learning" => profiles.learning,
+            "file_timestamps" => files.times,
+            "meeting_keep_audio" => meetings.keep_audio,
+            "assistant_paste" => assistant.type_answer,
         );
         take!(number:
             "silence_db" => recording.silence_db,
@@ -405,6 +556,8 @@ impl Config {
             "local_llm_context" => local.context,
             "max_seconds" => recording.max_seconds,
             "history_limit" => history.limit,
+            "assistant_session_minutes" => assistant.remember_minutes,
+            "assistant_timeout" => assistant.timeout_seconds,
         );
 
         new.local.unload_minutes = match flag("local_idle_unload") {
@@ -450,6 +603,22 @@ impl Config {
         }
         if let Some(found) = engine("cleanup") {
             new.editing.engine = found;
+        }
+        // What Dikte begins with (OpenRouter) is no choice of the user's.
+        for (role, chosen) in [
+            ("meeting", &mut new.meetings.engine),
+            ("assistant", &mut new.assistant.engine),
+        ] {
+            if let Some(found) = engine(role).filter(|found| *found != Engine::OpenRouter) {
+                *chosen = found;
+            }
+        }
+        if let Some(people) = text("meeting_participants") {
+            new.meetings.participants = people
+                .split([',', '\n'])
+                .map(|name| name.trim().to_string())
+                .filter(|name| !name.is_empty())
+                .collect();
         }
         // Only what differs from our own choice is a choice of the user's.
         for (key, engine) in [

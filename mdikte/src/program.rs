@@ -1,7 +1,7 @@
 //! Running another program to its end: with input, a time limit, and a way to
 //! call it off. Nothing it started outlives it.
 
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -74,6 +74,67 @@ pub fn run_bytes(
     let out = out.bytes();
     if status.success() {
         return Ok(out);
+    }
+    let err = err.bytes();
+    let err = String::from_utf8_lossy(&err);
+    let complaint = err.lines().map(str::trim).rfind(|line| !line.is_empty());
+    Err(Failure::Failed(
+        complaint.map_or_else(|| status.to_string(), str::to_string),
+    ))
+}
+
+/// Run `command` to its end and hand over every line as it prints it.
+pub fn stream(
+    command: &mut Command,
+    timeout: Duration,
+    stop: &Stop,
+    mut line: impl FnMut(&str),
+) -> Result<(), Failure> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .map_err(|why| Failure::Start(why.to_string()))?;
+    let err = Printed::read(child.stderr.take());
+    let (send, lines) = mpsc::channel();
+    if let Some(pipe) = child.stdout.take() {
+        std::thread::spawn(move || {
+            for line in BufReader::new(pipe).split(b'\n').map_while(Result::ok) {
+                if send.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+    }
+    let deadline = Instant::now() + timeout;
+    let mut take = |wait: Duration| {
+        let read = lines.recv_timeout(wait);
+        if let Ok(read) = &read {
+            line(&String::from_utf8_lossy(read));
+        }
+        !matches!(read, Err(mpsc::RecvTimeoutError::Disconnected))
+    };
+    while !stop.stopped() && Instant::now() < deadline && take(Duration::from_millis(50)) {
+        if !matches!(child.try_wait(), Ok(None)) {
+            // What it said last is still on its way.
+            let end = Instant::now() + Duration::from_millis(500);
+            while Instant::now() < end && take(Duration::from_millis(50)) {}
+            break;
+        }
+    }
+    let status = wait(
+        &mut child,
+        deadline.saturating_duration_since(Instant::now()),
+        stop,
+    )
+    .map_err(|why| match why {
+        Failure::TimedOut(_) => Failure::TimedOut(timeout),
+        why => why,
+    })?;
+    if status.success() {
+        return Ok(());
     }
     let err = err.bytes();
     let err = String::from_utf8_lossy(&err);
@@ -170,6 +231,26 @@ mod tests {
             failed("exit 3"),
             Err(Failure::Failed("exit status: 3".into()))
         );
+    }
+
+    #[test]
+    fn lines_come_while_it_runs_and_the_last_one_too() {
+        let mut lines = Vec::new();
+        let script = "echo a; sleep 0.2; printf 'b\\nc'; echo bad >&2; exit 1";
+        let began = Instant::now();
+        let mut first = Duration::ZERO;
+        let ended = stream(&mut sh(script), LONG, &Stop::default(), |line| {
+            if lines.is_empty() {
+                first = began.elapsed();
+            }
+            lines.push(line.to_string());
+        });
+        assert_eq!(ended, Err(Failure::Failed("bad".into())));
+        assert_eq!(lines, ["a", "b", "c"]);
+        assert!(first < Duration::from_millis(190), "{first:?}");
+        let limit = Duration::from_millis(200);
+        let ended = stream(&mut sh("exec sleep 9"), limit, &Stop::default(), |_| {});
+        assert_eq!(ended, Err(Failure::TimedOut(limit)));
     }
 
     #[test]

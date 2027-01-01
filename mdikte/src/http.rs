@@ -44,6 +44,14 @@ impl Error {
         }
     }
 
+    /// Called off by the user.
+    pub fn stopped() -> Error {
+        Error {
+            stopped: true,
+            ..Error::new("stopped")
+        }
+    }
+
     fn passing(message: impl Into<String>) -> Error {
         Error {
             retry: true,

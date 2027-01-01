@@ -1,15 +1,23 @@
 //! The command line of mdikte, and the service itself (`mdikte run`).
 
 use std::io::{BufRead, BufReader, IsTerminal, Read};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Instant;
 
 use chrono::{DateTime, Local};
 use clap::{Parser, Subcommand, ValueEnum};
 use mdikte::config::Config;
+use mdikte::dictation::{Real, Tools};
 use mdikte::engines::{ENGINES, Engine, Needs};
+use mdikte::files::Wanted;
+use mdikte::local::Server;
+use mdikte::meeting::Shelf;
+use mdikte::models::{Kind, installed};
+use mdikte::program::Stop;
 use mdikte::service::{self, Paths};
 use mdikte::store::{Row, Store};
-use mdikte::{keys, ready, takeover};
+use mdikte::{download, files, keys, ready, takeover};
 
 /// Dictation for margo: press a key, talk, and the text is typed into the
 /// window in front.
@@ -46,6 +54,48 @@ enum Command {
     Length { length: Length },
     /// Pick its formality
     Formality { formality: Formality },
+    /// Speak a command to the assistant; again to end it. The answer is typed
+    Command,
+    /// Speak a question about the selected text; again to end it
+    Question,
+    /// Let the next command begin a new conversation
+    NewConversation,
+    /// Record a meeting, and list what was recorded
+    Meeting {
+        #[command(subcommand)]
+        what: Option<MeetingCommand>,
+    },
+    /// Write down an audio or video file
+    Transcribe {
+        file: PathBuf,
+        /// Write subtitles too
+        #[arg(long)]
+        srt: bool,
+        /// Put the text right with the engine that edits
+        #[arg(long)]
+        edit: bool,
+        /// Write next to the file, and not to the terminal
+        #[arg(long)]
+        save: bool,
+    },
+    /// Have every engine that listens write down the same recording: a file,
+    /// or a kept dictation by its number in the history
+    Compare {
+        #[arg(default_value = "last")]
+        what: String,
+    },
+    /// List the whisper models there are
+    Models,
+    /// Get a whisper model
+    Download {
+        #[arg(default_value = "large-v3-turbo-q5_0")]
+        model: String,
+    },
+    /// Put a text of the history into the window in front
+    Put {
+        #[arg(default_value = "last")]
+        which: String,
+    },
     /// Say what it is doing
     Status {
         #[arg(long)]
@@ -86,6 +136,32 @@ enum Command {
     Unload,
     /// End the service
     Quit,
+}
+
+#[derive(Subcommand)]
+enum MeetingCommand {
+    /// Start, or stop and write the minutes
+    Toggle,
+    Start,
+    /// Stop, and write the minutes
+    Stop,
+    /// Stop, and keep nothing
+    Cancel,
+    /// List them
+    List,
+    /// Print the minutes and the transcript
+    Show {
+        #[arg(default_value = "last")]
+        which: String,
+    },
+    /// Write the minutes of a recorded meeting again
+    Write {
+        #[arg(default_value = "last")]
+        which: String,
+    },
+    Delete {
+        which: String,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -140,6 +216,28 @@ fn run(command: Command) -> Result<(), String> {
         Command::Reload => "reload".into(),
         Command::Unload => "unload".into(),
         Command::Quit => "quit".into(),
+        Command::Command => "command".into(),
+        Command::Question => "question".into(),
+        Command::NewConversation => "new-conversation".into(),
+        Command::Put { which } => format!("put {}", which.trim()),
+        Command::Meeting { what } => {
+            match meetings(&paths, what.unwrap_or(MeetingCommand::List))? {
+                Some(request) => request,
+                None => return Ok(()),
+            }
+        }
+        Command::Transcribe {
+            file,
+            srt,
+            edit,
+            save,
+        } => {
+            let wanted = Wanted { times: srt, edit };
+            return transcribe(&paths, &file, wanted, save);
+        }
+        Command::Compare { what } => return compare(&paths, &what),
+        Command::Models => return models(&paths),
+        Command::Download { model } => return fetch(&paths, &model),
         Command::Status { json } => return status(&paths, json),
         Command::Watch => return watch(&paths),
         Command::History { limit, json } => return history(&paths, limit, json),
@@ -269,6 +367,164 @@ fn engines(paths: &Paths) -> Result<(), String> {
             why.map_or("yes".into(), |why| format!("no: {why}")),
         );
     }
+    Ok(())
+}
+
+/// What the service has to be asked for, if anything.
+fn meetings(paths: &Paths, what: MeetingCommand) -> Result<Option<String>, String> {
+    let shelf = Shelf::new(&paths.data);
+    let find = |which: &str| shelf.find(which).ok_or("there is no such meeting");
+    Ok(Some(match what {
+        MeetingCommand::Toggle => "meeting toggle".into(),
+        MeetingCommand::Start => "meeting start".into(),
+        MeetingCommand::Stop => "meeting stop".into(),
+        MeetingCommand::Cancel => "meeting cancel".into(),
+        MeetingCommand::Write { which } => format!("meeting write {}", find(&which)?.id),
+        MeetingCommand::List => {
+            for meeting in shelf.list() {
+                let title = match (meeting.title.as_str(), meeting.error.as_str()) {
+                    ("", "") => "not written yet".to_string(),
+                    ("", error) => format!("not written: {error}"),
+                    (title, _) => title.to_string(),
+                };
+                let (when, minutes) = (meeting.when(), meeting.seconds / 60.0);
+                println!("{}  {when}  {minutes:5.1} min  {title}", meeting.id);
+            }
+            return Ok(None);
+        }
+        MeetingCommand::Show { which } => {
+            let path = shelf.document(&find(&which)?.id);
+            let text = std::fs::read_to_string(path).map_err(|why| why.to_string())?;
+            print!("{text}");
+            return Ok(None);
+        }
+        MeetingCommand::Delete { which } => {
+            let id = find(&which)?.id;
+            shelf.remove(&id).map_err(|why| why.to_string())?;
+            println!("{id} deleted");
+            return Ok(None);
+        }
+    }))
+}
+
+/// The engines in this process, with servers of their own: the service may be
+/// in the middle of something, or not run at all.
+fn with_engines<T>(
+    paths: &Paths,
+    run: impl FnOnce(&Config, &Store, &Real) -> Result<T, String>,
+) -> Result<T, String> {
+    let config = Config::load(&paths.config)?;
+    let store = Store::new(&paths.data);
+    let scratch = std::env::temp_dir().join(format!("mdikte-{}", std::process::id()));
+    std::fs::create_dir(&scratch).map_err(|why| why.to_string())?;
+    let result = {
+        let whisper = Server::new("whisper", None, &scratch);
+        let llama = Server::new("llama", Some("/health"), &scratch);
+        let real = Real {
+            config: &config,
+            whisper: &whisper,
+            llama: &llama,
+            store: &store,
+        };
+        run(&config, &store, &real)
+    };
+    let _ = std::fs::remove_dir_all(&scratch);
+    result
+}
+
+fn transcribe(paths: &Paths, file: &Path, wanted: Wanted, save: bool) -> Result<(), String> {
+    with_engines(paths, |config, store, real| {
+        let stop = Stop::default();
+        let say = |stage: &str| {
+            if std::io::stderr().is_terminal() {
+                eprintln!("{stage}");
+            }
+        };
+        say("Reading the file…");
+        let written = files::read(file, &stop)
+            .and_then(|sound| files::transcribe(&sound, wanted, config, store, real, &stop, &say))
+            .map_err(|why| why.message)?;
+        let wrap = config.files.wrap as usize;
+        if save {
+            for path in files::save(file, &written, wrap)? {
+                println!("{}", path.display());
+            }
+        } else if wanted.times {
+            print!("{}", files::srt(&written.text, &written.lines, wrap));
+        } else {
+            println!("{}", written.text);
+        }
+        if written.warning.is_empty() {
+            Ok(())
+        } else {
+            Err(written.warning)
+        }
+    })
+}
+
+fn compare(paths: &Paths, what: &str) -> Result<(), String> {
+    with_engines(paths, |config, store, real| {
+        let stop = Stop::default();
+        let file = Path::new(what);
+        let sound = if file.is_file() {
+            files::read(file, &stop).map_err(|why| why.message)?
+        } else {
+            let row = store
+                .history()
+                .into_iter()
+                .rfind(|row| {
+                    !row.audio.is_empty() && (what == "last" || row.at.to_string() == what)
+                })
+                .ok_or("there is no such file, and no such dictation with a recording")?;
+            store.sound(&row).map_err(|why| why.to_string())?
+        };
+        println!("{:.1} s of sound", sound.seconds());
+        let hint = store.dictionary().hint(0);
+        for facts in ENGINES.iter().filter(|facts| facts.hears) {
+            if ready::missing(facts.engine, true, config, &paths.data).is_some() {
+                continue;
+            }
+            if facts.engine == Engine::Whisper {
+                // The model is read in once, and not for every dictation.
+                real.preload()?;
+            }
+            let began = Instant::now();
+            let heard = real.hear(facts.engine, &sound, &config.language, &hint, "", &stop);
+            let text = heard.unwrap_or_else(|why| format!("failed: {why}"));
+            let seconds = began.elapsed().as_secs_f64();
+            println!("{:<21} {seconds:5.1} s  {text}", facts.name);
+        }
+        Ok(())
+    })
+}
+
+fn models(paths: &Paths) -> Result<(), String> {
+    let config = Config::load(&paths.config)?;
+    let here = installed(Kind::Whisper, &config.local, &paths.data);
+    for model in download::MODELS {
+        let mark = if here.iter().any(|name| name == model.name) {
+            "here"
+        } else {
+            ""
+        };
+        let (name, size) = (download::short(model.name), model.bytes / 1_000_000);
+        println!("{name:<21} {size:>5} MB  {mark:<5} {}", model.about);
+    }
+    Ok(())
+}
+
+fn fetch(paths: &Paths, name: &str) -> Result<(), String> {
+    let model = download::find(name).ok_or("there is no such model; see mdikte models")?;
+    let shown = std::cell::Cell::new(0);
+    let progress = |here: u64| {
+        let percent = here * 100 / model.bytes;
+        if percent >= shown.get() + 10 {
+            shown.set(percent);
+            eprintln!("{percent} %");
+        }
+    };
+    let path = download::fetch(model, &paths.data, &Stop::default(), &progress)?;
+    println!("{}", path.display());
     Ok(())
 }
 

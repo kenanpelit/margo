@@ -5,7 +5,8 @@
 //! message. The socket speaks lines: a request is a few words, the answer one
 //! line of JSON. After `watch` the connection stays open and gets
 //! `{"status":…}` whenever that changes, `{"level":…,"seconds":…}` while
-//! somebody speaks, and `{"notice":…}` when a dictation has ended.
+//! somebody speaks (`"levels":[yours,theirs]` in a meeting), `{"notice":…}`
+//! when something has ended, and `{"answer":…}` for a question.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -15,6 +16,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
@@ -22,13 +24,16 @@ use std::time::{Duration, Instant, SystemTime};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::assistant;
 use crate::config::{Config, Deliver, Indicator};
 use crate::deliver::{self, Delivered};
-use crate::dictation::{self, Job, Outcome, Real};
+use crate::dictation::{self, Job, Outcome, Purpose, Real};
 use crate::engines::Engine;
+use crate::files::{self, Wanted};
 use crate::holdkey::{HoldKey, Key, Signal};
 use crate::holdwatch::{Heard, Watch, keysyms};
 use crate::local::Server;
+use crate::meeting::{self, Meeting, Recorder, Shelf};
 use crate::profiles::{Choice, LENGTHS};
 use crate::program::Stop;
 use crate::record::{self, Recording};
@@ -66,6 +71,8 @@ enum Message {
     Sound(u64, record::Event),
     Stage(u64, String),
     Ended(u64, Outcome),
+    /// Time to look at the meeting that is recorded.
+    Meeting,
 }
 
 /// What the indicator offers while a dictation is recorded.
@@ -108,6 +115,12 @@ pub struct Status {
     pub loaded: bool,
     /// Where the indicator belongs.
     pub indicator: Indicator,
+    /// What the recording is for; see [`Purpose::id`].
+    pub purpose: String,
+    /// The beginning of the text that is asked about.
+    pub selected: String,
+    /// A meeting is being recorded.
+    pub meeting: bool,
 }
 
 /// A recording under way.
@@ -119,12 +132,20 @@ struct Current {
     choice: Choice,
     opening: bool,
     levels: Vec<f64>,
+    purpose: Purpose,
+}
+
+/// What there is to do.
+enum Task {
+    Text(Box<Job>),
+    File(PathBuf, Wanted),
+    Minutes(Meeting),
 }
 
 /// A recording on its way to becoming a text.
 struct Work {
     run: u64,
-    job: Job,
+    task: Task,
     config: Arc<Config>,
     stop: Stop,
 }
@@ -140,10 +161,15 @@ struct Service {
     llama: Arc<Server>,
     speakers: Speakers,
     work: Sender<Work>,
+    /// Files and meetings take minutes, which a dictation must not wait for.
+    long_work: Sender<Work>,
     runs: u64,
     current: Option<Current>,
-    working: BTreeMap<u64, Stop>,
-    stage: String,
+    /// What is being worked on: how to call it off, and how far it is.
+    working: BTreeMap<u64, (Stop, String)>,
+    shelf: Shelf,
+    meeting: Option<Recorder>,
+    meeting_over: Arc<AtomicBool>,
     hold: HoldKey,
     began: Instant,
     keys: Option<Watch>,
@@ -185,6 +211,10 @@ pub fn serve(paths: Paths) -> Result<(), String> {
     }
     let _ = fs::remove_file(socket);
     service.leave();
+    if let Ok(recorder) = service.end_meeting() {
+        // It stays in the list, to be written down another time.
+        let _ = recorder.stop(&service.shelf);
+    }
     service.speakers.finish();
     Ok(())
 }
@@ -246,7 +276,12 @@ impl Service {
         whisper.sweep();
         llama.sweep();
         let servers = (whisper.clone(), llama.clone());
-        let work = worker(store.clone(), servers, inbox.clone());
+        let work = worker(store.clone(), servers.clone(), inbox.clone());
+        let long_work = worker(store.clone(), servers, inbox.clone());
+        let shelf = Shelf::new(&paths.data);
+        if shelf.recover() > 0 {
+            eprintln!("mdikte: a meeting was cut short; its recording is in the list");
+        }
         let mut service = Service {
             paths,
             inbox,
@@ -257,10 +292,13 @@ impl Service {
             llama,
             speakers,
             work,
+            long_work,
             runs: 0,
             current: None,
             working: BTreeMap::new(),
-            stage: String::new(),
+            shelf,
+            meeting: None,
+            meeting_over: Arc::default(),
             hold: HoldKey::default(),
             began: Instant::now(),
             keys: None,
@@ -346,15 +384,14 @@ impl Service {
 
     // --- recording ---------------------------------------------------------
 
-    fn start(&mut self, second: bool) -> Result<(), String> {
+    fn start(&mut self, second: bool, purpose: Purpose) -> Result<(), String> {
         if self.current.is_some() {
             return Ok(());
         }
         if let Err(why) = self.refresh() {
             self.notice("warning", &why);
         }
-        self.runs += 1;
-        let run = self.runs;
+        let run = self.next_run();
         let (events, heard) = mpsc::channel();
         let settings = &self.config.recording;
         let recording = Recording::start(&settings.source, settings.max_seconds, events)
@@ -375,6 +412,10 @@ impl Service {
         } else {
             profiles.choose("", false, "")
         };
+        let purpose = match purpose {
+            Purpose::Question(_) => Purpose::Question(assistant::selected()),
+            other => other,
+        };
         let language = if second {
             self.config.second_language.clone()
         } else {
@@ -387,6 +428,7 @@ impl Service {
             choice,
             opening: true,
             levels: Vec::new(),
+            purpose,
         });
         let settings = &self.config.recording;
         self.speakers.start(settings.cues, settings.mute_output);
@@ -403,15 +445,16 @@ impl Service {
     fn stop(&mut self) -> Result<(), String> {
         let current = self.leave().ok_or("nothing is being recorded")?;
         match current.recording.stop() {
-            Ok(sound) => self.hand_over(
-                current.run,
-                Job {
+            Ok(sound) => {
+                let job = Job {
                     sound,
                     language: current.language,
                     choice: current.choice,
+                    purpose: current.purpose,
                     ..Job::default()
-                },
-            ),
+                };
+                self.hand_over(current.run, Task::Text(Box::new(job)));
+            }
             Err(why) => self.notice("warning", &why.to_string()),
         }
         Ok(())
@@ -423,7 +466,7 @@ impl Service {
         if self.leave().is_some() {
             return Ok(());
         }
-        let (_, stop) = self
+        let (_, (stop, _)) = self
             .working
             .last_key_value()
             .ok_or("there is nothing to cancel")?;
@@ -437,18 +480,115 @@ impl Service {
         Ok(())
     }
 
-    fn hand_over(&mut self, run: u64, job: Job) {
+    fn hand_over(&mut self, run: u64, task: Task) {
         let stop = Stop::default();
-        self.working.insert(run, stop.clone());
-        if self.working.len() > 1 {
-            self.stage = "Waiting for the one before it…".into();
-        }
-        let _ = self.work.send(Work {
+        let (queue, stage) = match task {
+            Task::Text(_) if self.working.is_empty() => (&self.work, ""),
+            Task::Text(_) => (&self.work, "Waiting for the one before it…"),
+            Task::File(..) => (&self.long_work, "Reading the file…"),
+            Task::Minutes(_) => (&self.long_work, "Reading the meeting…"),
+        };
+        let _ = queue.send(Work {
             run,
-            job,
+            task,
             config: self.config.clone(),
-            stop,
+            stop: stop.clone(),
         });
+        self.working.insert(run, (stop, stage.to_string()));
+    }
+
+    fn next_run(&mut self) -> u64 {
+        self.runs += 1;
+        self.runs
+    }
+
+    // --- files and meetings --------------------------------------------------
+
+    fn file(&mut self, rest: &str) -> Result<(), String> {
+        let mut words = rest.splitn(3, ' ');
+        let (times, edit, path) = (words.next(), words.next(), words.next());
+        let wanted = Wanted {
+            times: times == Some("times"),
+            edit: edit == Some("edit"),
+        };
+        let path = PathBuf::from(path.unwrap_or("").trim_end_matches(['\r', '\n']));
+        if !path.is_absolute() || !path.is_file() {
+            return Err(format!("{} is not a file", path.display()));
+        }
+        self.refresh()?;
+        let run = self.next_run();
+        self.hand_over(run, Task::File(path, wanted));
+        Ok(())
+    }
+
+    fn start_meeting(&mut self) -> Result<(), String> {
+        if self.meeting.is_some() {
+            return Ok(());
+        }
+        self.refresh()?;
+        let config = self.config.clone();
+        let recorder = Recorder::start(&self.shelf, &config.meetings, &config.recording.source)
+            .map_err(|why| self.complain(&why))?;
+        self.meeting = Some(recorder);
+        let inbox = self.inbox.clone();
+        let over = self.meeting_over.clone();
+        over.store(false, Ordering::Relaxed);
+        thread::spawn(move || {
+            while !over.load(Ordering::Relaxed) && inbox.send(Message::Meeting).is_ok() {
+                thread::sleep(Duration::from_millis(64));
+            }
+        });
+        Ok(())
+    }
+
+    fn end_meeting(&mut self) -> Result<Recorder, String> {
+        self.meeting_over.store(true, Ordering::Relaxed);
+        self.meeting
+            .take()
+            .ok_or_else(|| "no meeting is being recorded".into())
+    }
+
+    fn stop_meeting(&mut self) -> Result<(), String> {
+        let recorder = self.end_meeting()?;
+        let meeting = recorder
+            .stop(&self.shelf)
+            .map_err(|why| self.complain(&why))?;
+        let run = self.next_run();
+        self.hand_over(run, Task::Minutes(meeting));
+        Ok(())
+    }
+
+    fn meeting_request(&mut self, words: &[&str]) -> Result<(), String> {
+        match words {
+            ["toggle"] if self.meeting.is_some() => self.stop_meeting(),
+            ["toggle" | "start"] => self.start_meeting(),
+            ["stop"] => self.stop_meeting(),
+            ["cancel"] => {
+                self.end_meeting()?.cancel(&self.shelf);
+                Ok(())
+            }
+            ["write", which] => {
+                let meeting = self.shelf.find(which).ok_or("there is no such meeting")?;
+                let run = self.next_run();
+                self.hand_over(run, Task::Minutes(meeting));
+                Ok(())
+            }
+            _ => Err("a meeting can be started, stopped, cancelled and written".into()),
+        }
+    }
+
+    fn look_at_meeting(&mut self) {
+        let Some(recorder) = &self.meeting else {
+            return;
+        };
+        let (levels, seconds) = (recorder.levels(), recorder.seconds());
+        if seconds >= f64::from(self.config.meetings.max_minutes) * 60.0 {
+            let _ = self.stop_meeting();
+        } else if self.current.is_none() {
+            // A dictation in the middle of it has the indicator for itself.
+            let seconds = (seconds * 10.0).round() / 10.0;
+            self.tell(&json!({ "levels": levels, "seconds": seconds }));
+        }
     }
 
     /// Another try of a dictation in the history. It is copied and not typed:
@@ -460,6 +600,11 @@ impl Service {
             at => rows.into_iter().find(|row| row.at.to_string() == at),
         }
         .ok_or("there is no such dictation with a recording")?;
+        let purpose = match row.purpose.as_str() {
+            "command" => Purpose::Command,
+            "question" => return Err("the text that was selected is gone; ask again".into()),
+            _ => Purpose::Dictation,
+        };
         let sound = self
             .store
             .sound(&row)
@@ -472,17 +617,16 @@ impl Service {
         if let Some(formality) = &row.formality {
             choice = choice.with_formality(formality);
         }
-        self.runs += 1;
-        self.hand_over(
-            self.runs,
-            Job {
-                sound,
-                language: row.language.clone(),
-                choice,
-                deliver: Some(Deliver::Copy),
-                again: Some(row),
-            },
-        );
+        let job = Job {
+            sound,
+            language: row.language.clone(),
+            choice,
+            deliver: Some(Deliver::Copy),
+            again: Some(row),
+            purpose,
+        };
+        let run = self.next_run();
+        self.hand_over(run, Task::Text(Box::new(job)));
         Ok(())
     }
 
@@ -522,7 +666,7 @@ impl Service {
     fn act(&mut self, signal: Option<Signal>) {
         match signal {
             Some(Signal::Started(key)) => {
-                let _ = self.start(key == Key::Second);
+                let _ = self.start(key == Key::Second, Purpose::Dictation);
             }
             Some(Signal::Stopped(_)) => {
                 let _ = self.stop();
@@ -552,15 +696,11 @@ impl Service {
             }
             Message::Sound(run, event) => self.sound(run, event),
             Message::Stage(run, stage) => {
-                // The newest one is the one being waited for.
-                if self
-                    .working
-                    .last_key_value()
-                    .is_some_and(|(last, _)| *last == run)
-                {
-                    self.stage = stage;
+                if let Some((_, old)) = self.working.get_mut(&run) {
+                    *old = stage;
                 }
             }
+            Message::Meeting => self.look_at_meeting(),
             Message::Ended(run, outcome) => self.ended(run, outcome),
         }
         true
@@ -624,9 +764,6 @@ impl Service {
 
     fn ended(&mut self, run: u64, outcome: Outcome) {
         self.working.remove(&run);
-        if self.working.is_empty() {
-            self.stage.clear();
-        }
         match outcome {
             Outcome::Done { row, delivered } => {
                 let (kind, text) = match (&delivered, row.warning.as_str()) {
@@ -639,6 +776,12 @@ impl Service {
                 };
                 self.notice(kind, &text);
             }
+            Outcome::Answered { answer, .. } => self.tell(&json!({ "answer": {
+                "text": answer.text,
+                "replaces": answer.replaces,
+                "warning": answer.warning,
+            }})),
+            Outcome::Told(what) => self.notice("done", &what),
             Outcome::Nothing(why) => self.notice("warning", &why),
             Outcome::Failed(why) => self.notice("error", &why),
             Outcome::Stopped => {}
@@ -668,10 +811,19 @@ impl Service {
                 send(&mut stream, &answer);
                 return true;
             }
-            ["toggle"] => self.toggle(false),
-            ["toggle", "second"] => self.toggle(true),
-            ["start"] => self.start(false),
-            ["start", "second"] => self.start(true),
+            ["toggle"] => self.toggle(false, Purpose::Dictation),
+            ["toggle", "second"] => self.toggle(true, Purpose::Dictation),
+            ["start"] => self.start(false, Purpose::Dictation),
+            ["start", "second"] => self.start(true, Purpose::Dictation),
+            ["command"] => self.toggle(false, Purpose::Command),
+            ["question"] => self.toggle(false, Purpose::Question(String::new())),
+            ["new-conversation"] => {
+                assistant::forget(&self.paths.data);
+                Ok(())
+            }
+            ["meeting", rest @ ..] => self.meeting_request(rest),
+            ["file", ..] => self.file(line.trim_start().split_once(' ').map_or("", |(_, r)| r)),
+            ["put", at] => self.put(at),
             ["stop"] => self.stop(),
             ["cancel"] => self.cancel(),
             ["pause"] => self.pause(),
@@ -696,7 +848,25 @@ impl Service {
         true
     }
 
-    fn toggle(&mut self, second: bool) -> Result<(), String> {
+    /// Put a text of the history into the window in front, over what is
+    /// selected there.
+    fn put(&mut self, at: &str) -> Result<(), String> {
+        let rows = self.store.history();
+        let row = match at {
+            "last" => rows.last(),
+            at => rows.iter().find(|row| row.at.to_string() == at),
+        };
+        let row = row.ok_or("there is no such text")?;
+        let mut settings = self.config.text.clone();
+        settings.deliver = Deliver::Paste;
+        settings.append_space = false;
+        match deliver::deliver(&row.text, &settings)? {
+            Delivered::OnlyCopied(why) => Err(format!("It was copied; pasting failed: {why}")),
+            _ => Ok(()),
+        }
+    }
+
+    fn toggle(&mut self, second: bool, purpose: Purpose) -> Result<(), String> {
         let now = Instant::now();
         let before = self.pressed.replace(now);
         if before.is_some_and(|before| now.duration_since(before) < BOUNCE) {
@@ -705,7 +875,7 @@ impl Service {
         match self.current {
             Some(_) => self.stop(),
             // A text still being made does not hold up the next recording.
-            None => self.start(second),
+            None => self.start(second, purpose),
         }
     }
 
@@ -715,6 +885,7 @@ impl Service {
         let tidying = config.editing.enabled;
         let choices = current
             .map(|current| &current.choice)
+            .filter(|_| current.is_some_and(|c| c.purpose == Purpose::Dictation))
             .filter(|choice| {
                 config.indicator.choices && (tidying || !choice.translate_to.is_empty())
             })
@@ -726,6 +897,7 @@ impl Service {
         let next_stage = current
             .map(|current| &current.choice)
             .filter(|choice| tidying || !choice.translate_to.is_empty())
+            .filter(|_| current.is_some_and(|c| c.purpose == Purpose::Dictation))
             .map(dictation::editing_stage)
             .unwrap_or_default();
         let language = match current.map(|c| c.language.as_str()) {
@@ -741,7 +913,11 @@ impl Service {
             opening: current.is_some_and(|c| c.opening),
             paused: current.is_some_and(|c| c.recording.paused()),
             max_seconds: config.recording.max_seconds,
-            stage: self.stage.clone(),
+            stage: self
+                .working
+                .last_key_value()
+                .map(|(_, (_, stage))| stage.clone())
+                .unwrap_or_default(),
             next_stage,
             language: language.to_string(),
             choices,
@@ -751,6 +927,12 @@ impl Service {
             keys: self.listening,
             loaded: self.whisper.running(),
             indicator: config.indicator.clone(),
+            purpose: current.map_or("", |c| c.purpose.id()).to_string(),
+            selected: match current.map(|c| &c.purpose) {
+                Some(Purpose::Question(text)) => text.trim().chars().take(80).collect(),
+                _ => String::new(),
+            },
+            meeting: self.meeting.is_some(),
         }
     }
 
@@ -782,18 +964,18 @@ impl Service {
     }
 }
 
-/// The thread that makes texts, one at a time and in order.
+/// A thread that does what it is given, one after another.
 fn worker(
     store: Arc<Store>,
     (whisper, llama): (Arc<Server>, Arc<Server>),
     inbox: Sender<Message>,
 ) -> Sender<Work> {
-    let (send, jobs) = mpsc::channel::<Work>();
+    let (send, tasks) = mpsc::channel::<Work>();
     thread::spawn(move || {
-        for work in jobs {
+        for work in tasks {
             let Work {
                 run,
-                job,
+                task,
                 config,
                 stop,
             } = work;
@@ -810,16 +992,25 @@ fn worker(
                 let say = |stage: &str| {
                     let _ = inbox.send(Message::Stage(run, stage.to_string()));
                 };
-                dictation::run(&job, &config, &store, &real, &stop, &say)
+                match &task {
+                    Task::Text(job) => dictation::run(job, &config, &store, &real, &stop, &say),
+                    Task::File(path, wanted) => {
+                        file(path, *wanted, &config, &store, &real, &stop, &say)
+                    }
+                    Task::Minutes(meeting) => minutes(meeting, &config, &store, &real, &stop, &say),
+                }
             }));
             // The next dictation must not fail for this one.
             let outcome = outcome.unwrap_or_else(|_| {
                 let why = "mdikte itself failed on this one.";
-                if job.again.is_none() {
+                if let Task::Text(job) = &task
+                    && job.again.is_none()
+                {
                     let row = Row {
                         seconds: job.sound.seconds(),
                         error: why.to_string(),
                         audio: store.keep(&job.sound).unwrap_or_default(),
+                        purpose: job.purpose.id().to_string(),
                         ..Row::default()
                     };
                     let _ = store.add(row, config.history.limit);
@@ -832,6 +1023,56 @@ fn worker(
         }
     });
     send
+}
+
+/// Write down a file, next to it.
+fn file(
+    path: &Path,
+    wanted: Wanted,
+    config: &Config,
+    store: &Store,
+    real: &Real,
+    stop: &Stop,
+    say: &dyn Fn(&str),
+) -> Outcome {
+    let written = files::read(path, stop)
+        .and_then(|sound| files::transcribe(&sound, wanted, config, store, real, stop, say));
+    let written = match written {
+        Ok(written) => written,
+        Err(why) if why.stopped => return Outcome::Stopped,
+        Err(why) => return Outcome::Failed(why.message),
+    };
+    match files::save(path, &written, config.files.wrap as usize) {
+        Err(why) => Outcome::Failed(why),
+        Ok(saved) => {
+            let names: Vec<_> = saved
+                .iter()
+                .filter_map(|path| path.file_name())
+                .map(|name| name.to_string_lossy())
+                .collect();
+            let saved = format!("Saved: {}", names.join(" + "));
+            match written.warning.as_str() {
+                "" => Outcome::Told(saved),
+                warning => Outcome::Nothing(format!("{saved}. {warning}")),
+            }
+        }
+    }
+}
+
+fn minutes(
+    meeting: &Meeting,
+    config: &Config,
+    store: &Store,
+    real: &Real,
+    stop: &Stop,
+    say: &dyn Fn(&str),
+) -> Outcome {
+    let shelf = Shelf::new(store.dir());
+    match meeting::write_down(meeting.clone(), &shelf, config, store, real, stop, say) {
+        Ok(meeting) => Outcome::Told(format!("Minutes: {}", meeting.title)),
+        Err(why) if why.stopped => Outcome::Stopped,
+        Err(why) => Outcome::Failed(why.message),
+    }
 }
 
 /// Send one request and read the answer.

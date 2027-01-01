@@ -7,12 +7,15 @@
 use std::time::{Duration, Instant};
 
 use crate::agents::{self, Ask};
+use crate::assistant::{self, Answer};
 use crate::config::{Config, Deliver, Text};
 use crate::deliver::{self, Delivered};
 use crate::engines::{Engine, Needs};
+use crate::files::{Ears, Line};
 use crate::hear::{self, Ear};
 use crate::http::Error;
 use crate::local::{Lease, Server};
+use crate::meeting::Secretary;
 use crate::models::{self, Kind};
 use crate::profiles::{Choice, language_name};
 use crate::program::Stop;
@@ -28,6 +31,30 @@ use crate::{chat, keys, postscript, spoken, vad};
 const WAITS: [u64; 4] = [10, 30, 60, 120];
 /// An agent opens a whole session, which takes longer than a plain request.
 const AGENT_TIMEOUT: Duration = Duration::from_secs(120);
+/// The minutes of an hour, or a file's worth of text.
+const LONG_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// What a recording is for.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Purpose {
+    #[default]
+    Dictation,
+    /// For the assistant; its answer goes where a text would.
+    Command,
+    /// About this text, which is selected. The answer is shown.
+    Question(String),
+}
+
+impl Purpose {
+    /// As it is stored and told.
+    pub fn id(&self) -> &'static str {
+        match self {
+            Purpose::Dictation => "",
+            Purpose::Command => "command",
+            Purpose::Question(_) => "question",
+        }
+    }
+}
 
 /// A recording to be made into a text.
 #[derive(Debug, Clone, Default)]
@@ -40,6 +67,7 @@ pub struct Job {
     pub deliver: Option<Deliver>,
     /// The failed dictation this is another try of.
     pub again: Option<Row>,
+    pub purpose: Purpose,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,6 +76,13 @@ pub enum Outcome {
         row: Row,
         delivered: Delivered,
     },
+    /// To be shown and not delivered.
+    Answered {
+        row: Row,
+        answer: Answer,
+    },
+    /// Something other than a dictation is done.
+    Told(String),
     /// Nobody spoke, or nothing was left of it.
     Nothing(String),
     /// The recording was kept, if that was possible.
@@ -68,6 +103,13 @@ pub trait Tools {
         stop: &Stop,
     ) -> Result<String, Error>;
     fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error>;
+    fn answer(
+        &self,
+        said: &str,
+        purpose: &Purpose,
+        stop: &Stop,
+        say: &dyn Fn(&str),
+    ) -> Result<Answer, Error>;
     fn deliver(&self, text: &str, settings: &Text) -> Result<Delivered, String>;
     /// Wait, and say whether it was called off meanwhile.
     fn wait(&self, time: Duration, stop: &Stop) -> bool {
@@ -162,8 +204,9 @@ impl Run<'_> {
         let dictionary = self.store.dictionary();
         let hint = dictionary.hint(0);
         let glossary = dictionary.glossary();
-        let translating = !job.choice.translate_to.is_empty();
-        let editing = config.editing.enabled || translating;
+        let dictating = job.purpose == Purpose::Dictation;
+        let translating = dictating && !job.choice.translate_to.is_empty();
+        let editing = dictating && config.editing.enabled || translating;
         let rules = if editing {
             Cleanup {
                 custom: &config.editing.prompt,
@@ -201,6 +244,9 @@ impl Run<'_> {
         };
         if said.trim().is_empty() {
             return self.nothing("Everything that was said was taken back.".into());
+        }
+        if !dictating {
+            return self.answer(&said, language, engine);
         }
 
         let mut warnings: Vec<String> = Vec::new();
@@ -293,6 +339,45 @@ impl Run<'_> {
         Outcome::Done { row, delivered }
     }
 
+    /// Hand what was said to the assistant.
+    fn answer(&self, said: &str, language: &str, heard_by: Engine) -> Outcome {
+        let (job, config) = (self.job, self.config);
+        let engine = config.assistant.engine;
+        (self.say)(&format!("Asking {}…", engine.facts().name));
+        let answer = match self.tools.answer(said, &job.purpose, self.stop, self.say) {
+            Ok(answer) => answer,
+            Err(why) if why.stopped => return Outcome::Stopped,
+            Err(why) => return self.failed(&why.message),
+        };
+        let mut row = self.write(self.row(Row {
+            elapsed: tenths(self.began.elapsed().as_secs_f64()),
+            heard_by: name(heard_by, config.hearing.model(heard_by)),
+            edited_by: name(engine, config.assistant.model()),
+            language: language.to_string(),
+            raw: said.to_string(),
+            text: answer.text.clone(),
+            warning: answer.warning.clone(),
+            ..Row::default()
+        }));
+        if job.purpose != Purpose::Command {
+            return Outcome::Answered { row, answer };
+        }
+        let mut settings = config.text.clone();
+        if let Some(deliver) = job.deliver {
+            settings.deliver = deliver;
+        } else if !config.assistant.type_answer {
+            settings.deliver = Deliver::Copy;
+        }
+        match self.tools.deliver(&answer.text, &settings) {
+            Ok(delivered) => Outcome::Done { row, delivered },
+            Err(why) => {
+                row.warning = join(&row.warning, &why);
+                let _ = self.store.replace(&row);
+                Outcome::Failed(format!("{why} The answer is in the history."))
+            }
+        }
+    }
+
     /// What to say of a recording with nothing in it but the room.
     fn silence(&self) -> Option<String> {
         let settings = &self.config.recording;
@@ -375,6 +460,7 @@ impl Run<'_> {
             length: choice.length.clone(),
             formality: choice.formality.clone(),
             translate_to: choice.translate_to.clone(),
+            purpose: self.job.purpose.id().to_string(),
             ..row
         }
     }
@@ -517,6 +603,160 @@ impl Real<'_> {
     }
 }
 
+/// Who makes one text of another.
+struct By<'a> {
+    engine: Engine,
+    model: &'a str,
+    effort: &'a str,
+    timeout: Duration,
+}
+
+impl Real<'_> {
+    fn edit_within(
+        &self,
+        timeout: Duration,
+        text: &str,
+        rules: &str,
+        stop: &Stop,
+    ) -> Result<String, Error> {
+        let editing = &self.config.editing;
+        let by = By {
+            engine: editing.engine,
+            model: editing.model(editing.engine),
+            effort: &editing.effort,
+            timeout,
+        };
+        let hint = prompts::dictation_hint(editing.prompt.trim().is_empty());
+        self.rewrite(&by, text, rules, &hint, stop)
+    }
+
+    fn rewrite(
+        &self,
+        by: &By,
+        text: &str,
+        rules: &str,
+        hint: &str,
+        stop: &Stop,
+    ) -> Result<String, Error> {
+        let (engine, model, effort) = (by.engine, by.model, by.effort);
+        if let Some(agent) = engine.agent() {
+            let ask = Ask {
+                timeout: by.timeout,
+                ..self.ask(model, effort, stop)
+            };
+            return agent.edit(text, rules, hint, &ask).map_err(from_agent);
+        }
+        if engine == Engine::Llama {
+            let lease = self.lease(Kind::Llama, model)?;
+            let address = format!("{}/v1", lease.url);
+            return self
+                .chat(engine, (&address, ""), model)
+                .edit(text, rules, hint, effort, stop);
+        }
+        if !engine.facts().edits {
+            return Err(Error::new(format!("{} cannot edit.", engine.facts().name)));
+        }
+        let (address, key) = self.service(engine)?;
+        self.chat(engine, (&address, &key), model)
+            .edit(text, rules, hint, effort, stop)
+    }
+
+    /// Who says when something was said: the engine that listens, or else
+    /// whisper on this machine, if it is here.
+    fn with_times(&self) -> Option<Engine> {
+        let engine = self.config.hearing.engine;
+        if engine.gives_times(self.config.hearing.model(engine)) {
+            return Some(engine);
+        }
+        ready::missing(Engine::Whisper, true, self.config, self.store.dir())
+            .is_none()
+            .then_some(Engine::Whisper)
+    }
+}
+
+/// Files and meetings. They can wait, and are asked for again when the moment
+/// was bad.
+impl Ears for Real<'_> {
+    fn lines(&self, sound: &Sound, hint: &str, stop: &Stop) -> Result<Vec<Line>, Error> {
+        let language = self.config.language.as_str();
+        let engine = self
+            .with_times()
+            .ok_or_else(|| Error::new("No engine here says when something was said."))?;
+        let model = self.config.hearing.model(engine);
+        if engine == Engine::Whisper {
+            let lease = self.lease(Kind::Whisper, model)?;
+            let ear = Ear::Local {
+                url: &lease.url,
+                short: false,
+            };
+            return hear::lines(ear, sound, language, hint, stop);
+        }
+        let (address, key) = self.service(engine)?;
+        let ear = Ear::Service {
+            name: engine.facts().name,
+            base_url: &address,
+            key: &key,
+            model,
+            attribution: engine.attribution(),
+        };
+        self.patiently(stop, || hear::lines(ear, sound, language, hint, stop))
+    }
+
+    fn words(&self, sound: &Sound, hint: &str, stop: &Stop) -> Result<String, Error> {
+        let engine = self.config.hearing.engine;
+        let language = self.config.language.as_str();
+        let heard = self.patiently(stop, || self.hear(engine, sound, language, hint, "", stop));
+        match heard {
+            // A film has its silent minutes.
+            Err(why) if why.message == hear::NOTHING => Ok(String::new()),
+            heard => heard,
+        }
+    }
+
+    fn gives_times(&self) -> bool {
+        self.with_times().is_some()
+    }
+
+    fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error> {
+        self.patiently(stop, || self.edit_within(LONG_TIMEOUT, text, rules, stop))
+    }
+}
+
+impl Real<'_> {
+    fn patiently<T>(&self, stop: &Stop, ask: impl Fn() -> Result<T, Error>) -> Result<T, Error> {
+        for seconds in WAITS {
+            match ask() {
+                Err(why) if why.retry && !why.stopped => {
+                    eprintln!("mdikte: {why} Trying again in {seconds} s.");
+                    if self.wait(Duration::from_secs(seconds), stop) {
+                        return Err(Error::stopped());
+                    }
+                }
+                done => return done,
+            }
+        }
+        ask()
+    }
+}
+
+impl Secretary for Real<'_> {
+    fn minutes(&self, transcript: &str, rules: &str, stop: &Stop) -> Result<String, Error> {
+        let settings = &self.config.meetings;
+        let by = By {
+            engine: settings.engine,
+            model: settings.model(),
+            effort: &settings.effort,
+            timeout: LONG_TIMEOUT,
+        };
+        self.patiently(stop, || self.rewrite(&by, transcript, rules, "", stop))
+    }
+
+    fn name(&self) -> String {
+        let settings = &self.config.meetings;
+        name(settings.engine, settings.model())
+    }
+}
+
 fn from_agent(why: agents::Error) -> Error {
     Error {
         stopped: why == agents::Error::Stopped,
@@ -572,27 +812,41 @@ impl Tools for Real<'_> {
     }
 
     fn edit(&self, text: &str, rules: &str, stop: &Stop) -> Result<String, Error> {
-        let editing = &self.config.editing;
-        let (engine, effort) = (editing.engine, editing.effort.as_str());
-        let model = editing.model(engine);
-        let hint = prompts::dictation_hint(editing.prompt.trim().is_empty());
-        if let Some(agent) = engine.agent() {
-            let ask = self.ask(model, effort, stop);
-            return agent.edit(text, rules, &hint, &ask).map_err(from_agent);
+        self.edit_within(AGENT_TIMEOUT, text, rules, stop)
+    }
+
+    fn answer(
+        &self,
+        said: &str,
+        purpose: &Purpose,
+        stop: &Stop,
+        say: &dyn Fn(&str),
+    ) -> Result<Answer, Error> {
+        let settings = &self.config.assistant;
+        let engine = settings.engine;
+        let ask = assistant::Ask {
+            settings,
+            turkish: self.config.language == "tr",
+            data: self.store.dir(),
+            stop,
+            say,
+        };
+        let answer = |chat: Option<chat::Service>| match purpose {
+            Purpose::Question(selected) if !selected.trim().is_empty() => {
+                ask.about(said, selected, chat)
+            }
+            _ => ask.command(said, chat),
+        };
+        if engine.agent().is_some() {
+            return answer(None);
         }
         if engine == Engine::Llama {
-            let lease = self.lease(Kind::Llama, model)?;
+            let lease = self.lease(Kind::Llama, settings.model())?;
             let address = format!("{}/v1", lease.url);
-            return self
-                .chat(engine, (&address, ""), model)
-                .edit(text, rules, &hint, effort, stop);
-        }
-        if !engine.facts().edits {
-            return Err(Error::new(format!("{} cannot edit.", engine.facts().name)));
+            return answer(Some(self.chat(engine, (&address, ""), settings.model())));
         }
         let (address, key) = self.service(engine)?;
-        self.chat(engine, (&address, &key), model)
-            .edit(text, rules, &hint, effort, stop)
+        answer(Some(self.chat(engine, (&address, &key), settings.model())))
     }
 
     fn deliver(&self, text: &str, settings: &Text) -> Result<Delivered, String> {
@@ -636,6 +890,22 @@ mod tests {
         fn edit(&self, text: &str, _: &str, _: &Stop) -> Result<String, Error> {
             self.asked.borrow_mut().push(format!("edit {text}"));
             self.edits.borrow_mut().pop_front().unwrap().map(Into::into)
+        }
+
+        fn answer(
+            &self,
+            said: &str,
+            purpose: &Purpose,
+            _: &Stop,
+            _: &dyn Fn(&str),
+        ) -> Result<Answer, Error> {
+            let asked = format!("{} {said}", purpose.id());
+            self.asked.borrow_mut().push(asked);
+            let text = self.edits.borrow_mut().pop_front().unwrap()?.into();
+            Ok(Answer {
+                text,
+                ..Answer::default()
+            })
         }
 
         fn deliver(&self, text: &str, settings: &Text) -> Result<Delivered, String> {
@@ -839,5 +1109,53 @@ mod tests {
             editing_stage(&choice),
             "Translating into English, keeping it short, in a formal tone…"
         );
+    }
+
+    #[test]
+    fn a_command_is_answered_and_the_answer_typed() {
+        let mut scene = Scene::new([Ok("yarın kaçta kalkıyorum")]);
+        scene.job.purpose = Purpose::Command;
+        // Neither edited nor translated: it is not the text that counts.
+        scene.config.editing.enabled = true;
+        scene.job.choice.translate_to = "en".into();
+        scene.tools.edits = RefCell::new([Ok("Yedide.")].into());
+        let Outcome::Done { row, .. } = scene.run() else {
+            panic!("no answer");
+        };
+        assert_eq!(
+            scene.asked(),
+            [
+                "hear whisper tr",
+                "command yarın kaçta kalkıyorum",
+                "Auto Yedide."
+            ]
+        );
+        assert_eq!(
+            (row.text.as_str(), row.purpose.as_str()),
+            ("Yedide.", "command")
+        );
+        assert_eq!(row.edited_by, "claude/sonnet");
+    }
+
+    #[test]
+    fn an_answer_about_a_selection_is_shown_and_not_typed() {
+        let mut scene = Scene::new([Ok("özetle")]);
+        scene.job.purpose = Purpose::Question("uzun metin".into());
+        scene.tools.edits = RefCell::new([Ok("Kısa.")].into());
+        let Outcome::Answered { answer, .. } = scene.run() else {
+            panic!("no answer");
+        };
+        assert_eq!(answer.text, "Kısa.");
+        assert_eq!(scene.asked(), ["hear whisper tr", "question özetle"]);
+    }
+
+    #[test]
+    fn a_command_nobody_answered_can_be_tried_again() {
+        let mut scene = Scene::new([Ok("takvime ekle")]);
+        scene.job.purpose = Purpose::Command;
+        scene.tools.edits = RefCell::new([Err(Error::new("offline"))].into());
+        assert!(matches!(scene.run(), Outcome::Failed(_)));
+        let row = scene.store.history().pop().unwrap();
+        assert!(!row.audio.is_empty() && row.purpose == "command");
     }
 }
