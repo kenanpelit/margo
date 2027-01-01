@@ -98,3 +98,19 @@ pub fn words(text: &str) -> Vec<Word<'_>> {
 pub fn word_set(list: &'static str) -> HashSet<&'static str> {
     list.lines().collect()
 }
+
+/// Text safe to type into any window: one line, and none of the control
+/// characters that are commands to a terminal or turn the reading direction.
+pub fn one_line(text: &str) -> String {
+    let is_break = |c: char| matches!(c, '\t'..='\r' | '\u{85}' | '\u{2028}' | '\u{2029}');
+    let turns = |c: char| matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+    let lines: Vec<&str> = text.split(is_break).map(str::trim).collect();
+    let mut out = String::with_capacity(text.len());
+    for line in lines.iter().filter(|line| !line.is_empty()) {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.extend(line.chars().filter(|&c| !c.is_control() && !turns(c)));
+    }
+    out.trim().to_string()
+}

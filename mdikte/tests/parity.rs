@@ -3,7 +3,7 @@
 
 use mdikte::dictionary::{Dictionary, learn};
 use mdikte::profiles::{self, Profiles, titles};
-use mdikte::prompts::Cleanup;
+use mdikte::prompts::{self, Cleanup};
 use mdikte::{spoken, srtwrap, text, vad};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -200,5 +200,27 @@ fn cleanup_prompts() {
             "wants_program": profiles.wants_program(),
             "prompt": format!("{:x}", Sha256::digest(prompt)),
         })
+    });
+}
+
+#[test]
+fn questions_to_an_editing_model() {
+    same_json("turns", |input| {
+        let flag = |at: usize| input[at].as_bool().unwrap();
+        let hint = if flag(2) {
+            prompts::dictation_hint(flag(1))
+        } else {
+            String::new()
+        };
+        let turns = prompts::turns("say only yes", "KURAL", input[0].as_str().unwrap(), &hint);
+        let read = turns.read(input[3].as_str().unwrap());
+        json!([turns.system, turns.user, turns.marked, read])
+    });
+}
+
+#[test]
+fn text_made_safe_to_type() {
+    same_json("lines", |input| {
+        json!(text::one_line(input.as_str().unwrap()))
     });
 }

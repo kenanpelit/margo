@@ -5,12 +5,14 @@
 //! crate listens, writes down and types. The design is in
 //! `docs/superpowers/plans/2027-01-01-mdikte.md`.
 
+pub mod agents;
 pub mod dictionary;
 pub mod difflib;
 pub mod holdkey;
 pub mod postscript;
 pub mod presets;
 pub mod profiles;
+pub mod program;
 pub mod prompts;
 pub mod record;
 pub mod spoken;

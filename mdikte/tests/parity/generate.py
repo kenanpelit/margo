@@ -24,7 +24,7 @@ for _name in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, sys.argv[1])
 
-from dikte import config, dictionary, i18n, profiles, spoken, srtwrap, vad  # noqa: E402
+from dikte import api, cleanup, config, dictionary, i18n, profiles, spoken, srtwrap, vad  # noqa: E402
 
 
 def write(name, rows):
@@ -248,6 +248,35 @@ def prompt_cases(rng):
     return rows
 
 
+def turn_cases(rng):
+    """What an editing model is asked, and how its answer is read."""
+    models = ["haiku", "claude-haiku-5-5", "claude_haiku_5_5", "anthropic/claude-3.5-haiku", "haiku5",
+              "Haiku", "haikuesque", "myhaiku", "sonnet", "google/gemini-3.5-flash-lite", ""]
+    answers = ["<edited>Tamam.</edited>", " <edited> Tamam. </edited>\n", "Tamam.", "<edited></edited>",
+               "<edited>a</edited> <edited>b</edited>", "<edited>a", "x <edited>a</edited>", ""]
+    rows = []
+    for model in models:
+        for plain in (True, False):
+            conf = config.Config()
+            conf.data.update(cleanup_enabled=True, cleanup_prompt="" if plain else "Yalnız noktala.")
+            for hint in ("", cleanup._dictation_hint(conf)):
+                system, user, marked = api.cleanup_turns("say only yes", "KURAL", model, hint)
+                answer = rng.choice(answers)
+                try:
+                    read = api.read_edit(answer.strip()) if marked else answer.strip()
+                except api.ApiError:
+                    read = None
+                rows.append([[model, plain, bool(hint), answer], [system, user, marked, read]])
+    return rows
+
+
+def line_cases(rng):
+    bits = ["bir", "iki", " ", "  ", "\n", "\r\n", "\t", "\u2028", "\x1b[31m", "\x07", "\u202e",
+            "\u200f", "\x85", "\x0b", "ş", ".", "\x00"]
+    rows = ["".join(rng.choice(bits) for _ in range(rng.randint(0, 12))) for _ in range(300)]
+    return [[row, api._gemini_text(row)] for row in rows]
+
+
 if __name__ == "__main__":
     write("spoken", spoken_cases(random.Random(1)))
     write("srtwrap", wrap_cases(random.Random(2)))
@@ -258,3 +287,5 @@ if __name__ == "__main__":
     write("titles", title_cases(random.Random(7)))
     write("styles", style_cases(random.Random(8)))
     write("prompts", prompt_cases(random.Random(9)))
+    write("turns", turn_cases(random.Random(10)))
+    write("lines", line_cases(random.Random(11)))

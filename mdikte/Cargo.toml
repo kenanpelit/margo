@@ -17,11 +17,11 @@ margo-fs.workspace = true
 nix = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
+serde_json = { workspace = true }
 sha2 = { workspace = true }
 unicode-normalization = "0.1"
 
 [dev-dependencies]
-serde_json = { workspace = true }
 tempfile = "3"
 
 [lints]

@@ -4,11 +4,10 @@
 //! script that fails, or says nothing, costs the change and never the
 //! dictation.
 
-use std::io::{Read, Write};
-use std::os::unix::process::CommandExt;
+use crate::program::{self, Failure, Stop};
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::Command;
+use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -34,46 +33,21 @@ fn run_within(
     timeout: Duration,
 ) -> Result<String, String> {
     let mut command = Command::new(program(path));
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        // A group of its own, so that what it started goes with it.
-        .process_group(0);
     // Dikte's names too, for a script written for it.
     for prefix in ["MDIKTE", "DIKTE"] {
         command.env(format!("{prefix}_LANGUAGE"), language);
         command.env(format!("{prefix}_PROGRAM"), app);
     }
-    let mut child = command
-        .spawn()
-        .map_err(|e| format!("Could not run {path}: {e}"))?;
-
-    let input = text.as_bytes().to_vec();
-    let stdin = child.stdin.take();
-    // Threads, because a script may answer before it has read everything. One
-    // that reads nothing breaks the pipe, which is its good right.
-    std::thread::spawn(move || stdin.map(|mut pipe| pipe.write_all(&input)));
-    let out = read_all(child.stdout.take());
-    let err = read_all(child.stderr.take());
-
-    let Some(status) = wait(&mut child, timeout).map_err(|e| format!("{path} failed: {e}"))? else {
-        return Err(format!(
-            "{path} did not answer within {} s.",
-            timeout.as_secs()
-        ));
-    };
-    let text_of = |reader: std::thread::JoinHandle<Vec<u8>>| {
-        String::from_utf8_lossy(&reader.join().unwrap_or_default()).into_owned()
-    };
-    let (result, said) = (text_of(out), text_of(err));
-    if !status.success() {
-        let why = match said.trim() {
-            "" => status.to_string(),
-            said => said.to_string(),
-        };
-        return Err(format!("{path} failed: {why}"));
-    }
+    let result = program::run(&mut command, text.as_bytes(), timeout, &Stop::default()).map_err(
+        |failure| match failure {
+            Failure::Start(why) => format!("Could not run {path}: {why}"),
+            Failure::TimedOut(limit) => {
+                format!("{path} did not answer within {} s.", limit.as_secs())
+            }
+            Failure::Failed(why) => format!("{path} failed: {why}"),
+            Failure::Stopped => format!("{path} was stopped."),
+        },
+    )?;
     let result = if text.ends_with('\n') {
         result.as_str()
     } else {
@@ -85,39 +59,10 @@ fn run_within(
     Ok(result.to_string())
 }
 
-fn read_all<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
-    std::thread::spawn(move || {
-        let mut all = Vec::new();
-        if let Some(mut pipe) = pipe {
-            let _ = pipe.read_to_end(&mut all);
-        }
-        all
-    })
-}
-
-/// How the child ended, or None when it was still running at `timeout` and was
-/// killed with everything it started.
-fn wait(child: &mut Child, timeout: Duration) -> std::io::Result<Option<std::process::ExitStatus>> {
-    let deadline = Instant::now() + timeout;
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(Some(status));
-        }
-        if Instant::now() >= deadline {
-            if let Ok(pid) = i32::try_from(child.id()) {
-                let group = nix::unistd::Pid::from_raw(pid);
-                let _ = nix::sys::signal::killpg(group, nix::sys::signal::Signal::SIGKILL);
-            }
-            let _ = child.wait();
-            return Ok(None);
-        }
-        std::thread::sleep(Duration::from_millis(5));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     fn script(body: &str) -> (tempfile::TempDir, String) {
         let dir = tempfile::tempdir().unwrap();
