@@ -177,7 +177,9 @@ impl RenderElement<GlesRenderer> for RoundedSolidElement {
             dst,
             size,
             Some(damage),
-            self.alpha(),
+            // `fill_color` carries the alpha; passing it here as well would
+            // square it.
+            1.0,
             &uniforms,
         )?;
         Ok(())
@@ -217,3 +219,54 @@ void main() {
     gl_FragColor = vec4(fill_color.rgb * a, a);
 }
 "#;
+
+#[cfg(test)]
+mod gpu_tests {
+    use super::*;
+    use smithay::backend::allocator::Fourcc;
+    use smithay::backend::renderer::{Bind, Color32F, ExportMem, Frame, Offscreen, Renderer};
+    use smithay::utils::Size;
+
+    /// `dim_unfocused_color` at 40 % has to darken a window by 40 %.
+    #[test]
+    fn a_fill_is_as_strong_as_its_alpha() {
+        const SIZE: i32 = 32;
+        let Some(mut renderer) = crate::render::blur::gpu_tests::renderer() else {
+            eprintln!("no render node: skipped");
+            return;
+        };
+        let program = RoundedSolidProgram::compile(&mut renderer)
+            .expect("shader")
+            .0;
+        let size = Size::<i32, Physical>::from((SIZE, SIZE));
+        let dst = Rectangle::from_size(size);
+        let fill = RoundedSolidElement::new(Id::new(), dst, 0.0, [1.0, 0.0, 0.0, 0.4], program);
+        let mut tex: smithay::backend::renderer::gles::GlesTexture = renderer
+            .create_buffer(Fourcc::Abgr8888, (SIZE, SIZE).into())
+            .expect("offscreen buffer");
+        let mut fb = renderer.bind(&mut tex).expect("bind");
+        {
+            let mut frame = renderer
+                .render(&mut fb, size, Transform::Normal)
+                .expect("render");
+            frame
+                .clear(Color32F::new(0.0, 1.0, 0.0, 1.0), &[dst])
+                .expect("clear");
+            fill.draw(&mut frame, fill.src(), dst, &[dst], &[], None)
+                .expect("draw");
+            let _ = frame.finish().expect("finish");
+        }
+        let mapping = renderer
+            .copy_framebuffer(
+                &fb,
+                Rectangle::from_size((SIZE, SIZE).into()),
+                Fourcc::Abgr8888,
+            )
+            .expect("copy");
+        let px = renderer.map_texture(&mapping).expect("map");
+        let i = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
+        let (red, green) = (i32::from(px[i]), i32::from(px[i + 1]));
+        assert!((red - 102).abs() <= 2, "red {red}, wanted 102");
+        assert!((green - 153).abs() <= 2, "green {green}, wanted 153");
+    }
+}

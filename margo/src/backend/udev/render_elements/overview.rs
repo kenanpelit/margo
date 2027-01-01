@@ -364,7 +364,7 @@ pub(super) fn build_scroller_overview_elements(
             backdrop_id,
             dst,
             color_commit(state.config.overview_backdrop_color.0),
-            state.config.overview_backdrop_color.0,
+            crate::render::premultiplied(state.config.overview_backdrop_color.0),
             Kind::Unspecified,
         )));
         return elements;
@@ -530,7 +530,7 @@ pub(super) fn build_scroller_overview_elements(
         backdrop_id,
         backdrop,
         color_commit(state.config.overview_backdrop_color.0),
-        state.config.overview_backdrop_color.0,
+        crate::render::premultiplied(state.config.overview_backdrop_color.0),
         Kind::Unspecified,
     )));
 

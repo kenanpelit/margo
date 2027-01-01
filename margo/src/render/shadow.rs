@@ -102,7 +102,8 @@ pub struct ShadowRenderElement {
     /// soft falloff starts. Combined with blur_radius it sets the
     /// total shadow extent.
     inset: f32,
-    /// Premultiplied RGBA colour.
+    /// RGBA colour, straight alpha as configured; premultiplied for the
+    /// shader in `draw`.
     color: [f32; 4],
     scale: Scale<f64>,
     commit: CommitCounter,
@@ -271,6 +272,7 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
         let phys_w = dst.size.w.max(1) as f32;
         let phys_h = dst.size.h.max(1) as f32;
         let scale_x = self.scale.x as f32;
+        let [r, g, b, a] = crate::render::premultiplied(self.color);
         let uniforms = [
             Uniform::new("rect_size", (phys_w, phys_h)),
             Uniform::new(
@@ -281,12 +283,7 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
             Uniform::new("inset", self.inset * scale_x),
             Uniform {
                 name: "shadow_color".into(),
-                value: UniformValue::_4f(
-                    self.color[0],
-                    self.color[1],
-                    self.color[2],
-                    self.color[3],
-                ),
+                value: UniformValue::_4f(r, g, b, a),
             },
         ];
         let src: Rectangle<f64, Buffer> =
@@ -304,7 +301,9 @@ impl RenderElement<GlesRenderer> for ShadowRenderElement {
             dst,
             size,
             Some(&damage),
-            self.alpha(),
+            // The colour carries its alpha already; passing it here as well
+            // would square it.
+            1.0,
             &uniforms,
         )?;
         Ok(())
@@ -335,6 +334,7 @@ uniform vec2 rect_size;
 uniform vec4 corner_radius;
 uniform float blur_radius;
 uniform float inset;
+// Premultiplied, its alpha included; `alpha` is 1.
 uniform vec4 shadow_color;
 uniform float alpha;
 varying vec2 v_coords;
@@ -364,3 +364,88 @@ void main() {
     gl_FragColor = shadow_color * falloff * alpha;
 }
 "#;
+
+#[cfg(test)]
+mod gpu_tests {
+    use super::*;
+    use smithay::backend::allocator::Fourcc;
+    use smithay::backend::renderer::{Bind, Color32F, ExportMem, Frame, Offscreen, Renderer};
+    use smithay::utils::Size;
+
+    const SIZE: i32 = 64;
+
+    /// One pixel beside the window, where the shadow is at its strongest,
+    /// over `ground`.
+    fn beside_the_window(renderer: &mut GlesRenderer, color: [f32; 4], ground: f32) -> [u8; 3] {
+        let program = ShadowProgram::compile(renderer).expect("shader").0;
+        let shadow = ShadowRenderElement::new(
+            Id::new(),
+            Rectangle::new((20, 20).into(), (24, 24).into()),
+            0.0,
+            4.0,
+            12.0,
+            (0, 0),
+            color,
+            Scale::from(1.0),
+            program,
+        );
+        let size = Size::<i32, Physical>::from((SIZE, SIZE));
+        let mut tex: smithay::backend::renderer::gles::GlesTexture = renderer
+            .create_buffer(Fourcc::Abgr8888, (SIZE, SIZE).into())
+            .expect("offscreen buffer");
+        let mut fb = renderer.bind(&mut tex).expect("bind");
+        {
+            let mut frame = renderer
+                .render(&mut fb, size, Transform::Normal)
+                .expect("render");
+            frame
+                .clear(
+                    Color32F::new(ground, ground, ground, 1.0),
+                    &[Rectangle::from_size(size)],
+                )
+                .expect("clear");
+            let dst = shadow.geometry(Scale::from(1.0));
+            let damage = [Rectangle::from_size(dst.size)];
+            shadow
+                .draw(&mut frame, shadow.src(), dst, &damage, &[], None)
+                .expect("draw");
+            let _ = frame.finish().expect("finish");
+        }
+        let mapping = renderer
+            .copy_framebuffer(
+                &fb,
+                Rectangle::from_size((SIZE, SIZE).into()),
+                Fourcc::Abgr8888,
+            )
+            .expect("copy");
+        let px = renderer.map_texture(&mapping).expect("map").to_vec();
+        let i = ((32 * SIZE + 18) * 4) as usize;
+        [px[i], px[i + 1], px[i + 2]]
+    }
+
+    #[test]
+    fn a_shadow_is_as_strong_as_its_alpha() {
+        let Some(mut renderer) = crate::render::blur::gpu_tests::renderer() else {
+            eprintln!("no render node: skipped");
+            return;
+        };
+        let near = |got: [u8; 3], want: [f32; 3]| {
+            let ok = got
+                .iter()
+                .zip(want)
+                .all(|(g, w)| (f32::from(*g) - w * 255.0).abs() <= 2.0);
+            assert!(ok, "{got:?}, wanted {:?}", want.map(|w| w * 255.0));
+        };
+        // A light colour at 10 % puts 10 % of its light on a black ground.
+        let faint = [1.0, 0.5, 0.0, 0.1];
+        near(
+            beside_the_window(&mut renderer, faint, 0.0),
+            [0.1, 0.05, 0.0],
+        );
+        // And a black one at 60 % takes 60 % of a white ground away.
+        let dark = [0.0, 0.0, 0.0, 0.6];
+        near(beside_the_window(&mut renderer, dark, 1.0), [0.4, 0.4, 0.4]);
+        let full = [1.0, 1.0, 1.0, 1.0];
+        near(beside_the_window(&mut renderer, full, 0.0), [1.0, 1.0, 1.0]);
+    }
+}

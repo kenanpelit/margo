@@ -56,7 +56,7 @@ impl Default for ConfigErrorOverlay {
 impl ConfigErrorOverlay {
     pub fn new() -> Self {
         Self {
-            bg: SolidColorBuffer::new((BANNER_W, BANNER_H), BG_COLOR),
+            bg: SolidColorBuffer::new((BANNER_W, BANNER_H), crate::render::premultiplied(BG_COLOR)),
             border_top: SolidColorBuffer::new((BANNER_W, BORDER_PX), BORDER_COLOR),
             border_bottom: SolidColorBuffer::new((BANNER_W, BORDER_PX), BORDER_COLOR),
             border_left: SolidColorBuffer::new((BORDER_PX, BANNER_H), BORDER_COLOR),

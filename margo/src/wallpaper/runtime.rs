@@ -515,12 +515,11 @@ impl RuntimeWallpapers {
                     (out.1 * place.zoom * scale).round() as i32,
                 )),
             );
-            let [r, g, b, a] = fill.rgba;
             elements.push(WallpaperElement::Solid(SolidColorRenderElement::new(
                 element_id(&fill.id, place.cell),
                 geometry,
                 fill.commit,
-                [r * a, g * a, b * a, a],
+                crate::render::premultiplied(fill.rgba),
                 Kind::Unspecified,
             )));
         }
