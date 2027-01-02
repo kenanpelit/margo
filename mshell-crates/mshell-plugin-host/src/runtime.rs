@@ -239,8 +239,8 @@ struct HostState {
     /// Worker threads send response chunks here; `PluginInstance::pump` drains
     /// the matching receiver on the UI thread.
     stream_tx: Sender<StreamMsg>,
-    /// Count of in-flight `http-start` requests — the pump keeps running while
-    /// this is non-zero.
+    /// Shared with the instance, see [`PluginInstance`]: the pump keeps running
+    /// while this is non-zero.
     inflight: Arc<AtomicUsize>,
     /// Monotonic source of `http-start` request ids.
     next_req: AtomicU64,
@@ -452,26 +452,21 @@ impl Host for HostState {
     fn process_start(&mut self, program: String, args: Vec<String>) -> String {
         let req_id = format!("p{}", self.next_req.fetch_add(1, Ordering::Relaxed));
         let tx = self.stream_tx.clone();
-        let inflight = self.inflight.clone();
         let plugin = self.plugin_id.clone();
         let allowed = self.capabilities.process;
-        inflight.fetch_add(1, Ordering::SeqCst);
-        let id = req_id.clone();
+        self.inflight.fetch_add(1, Ordering::SeqCst);
+        let end = StreamEnd::new(&req_id, &tx);
         std::thread::spawn(move || {
-            if allowed {
-                host_process_stream(&id, &plugin, &program, &args, &tx);
+            let said = if allowed {
+                host_process_stream(&end.req_id, &plugin, &program, &args, &tx)
             } else {
                 tracing::warn!(
                     plugin,
                     "denied process-start `{program}`: capability 'process' not granted"
                 );
-                let _ = tx.send(StreamMsg {
-                    req_id: id,
-                    chunk: "error: capability 'process' not granted".to_string(),
-                    done: true,
-                });
-            }
-            inflight.fetch_sub(1, Ordering::SeqCst);
+                "error: capability 'process' not granted".to_string()
+            };
+            end.say(&said);
         });
         req_id
     }
@@ -479,37 +474,65 @@ impl Host for HostState {
     fn http_start(&mut self, req: HttpRequest) -> String {
         let req_id = format!("r{}", self.next_req.fetch_add(1, Ordering::Relaxed));
         let tx = self.stream_tx.clone();
-        let inflight = self.inflight.clone();
         let plugin = self.plugin_id.clone();
         let allowed = self.capabilities.network;
-        inflight.fetch_add(1, Ordering::SeqCst);
-        let id = req_id.clone();
+        self.inflight.fetch_add(1, Ordering::SeqCst);
+        let end = StreamEnd::new(&req_id, &tx);
         // The blocking read runs off the UI thread; chunks flow back through the
         // channel to `pump`. The id lets the guest correlate chunks to requests.
         std::thread::spawn(move || {
-            if allowed {
-                host_http_stream(&id, req, &tx);
+            let said = if allowed {
+                host_http_stream(&end.req_id, req, &tx)
             } else {
                 tracing::warn!(
                     plugin,
                     "denied http-start `{}`: capability 'network' not granted",
                     req.url
                 );
-                let _ = tx.send(StreamMsg {
-                    req_id: id,
-                    chunk: "error: capability 'network' not granted".to_string(),
-                    done: true,
-                });
-            }
-            inflight.fetch_sub(1, Ordering::SeqCst);
+                "error: capability 'network' not granted".to_string()
+            };
+            end.say(&said);
         });
         req_id
     }
 }
 
-/// Stream a response body to the pump as `StreamMsg` chunks, then a terminal
-/// `done` message. Runs on a worker thread.
-fn host_http_stream(req_id: &str, req: HttpRequest, tx: &Sender<StreamMsg>) {
+/// Sends the `done` message of a stream when its worker ends, in whatever way:
+/// the pump counts the stream as running until it has that message.
+struct StreamEnd {
+    req_id: String,
+    chunk: String,
+    tx: Sender<StreamMsg>,
+}
+
+impl StreamEnd {
+    fn new(req_id: &str, tx: &Sender<StreamMsg>) -> Self {
+        Self {
+            req_id: req_id.to_string(),
+            chunk: String::new(),
+            tx: tx.clone(),
+        }
+    }
+
+    /// End now, with these last words.
+    fn say(mut self, text: &str) {
+        self.chunk.push_str(text);
+    }
+}
+
+impl Drop for StreamEnd {
+    fn drop(&mut self) {
+        let _ = self.tx.send(StreamMsg {
+            req_id: std::mem::take(&mut self.req_id),
+            chunk: std::mem::take(&mut self.chunk),
+            done: true,
+        });
+    }
+}
+
+/// Stream a response body to the pump as `StreamMsg` chunks. Returns what the
+/// terminal `done` message says: an error, or nothing. Runs on a worker thread.
+fn host_http_stream(req_id: &str, req: HttpRequest, tx: &Sender<StreamMsg>) -> String {
     let method = if req.method.is_empty() {
         "GET"
     } else {
@@ -529,14 +552,7 @@ fn host_http_stream(req_id: &str, req: HttpRequest, tx: &Sender<StreamMsg>) {
     let reader = match result {
         Ok(resp) => resp.into_reader(),
         Err(ureq::Error::Status(_, resp)) => resp.into_reader(),
-        Err(e) => {
-            let _ = tx.send(StreamMsg {
-                req_id: req_id.to_string(),
-                chunk: format!("error: {e}"),
-                done: true,
-            });
-            return;
-        }
+        Err(e) => return format!("error: {e}"),
     };
     let mut reader = reader;
     let mut buf = [0u8; 4096];
@@ -553,21 +569,17 @@ fn host_http_stream(req_id: &str, req: HttpRequest, tx: &Sender<StreamMsg>) {
                     })
                     .is_err()
                 {
-                    return; // pump (and its instance) is gone — stop.
+                    return String::new(); // pump (and its instance) is gone — stop.
                 }
             }
             Err(_) => break,
         }
     }
-    let _ = tx.send(StreamMsg {
-        req_id: req_id.to_string(),
-        chunk: String::new(),
-        done: true,
-    });
+    String::new()
 }
 
-/// Stream a subprocess's stdout to the pump as `StreamMsg` chunks, then a
-/// terminal `done` message. Runs on a worker thread; the child is dropped
+/// Stream a subprocess's stdout to the pump as `StreamMsg` chunks. Returns what
+/// the `done` message says. Runs on a worker thread; the child is dropped
 /// (and so SIGTERM'd on most systems) when this scope exits.
 fn host_process_stream(
     req_id: &str,
@@ -575,7 +587,7 @@ fn host_process_stream(
     program: &str,
     args: &[String],
     tx: &Sender<StreamMsg>,
-) {
+) -> String {
     use std::process::{Command, Stdio};
     let mut child = match Command::new(program)
         .args(args)
@@ -586,21 +598,11 @@ fn host_process_stream(
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(plugin, "process-start `{program}` failed: {e}");
-            let _ = tx.send(StreamMsg {
-                req_id: req_id.to_string(),
-                chunk: format!("error: {e}"),
-                done: true,
-            });
-            return;
+            return format!("error: {e}");
         }
     };
     let Some(stdout) = child.stdout.take() else {
-        let _ = tx.send(StreamMsg {
-            req_id: req_id.to_string(),
-            chunk: String::new(),
-            done: true,
-        });
-        return;
+        return String::new();
     };
     let mut reader = stdout;
     let mut buf = [0u8; 4096];
@@ -618,18 +620,14 @@ fn host_process_stream(
                     .is_err()
                 {
                     let _ = child.kill();
-                    return; // pump (and its instance) is gone — stop.
+                    return String::new(); // pump (and its instance) is gone — stop.
                 }
             }
             Err(_) => break,
         }
     }
     let _ = child.wait();
-    let _ = tx.send(StreamMsg {
-        req_id: req_id.to_string(),
-        chunk: String::new(),
-        done: true,
-    });
+    String::new()
 }
 
 /// Blocking one-shot HTTP, run on the host's behalf (the guest never touches
@@ -799,7 +797,8 @@ pub struct PluginInstance {
     bindings: Plugin,
     /// Response chunks from `http-start` worker threads.
     stream_rx: Receiver<StreamMsg>,
-    /// In-flight `http-start` count, shared with the workers.
+    /// Streams whose end the guest has not been given yet; counted up by the
+    /// host calls, down by `pump`.
     inflight: Arc<AtomicUsize>,
 }
 
@@ -829,8 +828,9 @@ impl PluginInstance {
         Ok(nodes.into_iter().map(to_ui_node).collect())
     }
 
-    /// Whether any `http-start` request is still running. The renderer keeps
-    /// pumping while this is true.
+    /// Whether a stream is running, or has ended without the guest having heard
+    /// of it. A quick one ends before the `update` that started it returns. The
+    /// renderer keeps pumping while this is true.
     pub fn streams_active(&self) -> bool {
         self.inflight.load(Ordering::SeqCst) > 0
     }
@@ -841,12 +841,12 @@ impl PluginInstance {
     /// are superseded), or `None` if nothing was pending.
     ///
     /// Call this from the UI main loop (e.g. a short glib timeout) while
-    /// [`streams_active`](Self::streams_active) holds — and once more after it
-    /// clears, to flush the terminal chunks.
+    /// [`streams_active`](Self::streams_active) holds.
     pub fn pump(&mut self) -> Result<Option<Vec<UiNode>>> {
         let mut last = None;
         while let Ok(msg) = self.stream_rx.try_recv() {
             let kind = if msg.done {
+                self.inflight.fetch_sub(1, Ordering::SeqCst);
                 UiEventKind::StreamEnd
             } else {
                 UiEventKind::StreamChunk

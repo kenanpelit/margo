@@ -160,11 +160,6 @@ fn ensure_pump(inner: &Rc<RefCell<Inner>>) {
         if inner.borrow().instance.streams_active() {
             return gtk::glib::ControlFlow::Continue;
         }
-        // Stream done — flush any terminal chunks, then stop the timer.
-        let tail = inner.borrow_mut().instance.pump().ok().flatten();
-        if let Some(nodes) = tail {
-            render(&inner, nodes);
-        }
         inner.borrow_mut().pumping = false;
         gtk::glib::ControlFlow::Break
     });

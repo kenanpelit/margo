@@ -5,6 +5,13 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A plugin panel no longer stays at "loading" when its request or program ended at once, for
+  example because the plugin lacks the permission for it.
+
 ## [7.1.0] – 2027-01-02
 
 **Dictation is a part of margo: hold a key, talk, and the text is typed into the window in

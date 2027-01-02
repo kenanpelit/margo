@@ -253,6 +253,37 @@ fn denies_network_without_capability() {
     );
 }
 
+/// A stream can end before the `update` that started it returns. The renderer
+/// asks only then whether there is one, and has to be told of the end still.
+#[test]
+fn a_stream_that_ended_at_once_is_still_delivered() {
+    let Some(path) = guest("hello-guest") else {
+        return;
+    };
+    let rt = PluginRuntime::new().expect("runtime");
+    let mut settings = HashMap::new();
+    settings.insert("url".to_string(), "http://127.0.0.1:9/".to_string());
+    // Without the capability the answer is there at once.
+    let mut inst = rt
+        .instantiate("hello", &path, settings, PluginCapabilities::default())
+        .expect("instantiate");
+    inst.view().expect("view");
+    inst.update(&UiEvent {
+        id: "stream".into(),
+        kind: UiEventKind::Click,
+        value: String::new(),
+    })
+    .expect("update");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(inst.streams_active(), "its end was not delivered yet");
+    let tree = inst.pump().expect("pump").expect("the guest hears of it");
+    assert!(
+        tree.iter().any(|node| node.text.contains("not granted")),
+        "{tree:?}"
+    );
+    assert!(!inst.streams_active());
+}
+
 /// W4: `http-start` delivers the body off-thread as `stream-chunk` events that
 /// `pump` feeds back to the guest. We drive `pump` manually here — the role the
 /// GTK timeout plays in the live shell.
