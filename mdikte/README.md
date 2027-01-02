@@ -17,7 +17,7 @@ Settings → Dictation.
    Dictation. Services (OpenAI, Groq, OpenRouter, Requesty, Gemini, a server of
    your own) need a key: `mdikte key groq`, read from stdin into the keyring.
    Antigravity (`agy`) listens with its login, without a key.
-2. Pick a hold key in Settings → Dictation, or bind `mdikte toggle`:
+2. Pick a hold key in Settings → Dictation → General, or bind `mdikte toggle`:
 
    ```
    bind = super,d,spawn,mdikte toggle

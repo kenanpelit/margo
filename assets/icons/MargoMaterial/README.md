@@ -6,3 +6,5 @@ claude-ai-symbolic.svg, openai-codex-symbolic.svg and google-antigravity-symboli
 Codex and Antigravity marks from
 Lobe Icons (https://github.com/lobehub/lobe-icons, MIT License, see LICENSE.lobe-icons),
 reduced to a single path for symbolic recolouring.
+
+dictation-symbolic.svg (a microphone and lines of text) is drawn for margo, on a 16 px grid.

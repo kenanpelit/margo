@@ -18,12 +18,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
   selected text.
 - mshell shows it: an indicator with the sound, the time and the language it translates into,
   which counts down the last 30 seconds; a Dictation pill and menu for the bar; and Settings →
-  Dictation.
+  Dictation, with a page for each part of it.
 - `watch hold-key <keysym>…` on margo's socket tells a program when a key it names goes down
   and up, for push-to-talk, so that it needs no access to `/dev/input`.
 
+### Changed
+
+- The search in Settings tells two pages with the same name apart: the one of the bar pill is
+  listed as "Widgets › VPN".
+
 ### Fixed
 
+- The icon stands in the middle of its bar pill in Keyboard Layout, Keymode, Downloads, USB
+  Drives, Shelf, Screen Time, Flatpak Background and Discord Voice; it was too far left.
 - Menus and lists of X11 programs open at their own place again. One that was created where
   it belongs and never moved, as Qt does it, opened in the top-left corner of the screen.
 

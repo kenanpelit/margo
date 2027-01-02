@@ -15,7 +15,6 @@ use crate::calendar_settings::{CalendarSettingsInit, CalendarSettingsModel};
 use crate::catwalk_settings::{CatwalkSettingsInit, CatwalkSettingsModel};
 use crate::date_time_settings::{DateTimeSettingsInit, DateTimeSettingsModel};
 use crate::default_apps_settings::{DefaultAppsSettingsInit, DefaultAppsSettingsModel};
-use crate::dictation_settings::{DictationSettingsInit, DictationSettingsModel};
 use crate::display_settings::{DisplaySettingsInit, DisplaySettingsModel};
 use crate::effects_settings::{EffectsInit, EffectsModel};
 use crate::fonts_settings::{FontsSettingsInit, FontsSettingsModel};
@@ -89,9 +88,11 @@ macro_rules! page_factory {
     };
 }
 
+mod dictation_group;
 mod pages;
 mod search;
 mod sidebar;
+mod sub_group;
 mod theme_group;
 mod widget_pages;
 mod widgets_group;
@@ -468,7 +469,7 @@ impl Component for SettingsWindowModel {
         let widgets = view_output!();
 
         // Build one top-level page into the stack on first navigation. The
-        // `theme` / `widgets` container pages are added eagerly (their
+        // `theme` / `dictation` / `widgets` containers are added eagerly (their
         // sub-sidebars seed the search index), so `child_by_name` short-circuits
         // for them; every other route resolves through `build_top_page`.
         let ensure_top: Rc<dyn Fn(&str)> = {
@@ -490,18 +491,20 @@ impl Component for SettingsWindowModel {
 
         // widgets.sidebar.set_stack(&widgets.stack);
 
-        theme_group::add_theme_group(
-            &widgets.stack,
-            &alive,
-            &stale,
-            &subsection_buttons,
-            &search_index,
-            &search_titles,
-        );
+        let routes = sub_group::Routes {
+            stack: &widgets.stack,
+            alive: &alive,
+            stale: &stale,
+            buttons: &subsection_buttons,
+            index: &search_index,
+            titles: &search_titles,
+        };
+        theme_group::add_theme_group(&routes);
+        dictation_group::add_dictation_group(&routes);
 
         // Every other top-level page is built lazily on first navigation (see
-        // `ensure_top` + `build_top_page`); only the `theme` and `widgets`
-        // containers are added to the stack up front.
+        // `ensure_top` + `build_top_page`); only the `theme`, `dictation` and
+        // `widgets` containers are added to the stack up front.
 
         // Build the sidebar buttons + section headers imperatively from the
         // SIDEBAR table (relm4's view! can't loop). Each page button's toggle
@@ -511,14 +514,7 @@ impl Component for SettingsWindowModel {
         *section_buttons.borrow_mut() =
             build_sidebar(&widgets.sidebar_box, &widgets.stack, ensure_top.clone());
 
-        widgets_group::add_widgets_group(
-            &widgets.stack,
-            &alive,
-            &stale,
-            &subsection_buttons,
-            &search_index,
-            &search_titles,
-        );
+        widgets_group::add_widgets_group(&routes);
 
         // Show the default page ("general") now: the sidebar's anchor button is
         // active, but its toggle handler was wired only after `set_active` ran,

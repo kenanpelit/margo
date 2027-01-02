@@ -468,7 +468,7 @@ pub(super) fn widget_entries() -> Vec<WidgetEntry> {
         WidgetEntry::Composite {
             stack_name: "dictation",
             label: "Dictation",
-            icon: "microphone-sensitivity-high-symbolic",
+            icon: "dictation-symbolic",
             parts: dictation_parts,
         },
         WidgetEntry::Composite {

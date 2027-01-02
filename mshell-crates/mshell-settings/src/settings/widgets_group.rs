@@ -7,14 +7,15 @@ use super::*;
 /// Build the Widgets container (sub-sidebar + lazily filled sub-stack),
 /// seed its routes into the deep-link and search maps, and add it to
 /// `stack` as `widgets`.
-pub(super) fn add_widgets_group(
-    stack: &gtk::Stack,
-    alive: &Alive,
-    stale: &Stale,
-    subsection_buttons: &Rc<RefCell<HashMap<String, gtk::ToggleButton>>>,
-    search_index: &Rc<RefCell<Vec<(String, String)>>>,
-    search_titles: &Rc<RefCell<HashMap<String, String>>>,
-) {
+pub(super) fn add_widgets_group(routes: &sub_group::Routes) {
+    let sub_group::Routes {
+        stack,
+        alive,
+        stale,
+        buttons: subsection_buttons,
+        index: search_index,
+        titles: search_titles,
+    } = *routes;
     // Owns per-widget pages. The launcher has its own top-level
     // "Launcher" page, so it intentionally does not appear in this
     // widget catalogue.
@@ -131,9 +132,14 @@ pub(super) fn add_widgets_group(
         search_index
             .borrow_mut()
             .push((label.to_lowercase(), format!("widgets/{stack_name}")));
-        search_titles
-            .borrow_mut()
-            .insert(format!("widgets/{stack_name}"), label.to_string());
+        // A page of the main sidebar may have the same name (VPN, Dictation).
+        let mut titles = search_titles.borrow_mut();
+        let shown_as = if titles.values().any(|title| title == label) {
+            format!("Widgets › {label}")
+        } else {
+            label.to_string()
+        };
+        titles.insert(format!("widgets/{stack_name}"), shown_as);
         btn
     };
 

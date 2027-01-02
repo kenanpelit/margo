@@ -224,7 +224,7 @@ pub(super) const SIDEBAR: &[SidebarEntry] = &[
     },
     Page {
         route: "dictation",
-        icon: "microphone-sensitivity-high-symbolic",
+        icon: "dictation-symbolic",
         label: "Dictation",
     },
     Page {

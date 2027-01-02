@@ -398,7 +398,9 @@ A bar pill is a thin status chip that lives in a bar slot. It must:
    `&["<name>-bar-widget", "ok-button-surface", "ok-bar-widget"]`,
    `set_hexpand: false`, `set_vexpand: false`.
 2. Wrap the clickable content in an inner
-   `gtk::Button { set_css_classes: &["ok-button-flat"], … }` — the
+   `gtk::Button { set_css_classes: &["ok-button-flat"], … }` with
+   `set_hexpand: true` and `set_vexpand: true`, or a lone icon stands
+   left of the middle (lint L28) — the
    bar's transparent-surface + 14%-primary-hover wash comes from
    `.ok-bar-widget` automatically (`_bar_widget.scss`). Do **not**
    paint your own pill background/outline.
@@ -809,29 +811,27 @@ surface* for placement. A page is a standard relm4 component
 **copy `idle_settings.rs` for the shape** — same tokens (§1), a
 `settings-hero` header, `.ok-button-primary` actions.
 
-Wiring touches **9 points** — miss one and the page won't build or
-won't route:
+Wiring, all in `mshell-settings/src`:
 
-1. **`mshell-settings/src/lib.rs`** — `mod <page>_settings;`.
-2. **`settings.rs`** — `use crate::<page>_settings::{<Page>Init, <Page>Model};`.
-3. **`settings.rs`** — `<page>_controller: Controller<<Page>Model>` field
-   on `SettingsWindowModel`.
-4. **`settings.rs` sidebar** — a `#[name = "<page>_btn"]
-   gtk::ToggleButton` in the right sidebar group
-   (`set_group: Some(&general_btn)`) whose `connect_toggled[stack]`
-   does `stack.set_visible_child_name("<route>")`; symbolic icon +
-   `label-medium` title.
-5. **`settings.rs` `init`** — build it:
-   `let <page>_controller = <Page>Model::builder().launch(<Page>Init {}).detach();`.
-6. **`settings.rs` section table** — a `("<lowercased label>", "<route>")`
-   row (plus any aliases) in the `(label, route)` search/section list,
-   so `mshellctl`/the launcher can jump straight to it.
-7. **`settings.rs` `ComponentParts`** — assign the `<page>_controller`
-   field in the returned model.
-8. **`settings.rs`** — `widgets.stack.add_titled(model.<page>_controller.widget(),
-   Some("<route>"), "<Title>");`.
-9. **`settings.rs` `ActivateSection`** — a `"<route>" => Some(&widgets.<page>_btn)`
-   match arm.
+1. **`lib.rs`** — `mod <page>_settings;`, and its `use` in `settings.rs`.
+2. **`settings/sidebar.rs`** — a `Page { route, icon, label }` row in
+   `SIDEBAR`, in the right group, with an icon no other row has. Title and
+   icon of the page's hero follow it.
+3. **`settings/pages.rs`** — the route in `build_top_page`; the page is built
+   when it is first opened.
+4. **`settings/search.rs`** — `PAGE_KEYWORDS` under the lowercased label, and
+   `SEARCH_ALIASES` for other names of the page. The label itself is found
+   without either.
+5. **`build.rs`** — a row in `PAGES`, if the page gets "N changed" and
+   Defaults.
+
+A subject that fills more than about one screen becomes a **group**: a second
+sidebar with a page for each part (Theme, Dictation). `settings/sub_group.rs`
+builds it from a `Group { route, title, pages, … }`; its routes are
+`<group>/<page>`, for `open_settings_at_section` too. Names that say little
+alone ("General", "Files") set `qualified`, and the search shows them as
+"Dictation › Files". Pages that show what is not in the shell's own settings
+give `outside`, a number that changes with it, so that they are built anew.
 
 **Where the data lives — pick the right backend:**
 
@@ -1419,6 +1419,7 @@ NOT appear" with the grep that finds it.
 | L25 | hard | The ring on an accent fill goes with the fill (§13.8) | `--focus-ring: var(--on-primary)` by hand: `@include ring-on-accent` in the rule that fills. |
 | L26 | hard | Keys of a menu are an `.ok-hint` line (§5 "The menu skeleton") | `"kbd-chip"`, `"kbd-key"`, `"kbd-caption"` in `mshell-frame/src` outside `keymode_strip.rs`: a cap looks like a button that does nothing. |
 | L27 | hard | A menu search is `.menu-search` (§5 "Search") | a `Search…` / `Filter…` / `Find…` placeholder in `mshell-frame/src/menus` without `"menu-search"` within six lines (the launcher excepted). |
+| L28 | hard | The button of a bar pill fills the pill (§3) | `"ok-button-flat"` in `bars/bar_widgets` without `set_hexpand: true` in the next two lines. |
 
 "hard" = fails CI; "warn" = reported, doesn't block. Every hard rule's
 grep is written so a clean tree returns **zero** matches — if it

@@ -1,6 +1,8 @@
 //! Settings → Dictation: the assistant, meetings, files, and the whisper models
 //! there are to have.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -274,50 +276,94 @@ fn state(text: &str) -> gtk::Label {
     label
 }
 
-fn get_button(model: &'static Model, side: &gtk::Box) -> gtk::Button {
-    let button = gtk::Button::with_label("Download");
-    button.add_css_class("ok-button-surface");
-    let side = side.downgrade();
-    button.connect_clicked(move |button| {
-        button.set_sensitive(false);
-        let bytes = Arc::new(AtomicU64::new(0));
-        let (count, shown, side) = (bytes.clone(), button.downgrade(), side.clone());
-        let ticking = glib::timeout_add_local(Duration::from_millis(300), move || {
-            let Some(button) = shown.upgrade() else {
-                return glib::ControlFlow::Break;
-            };
-            let percent = count.load(Ordering::Relaxed) * 100 / model.bytes;
-            button.set_label(&format!("{percent} %"));
-            glib::ControlFlow::Continue
-        });
-        let button = button.downgrade();
-        glib::spawn_future_local(async move {
-            // It goes on when the page is closed.
-            let done = gio::spawn_blocking(move || {
-                let progress = |here| bytes.store(here, Ordering::Relaxed);
-                download::fetch(model, &default_dir(), &Stop::default(), &progress)
-            })
-            .await;
-            let (Some(button), Some(side)) = (button.upgrade(), side.upgrade()) else {
-                return;
-            };
-            ticking.remove();
-            match done {
-                Ok(Ok(_)) => {
-                    side.remove(&button);
-                    side.append(&state("Here"));
-                }
-                failed => {
-                    let why = match failed {
-                        Ok(Err(why)) => why,
-                        _ => "The download failed.".into(),
-                    };
-                    button.set_sensitive(true);
-                    button.set_label("Try again");
-                    button.set_tooltip_text(Some(&why));
+/// A download of this session. It goes on when its page is closed or built
+/// anew, and the next page shows it again.
+struct Fetch {
+    bytes: Arc<AtomicU64>,
+    failed: Option<String>,
+}
+
+thread_local! {
+    /// By the name of the model; one that is done is taken out.
+    static FETCHES: RefCell<HashMap<&'static str, Fetch>> = RefCell::default();
+}
+
+fn fetch(model: &'static Model) {
+    let bytes = Arc::new(AtomicU64::new(0));
+    let started = Fetch {
+        bytes: bytes.clone(),
+        failed: None,
+    };
+    FETCHES.with_borrow_mut(|all| all.insert(model.name, started));
+    glib::spawn_future_local(async move {
+        let done = gio::spawn_blocking(move || {
+            let progress = |here| bytes.store(here, Ordering::Relaxed);
+            download::fetch(model, &default_dir(), &Stop::default(), &progress)
+        })
+        .await;
+        FETCHES.with_borrow_mut(|all| match done {
+            Ok(Ok(_)) => {
+                all.remove(model.name);
+            }
+            failed => {
+                let why = match failed {
+                    Ok(Err(why)) => why,
+                    _ => "The download failed.".into(),
+                };
+                if let Some(fetch) = all.get_mut(model.name) {
+                    fetch.failed = Some(why);
                 }
             }
         });
     });
+}
+
+fn get_button(model: &'static Model, side: &gtk::Box) -> gtk::Button {
+    let button = gtk::Button::with_label("Download");
+    button.add_css_class("ok-button-surface");
+    if FETCHES.with_borrow(|all| all.contains_key(model.name)) {
+        follow(model, &button, side);
+    }
+    let side = side.downgrade();
+    button.connect_clicked(move |button| {
+        if let Some(side) = side.upgrade() {
+            fetch(model);
+            follow(model, button, &side);
+        }
+    });
     button
+}
+
+/// Show on `button` how far the download is, until it is over.
+fn follow(model: &'static Model, button: &gtk::Button, side: &gtk::Box) {
+    button.set_sensitive(false);
+    let (button, side) = (button.downgrade(), side.downgrade());
+    let show = move || {
+        let (Some(button), Some(side)) = (button.upgrade(), side.upgrade()) else {
+            return glib::ControlFlow::Break;
+        };
+        FETCHES.with_borrow(|all| match all.get(model.name) {
+            None => {
+                side.remove(&button);
+                side.append(&state("Here"));
+                glib::ControlFlow::Break
+            }
+            Some(Fetch {
+                failed: Some(why), ..
+            }) => {
+                button.set_sensitive(true);
+                button.set_label("Try again");
+                button.set_tooltip_text(Some(why));
+                glib::ControlFlow::Break
+            }
+            Some(fetch) => {
+                let percent = fetch.bytes.load(Ordering::Relaxed) * 100 / model.bytes;
+                button.set_label(&format!("{percent} %"));
+                glib::ControlFlow::Continue
+            }
+        })
+    };
+    if show().is_continue() {
+        glib::timeout_add_local(Duration::from_millis(300), show);
+    }
 }

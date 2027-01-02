@@ -2,7 +2,7 @@
 //! it took here, and what it still needs. Below the list stands what the one
 //! in use can be set to.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use mdikte::config::Config;
@@ -77,6 +77,15 @@ impl Role {
     }
 }
 
+thread_local! {
+    static KEYS_CHANGED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Another number after every key that was stored here.
+pub(super) fn keys_changed() -> u64 {
+    KEYS_CHANGED.get()
+}
+
 /// How long the last dictations took with `engine`, the middle one of them.
 fn usual_seconds(role: Role, engine: Engine, rows: &[Row]) -> Option<f64> {
     let by = |who: &str| who.split('/').next() == Some(engine.id());
@@ -111,6 +120,15 @@ fn about(role: Role, facts: &Facts, rows: &[Row]) -> String {
     about
 }
 
+/// What each line of the list says at its end.
+type States = Rc<RefCell<Vec<(Engine, gtk::Label)>>>;
+
+fn show_states(role: Role, states: &States) {
+    for (engine, label) in states.borrow().iter() {
+        show_state(role, *engine, label);
+    }
+}
+
 /// The list and the options below it, which are built anew when another engine
 /// is chosen.
 pub(super) fn section(role: Role) -> gtk::Box {
@@ -120,23 +138,24 @@ pub(super) fn section(role: Role) -> gtk::Box {
     let rows = fields::store().history();
     let card = row::card();
     let mut first: Option<gtk::CheckButton> = None;
+    let states: States = Rc::default();
     for facts in ENGINES.iter().filter(|facts| role.can(facts)) {
         let line = row::item("", facts.name, &about(role, facts, &rows));
         let state = gtk::Label::new(None);
         state.add_css_class("label-small");
         state.set_valign(gtk::Align::Center);
         line.append(&state);
-        show_state(role, facts.engine, &state);
+        states.borrow_mut().push((facts.engine, state));
         let pick = gtk::CheckButton::new();
         pick.set_valign(gtk::Align::Center);
         pick.set_group(first.as_ref());
         pick.set_active(role.engine(&config) == facts.engine);
         mshell_common::a11y::name(&pick, facts.name);
-        let (engine, below) = (facts.engine, options.clone());
+        let (engine, below, lines) = (facts.engine, options.clone(), states.clone());
         pick.connect_toggled(move |pick| {
             if pick.is_active() {
                 change(|config| role.choose(config, engine));
-                show_options(role, &below);
+                show_options(role, &below, &lines);
             }
         });
         line.append(&pick);
@@ -144,7 +163,8 @@ pub(super) fn section(role: Role) -> gtk::Box {
         card.append(line.as_ref());
     }
     section.append(&card);
-    show_options(role, &options);
+    show_states(role, &states);
+    show_options(role, &options, &states);
     section.append(&options);
     section
 }
@@ -169,7 +189,7 @@ fn show_state(role: Role, engine: Engine, label: &gtk::Label) {
     });
 }
 
-fn show_options(role: Role, options: &gtk::Box) {
+fn show_options(role: Role, options: &gtk::Box, states: &States) {
     while let Some(child) = options.first_child() {
         options.remove(&child);
     }
@@ -178,8 +198,18 @@ fn show_options(role: Role, options: &gtk::Box) {
     let facts = engine.facts();
     let card = row::card();
     card.append(&model_row(role, engine, &config));
+    if (role, engine) == (Role::Listens, Engine::Whisper) {
+        let more = gtk::Button::with_label("Whisper");
+        more.add_css_class("ok-button-surface");
+        more.connect_clicked(|_| crate::open_settings_at_section("dictation/whisper"));
+        card.append(&row::with(
+            "More models",
+            "To download, and where they run.",
+            &more,
+        ));
+    }
     if matches!(facts.needs, Needs::Key | Needs::Address) {
-        card.append(&key_row(engine));
+        card.append(&key_row(role, engine, states));
         let own = config.addresses.get(&engine).cloned().unwrap_or_default();
         card.append(&entry(
             "Address",
@@ -249,14 +279,14 @@ fn model_row(role: Role, engine: Engine, config: &Config) -> gtk::Box {
     };
     choice(
         "Model",
-        "The ones found on this computer. Put others into ~/.local/share/margo/mdikte/models.",
+        "The ones on this computer. Others go into ~/.local/share/margo/mdikte/models.",
         &models,
         &chosen,
         write,
     )
 }
 
-fn key_row(engine: Engine) -> gtk::Box {
+fn key_row(role: Role, engine: Engine, states: &States) -> gtk::Box {
     let field = gtk::PasswordEntry::new();
     field.set_show_peek_icon(true);
     mshell_common::a11y::name(&field, "API key");
@@ -276,14 +306,15 @@ fn key_row(engine: Engine) -> gtk::Box {
         }
     };
     show();
-    let target = field.downgrade();
+    // The list holds the options below it, so this one is not to hold the list.
+    let (target, states) = (field.downgrade(), Rc::downgrade(states));
     on_done(&field, move |key| {
         // An empty field says nothing about a key that is stored; it is taken
         // away with `mdikte key`, as the description says.
         if key.is_empty() {
             return;
         }
-        let (target, show) = (target.clone(), show.clone());
+        let (target, show, states) = (target.clone(), show.clone(), states.clone());
         glib::spawn_future_local(async move {
             let done = gio::spawn_blocking(move || keys::set(engine, &key)).await;
             match done {
@@ -292,6 +323,10 @@ fn key_row(engine: Engine) -> gtk::Box {
                         field.set_text("");
                     }
                     show();
+                    KEYS_CHANGED.set(KEYS_CHANGED.get() + 1);
+                    if let Some(states) = states.upgrade() {
+                        show_states(role, &states);
+                    }
                     mshell_dictation::link::reload();
                 }
                 Ok(Err(why)) => tracing::warn!("the key was not stored: {why}"),

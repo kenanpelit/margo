@@ -52,7 +52,51 @@ pub(super) const PAGE_KEYWORDS: &[(&str, &str)] = &[
     ),
     (
         "dictation",
-        "speech voice talk microphone whisper transcribe mdikte dikte gemini claude codex hold key push-to-talk dictionary meeting minutes assistant subtitles srt",
+        "speech voice talk speak transcribe mdikte dikte",
+    ),
+    (
+        "dictation general",
+        "language second key hold to talk push-to-talk shortcut history kept",
+    ),
+    (
+        "dictation recording",
+        "microphone silence tone longest mute speakers indicator corner screen clock",
+    ),
+    (
+        "dictation listening",
+        "engine who listens backup model gemini antigravity openai groq openrouter api key",
+    ),
+    (
+        "dictation whisper",
+        "model download graphics chip processor memory threads local offline",
+    ),
+    (
+        "dictation editing",
+        "engine who edits claude codex gemini llama fillers punctuation rules api key",
+    ),
+    (
+        "dictation text",
+        "type paste clipboard spoken commands new line space script",
+    ),
+    (
+        "dictation dictionary",
+        "names terms words spelling learn misheard",
+    ),
+    (
+        "dictation profiles",
+        "program app site translate language formality length punctuation style",
+    ),
+    (
+        "dictation assistant",
+        "command question answer claude codex conversation selected text permissions",
+    ),
+    (
+        "dictation meetings",
+        "minutes transcript participants both sides",
+    ),
+    (
+        "dictation files",
+        "subtitles srt video audio file speakers transcribe",
     ),
     ("fonts", "font typeface family size weight"),
     (
@@ -313,7 +357,7 @@ pub(super) const SEARCH_ALIASES: &[(&str, &str)] = &[
     ("sound", "sound"),
     ("dictation", "dictation"),
     ("speech to text", "dictation"),
-    ("whisper", "dictation"),
+    ("whisper", "dictation/whisper"),
     ("users", "users"),
     ("input", "input"),
     ("keybinds", "keybinds"),

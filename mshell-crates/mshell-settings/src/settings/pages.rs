@@ -76,8 +76,8 @@ pub(super) fn mount_page(
 
 /// Launch one top-level settings page on demand, keyed by its stack-child
 /// route. Every page's relm4 controller lives only for as long as its returned
-/// token is kept alive. Returns `None` for the two container routes (`theme` /
-/// `widgets`, which are built eagerly because their sub-sidebars seed the
+/// token is kept alive. Returns `None` for the container routes (`theme` /
+/// `dictation` / `widgets`, which are built eagerly because their sub-sidebars seed the
 /// search index) and for any unknown route — callers guard on `child_by_name`
 /// first, so `None` is a no-op.
 pub(super) fn build_top_page(route: &str) -> Option<BuiltPage> {
@@ -115,7 +115,6 @@ pub(super) fn build_top_page(route: &str) -> Option<BuiltPage> {
         "date_time" => page!(DateTimeSettingsModel => DateTimeSettingsInit {}),
         "region" => page!(RegionSettingsModel => RegionSettingsInit {}),
         "sound" => page!(SoundSettingsModel => SoundSettingsInit {}),
-        "dictation" => page!(DictationSettingsModel => DictationSettingsInit {}),
         "users" => page!(UsersSettingsModel => UsersSettingsInit {}),
         "input" => page!(InputSettingsModel => InputSettingsInit {}),
         "keybinds" => page!(KeybindsSettingsModel => KeybindsSettingsInit {}),
