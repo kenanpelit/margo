@@ -443,7 +443,7 @@ mdikte engines                   # who can listen and edit here, and what the ot
 mdikte download                  # get the whisper model to begin with
 ```
 
-- **Engines.** Listening: whisper.cpp on this computer (`whisper-cpp`), Antigravity with its login, or OpenAI, Groq, OpenRouter, Requesty, Gemini and a server of your own with a key. Editing and translating: Claude, Codex and Antigravity with their logins, llama.cpp, or a service. `mdikte compare` runs one recording through all that listen.
+- **Engines.** Listening: whisper.cpp on this computer (`whisper-cpp`, and `ggml-vulkan` for the graphics chip), Antigravity with its login, or OpenAI, Groq, OpenRouter, Requesty, Gemini and a server of your own with a key. Editing and translating: Claude, Codex and Antigravity with their logins, llama.cpp, or a service. `mdikte compare` runs one recording through all that listen.
 - **Hold key.** margo reports the named key on its control socket ([`watch hold-key`](ipc.md)); nothing reads `/dev/input`.
 - **Config.** `~/.config/margo/mdikte.toml`, written by Settings; API keys are in the keyring. Commands, files and privacy are in [`mdikte/README.md`](https://github.com/kenanpelit/margo/blob/main/mdikte/README.md).
 

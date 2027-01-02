@@ -13,8 +13,8 @@ Settings → Dictation.
 ## Getting started
 
 1. Somebody has to listen. On this computer that is whisper.cpp: install
-   `whisper-cpp` and get a model with `mdikte download`, or from Settings →
-   Dictation. Services (OpenAI, Groq, OpenRouter, Requesty, Gemini, a server of
+   `whisper-cpp`, with `ggml-vulkan` for the graphics chip, and get a model with
+   `mdikte download`, or from Settings → Dictation → Whisper. Services (OpenAI, Groq, OpenRouter, Requesty, Gemini, a server of
    your own) need a key: `mdikte key groq`, read from stdin into the keyring.
    Antigravity (`agy`) listens with its login, without a key.
 2. Pick a hold key in Settings → Dictation → General, or bind `mdikte toggle`:

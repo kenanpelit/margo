@@ -7,6 +7,11 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The package names `ggml-vulkan` beside `whisper-cpp`: without it dictation on this computer
+  runs on the processor alone, which took about 15 times as long on a laptop with Intel Arc.
+
 ### Fixed
 
 - A plugin panel no longer stays at "loading" when its request or program ended at once, for

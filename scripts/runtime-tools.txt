@@ -31,6 +31,7 @@ tesseract                   tesseract                  screenshot-region OCR
 zbarimg                     zbar                       screenshot-region QR decoding
 whisper-server              whisper-cpp                mdikte speech recognition on this computer
 llama-server                llama-cpp                  mdikte editing on this computer
+-                           ggml-vulkan                both of them on the graphics chip
 qrencode                    qrencode                   QR codes to share text / Wi-Fi with a phone (QR menu, Network menu)
 ssh                         openssh                    SSH Sessions menu port forwards (ssh -L)
 gpu-screen-recorder         gpu-screen-recorder        hardware-encoded screen recording

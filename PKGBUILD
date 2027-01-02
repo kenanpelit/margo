@@ -183,6 +183,7 @@ optdepends=(
   "wtype: launcher typing (pass type/autotype, case convert Ctrl+Enter)"
   # mdikte (dictation)
   "whisper-cpp: mdikte's speech recognition on this computer (whisper-server)"
+  "ggml-vulkan: whisper-cpp and llama-cpp on the graphics chip, many times faster"
   "llama-cpp: mdikte's editing by a model on this computer (llama-server)"
   # mlayout (per-tag layout profiles)
   "wlr-randr: mlayout monitor apply / capture"
