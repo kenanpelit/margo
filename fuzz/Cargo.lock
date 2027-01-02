@@ -195,7 +195,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "margo-config"
-version = "7.1.1"
+version = "7.1.2"
 dependencies = [
  "anyhow",
  "bitflags",
@@ -209,7 +209,7 @@ dependencies = [
 
 [[package]]
 name = "margo-fs"
-version = "7.1.1"
+version = "7.1.2"
 
 [[package]]
 name = "margo-fuzz"
