@@ -78,6 +78,9 @@ allow = [
     "GPL-3.0",
     "GPL-3.0-or-later",
 ]
+# A rewrite of Dikte, which is GPL-3.0 without "or later" (mdikte/NOTICE). Only
+# for our own crate: a dependency under this licence still has to be looked at.
+exceptions = [{ crate = "mdikte", allow = ["GPL-3.0-only"] }]
 
 [sources]
 unknown-registry = "deny"
