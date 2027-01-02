@@ -5,7 +5,11 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [7.1.0] – 2027-01-02
+
+**Dictation is a part of margo: hold a key, talk, and the text is typed into the window in
+front.** It works on this computer alone with whisper.cpp, or with the services and programs
+you choose. Without a hold key and the pill in your bar nothing looks different.
 
 ### Added
 
