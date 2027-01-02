@@ -296,8 +296,8 @@ fn the_speakers_are_silent_while_somebody_speaks_and_come_back() {
     scene.speak();
     scene.ask("stop");
     scene.until_state("idle");
+    // The answer comes when everything is put away, which systemd waits for.
     assert_eq!(scene.ask("quit")["ok"], true);
-    scene.service.wait().unwrap();
     let asked = std::fs::read_to_string(scene.path("speakers")).unwrap();
     assert_eq!(asked, "set-sink-mute out 1\nset-sink-mute out 0\n");
 }

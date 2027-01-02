@@ -177,6 +177,8 @@ struct Service {
     pressed: Option<Instant>,
     watchers: Vec<UnixStream>,
     shown: Option<Status>,
+    /// Who asked to quit, and hears when everything is put away.
+    quitting: Option<UnixStream>,
 }
 
 /// Run until asked to quit.
@@ -216,6 +218,15 @@ pub fn serve(paths: Paths) -> Result<(), String> {
         let _ = recorder.stop(&service.shelf);
     }
     service.speakers.finish();
+    for (stop, _) in service.working.values() {
+        stop.stop();
+    }
+    // The threads that work hold on to these, so nothing ends them by itself.
+    service.whisper.stop();
+    service.llama.stop();
+    if let Some(mut stream) = service.quitting.take() {
+        send(&mut stream, &json!({ "ok": true }));
+    }
     Ok(())
 }
 
@@ -306,6 +317,7 @@ impl Service {
             pressed: None,
             watchers: Vec::new(),
             shown: None,
+            quitting: None,
         };
         let config = service.load().unwrap_or_else(|why| {
             eprintln!("mdikte: {why}");
@@ -802,7 +814,7 @@ impl Service {
                 return true;
             }
             ["quit"] => {
-                send(&mut stream, &json!({ "ok": true }));
+                self.quitting = Some(stream);
                 return false;
             }
             ["status"] => {

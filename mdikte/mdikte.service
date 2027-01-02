@@ -11,9 +11,11 @@ ConditionEnvironment=XDG_CURRENT_DESKTOP=margo
 [Service]
 Type=simple
 ExecStart=/usr/bin/mdikte run
+# Keeps a meeting that is being recorded, turns the speakers on again and ends
+# the servers of the models; a signal alone does none of it.
+ExecStop=-/usr/bin/mdikte quit
 Restart=on-failure
 RestartSec=2
-# whisper-server gives back the memory of a model when it is told to end.
 TimeoutStopSec=10
 
 [Install]
