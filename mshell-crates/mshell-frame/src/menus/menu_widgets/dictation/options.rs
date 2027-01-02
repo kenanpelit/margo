@@ -61,7 +61,7 @@ pub(super) fn fill(page: &gtk::Box, config: &Config, model_loaded: bool) {
     page.append(&kit::section("Formality"));
     page.append(&picker(
         &[
-            ("", "As spoken"),
+            ("", "As said"),
             ("casual", "Casual"),
             ("neutral", "Neutral"),
             ("formal", "Formal"),

@@ -5,6 +5,13 @@ All notable changes to **margo** are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The Dictation menu opens as wide as the other narrow menus. One button of its Options,
+  "As spoken", pushed it 24 px wider; it reads "As said" now, also in Settings.
+
 ## [7.1.1] – 2027-01-02
 
 **A plugin panel that stayed at "loading", and the missing half of dictation on this

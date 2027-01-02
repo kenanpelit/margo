@@ -150,7 +150,7 @@ fn card(profile: &Profile, section: &gtk::Box) -> gtk::Box {
         "Formality",
         "",
         &named(&[
-            ("", "As spoken"),
+            ("", "As said"),
             ("casual", "Casual"),
             ("neutral", "Neutral"),
             ("formal", "Formal"),
@@ -168,7 +168,7 @@ fn card(profile: &Profile, section: &gtk::Box) -> gtk::Box {
     card.append(&pick(
         "Sentences",
         "",
-        &named(&[("", "As spoken"), ("short", "Short"), ("long", "Long")]),
+        &named(&[("", "As said"), ("short", "Short"), ("long", "Long")]),
         &profile.style.sentences,
         |p, value| p.style.set("sentences", value),
     ));
