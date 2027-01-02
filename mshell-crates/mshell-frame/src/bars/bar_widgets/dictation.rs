@@ -1,4 +1,4 @@
-//! Dictation — bar pill for the mdikte service: a microphone, the clock while
+//! Dictation — bar pill for the mdikte service: its sign, the clock while
 //! something is recorded, and a sign while a text is made. Click opens the
 //! Dictation menu, a middle click starts and stops a recording.
 
@@ -109,8 +109,8 @@ impl Component for DictationModel {
 
             gtk::Button {
                 set_css_classes: &["ok-button-flat"],
-                set_hexpand: false,
-                set_vexpand: false,
+                set_hexpand: true,
+                set_vexpand: true,
                 connect_clicked => DictationInput::Clicked,
                 add_controller = gtk::GestureClick {
                     set_button: gdk::BUTTON_MIDDLE,
@@ -128,7 +128,7 @@ impl Component for DictationModel {
                     gtk::Image {
                         #[watch]
                         set_icon_name: Some(if model.status.is_some() {
-                            "microphone-sensitivity-high-symbolic"
+                            "dictation-symbolic"
                         } else {
                             "microphone-sensitivity-muted-symbolic"
                         }),

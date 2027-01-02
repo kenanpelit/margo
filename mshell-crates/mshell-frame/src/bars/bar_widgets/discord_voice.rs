@@ -70,8 +70,8 @@ impl Component for DiscordVoiceModel {
 
             gtk::Button {
                 set_css_classes: &["ok-button-flat"],
-                set_hexpand: false,
-                set_vexpand: false,
+                set_hexpand: true,
+                set_vexpand: true,
                 connect_clicked[sender] => move |_| {
                     sender.input(DiscordVoiceInput::Clicked);
                 },

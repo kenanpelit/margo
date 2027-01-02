@@ -307,7 +307,17 @@ hits=$(find mshell-crates/mshell-frame/src/menus -name '*.rs' ! -path '*/app_lau
         END { flush() }' || true)
 report "L27" "a search field without .menu-search" "$hits"
 
+# L28 — the button of a bar pill fills the pill. The pill is wider than an icon
+# and its button, so without this the icon stands left of the middle.
+hits=$(find mshell-crates/mshell-frame/src/bars/bar_widgets -name '*.rs' 2>/dev/null \
+    | xargs awk '
+        FNR == 1 { at = "" }
+        /set_css_classes: &\["ok-button-flat"\]/ { at = FILENAME ":" FNR ":" $0; from = FNR; next }
+        at && /set_hexpand: true/ { at = "" }
+        at && FNR - from >= 2 { print at; at = "" }' || true)
+report "L28" "the button of a bar pill without set_hexpand: true" "$hits"
+
 if [ "$fail" -ne 0 ]; then
     exit 1
 fi
-echo "design-lint OK: L1–L7, L10–L27 clean."
+echo "design-lint OK: L1–L7, L10–L28 clean."

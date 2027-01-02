@@ -215,13 +215,10 @@ impl Component for DictationMenuWidgetModel {
         root: Self::Root,
         sender: ComponentSender<Self>,
     ) -> ComponentParts<Self> {
-        let header = PanelHeader::new(
-            "microphone-sensitivity-high-symbolic",
-            MenuWidget::Dictation.display_name(),
-        )
-        .action("settings-symbolic", "Dictation settings", || {
-            mshell_settings::open_settings_at_section("dictation");
-        });
+        let header = PanelHeader::new("dictation-symbolic", MenuWidget::Dictation.display_name())
+            .action("settings-symbolic", "Dictation settings", || {
+                mshell_settings::open_settings_at_section("dictation");
+            });
         let header_root = header.root().clone();
         let subtitle = header.subtitle().clone();
 
